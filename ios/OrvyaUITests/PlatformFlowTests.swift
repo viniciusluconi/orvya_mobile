@@ -1,6 +1,6 @@
 import XCTest
 
-/// Fluxos principais do Portal do Cliente, das Assinaturas eletrônicas (ODSign) e do Super Admin contra o backend real.
+/// Fluxos principais do Portal do Cliente e das Assinaturas eletrônicas (ODSign) contra o backend real.
 final class PlatformFlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -20,37 +20,13 @@ final class PlatformFlowTests: XCTestCase {
         add(shot)
     }
 
-    func testSuperAdminPanelAccountsAndTenantDetail() throws {
+    /// O Super Admin não existe no app: nem para quem é da plataforma (o superadmin do seed também coordena o Silva).
+    func testNoSuperAdminEntryEvenForPlatformStaff() throws {
         let app = try PlatformUI.launchSignedIn(PlatformUI.superAdmin)
-        // O Super Admin do seed também coordena o Silva: o painel abre pelo menu Mais.
-        PlatformUI.openMore(app, item: "more.superadmin")
-        XCTAssertTrue(app.navigationBars["Super Admin"].waitForExistence(timeout: 15))
-
-        app.buttons["superadmin.painel"].tap()
-        XCTAssertTrue(app.navigationBars["Painel"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Situação dos serviços"].waitForExistence(timeout: 20) || app.staticTexts["Indicadores"].exists)
-        app.navigationBars["Painel"].buttons.firstMatch.tap()
-
-        app.buttons["superadmin.contas"].tap()
-        XCTAssertTrue(app.navigationBars["Contas e usuários"].waitForExistence(timeout: 15))
-        let silva = app.buttons["superadmin.escritorio.silva-associados"]
-        var attempts = 0
-        while !silva.exists && attempts < 8 {
-            app.swipeUp()
-            attempts += 1
-        }
-        XCTAssertTrue(silva.waitForExistence(timeout: 20), "o escritório Silva aparece na lista")
-        silva.tap()
-        XCTAssertTrue(app.navigationBars["Silva & Associados"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.staticTexts["Plano e cobrança"].waitForExistence(timeout: 15) || app.staticTexts["Uso e limites"].exists)
-    }
-
-    func testCollaboratorHasNoSuperAdminEntry() throws {
-        let app = try PlatformUI.launchSignedIn(PlatformUI.collaborator)
         app.tabBars.buttons["Mais"].tap()
         XCTAssertTrue(app.buttons["more.logout"].waitForExistence(timeout: 10) || app.navigationBars["Mais"].exists)
         for _ in 0..<4 { app.swipeUp() }
-        XCTAssertFalse(app.buttons["more.superadmin"].exists, "sem papel de plataforma, o Super Admin não aparece")
+        XCTAssertFalse(app.buttons["more.superadmin"].exists, "o Super Admin não faz parte do app do iPhone")
     }
 
     func testPortalClientBrowsesMattersPaymentsAndProfile() throws {

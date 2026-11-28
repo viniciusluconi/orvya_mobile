@@ -27,8 +27,7 @@ struct RootView: View {
                     PortalRootView()
                         .id(session.contextVersion)
                 } else if me.tenant == nil, me.user.isPlatformStaff {
-                    SuperAdminRootView()
-                        .id(session.contextVersion)
+                    PlatformOnlyView()
                 } else if me.tenant == nil {
                     NoTenantView()
                 } else {
@@ -72,6 +71,24 @@ struct NoTenantView: View {
                 Label("Nenhum escritório ativo", systemImage: "building.2")
             } description: {
                 Text("Sua conta não tem vínculo ativo com um escritório. Peça um novo convite ao administrador do escritório.")
+            } actions: {
+                Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
+            }
+            .navigationTitle("Orvya")
+        }
+    }
+}
+
+/// Conta só da plataforma (sem escritório): o Super Admin não faz parte do app do iPhone.
+struct PlatformOnlyView: View {
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        NavigationStack {
+            ContentUnavailableView {
+                Label("Administração da plataforma", systemImage: "desktopcomputer")
+            } description: {
+                Text("O Super Admin é usado pelo navegador, em app.orvya.net. No iPhone, entre com uma conta vinculada a um escritório.")
             } actions: {
                 Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
             }

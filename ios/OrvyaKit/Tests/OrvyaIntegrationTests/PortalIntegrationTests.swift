@@ -62,7 +62,7 @@ final class PortalIntegrationTests: XCTestCase {
         let portal = try await IT.login(.portalClient)
         // Rotas do escritório e da plataforma: 404 para a sessão do portal.
         await XCTAssertAPIError(try await OdsignService(client: portal.client).connection(), status: 404)
-        await XCTAssertAPIError(try await SuperadminService(client: portal.client).dashboard(), status: 404)
+        await XCTAssertAPIError(try await portal.client.send(.get("/superadmin/dashboard"), as: JSONValue.self), status: 404)
 
         // Rotas do portal: 404 para a sessão do app (equipe), de qualquer perfil.
         let coordinator = try await IT.login(.coordinator)

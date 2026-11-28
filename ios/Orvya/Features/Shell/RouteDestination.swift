@@ -49,7 +49,6 @@ struct ModuleView: View {
         case "dashboards": DashboardsView()
         case "admin": AdminHomeView()
         case "plan": PlanUsageView()
-        case "superadmin": SuperAdminHomeView()
         case "support": SupportView()
         default: ContentUnavailableView("Página não encontrada", systemImage: "questionmark.folder")
         }

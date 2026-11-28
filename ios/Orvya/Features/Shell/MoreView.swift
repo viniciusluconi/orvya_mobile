@@ -58,9 +58,6 @@ struct MoreView: View {
             if member?.can(.planManage) == true {
                 Section { item("Plano de uso", "gauge.with.dots.needle.33percent", "plan") }
             }
-            if me?.user.isPlatformStaff == true {
-                Section("Plataforma") { item("Super Admin", "shield.lefthalf.filled", "superadmin") }
-            }
             Section {
                 item("Ajuda e suporte", "questionmark", "support")
                 Button(role: .destructive) { Task { await session.logout() } } label: {
