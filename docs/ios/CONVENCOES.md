@@ -41,7 +41,7 @@ Fonte de verdade do comportamento: o código atual do backend (`backend/app/Modu
 - Camada de dados: `docker run --rm -v /opt/orvya-ios/ios/OrvyaKit:/pkg -w /pkg swift:6.2-noble swift build --build-tests` e `swift test --skip OrvyaIntegrationTests`.
 - A interface só compila no macOS (CI). Use apenas APIs públicas do SwiftUI/UIKit do iOS 18 que você tem certeza de que existem, com assinaturas exatas; marque com `@MainActor` delegados e coordenadores de UIKit.
 - Fora do macOS, tudo roda no servidor de desenvolvimento (decisão do dono em 28/11/2026): `ios/scripts/local-checks.sh kit|backend|integration`. A pilha de integração é isolada (`ios/scripts/e2e-stack.sh up`: projeto `orvya-ios-e2e`, imagens `ios-e2e`, porta 18088, seed sintético) e não toca na produção.
-- O GitHub Actions é só para o macOS: `gh workflow run iOS --ref feat/ios-app -f backend_url=$(ios/scripts/e2e-stack.sh tunnel)` (a senha das contas de demonstração vai no segredo `ORVYA_E2E_PASSWORD`).
+- O GitHub Actions é só para o macOS: `gh variable set ORVYA_E2E_URL --body "$(ios/scripts/e2e-stack.sh tunnel)"` e `git push -f origin HEAD:ci/ios-macos` (a senha das contas de demonstração vai no segredo `ORVYA_E2E_PASSWORD`).
 
 ## Matriz de paridade
 

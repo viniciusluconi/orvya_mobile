@@ -5,6 +5,10 @@
 name: iOS
 
 on:
+  # O workflow_dispatch só existe com o arquivo no branch padrão; até lá, o disparo é pelo push no branch dedicado
+  # (`git push -f origin HEAD:ci/ios-macos`), com a URL do túnel na variável de repositório ORVYA_E2E_URL.
+  push:
+    branches: [ci/ios-macos]
   workflow_dispatch:
     inputs:
       backend_url:
@@ -68,9 +72,9 @@ jobs:
             | grep -E "Test Case|error|\*\*" 
       - name: Backend de integração
         id: backend
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.backend_url != '' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.backend_url != '' || vars.ORVYA_E2E_URL != '') }}
         env:
-          URL: ${{ inputs.backend_url }}
+          URL: ${{ inputs.backend_url || vars.ORVYA_E2E_URL }}
         run: |
           curl -fsS --max-time 20 "$URL/api/v1/auth/csrf" >/dev/null
           echo "ORVYA_E2E_URL=$URL" >> "$GITHUB_ENV"
