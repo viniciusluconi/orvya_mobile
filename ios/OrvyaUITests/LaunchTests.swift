@@ -49,12 +49,12 @@ final class LaunchTests: XCTestCase {
     func testAccessibilityAuditOnLogin() throws {
         let app = launch()
         XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 15))
-        var problems: [String] = []
+        let problems = AuditProblems()
         try app.performAccessibilityAudit(for: [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) { issue in
-            problems.append("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
+            problems.add("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
             return true
         }
-        XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
+        XCTAssertTrue(problems.all.isEmpty, problems.all.joined(separator: "\n"))
     }
 
     func testDarkModeAndLargestText() {
@@ -69,4 +69,12 @@ final class LaunchTests: XCTestCase {
         shot.lifetime = .keepAlways
         add(shot)
     }
+}
+
+/// Coleta os problemas da auditoria de acessibilidade (o tratador roda fora do teste).
+final class AuditProblems: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [String] = []
+    func add(_ s: String) { lock.withLock { items.append(s) } }
+    var all: [String] { lock.withLock { items } }
 }
