@@ -556,7 +556,7 @@ struct RgpsEditorChrome: ViewModifier {
                                     .disabled(model.isRunning)
                             }
                         } label: {
-                            Label("Mais ações", systemImage: "ellipsis.circle")
+                            Label("Mais ações", systemImage: "ellipsis")
                         }
                     }
                 }

@@ -409,7 +409,7 @@ struct ActivityDetailView: View {
                         .accessibilityIdentifier("activities.excluir")
                 }
             } label: {
-                Label("Mais ações", systemImage: "ellipsis.circle")
+                Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("activities.mais")
         }

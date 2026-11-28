@@ -206,7 +206,7 @@ struct ContactDetailView: View {
                             .accessibilityIdentifier("contacts.detail.excluir")
                     }
                 } label: {
-                    Label("Mais ações", systemImage: "ellipsis.circle")
+                    Label("Mais ações", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("contacts.detail.mais")
             }

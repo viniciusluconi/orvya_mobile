@@ -137,7 +137,7 @@ struct CalculationMemoryView: View {
                     }
                 }
             } label: {
-                Label("Ações", systemImage: "ellipsis.circle")
+                Label("Ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("calculations.memoria.acoes")
         }

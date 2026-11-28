@@ -285,7 +285,7 @@ struct AlertsView: View {
                 Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
                 Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
             } label: {
-                Label("Mais", systemImage: "ellipsis.circle")
+                Label("Mais", systemImage: "ellipsis")
             }
             .disabled(busy)
             .accessibilityIdentifier("alerts.mais")

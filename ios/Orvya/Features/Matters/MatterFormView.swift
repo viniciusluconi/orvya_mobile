@@ -556,7 +556,7 @@ private struct MatterPartyEditor: View {
                         Button(role: .destructive, action: onRemove) { DestructiveLabel("Remover parte", systemImage: "trash") }
                     }
                 } label: {
-                    Image(systemName: "ellipsis.circle")
+                    Image(systemName: "ellipsis")
                         .frame(minWidth: 44, minHeight: 44)
                 }
                 .accessibilityLabel("Mais ações da parte")

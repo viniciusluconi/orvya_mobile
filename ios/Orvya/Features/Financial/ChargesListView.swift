@@ -295,7 +295,7 @@ struct ChargesListView: View {
                     }
                 }
             } label: {
-                Label("Mais", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "ellipsis.circle")
+                Label("Mais", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "ellipsis")
             }
             .accessibilityIdentifier("financial.cobrancas.mais")
             if access.canWrite {
@@ -327,7 +327,7 @@ struct ChargesListView: View {
                 Button { Task { await boletos(chosen) } } label: { Label("Baixar boletos", systemImage: "arrow.down.doc") }
                 Button(role: .destructive) { removing = chosen.filter(\.isRemovable) } label: { DestructiveLabel("Remover cobranças", systemImage: "trash") }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
+                Label("Ações (\(selection.count))", systemImage: "ellipsis")
             }
             .disabled(selection.isEmpty)
             .accessibilityIdentifier("financial.cobrancas.lote")

@@ -596,7 +596,7 @@ struct FinEfiStatementView: View {
                 Menu {
                     Button { Task { await sync() } } label: { Label("Sincronizar", systemImage: "arrow.clockwise") }
                     Button { Task { await export() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
-                } label: { Label("Mais", systemImage: "ellipsis.circle") }
+                } label: { Label("Mais", systemImage: "ellipsis") }
             }
         }
         .task { await balance.load { try await session.finCharges.efiBalance(accountId: accountId) } }

@@ -197,7 +197,7 @@ struct ConsultationDetailView: View {
                         .accessibilityIdentifier("consultations.detail.excluir")
                 }
             } label: {
-                Label("Mais ações", systemImage: "ellipsis.circle")
+                Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("consultations.detail.mais")
         }

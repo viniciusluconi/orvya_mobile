@@ -345,7 +345,7 @@ struct LawsuitSearchDetailView: View {
                     Button(role: .destructive) { confirmRemove = true } label: { DestructiveLabel("Remover busca", systemImage: "trash") }
                         .disabled(readOnly || !s.canManageSearch)
                 } label: {
-                    Label("Ações da busca", systemImage: "ellipsis.circle")
+                    Label("Ações da busca", systemImage: "ellipsis")
                 }
                 .disabled(operating != nil)
                 .accessibilityIdentifier("lawsuit.detalhe.acoes")

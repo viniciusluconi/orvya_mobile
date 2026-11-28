@@ -279,7 +279,7 @@ private struct MatterDetailContent: View {
             Menu {
                 moreMenu(m)
             } label: {
-                Label("Mais ações", systemImage: "ellipsis.circle")
+                Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("matters.detalhe.mais")
         }

@@ -253,7 +253,7 @@ struct FinEntriesSection: View {
                 Button { Task { await runBulk(.unsettle) } } label: { Label("Desfazer baixas", systemImage: "arrow.uturn.backward") }
                 Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: "trash") }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
+                Label("Ações (\(selection.count))", systemImage: "ellipsis")
             }
             .disabled(selection.isEmpty || bulkRunning)
             .accessibilityIdentifier("financial.lote")
@@ -278,7 +278,7 @@ struct FinEntriesSection: View {
                         editMode = editMode.isEditing ? .inactive : .active
                         if !editMode.isEditing { selection = [] }
                     }
-                } label: { Label("Mais", systemImage: "ellipsis.circle") }
+                } label: { Label("Mais", systemImage: "ellipsis") }
                 addMenu
             }
         }

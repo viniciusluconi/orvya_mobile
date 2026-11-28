@@ -47,7 +47,7 @@ struct DocumentDetailView: View {
                         Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                             .accessibilityIdentifier("documents.detail.excluir")
                     } label: {
-                        Label("Mais ações", systemImage: "ellipsis.circle")
+                        Label("Mais ações", systemImage: "ellipsis")
                     }
                     .accessibilityIdentifier("documents.detail.mais")
                 }

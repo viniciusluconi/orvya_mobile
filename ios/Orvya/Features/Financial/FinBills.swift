@@ -457,7 +457,7 @@ struct FinIssuedBills: View {
                     Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark.circle") }
                 }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
+                Label("Ações (\(selection.count))", systemImage: "ellipsis")
             }
             .disabled(selection.isEmpty || running)
         }

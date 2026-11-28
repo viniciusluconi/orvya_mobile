@@ -396,7 +396,7 @@ struct AgendaScreen: View {
                     Button { export() } label: { Label("Exportar planilha", systemImage: "tablecells") }
                     Button { router.push(.module("dashboards")) } label: { Label("Business Intelligence", systemImage: "chart.line.uptrend.xyaxis") }
                 } label: {
-                    Label("Mais", systemImage: "ellipsis.circle")
+                    Label("Mais", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("activities.agenda.mais")
             }

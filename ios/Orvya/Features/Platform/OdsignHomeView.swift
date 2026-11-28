@@ -221,7 +221,7 @@ struct OdsignHomeView: View {
                         Button { showSettings = true } label: { Label("Configurações do ODSign", systemImage: "gearshape") }
                     }
                 } label: {
-                    Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "ellipsis.circle")
+                    Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "ellipsis")
                 }
                 .accessibilityIdentifier("odsign.menu")
             }

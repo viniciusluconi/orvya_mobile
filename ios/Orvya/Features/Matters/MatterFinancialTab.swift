@@ -167,7 +167,7 @@ struct MatterValuesContent: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "ellipsis.circle").frame(minWidth: 32, minHeight: 32)
+                            Image(systemName: "ellipsis").frame(minWidth: 32, minHeight: 32)
                         }
                         .accessibilityLabel("Mais ações dos valores")
                         if editable {

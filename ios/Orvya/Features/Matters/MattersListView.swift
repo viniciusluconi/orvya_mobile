@@ -339,7 +339,7 @@ private struct MattersListContent: View {
                         }
                     }
                 } label: {
-                    Label("Mais opções", systemImage: "ellipsis.circle")
+                    Label("Mais opções", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("matters.mais")
                 if !readOnly {
@@ -385,7 +385,7 @@ private struct MattersListContent: View {
                     Divider()
                     Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                 } label: {
-                    Label("Ações", systemImage: "ellipsis.circle")
+                    Label("Ações", systemImage: "ellipsis")
                 }
                 .disabled(selection.isEmpty || model.isBulkRunning)
                 .accessibilityIdentifier("matters.lote.acoes")

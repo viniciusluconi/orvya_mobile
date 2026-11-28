@@ -77,7 +77,7 @@ struct OdsignEnvelopeDetailView: View {
         .refreshable { await loader?.load() }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Menu { actions(d) } label: { Label("Mais ações", systemImage: "ellipsis.circle") }
+                Menu { actions(d) } label: { Label("Mais ações", systemImage: "ellipsis") }
                     .accessibilityIdentifier("odsign.acoes")
             }
         }

@@ -311,7 +311,7 @@ struct DebtCalculationEditorView: View {
                         Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 } label: {
-                    Label("Mais ações", systemImage: "ellipsis.circle")
+                    Label("Mais ações", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("calculations.mais")
             }

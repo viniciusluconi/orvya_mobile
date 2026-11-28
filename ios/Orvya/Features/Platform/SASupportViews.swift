@@ -176,7 +176,7 @@ struct SAConversationView: View {
         .toolbar {
             if let d = detail {
                 ToolbarItem(placement: .primaryAction) {
-                    Menu { actions(d) } label: { Label("Ações", systemImage: "ellipsis.circle") }
+                    Menu { actions(d) } label: { Label("Ações", systemImage: "ellipsis") }
                         .accessibilityIdentifier("superadmin.conversa.acoes")
                 }
             }
