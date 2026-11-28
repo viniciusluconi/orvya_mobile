@@ -1,0 +1,70 @@
+import XCTest
+
+/// Testes de interface sem servidor: abertura, tela de entrada, acessibilidade e tema escuro.
+final class LaunchTests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-session"] + extra
+        app.launchEnvironment["ORVYA_BASE_URL"] = "http://127.0.0.1:9"
+        app.launch()
+        return app
+    }
+
+    func testLoginScreenAppearsSignedOut() {
+        let app = launch()
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.secureTextFields["login.password"].exists)
+        XCTAssertFalse(app.buttons["login.submit"].isEnabled, "Entrar fica desabilitado sem e-mail e senha")
+        XCTAssertTrue(app.buttons["login.forgot"].exists)
+        XCTAssertTrue(app.buttons["login.signup"].exists)
+    }
+
+    func testLoginShowsNetworkErrorWithoutServer() {
+        let app = launch()
+        let email = app.textFields["login.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 15))
+        email.tap()
+        email.typeText("ana@exemplo.com.br")
+        let password = app.secureTextFields["login.password"]
+        password.tap()
+        password.typeText("senha-qualquer")
+        app.buttons["login.submit"].tap()
+        let error = app.staticTexts["login.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertTrue(error.label.contains("Sem conexão"), error.label)
+    }
+
+    func testForgotPasswordNavigation() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["login.forgot"].waitForExistence(timeout: 15))
+        app.buttons["login.forgot"].tap()
+        XCTAssertTrue(app.navigationBars["Recuperar senha"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.textFields["forgot.email"].exists)
+    }
+
+    func testAccessibilityAuditOnLogin() throws {
+        let app = launch()
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 15))
+        try app.performAccessibilityAudit(for: [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) { issue in
+            // O logo vetorial é decorativo no topo (rótulo "Orvya"); demais problemas falham o teste.
+            false
+        }
+    }
+
+    func testDarkModeAndLargestText() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-session", "-UIUserInterfaceStyle", "dark",
+                               "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        app.launchEnvironment["ORVYA_BASE_URL"] = "http://127.0.0.1:9"
+        app.launch()
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 15))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "login-escuro-texto-maximo"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}

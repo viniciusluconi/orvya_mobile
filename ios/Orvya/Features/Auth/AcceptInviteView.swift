@@ -1,0 +1,63 @@
+import OrvyaKit
+import SwiftUI
+
+/// Convite para um escritório ou para o portal do cliente (`/auth/invite/{token}` e `/auth/accept-invite`).
+struct AcceptInviteView: View {
+    let token: String
+    @Environment(SessionStore.self) private var session
+    @State private var info: LoadState<InviteInfo> = .idle
+    @State private var name = ""
+    @State private var password = ""
+    @State private var runner = ActionRunner()
+
+    var body: some View {
+        Group {
+            switch info {
+            case .idle, .loading:
+                LoadingStateView()
+            case let .failed(error):
+                ErrorStateView(error: error) { await load() }
+            case let .loaded(invite):
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text(invite.portal ? "Portal do cliente de \(invite.tenantName)" : "Convite para \(invite.tenantName)")
+                            .font(.title2.bold())
+                        Text(invite.email).foregroundStyle(.secondary)
+                        if invite.requiresGoogle {
+                            BannerView(text: "Esta conta entra com o Google. No iPhone, use \"Esqueci minha senha\" na tela de entrada para criar uma senha e depois aceite o convite.", tone: .info)
+                        } else {
+                            LabeledField(label: "Seu nome", text: $name, contentType: .name, capitalization: .words, error: runner.message(for: "name"))
+                            LabeledField(label: invite.hasPassword ? "Sua senha" : "Crie uma senha", text: $password, secure: true,
+                                         contentType: invite.hasPassword ? .password : .newPassword, error: runner.message(for: "password"))
+                            if let e = runner.error, e.fieldMessages.isEmpty { BannerView(text: e.userMessage, tone: .danger) }
+                            Button {
+                                Task { await accept() }
+                            } label: {
+                                if runner.isRunning { ProgressView().tint(.white) } else { Text("Aceitar convite") }
+                            }
+                            .buttonStyle(.orvyaPrimary)
+                            .disabled(name.count < 2 || password.count < 6 || runner.isRunning)
+                        }
+                    }
+                    .padding(24)
+                }
+                .onAppear { if name.isEmpty { name = invite.name ?? "" } }
+            }
+        }
+        .navigationTitle("Convite")
+        .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+    }
+
+    private func load() async {
+        info = .loading
+        do { info = .loaded(try await session.auth.inviteInfo(token: token)) } catch { info = .failed(error) }
+    }
+
+    private func accept() async {
+        await runner.run { _ in
+            _ = try await session.auth.acceptInvite(token: token, name: name, password: password)
+            try await session.didOpenSession()
+        }
+    }
+}

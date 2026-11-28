@@ -1,0 +1,37 @@
+import SwiftUI
+import OrvyaKit
+
+@main
+struct OrvyaApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var session: SessionStore
+    @State private var router = AppRouter()
+    @State private var push = PushCoordinator.shared
+    @State private var toasts = ToastCenter()
+
+    init() {
+        let env = AppEnvironment.shared
+        _session = State(initialValue: SessionStore(client: env.client))
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environment(session)
+                .environment(router)
+                .environment(push)
+                .environment(toasts)
+                .tint(Color.brandPrimary)
+                .task {
+                    push.configure(client: session.client, router: router)
+                    session.onSignedIn = { me in
+                        router.reset()
+                        push.sessionDidStart(me)
+                    }
+                    session.onSignedOut = { push.sessionWillEnd() }
+                    await session.start()
+                }
+                .onOpenURL { url in router.open(url: url) }
+        }
+    }
+}

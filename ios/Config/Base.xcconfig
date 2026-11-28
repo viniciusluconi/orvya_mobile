@@ -1,0 +1,12 @@
+// Configuração comum do app iOS do Orvya.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1
+PRODUCT_BUNDLE_IDENTIFIER = net.orvya.app
+DEVELOPMENT_TEAM = X23B5MZ5FB
+IPHONEOS_DEPLOYMENT_TARGET = 17.0
+TARGETED_DEVICE_FAMILY = 1
+SWIFT_VERSION = 6.0
+SWIFT_STRICT_CONCURRENCY = complete
+ENABLE_USER_SCRIPT_SANDBOXING = YES
+// Origem do servidor (o `//` precisa do $() no xcconfig).
+ORVYA_BASE_URL = https:/$()/app.orvya.net

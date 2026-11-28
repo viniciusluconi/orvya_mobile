@@ -1,0 +1,124 @@
+import Foundation
+import Observation
+import OrvyaKit
+
+/// Estado da sessão do app: carrega `/auth/me`, aplica a identidade (`X-Orvya-Context`) e reage à expiração.
+@MainActor
+@Observable
+final class SessionStore {
+    enum State: Equatable {
+        case launching
+        case signedOut
+        case signedIn(Me)
+        case failed(String)
+    }
+
+    private(set) var state: State = .launching
+    /// Mensagem exibida na tela de login depois de uma expiração ("Sua sessão expirou...").
+    var notice: String?
+    /// Muda a cada troca de conta/escritório: as telas usam como `id` para descartar dados do contexto anterior.
+    private(set) var contextVersion = 0
+
+    let client: APIClient
+    let auth: AuthService
+    var onSignedIn: ((Me) -> Void)?
+    var onSignedOut: (() -> Void)?
+
+    init(client: APIClient) {
+        self.client = client
+        auth = AuthService(client: client)
+    }
+
+    var me: Me? {
+        if case let .signedIn(me) = state { return me }
+        return nil
+    }
+
+    var member: MemberContext? { me?.membership }
+
+    func start() async {
+        await client.setEventHandler { [weak self] event in
+            Task { @MainActor in self?.handle(event) }
+        }
+        guard await client.hasSession else {
+            state = .signedOut
+            return
+        }
+        await refresh()
+    }
+
+    /// Relê a sessão; troca de identidade descarta os dados do contexto anterior.
+    func refresh() async {
+        do {
+            let me = try await auth.me()
+            apply(me)
+        } catch let error as APIError {
+            if error.isUnauthenticated {
+                await signOutLocally(notice: nil)
+            } else if case .signedIn = state {
+                // Mantém a sessão em uso; a tela mostra o erro da ação.
+            } else {
+                state = .failed(error.userMessage)
+            }
+        } catch {
+            state = .failed(APIError.genericMessage)
+        }
+    }
+
+    private func apply(_ me: Me) {
+        let previous = self.me
+        Task { await client.setContextIdentity(me.contextIdentity) }
+        if previous?.contextIdentity != me.contextIdentity { contextVersion += 1 }
+        state = .signedIn(me)
+        notice = nil
+        if previous?.contextIdentity != me.contextIdentity { onSignedIn?(me) }
+    }
+
+    func login(email: String, password: String) async throws {
+        _ = try await auth.login(email: email, password: password, remember: true)
+        let me = try await auth.me()
+        apply(me)
+    }
+
+    /// Depois de um fluxo que já abriu a sessão no servidor (cadastro verificado, convite aceito).
+    func didOpenSession() async throws {
+        let me = try await auth.me()
+        apply(me)
+    }
+
+    func switchTenant(_ tenantId: String) async throws {
+        try await auth.switchTenant(tenantId)
+        await client.setContextIdentity(nil)
+        let me = try await auth.me()
+        apply(me)
+    }
+
+    func logout() async {
+        onSignedOut?()
+        await auth.logout()
+        contextVersion += 1
+        state = .signedOut
+    }
+
+    private func signOutLocally(notice: String?) async {
+        onSignedOut?()
+        await client.resetSession()
+        contextVersion += 1
+        self.notice = notice
+        state = .signedOut
+    }
+
+    private func handle(_ event: SessionEvent) {
+        switch event {
+        case .unauthenticated:
+            guard case .signedIn = state else { return }
+            Task { await signOutLocally(notice: "Sua sessão expirou. Entre novamente.") }
+        case .contextChanged:
+            Task { await refresh() }
+        case .installRequired:
+            state = .failed("A instalação do Orvya ainda não foi concluída.")
+        case let .maintenance(message):
+            notice = message
+        }
+    }
+}

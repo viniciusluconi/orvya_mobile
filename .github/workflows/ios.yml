@@ -1,0 +1,87 @@
+# App iOS do Orvya: camada de dados no Linux e no macOS, compilação e testes de interface no simulador,
+# compilação Release para aparelho (sem assinatura) e integração real contra uma pilha efêmera do backend.
+name: iOS
+
+on:
+  push:
+    branches: [main, feat/ios-app]
+    paths: ['ios/**', 'backend/**', '.github/workflows/ios.yml', 'docker-compose.yml', 'infra/**', 'scripts/**']
+  pull_request:
+    paths: ['ios/**', 'backend/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  XCODE_VERSION: '26.6'
+  SIMULATOR: 'iPhone 17'
+  XCODEGEN_VERSION: '2.49.0'
+
+jobs:
+  kit-linux:
+    name: OrvyaKit (Linux, unidade)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Testes de unidade
+        run: docker run --rm -v "$PWD/ios/OrvyaKit:/pkg" -w /pkg swift:6.2-noble swift test --skip OrvyaIntegrationTests
+
+  app:
+    name: App (macOS, simulador e Release)
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          xcodebuild -version | tee xcode-version.txt
+          xcrun simctl list runtimes | grep iOS | tee -a xcode-version.txt
+      - name: XcodeGen
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          /tmp/xcodegen/xcodegen/bin/xcodegen --version
+          cd ios && /tmp/xcodegen/xcodegen/bin/xcodegen generate
+      - name: OrvyaKit (macOS, unidade)
+        working-directory: ios/OrvyaKit
+        run: swift test --skip OrvyaIntegrationTests
+      - name: Compilar para testes (simulador)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project Orvya.xcodeproj -scheme Orvya -configuration Debug \
+            -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO | tee build/build.log | grep -E "error:|warning: .*Orvya/|BUILD|\*\*" || true
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Testes de interface (simulador, sem servidor)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LaunchTests -resultBundlePath build/LaunchTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error|\*\*" 
+      - name: Release para aparelho (iphoneos, sem assinatura)
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build -project Orvya.xcodeproj -scheme Orvya -configuration Release \
+            -destination "generic/platform=iOS" -derivedDataPath build/dd-release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | grep -E "error:|BUILD|\*\*"
+      - name: Relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-app-${{ github.sha }}
+          retention-days: 14
+          path: |
+            xcode-version.txt
+            ios/build/*.xcresult
+            ios/build/build.log

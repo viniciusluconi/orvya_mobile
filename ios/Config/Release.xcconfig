@@ -1,0 +1,3 @@
+#include "Base.xcconfig"
+// Produção (App Store / TestFlight).
+APS_ENVIRONMENT = production

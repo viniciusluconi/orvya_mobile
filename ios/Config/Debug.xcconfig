@@ -1,0 +1,4 @@
+#include "Base.xcconfig"
+// Desenvolvimento: mesmo servidor por padrão; os testes de interface trocam pela variável ORVYA_BASE_URL.
+APS_ENVIRONMENT = development
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG
