@@ -381,7 +381,7 @@ struct AgendaScreen: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if !editMode.isEditing {
                 Button { showFilters = true } label: {
-                    Label("Filtros da agenda", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease.circle")
                 }
                 .accessibilityIdentifier("activities.filtros")
                 AddActivityMenu(center: center, context: { context(for: mode == .list ? today : anchor) })

@@ -223,7 +223,7 @@ struct AlertsView: View {
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button { Task { await toggleImportant(a) } } label: {
-                                        Label(a.important ? "Remover dos importantes" : "Importante", systemImage: a.important ? "exclamationmark.circle.fill" : "exclamationmark.circle")
+                                        Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark.circle")
                                     }
                                     .tint(a.important ? Color.gray : Color.statusDanger)
                                 }

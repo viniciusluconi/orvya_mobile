@@ -215,6 +215,7 @@ enum ActivityText {
     static func plural(_ n: Int) -> String { n == 1 ? "1 atividade" : "\(n) atividades" }
 
     /// Assinatura do resultado: "(Nome às dd/mm/aaaa hh:mm)".
+    @MainActor
     static func signature(_ a: Activity, _ directory: ActivityDirectory, _ tz: TimeZone) -> String {
         var parts: [String] = []
         if let by = a.completedById { parts.append(directory.name(by)) }

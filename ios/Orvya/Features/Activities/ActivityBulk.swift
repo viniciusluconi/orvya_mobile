@@ -50,7 +50,7 @@ final class ActivityBulkCenter {
     private(set) var running = false
     private(set) var progress = ""
 
-    static func notChanged(_ n: Int) -> String { n == 1 ? "não foi alterada" : "não foram alteradas" }
+    nonisolated static func notChanged(_ n: Int) -> String { n == 1 ? "não foi alterada" : "não foram alteradas" }
 
     /// Separa as atividades em que a ação se aplica das que não se aplicam e das sem permissão.
     func pick(_ chosen: [Activity], session: SessionStore, fits: (Activity) -> Bool, reason: String, allowed: (ActivityPermissions) -> Bool) -> ([Activity], Skip) {
