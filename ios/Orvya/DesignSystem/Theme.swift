@@ -39,11 +39,14 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.body.weight(.semibold))
-            .foregroundStyle(.white)
+            // Desabilitado: cinza com texto escuro (cerca de 6:1), em vez do azul translúcido com texto branco.
+            .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
             .frame(maxWidth: .infinity, minHeight: 50)
-            .background(Color.buttonPrimary.opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.45), in: RoundedRectangle(cornerRadius: 12))
+            .background(isEnabled ? Color.buttonPrimary.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5), in: RoundedRectangle(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
     }
+
+    private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })
 }
 
 struct SecondaryButtonStyle: ButtonStyle {
