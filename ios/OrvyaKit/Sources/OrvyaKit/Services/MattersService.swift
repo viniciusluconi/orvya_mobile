@@ -74,7 +74,9 @@ public struct MattersService: Sendable {
 
     /// Envia o lote em blocos de 500 e acompanha cada tarefa até o fim. Devolve o resultado somado e os ids que falharam.
     public func runBulk(_ action: MatterBulkAction, ids: [String], clientId: String? = nil, roleId: String? = nil, responsibleId: String? = nil,
-                        pollInterval: UInt64 = 1_200_000_000, onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> (done: Int, failed: [String], errors: [MatterBulkResult.Failure]) {
+                        pollInterval: UInt64 = 1_200_000_000, maxWait: TimeInterval = 600,
+                        onProgress: (@Sendable (Double) -> Void)? = nil) async throws -> (done: Int, failed: [String], errors: [MatterBulkResult.Failure]) {
+        let deadline = Date().addingTimeInterval(maxWait)
         var jobs: [(id: String, size: Int)] = []
         var unsent: [String] = []
         var firstError: Error?
@@ -110,6 +112,9 @@ public struct MattersService: Sendable {
                 }
                 if st.state == "failed" {
                     throw APIError.server(status: 500, code: "JOB_FAILED", message: st.failedReason ?? APIError.genericMessage, fieldErrors: [], requestId: nil)
+                }
+                if Date() > deadline {
+                    throw APIError.server(status: 504, code: "JOB_TIMEOUT", message: "A ação continua em andamento no servidor. Atualize a lista em instantes.", fieldErrors: [], requestId: nil)
                 }
                 try await Task.sleep(nanoseconds: pollInterval)
             }
