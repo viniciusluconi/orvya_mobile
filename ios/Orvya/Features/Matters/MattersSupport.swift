@@ -1,0 +1,351 @@
+import OrvyaKit
+import SwiftUI
+
+// Componentes e utilidades do módulo de Processos (prefixo `Matter` para não colidir com os outros grupos).
+
+/// Fuso das datas exibidas (preferência da pessoa; padrão America/Sao_Paulo).
+extension SessionStore {
+    var matterTimeZone: TimeZone { me?.timeZone ?? .saoPaulo }
+    var matterReadOnly: Bool { me?.isReadOnly ?? true }
+}
+
+/// Data civil a partir do seletor (dia do aparelho).
+func matterLocalDate(_ date: Date) -> LocalDate { LocalDate(date, timeZone: .current) }
+
+/// Instante de um dia e hora civis no fuso informado (sugestões de audiência, datas sem hora).
+func matterInstant(_ day: LocalDate, hour: Int = 12, minute: Int = 0, timeZone: TimeZone = .current) -> Date {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = timeZone
+    return cal.date(from: DateComponents(year: day.year, month: day.month, day: day.day, hour: hour, minute: minute)) ?? Date()
+}
+
+/// "HH:MM" de um instante no fuso do aparelho.
+func matterTimeString(_ date: Date) -> String {
+    let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+    return String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+}
+
+/// Executa uma ação rápida com retorno visual: sucesso só depois da confirmação do servidor.
+@MainActor
+@discardableResult
+func matterPerform(_ toasts: ToastCenter, success: String? = nil, _ work: () async throws -> Void) async -> Bool {
+    do {
+        try await work()
+        if let success { toasts.success(success) }
+        return true
+    } catch APIError.cancelled {
+        return false
+    } catch {
+        toasts.error(error)
+        return false
+    }
+}
+
+/// Ícone do vínculo com o tribunal: ativo (verde), com problema (âmbar) ou desligado.
+struct MatterMonitorIcon: View {
+    let monitored: Bool
+    let status: String?
+
+    var body: some View {
+        let state = MatterLabels.monitorState(monitored: monitored, status: status)
+        Image(systemName: state == .active ? "wifi" : state == .problem ? "wifi.exclamationmark" : "wifi.slash")
+            .font(.caption)
+            .foregroundStyle(state == .active ? Color.statusSuccess : state == .problem ? Color.statusWarning : Color.secondary)
+            .accessibilityLabel(MatterLabels.monitorDescription(monitored: monitored, status: status))
+    }
+}
+
+/// Copiar para a área de transferência (número do processo).
+struct MatterCopyButton: View {
+    let text: String
+    var label = "Copiar número do processo"
+    var message = "Número do processo copiado."
+
+    @Environment(ToastCenter.self) var toasts
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text
+            toasts.success(message)
+        } label: {
+            Image(systemName: "doc.on.doc")
+                .frame(minWidth: 28, minHeight: 28)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Título de seção com ação à direita (lápis ou +), como os cards do web.
+struct MatterSectionHeader<Trailing: View>: View {
+    let title: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            trailing()
+                .font(.body)
+                .textCase(nil)
+        }
+    }
+}
+
+extension MatterSectionHeader where Trailing == EmptyView {
+    init(title: String) {
+        self.title = title
+        trailing = { EmptyView() }
+    }
+}
+
+/// Botão de editar do cabeçalho das seções.
+struct MatterEditButton: View {
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "pencil")
+                .frame(minWidth: 32, minHeight: 32)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Seleção com busca em `/suggest`, com a opção de criar um nome novo (partes, qualificações e classes).
+struct MatterSuggestField: View {
+    let title: String
+    let type: SuggestType
+    @Binding var selection: SuggestOption?
+    var creatable = false
+    var placeholder = "Selecionar"
+    var exclude: Set<String> = []
+    var identifier: String?
+
+    @State var presented = false
+
+    var body: some View {
+        Button {
+            presented = true
+        } label: {
+            LabeledContent(title) {
+                Text(selection?.label ?? placeholder)
+                    .foregroundStyle(selection == nil ? Color.secondary : Color.primary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+            }
+        }
+        .foregroundStyle(.primary)
+        .accessibilityIdentifier(identifier ?? "matters.picker.\(type.rawValue)")
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                MatterSuggestList(type: type, title: title, creatable: creatable, exclude: exclude) { option in
+                    selection = option
+                    presented = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { presented = false } }
+                    if selection != nil {
+                        ToolbarItem(placement: .destructiveAction) {
+                            Button("Limpar") {
+                                selection = nil
+                                presented = false
+                            }
+                        }
+                    }
+                }
+            }
+            .presentationDetents([.large])
+        }
+    }
+}
+
+/// Lista de busca do `MatterSuggestField`.
+struct MatterSuggestList: View {
+    let type: SuggestType
+    let title: String
+    var creatable = false
+    var exclude: Set<String> = []
+    let onSelect: (SuggestOption) -> Void
+
+    @Environment(SessionStore.self) var session
+    @State var query = ""
+    @State var results: [SuggestOption] = []
+    @State var error: Error? = nil
+    @State var loading = false
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        List {
+            if creatable, !trimmed.isEmpty, !results.contains(where: { $0.label.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                Button {
+                    onSelect(SuggestOption(id: "new:\(trimmed)", label: trimmed, sublabel: "Novo"))
+                } label: {
+                    Label("Adicionar “\(trimmed)”", systemImage: "plus.circle")
+                }
+                .accessibilityIdentifier("matters.suggest.create")
+            }
+            if let error {
+                ErrorStateView(error: error) { await search() }
+            } else if results.isEmpty && !loading && !(creatable && !trimmed.isEmpty) {
+                EmptyStateView(title: trimmed.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
+            }
+            ForEach(results.filter { !exclude.contains($0.id) }) { option in
+                Button {
+                    onSelect(option)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(option.label).foregroundStyle(.primary)
+                        if let sub = option.sublabel, !sub.isEmpty {
+                            Text(sub).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .overlay { if loading && results.isEmpty { ProgressView() } }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: query) {
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled else { return }
+            await search()
+        }
+    }
+
+    private func search() async {
+        loading = true
+        defer { loading = false }
+        do {
+            results = try await LookupService(client: session.client).suggest(type, query: trimmed, limit: 20)
+            error = nil
+        } catch APIError.cancelled {
+        } catch {
+            self.error = error
+        }
+    }
+}
+
+/// Membro do escritório (responsável): mostra o nome e abre o `MemberPicker`.
+struct MatterMemberField: View {
+    let title: String
+    @Binding var userId: String?
+    var identifier = "matters.member"
+
+    @Environment(SessionStore.self) var session
+    @State var members: [MemberLookup] = []
+    @State var selection: Set<String> = []
+
+    var body: some View {
+        NavigationLink {
+            MemberPicker(title: title, selection: $selection, single: true)
+        } label: {
+            LabeledContent(title) {
+                Text(name ?? "Selecionar")
+                    .foregroundStyle(name == nil ? Color.secondary : Color.primary)
+            }
+        }
+        .accessibilityIdentifier(identifier)
+        .onAppear { selection = userId.map { [$0] } ?? [] }
+        .onChange(of: selection) { _, new in
+            if let first = new.first, first != userId { userId = first }
+        }
+        .task {
+            if members.isEmpty { members = (try? await LookupService(client: session.client).members()) ?? [] }
+        }
+    }
+
+    private var name: String? {
+        guard let userId else { return nil }
+        if userId == session.me?.user.id { return session.me?.user.name }
+        return members.first { $0.userId == userId }?.name
+    }
+}
+
+/// Valor em reais digitado ("1.234,56") ⇄ string decimal da API.
+struct MatterMoneyField: View {
+    let title: String
+    @Binding var text: String
+    var identifier: String?
+
+    var body: some View {
+        LabeledContent(title) {
+            TextField("R$ 0,00", text: $text)
+                .keyboardType(.decimalPad)
+                .multilineTextAlignment(.trailing)
+                .accessibilityIdentifier(identifier ?? "matters.money")
+        }
+    }
+
+    /// Texto para o campo a partir da API ("1500.5" → "1.500,50").
+    static func text(_ api: String?) -> String {
+        guard let api, !api.isEmpty else { return "" }
+        return BR.money(api).replacingOccurrences(of: "R$", with: "").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Valor para a API (vazio → nil).
+    static func api(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespaces).isEmpty ? nil : BR.parseMoney(text)
+    }
+}
+
+/// Data opcional com chave "Informar".
+struct MatterOptionalDateField: View {
+    let title: String
+    @Binding var date: LocalDate?
+
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { date != nil }, set: { on in date = on ? (date ?? .today) : nil }))
+        if let current = date {
+            DatePicker(title, selection: Binding(get: { current.localDate }, set: { date = matterLocalDate($0) }), displayedComponents: .date)
+                .labelsHidden()
+                .environment(\.locale, BR.locale)
+        }
+    }
+}
+
+/// Selo de situação do processo.
+struct MatterStatusBadges: View {
+    let status: String
+    let important: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            StatusBadge(text: status == "ACTIVE" ? "Ativo" : "Encerrado", tone: status == "ACTIVE" ? .success : .neutral)
+            if important { StatusBadge(text: "Importante", tone: .danger) }
+        }
+    }
+}
+
+/// Texto do andamento/registro com "Ler mais" a partir de 4 linhas.
+struct MatterExpandableText: View {
+    let text: String
+    var font: Font = .subheadline
+    var color: Color = .primary
+    var expanded = false
+
+    @State var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(text)
+                .font(font)
+                .foregroundStyle(color)
+                .lineLimit(open || expanded ? nil : 4)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            if !expanded, text.count > 220 || text.split(separator: "\n").count > 4 {
+                Button(open ? "Ler menos" : "Ler mais") { open.toggle() }
+                    .font(.footnote)
+                    .buttonStyle(.borderless)
+            }
+        }
+    }
+}
+
+/// Conflito de versão (409): mensagem padrão do processo.
+let matterVersionConflictMessage = "O processo foi alterado por outra pessoa. Os dados foram recarregados: revise e salve novamente."
