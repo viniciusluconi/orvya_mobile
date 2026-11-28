@@ -1,0 +1,574 @@
+import OrvyaKit
+import SwiftUI
+
+// MARK: - Equipes
+
+/// Configurações › Equipe: equipes restringem o acesso aos processos (visibilidade "Equipe").
+struct AdminTeamsView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+
+    @State private var state: LoadState<[OfficeTeam]> = .idle
+    @State private var form: TeamTarget?
+    @State private var confirmDelete: OfficeTeam?
+    @State private var selection = Set<String>()
+    @State private var editMode: EditMode = .inactive
+    @State private var confirmBulk = false
+    @State private var runner = ActionRunner()
+
+    enum TeamTarget: Identifiable {
+        case new
+        case edit(OfficeTeam)
+        var id: String {
+            switch self {
+            case .new: "new"
+            case let .edit(t): t.id
+            }
+        }
+    }
+
+    private var service: OfficeAdminService { OfficeAdminService(client: session.client) }
+    private var readOnly: Bool { session.me?.isReadOnly == true }
+
+    var body: some View {
+        AccountLoadView(state: state, retry: load) { teams in
+            if teams.isEmpty {
+                ContentUnavailableView {
+                    Label("Nenhuma equipe cadastrada", systemImage: "person.3")
+                } description: {
+                    Text("Use equipes para restringir o acesso aos processos.")
+                } actions: {
+                    Button("Adicionar equipe") { form = .new }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(readOnly)
+                }
+            } else {
+                List(selection: $selection) {
+                    ForEach(teams) { t in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(t.name).font(.body.weight(.semibold))
+                                Spacer()
+                                Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Text(t.members.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                        .tag(t.id)
+                        .contentShape(Rectangle())
+                        .onTapGesture { if editMode == .inactive, !readOnly { form = .edit(t) } }
+                        .swipeActions {
+                            if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = t } }
+                        }
+                        .contextMenu {
+                            if !readOnly {
+                                Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: "pencil") }
+                                Button(role: .destructive) { confirmDelete = t } label: { Label("Excluir equipe", systemImage: "trash") }
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("admin.team.\(t.name)")
+                    }
+                }
+                .environment(\.editMode, $editMode)
+                .refreshable { await load() }
+                .accessibilityIdentifier("account.lista")
+            }
+        }
+        .navigationTitle("Equipe")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { form = .new } label: { Label("Adicionar equipe", systemImage: "plus") }
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("account.novo")
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                if !readOnly, !(state.value ?? []).isEmpty {
+                    Button(editMode == .active ? "OK" : "Selecionar") {
+                        editMode = editMode == .active ? .inactive : .active
+                        selection = []
+                    }
+                }
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                if editMode == .active {
+                    Button("Excluir equipes (\(selection.count))", role: .destructive) { confirmBulk = true }
+                        .disabled(selection.isEmpty || runner.isRunning)
+                }
+            }
+        }
+        .task { if state.value == nil { state = .loading; await load() } }
+        .sheet(item: $form) { target in
+            switch target {
+            case .new: AdminTeamFormSheet(team: nil) { Task { await load() } }
+            case let .edit(t): AdminTeamFormSheet(team: t) { Task { await load() } }
+            }
+        }
+        .confirmationDialog("Excluir equipe", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible, presenting: confirmDelete) { t in
+            Button("Excluir", role: .destructive) { Task { await delete([t.id]) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { t in
+            Text("Os processos com acesso \"Equipe\" deixarão de estar vinculados a \(t.name).")
+        }
+        .confirmationDialog("Excluir equipes", isPresented: $confirmBulk, titleVisibility: .visible) {
+            Button("Excluir equipes", role: .destructive) { Task { await delete(Array(selection)) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Processos com acesso por equipe deixarão de estar vinculados às equipes excluídas.")
+        }
+    }
+
+    private func load() async {
+        state = await accountFetch(state) { try await service.teams() }
+    }
+
+    private func delete(_ ids: [String]) async {
+        var failures: [String] = []
+        for id in ids {
+            let ok = await runner.run { _ in try await service.deleteTeam(id: id) }
+            if !ok { failures.append(runner.error?.userMessage ?? APIError.genericMessage) }
+        }
+        if ids.count == 1, failures.isEmpty { toasts.success("A equipe foi excluída.") } else { accountBulkToast(toasts, done: ids.count - failures.count, total: ids.count, failure: failures.first) }
+        selection = []
+        editMode = .inactive
+        await load()
+    }
+}
+
+/// Nome* (até 80) e Envolvidos* (ao menos uma pessoa).
+struct AdminTeamFormSheet: View {
+    let team: OfficeTeam?
+    let onSaved: () -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var memberIds = Set<String>()
+    @State private var names: [String: String] = [:]
+    @State private var runner = ActionRunner()
+    @State private var filled = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Ex.: Equipe Trabalhista", text: $name)
+                        .accessibilityIdentifier("admin.team.name")
+                    FieldErrorText(message: runner.message(for: "name"))
+                } header: {
+                    Text("Nome")
+                }
+                Section {
+                    NavigationLink {
+                        MemberPicker(title: "Envolvidos", selection: $memberIds)
+                    } label: {
+                        LabeledContent("Envolvidos") {
+                            Text(memberIds.isEmpty ? "Adicionar pessoa" : memberIds.compactMap { names[$0] }.sorted().joined(separator: ", "))
+                                .lineLimit(2)
+                        }
+                    }
+                    .accessibilityIdentifier("admin.team.members")
+                    FieldErrorText(message: runner.message(for: "memberIds"))
+                }
+            }
+            .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salvar") { Task { await save() } }
+                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || memberIds.isEmpty)
+                        .accessibilityIdentifier("account.salvar")
+                }
+            }
+            .task {
+                if !filled, let team {
+                    filled = true
+                    name = team.name
+                    memberIds = Set(team.members.map(\.userId))
+                    for m in team.members { names[m.userId] = m.name }
+                }
+                if let all = try? await LookupService(client: session.client).members() {
+                    for m in all { names[m.userId] = m.name }
+                }
+            }
+        }
+    }
+
+    private func save() async {
+        let svc = OfficeAdminService(client: session.client)
+        let ids = Array(memberIds)
+        let ok = await runner.perform(toasts, success: team == nil ? "Equipe adicionada." : "Equipe atualizada.") { _ in
+            if let team { _ = try await svc.updateTeam(id: team.id, name: name, memberIds: ids) } else { _ = try await svc.createTeam(name: name, memberIds: ids) }
+        }
+        if ok {
+            onSaved()
+            dismiss()
+        }
+    }
+}
+
+// MARK: - Tabelas de títulos
+
+/// Configurações › Tabelas: títulos que podem ser escolhidos nas tarefas, eventos, prazos e audiências.
+struct AdminTablesView: View {
+    @State private var type: TitleItemType = .event
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Tabela", selection: $type) {
+                ForEach(TitleItemType.allCases) { Text($0.tableLabel).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("admin.tables.type")
+            AdminTitleItemsList(type: type).id(type)
+        }
+        .navigationTitle("Tabelas")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct AdminTitleItemsList: View {
+    let type: TitleItemType
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var state: LoadState<[OfficeTitleItem]> = .idle
+    @State private var form: TitleTarget?
+    @State private var confirmDelete: OfficeTitleItem?
+    @State private var selection = Set<String>()
+    @State private var editMode: EditMode = .inactive
+    @State private var confirmBulk = false
+    @State private var runner = ActionRunner()
+
+    enum TitleTarget: Identifiable {
+        case new
+        case edit(OfficeTitleItem)
+        var id: String {
+            switch self {
+            case .new: "new"
+            case let .edit(i): i.id
+            }
+        }
+    }
+
+    private var service: OfficeAdminService { OfficeAdminService(client: session.client) }
+    private var readOnly: Bool { session.me?.isReadOnly == true }
+    private var lower: String { type.tableLabel.lowercased() }
+
+    var body: some View {
+        AccountLoadView(state: state, retry: load) { items in
+            List(selection: $selection) {
+                if items.isEmpty {
+                    EmptyStateView(title: "Nenhum item cadastrado", message: "Cadastre os títulos que poderão ser selecionados em \(lower).", systemImage: "list.bullet.rectangle")
+                }
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.name).font(.body.weight(.semibold))
+                        Text(item.defaultDescription?.nilIfBlank ?? "—").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                    .tag(item.id)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if editMode == .inactive, !readOnly { form = .edit(item) } }
+                    .swipeActions {
+                        if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = item } }
+                    }
+                    .contextMenu {
+                        if !readOnly {
+                            Button { form = .edit(item) } label: { Label("Editar item", systemImage: "pencil") }
+                            Button(role: .destructive) { confirmDelete = item } label: { Label("Excluir item", systemImage: "trash") }
+                        }
+                    }
+                }
+            }
+            .environment(\.editMode, $editMode)
+            .refreshable { await load() }
+        }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { form = .new } label: { Label("Cadastrar item", systemImage: "plus") }
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("account.novo")
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                if !readOnly, !(state.value ?? []).isEmpty {
+                    Button(editMode == .active ? "OK" : "Selecionar") {
+                        editMode = editMode == .active ? .inactive : .active
+                        selection = []
+                    }
+                }
+            }
+            ToolbarItemGroup(placement: .bottomBar) {
+                if editMode == .active {
+                    Button("Excluir itens (\(selection.count))", role: .destructive) { confirmBulk = true }
+                        .disabled(selection.isEmpty || runner.isRunning)
+                }
+            }
+        }
+        .task { if state.value == nil { state = .loading; await load() } }
+        .sheet(item: $form) { target in
+            switch target {
+            case .new: AdminTitleItemSheet(type: type, item: nil) { Task { await load() } }
+            case let .edit(i): AdminTitleItemSheet(type: type, item: i) { Task { await load() } }
+            }
+        }
+        .confirmationDialog("Excluir item", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible, presenting: confirmDelete) { item in
+            Button("Excluir", role: .destructive) { Task { await delete([item.id]) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { item in
+            Text("Excluir “\(item.name)” da tabela de \(lower)? Os títulos das atividades já salvas serão preservados.")
+        }
+        .confirmationDialog("Excluir itens", isPresented: $confirmBulk, titleVisibility: .visible) {
+            Button("Excluir itens", role: .destructive) { Task { await delete(Array(selection)) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Os títulos das atividades já salvas serão preservados.")
+        }
+    }
+
+    private func load() async {
+        state = await accountFetch(state) { try await service.titleItems(type) }
+    }
+
+    private func delete(_ ids: [String]) async {
+        var failures: [String] = []
+        for id in ids {
+            let ok = await runner.run { _ in try await service.deleteTitleItem(type, id: id) }
+            if !ok { failures.append(runner.error?.userMessage ?? APIError.genericMessage) }
+        }
+        if ids.count == 1, failures.isEmpty { toasts.success("Item excluído.") } else { accountBulkToast(toasts, done: ids.count - failures.count, total: ids.count, failure: failures.first) }
+        selection = []
+        editMode = .inactive
+        await load()
+    }
+}
+
+struct AdminTitleItemSheet: View {
+    let type: TitleItemType
+    let item: OfficeTitleItem?
+    let onSaved: () -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var description = ""
+    @State private var runner = ActionRunner()
+    @State private var filled = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Título", text: $name)
+                        .accessibilityIdentifier("admin.titleItem.name")
+                    FieldErrorText(message: runner.message(for: "name"))
+                } header: {
+                    Text("Título")
+                } footer: {
+                    if item != nil { Text("As atividades já salvas mantêm o título atual.") }
+                }
+                Section {
+                    TextField("Observação padrão", text: $description, axis: .vertical)
+                        .lineLimit(3...10)
+                    FieldErrorText(message: runner.message(for: "defaultDescription"))
+                } header: {
+                    Text("Observação padrão")
+                } footer: {
+                    Text("Preenchida nas novas atividades deste título.")
+                }
+            }
+            .navigationTitle("\(item == nil ? "Cadastrar" : "Editar") item — \(type.singular)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salvar") { Task { await save() } }
+                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || name.count > 500 || description.count > 10000)
+                        .accessibilityIdentifier("account.salvar")
+                }
+            }
+            .onAppear {
+                guard !filled else { return }
+                filled = true
+                name = item?.name ?? ""
+                description = item?.defaultDescription ?? ""
+            }
+        }
+    }
+
+    private func save() async {
+        let svc = OfficeAdminService(client: session.client)
+        let ok = await runner.perform(toasts, success: item == nil ? "Item cadastrado." : "Item atualizado.") { _ in
+            if let item {
+                _ = try await svc.updateTitleItem(type, id: item.id, name: name, defaultDescription: description)
+            } else {
+                _ = try await svc.createTitleItem(type, name: name, defaultDescription: description)
+            }
+        }
+        if ok {
+            onSaved()
+            dismiss()
+        }
+    }
+}
+
+// MARK: - Feriados
+
+/// Configurações › Feriados: os nacionais (calculados) e os do escritório, pulados na contagem dos prazos sugeridos.
+struct AdminHolidaysView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var year = Calendar(identifier: .gregorian).component(.year, from: Date())
+    @State private var state: LoadState<[OfficeHoliday]> = .idle
+    @State private var adding = false
+    @State private var confirmDelete: OfficeHoliday?
+    @State private var place = (scope: "FORENSE", uf: "", city: "")
+    @State private var runner = ActionRunner()
+
+    private var service: OfficeAdminService { OfficeAdminService(client: session.client) }
+    private var thisYear: Int { Calendar(identifier: .gregorian).component(.year, from: Date()) }
+    private var readOnly: Bool { session.me?.isReadOnly == true }
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Ano", selection: $year) {
+                    ForEach([thisYear - 1, thisYear, thisYear + 1, thisYear + 2], id: \.self) { Text(String($0)).tag($0) }
+                }
+                .accessibilityIdentifier("admin.holidays.year")
+            }
+            Section {
+                switch state {
+                case .idle, .loading:
+                    ProgressView()
+                case let .failed(error):
+                    ErrorStateView(error: error) { await load() }
+                case let .loaded(list):
+                    if list.isEmpty { Text("Nenhum feriado neste ano").foregroundStyle(.secondary) }
+                    ForEach(list) { h in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(h.name).font(.body.weight(.semibold))
+                                Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            StatusBadge(text: h.scopeLabel, tone: h.national ? .neutral : .info)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .swipeActions {
+                            if !h.national, !readOnly { Button("Remover", role: .destructive) { confirmDelete = h } }
+                        }
+                        .contextMenu {
+                            if !h.national, !readOnly {
+                                Button(role: .destructive) { confirmDelete = h } label: { Label("Remover \(h.name)", systemImage: "trash") }
+                            }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
+            }
+        }
+        .navigationTitle("Feriados")
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { await load() }
+        .task(id: year) { state = .loading; await load() }
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { adding = true } label: { Label("Adicionar feriado", systemImage: "plus") }
+                    .disabled(readOnly)
+                    .accessibilityIdentifier("account.novo")
+            }
+        }
+        .sheet(isPresented: $adding) {
+            AdminHolidaySheet(scope: place.scope, uf: place.uf, city: place.city, year: year) { scope, uf, city in
+                place = (scope, uf, city)
+                Task { await load() }
+            }
+        }
+        .confirmationDialog("Remover feriado", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible, presenting: confirmDelete) { h in
+            Button("Remover", role: .destructive) {
+                Task {
+                    let ok = await runner.perform(toasts, success: "Feriado removido.") { _ in try await service.deleteHoliday(id: h.id) }
+                    if ok { await load() }
+                }
+            }
+            Button("Cancelar", role: .cancel) {}
+        } message: { h in
+            Text("\(h.name) (\(BR.date(h.date))) deixa de ser pulado nas novas contagens de prazo.")
+        }
+    }
+
+    private func load() async {
+        let y = year
+        state = await accountFetch(state) { try await service.holidays(year: y) }
+    }
+}
+
+struct AdminHolidaySheet: View {
+    @State var scope: String
+    @State var uf: String
+    @State var city: String
+    let year: Int
+    let onSaved: (String, String, String) -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var date = Date()
+    @State private var runner = ActionRunner()
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Ex.: Aniversário da cidade", text: $name)
+                        .accessibilityIdentifier("admin.holiday.name")
+                    FieldErrorText(message: runner.message(for: "name"))
+                    DatePicker("Data", selection: $date, displayedComponents: .date)
+                    FieldErrorText(message: runner.message(for: "date"))
+                }
+                Section {
+                    Picker("Abrangência", selection: $scope) {
+                        ForEach(OfficeHoliday.scopes, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    Picker("Estado", selection: $uf) {
+                        Text("UF").tag("")
+                        ForEach(AccountUF.all, id: \.self) { Text($0).tag($0) }
+                    }
+                    TextField("Cidade", text: $city)
+                }
+            }
+            .navigationTitle("Adicionar feriado")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Salvar") { Task { await save() } }
+                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .accessibilityIdentifier("account.salvar")
+                }
+            }
+            .onAppear {
+                if year != Calendar(identifier: .gregorian).component(.year, from: Date()),
+                   let d = Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: 1, day: 1)) { date = d }
+            }
+        }
+    }
+
+    private func save() async {
+        let input = HolidayInput(date: LocalDate(date), name: name, scope: scope, uf: uf, city: city)
+        let ok = await runner.perform(toasts, success: "Feriado cadastrado.") { _ in
+            try await OfficeAdminService(client: session.client).createHoliday(input)
+        }
+        if ok {
+            onSaved(scope, uf, city)
+            dismiss()
+        }
+    }
+}

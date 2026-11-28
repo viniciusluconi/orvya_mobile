@@ -1,0 +1,152 @@
+import OrvyaKit
+import SwiftUI
+
+/// Pesquisa global (`GET /search`): abas por tipo, mínimo de 2 caracteres (ou o número da ficha), itens recentes por
+/// usuário e escritório. Cada resultado abre a tela nativa do link da web.
+struct GlobalSearchView: View {
+    @Environment(SessionStore.self) private var session
+
+    @State private var query = ""
+    @State private var type: GlobalSearchType = .all
+    @State private var state: LoadState<[GlobalSearchResult]> = .idle
+    @State private var recents: [GlobalSearchResult] = []
+
+    init() {}
+
+    private var recentsKey: String {
+        GlobalSearchRules.recentsKey(userId: session.me?.user.id ?? "-", tenantId: session.me?.tenant?.id)
+    }
+
+    var body: some View {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        List {
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(GlobalSearchType.allCases) { t in
+                            Button(t.label) { type = t }
+                                .buttonStyle(.bordered)
+                                .tint(type == t ? Color.brandPrimary : Color.secondary)
+                                .accessibilityAddTraits(type == t ? .isSelected : [])
+                                .accessibilityIdentifier("search.type.\(t.rawValue)")
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+            }
+            if !GlobalSearchRules.canSearch(trimmed) {
+                if trimmed.isEmpty, !recents.isEmpty {
+                    Section {
+                        ForEach(recents, id: \.key) { r in
+                            resultLink(r)
+                                .swipeActions {
+                                    Button("Excluir", role: .destructive) { forget(r) }
+                                }
+                        }
+                    } header: {
+                        Text("Recentes")
+                    } footer: {
+                        Text("Deslize para excluir um item recente.")
+                    }
+                } else {
+                    Section {
+                        EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
+                    }
+                }
+            } else {
+                switch state {
+                case .idle, .loading:
+                    Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                case let .failed(error):
+                    Section { ErrorStateView(error: error) { await search() } }
+                case let .loaded(results):
+                    Section {
+                        if results.isEmpty {
+                            ContentUnavailableView.search(text: trimmed)
+                        }
+                        ForEach(results, id: \.key) { r in resultLink(r) }
+                    } header: {
+                        if !results.isEmpty { Text("\(results.count) resultado(s) para “\(trimmed)”") }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Pesquisa")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar")
+        .textInputAutocapitalization(.never)
+        .task(id: "\(trimmed)|\(type.rawValue)") {
+            guard GlobalSearchRules.canSearch(trimmed) else { state = .idle; return }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            state = .loading
+            await search()
+        }
+        .onAppear(perform: loadRecents)
+        .accessibilityIdentifier("account.lista")
+    }
+
+    @ViewBuilder
+    private func resultLink(_ r: GlobalSearchResult) -> some View {
+        let route = Self.route(for: r)
+        let row = HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).foregroundStyle(.primary)
+                if let s = r.subtitle?.nilIfBlank { Text(s).font(.caption).foregroundStyle(.secondary) }
+            }
+            Spacer()
+            StatusBadge(text: r.typeLabel, tone: Self.tone(r.searchType ?? .all))
+        }
+        .accessibilityElement(children: .combine)
+        if let route {
+            NavigationLink(value: route) { row }
+                .simultaneousGesture(TapGesture().onEnded { remember(r) })
+                .accessibilityIdentifier("search.result.\(r.key)")
+        } else {
+            row
+        }
+    }
+
+    static func route(for r: GlobalSearchResult) -> AppRoute? {
+        guard let comps = URLComponents(string: r.link) else { return nil }
+        return AppRouter.route(fromPath: comps.path, query: comps.query)
+    }
+
+    static func tone(_ t: GlobalSearchType) -> StatusTone {
+        switch t {
+        case .task, .lawsuit, .case: .info
+        case .deadline: .danger
+        case .hearing: .warning
+        case .event: .success
+        case .consultation: .ai
+        default: .neutral
+        }
+    }
+
+    private func search() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = type
+        state = await accountFetch(state) { try await GlobalSearchService(client: session.client).search(q, type: t) }
+    }
+
+    private func loadRecents() {
+        guard let data = UserDefaults.standard.data(forKey: recentsKey),
+              let list = try? JSONDecoder().decode([GlobalSearchResult].self, from: data) else { recents = []; return }
+        recents = Array(list.prefix(5))
+    }
+
+    private func saveRecents() {
+        if let data = try? JSONEncoder().encode(recents) { UserDefaults.standard.set(data, forKey: recentsKey) }
+    }
+
+    private func remember(_ r: GlobalSearchResult) {
+        recents = GlobalSearchRules.remember(r, in: recents)
+        saveRecents()
+    }
+
+    private func forget(_ r: GlobalSearchResult) {
+        recents.removeAll { $0.key == r.key }
+        saveRecents()
+    }
+}
