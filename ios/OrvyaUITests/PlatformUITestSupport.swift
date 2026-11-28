@@ -48,7 +48,7 @@ enum PlatformUI {
     static func waitForAny(_ elements: [XCUIElement], timeout: TimeInterval = 20) -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            if elements.contains(where: \.exists) { return true }
+            if elements.contains(where: { $0.exists }) { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         return false

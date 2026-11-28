@@ -134,8 +134,6 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Digite ao menos 2 caracteres"].waitForExistence(timeout: 5))
         field.typeText("ç")
         let hint = app.staticTexts["Digite ao menos 2 caracteres"]
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: hint)
-        waitForExpectations(timeout: 15)
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 15))
     }
 }
