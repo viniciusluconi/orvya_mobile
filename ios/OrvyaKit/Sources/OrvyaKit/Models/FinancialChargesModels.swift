@@ -103,9 +103,10 @@ public struct FinChargeSettings: Codable, Sendable, Hashable {
 /// Credenciamento da conta (`GET /financial/accounts/{id}/charge-provider`); `webhook` só volta no `connect`.
 public struct FinChargeProvider: Codable, Sendable, Hashable {
     public struct Webhook: Codable, Sendable, Hashable {
-        public struct Manual: Codable, Sendable, Hashable {
+        public struct Manual: Codable, Sendable, Hashable, Identifiable {
             public let url: String
             public let token: String
+            public var id: String { url + token }
         }
 
         public let status: String?
@@ -164,6 +165,14 @@ public struct FinChargeTestResult: Codable, Sendable, Hashable {
     public let balance: Double?
     public let error: String?
     public let code: String?
+
+    public init(ok: Bool, walletId: String? = nil, balance: Double? = nil, error: String? = nil, code: String? = nil) {
+        self.ok = ok
+        self.walletId = walletId
+        self.balance = balance
+        self.error = error
+        self.code = code
+    }
 }
 
 public struct FinChargeGroupSummary: Codable, Sendable, Hashable {
@@ -193,6 +202,12 @@ public struct FinChargeLinks: Codable, Sendable, Hashable {
     public let view: String?
     public let pdf: String?
     public let cover: String?
+
+    public init(view: String?, pdf: String?, cover: String? = nil) {
+        self.view = view
+        self.pdf = pdf
+        self.cover = cover
+    }
 }
 
 public struct FinChargeInvoiceRef: Codable, Sendable, Hashable {

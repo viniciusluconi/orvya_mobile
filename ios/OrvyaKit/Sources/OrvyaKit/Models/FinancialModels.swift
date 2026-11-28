@@ -45,6 +45,14 @@ public extension Decimal {
 
 // MARK: - Referências
 
+/// Par valor/rótulo dos seletores.
+public struct FinOption: Sendable, Hashable, Identifiable {
+    public let value: String
+    public let label: String
+    public init(_ value: String, _ label: String) { self.value = value; self.label = label }
+    public var id: String { value }
+}
+
 public struct FinNamedRef: Codable, Sendable, Hashable, Identifiable {
     public let id: String
     public let name: String
@@ -169,17 +177,23 @@ public struct FinCategoryList: Codable, Sendable, Hashable {
     public var flattened: [FinCategory] { items.flatMap { [$0] + ($0.children ?? []) } }
 
     /// Opções do seletor de categoria do lançamento: ativas que aceitam lançamento (como `categoryOptions` do web).
-    public func entryOptions(current: String? = nil) -> [(category: FinCategory, isChild: Bool)] {
-        var out: [(FinCategory, Bool)] = []
+    public func entryOptions(current: String? = nil) -> [FinCategoryOption] {
+        var out: [FinCategoryOption] = []
         for c in items {
             let visible = c.isActive || c.id == current
             let kids = (c.children ?? []).filter { $0.isActive || $0.id == current }
             if !visible && kids.isEmpty { continue }
-            if c.allowsEntries && visible { out.append((c, false)) }
-            for k in kids where k.allowsEntries { out.append((k, true)) }
+            if c.allowsEntries && visible { out.append(FinCategoryOption(category: c, isChild: false)) }
+            for k in kids where k.allowsEntries { out.append(FinCategoryOption(category: k, isChild: true)) }
         }
         return out
     }
+}
+
+public struct FinCategoryOption: Sendable, Hashable, Identifiable {
+    public let category: FinCategory
+    public let isChild: Bool
+    public var id: String { category.id }
 }
 
 public struct FinCategoryInput: Encodable, Sendable {
@@ -277,11 +291,11 @@ public struct FinEntry: Codable, Sendable, Hashable, Identifiable {
 
     public var kindLabel: String {
         if transfer { return "Transferência" }
-        return (isIn ? FinEntry.inKinds : FinEntry.outKinds).first { $0.0 == kind }?.1 ?? kind
+        return (isIn ? FinEntry.inKinds : FinEntry.outKinds).first { $0.value == kind }?.label ?? kind
     }
 
-    public static let inKinds: [(String, String)] = [("STANDALONE", "Entrada avulsa"), ("ADVANCE", "Adiantamento de despesa"), ("HONORARY", "Honorário")]
-    public static let outKinds: [(String, String)] = [("STANDALONE", "Saída avulsa"), ("CLIENT_EXPENSE", "Despesa de cliente")]
+    public static let inKinds: [FinOption] = [FinOption("STANDALONE", "Entrada avulsa"), FinOption("ADVANCE", "Adiantamento de despesa"), FinOption("HONORARY", "Honorário")]
+    public static let outKinds: [FinOption] = [FinOption("STANDALONE", "Saída avulsa"), FinOption("CLIENT_EXPENSE", "Despesa de cliente")]
 
     /// Cobrança já emitida para o lançamento (boleto/Pix), no formato da emissão.
     public var charge: FinChargeResult? {
@@ -657,7 +671,7 @@ public struct FinBillingSettings: Codable, Sendable, Hashable {
 
 // MARK: - Emissão de boleto/Pix a partir de lançamento ou fatura
 
-public struct FinChargeResult: Codable, Sendable, Hashable {
+public struct FinChargeResult: Codable, Sendable, Hashable, Identifiable {
     public struct Pix: Codable, Sendable, Hashable {
         public let payload: String
         public let expiresAt: Date?
@@ -703,6 +717,7 @@ public struct FinChargeResult: Codable, Sendable, Hashable {
     }
 
     public var statusLabel: String? { status.map(FinChargeLabels.status) }
+    public var id: String { chargeExternalId ?? (identificationField ?? "") + (invoiceUrl ?? "") + (pix?.payload ?? "") }
 }
 
 /// Rótulos das cobranças (`CHARGE_*_LABEL` do backend).
