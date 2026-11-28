@@ -223,7 +223,7 @@ struct ContactFormView: View {
             }
             Button {
                 input.phones.append(ContactPhone())
-            } label: { Label("Adicionar telefone", systemImage: "plus.circle") }
+            } label: { Label("Adicionar telefone", systemImage: "plus") }
             .disabled(input.phones.count >= 20)
             .accessibilityIdentifier("contacts.form.addPhone")
         }
@@ -255,7 +255,7 @@ struct ContactFormView: View {
             }
             Button {
                 input.emails.append(ContactEmail())
-            } label: { Label("Adicionar e-mail", systemImage: "plus.circle") }
+            } label: { Label("Adicionar e-mail", systemImage: "plus") }
             .disabled(input.emails.count >= 20)
             .accessibilityIdentifier("contacts.form.addEmail")
         }
@@ -277,7 +277,7 @@ struct ContactFormView: View {
             }
             Button {
                 input.websites.append(ContactWebsite())
-            } label: { Label("Adicionar site", systemImage: "plus.circle") }
+            } label: { Label("Adicionar site", systemImage: "plus") }
             .disabled(input.websites.count >= 10)
         }
     }
@@ -314,7 +314,7 @@ struct ContactFormView: View {
         Section {
             Button {
                 input.addresses.append(ContactAddress())
-            } label: { Label("Adicionar endereço", systemImage: "plus.circle") }
+            } label: { Label("Adicionar endereço", systemImage: "plus") }
             .disabled(input.addresses.count >= 10)
             .accessibilityIdentifier("contacts.form.addAddress")
         }

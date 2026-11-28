@@ -559,7 +559,7 @@ struct FinChargeResultSheet: View {
         NavigationStack {
             Form {
                 if charge.simulated == true {
-                    Section { BannerView(text: "Ambiente simulado: a cobrança é fictícia.", tone: .info, systemImage: "info.circle") }
+                    Section { BannerView(text: "Ambiente simulado: a cobrança é fictícia.", tone: .info, systemImage: "info") }
                 }
                 if let value = charge.value {
                     Section {

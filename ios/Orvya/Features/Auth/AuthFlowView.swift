@@ -47,7 +47,7 @@ struct LoginView: View {
                     .font(.largeTitle.bold())
                     .accessibilityAddTraits(.isHeader)
                 if let notice = session.notice {
-                    BannerView(text: notice, tone: .info, systemImage: "info.circle")
+                    BannerView(text: notice, tone: .info, systemImage: "info")
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text("E-mail").font(.subheadline.weight(.medium)).foregroundStyle(.primary)

@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Abas principais do app no iPhone.
 enum AppTab: String, Hashable, CaseIterable {
-    case home, matters, agenda, alerts, more
+    case home, matters, agenda, publications, more
 }
 
 /// Destinos navegáveis a partir de links do Orvya (`/app/...`), notificações e telas internas.
@@ -60,7 +60,8 @@ final class AppRouter {
 
     static func tab(for route: AppRoute) -> AppTab {
         switch route {
-        case .matter, .publication: .matters
+        case .matter: .matters
+        case .publication: .publications
         case .activity: .agenda
         default: .more
         }

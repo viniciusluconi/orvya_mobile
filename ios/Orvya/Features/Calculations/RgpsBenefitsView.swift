@@ -195,7 +195,7 @@ struct RgpsBenefitsView: View {
             if editable {
                 Button {
                     model.setArray("periodosContribuicao", periods + [.object(Self.newPeriod())])
-                } label: { Label("Incluir período", systemImage: "plus.circle") }
+                } label: { Label("Incluir período", systemImage: "plus") }
                     .accessibilityIdentifier("calculations.rgps.periodo.incluir")
             }
         } header: {
@@ -245,7 +245,7 @@ struct RgpsBenefitsView: View {
             if editable {
                 Button {
                     model.setArray("periodosPcd", rows + [.object(["dataInicial": .string(""), "dataFinal": .string(""), "grauDeficiencia": .string("LEVE")])])
-                } label: { Label("Incluir período de deficiência", systemImage: "plus.circle") }
+                } label: { Label("Incluir período de deficiência", systemImage: "plus") }
             }
         } header: {
             Text("Períodos de deficiência")
@@ -459,7 +459,7 @@ struct RgpsTempoView: View {
                                 Text("\(req["rotulo"]?.stringValue ?? key): \(res["porExtenso"]?.stringValue ?? "")\(res["nota"]?.stringValue.map { " (\($0))" } ?? "")")
                                     .font(.caption)
                             } icon: {
-                                Image(systemName: res["cumprido"]?.boolValue == true ? "checkmark.circle.fill" : "xmark.circle")
+                                Image(systemName: res["cumprido"]?.boolValue == true ? "checkmark.circle.fill" : "xmark")
                                     .foregroundStyle(res["cumprido"]?.boolValue == true ? Color.statusSuccess : .secondary)
                             }
                         }

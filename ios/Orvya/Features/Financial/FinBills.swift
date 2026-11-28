@@ -394,7 +394,7 @@ struct FinIssuedBills: View {
                         ForEach(["OPEN", "OVERDUE", "PAID", "CANCELED"], id: \.self) { Text(FinBill.statusLabels[$0] ?? $0).tag($0) }
                     }
                 } label: {
-                    Label("Situação", systemImage: status.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Label("Situação", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                 }
                 Button(editMode.isEditing ? "Concluir" : "Selecionar") {
                     editMode = editMode.isEditing ? .inactive : .active
@@ -437,7 +437,7 @@ struct FinIssuedBills: View {
             Label("Imprimir separada", systemImage: "printer")
         }
         if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
-            Button { paying = b } label: { Label("Marcar paga", systemImage: "checkmark.circle") }
+            Button { paying = b } label: { Label("Marcar paga", systemImage: "checkmark") }
         }
     }
 
@@ -452,9 +452,9 @@ struct FinIssuedBills: View {
                 Button { Task { await downloadPDFs("grouped") } } label: { Label("Baixar faturas agrupadas", systemImage: "arrow.down.doc") }
                 Button { Task { await downloadPDFs("separated") } } label: { Label("Baixar faturas separadas", systemImage: "arrow.down.doc") }
                 if session.finAccess.canWrite {
-                    Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: "checkmark.circle") }
+                    Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: "checkmark") }
                     Button { confirmReopen = true } label: { Label("Desfazer pagamentos", systemImage: "arrow.uturn.backward") }
-                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark.circle") }
+                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark") }
                 }
             } label: {
                 Label("Ações (\(selection.count))", systemImage: "ellipsis")
@@ -676,7 +676,7 @@ struct FinBillDetailView: View {
             if canWrite {
                 Section {
                     if b.isOpen {
-                        Button { paying = true } label: { Label("Marcar paga", systemImage: "checkmark.circle") }
+                        Button { paying = true } label: { Label("Marcar paga", systemImage: "checkmark") }
                             .accessibilityIdentifier("financial.fatura.pagar")
                         if b.charge == nil {
                             Button { Task { await emit() } } label: { Label("Emitir boleto/PIX", systemImage: "qrcode") }
@@ -688,7 +688,7 @@ struct FinBillDetailView: View {
                         Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: "arrow.uturn.backward") }
                     }
                     if b.isOpen {
-                        Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark") }
                             .accessibilityIdentifier("financial.fatura.cancelar")
                     }
                 }

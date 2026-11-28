@@ -28,10 +28,8 @@ struct MoreView: View {
                 item("Contatos", "person.2", "contacts")
                 item("Atendimentos", "bubble.left.and.text.bubble.right", "consultations")
                 item("Documentos", "doc.on.doc", "documents")
-                if me?.feature("publications") == true, member?.can(.publicationsAccess) == true { item("Publicações", "newspaper", "publications") }
                 if me?.feature("lawsuitSearch") == true { item("Monitor de buscas", "magnifyingglass", "lawsuitSearch") }
                 if me?.feature("odsign") == true { item("Assinaturas eletrônicas", "signature", "odsign") }
-                item("Pesquisa", "text.magnifyingglass", "search")
             }
             if member?.can(.financialAccess) == true || (member?.can(.honorariesAccess) == true && me?.feature("billing") == true) {
                 Section("Financeiro") {
@@ -64,7 +62,7 @@ struct MoreView: View {
                 Section("Plataforma") { item("Super Admin", "shield.lefthalf.filled", "superadmin") }
             }
             Section {
-                item("Ajuda e suporte", "questionmark.circle", "support")
+                item("Ajuda e suporte", "questionmark", "support")
                 Button(role: .destructive) { Task { await session.logout() } } label: {
                     DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right")
                 }

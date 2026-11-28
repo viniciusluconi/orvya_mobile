@@ -239,7 +239,7 @@ struct ContactsMultiContactPicker: View {
         Button {
             presented = true
         } label: {
-            Label(addLabel, systemImage: "plus.circle")
+            Label(addLabel, systemImage: "plus")
         }
         .accessibilityIdentifier("picker.contacts.add")
         .sheet(isPresented: $presented) {

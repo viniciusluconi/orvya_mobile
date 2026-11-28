@@ -152,7 +152,7 @@ struct EmptyStateView: View {
 struct BannerView: View {
     let text: String
     var tone: StatusTone = .warning
-    var systemImage = "exclamationmark.circle"
+    var systemImage = "exclamationmark"
 
     var body: some View {
         Label(text, systemImage: systemImage)

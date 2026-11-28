@@ -267,7 +267,7 @@ struct ChargeDetailView: View {
             Section("Ações") {
                 if efi {
                     if r.isOpen {
-                        Button { confirmSettle = true } label: { Label("Marcar como pago", systemImage: "checkmark.circle") }
+                        Button { confirmSettle = true } label: { Label("Marcar como pago", systemImage: "checkmark") }
                         Button { action = .dueDate } label: { Label("Alterar vencimento", systemImage: "calendar") }
                         if r.billingType != "CREDIT_CARD" {
                             Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
@@ -337,7 +337,7 @@ struct ChargeDetailView: View {
                     } label: { Label("Replicar carnê", systemImage: "doc.on.doc") }
                     if hasOpen {
                         if row != nil { Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") } }
-                        Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark") }
                     }
                     if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") } }
                     if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "printer") } }

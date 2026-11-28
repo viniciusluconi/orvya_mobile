@@ -290,7 +290,7 @@ private struct MatterDetailContent: View {
         let canChange = m.permissions.canEdit && !readOnly
         if canChange {
             Button { Task { await toggleImportant(m) } } label: {
-                Label(m.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark.circle")
+                Label(m.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark")
             }
             .accessibilityIdentifier("matters.detalhe.importante")
             Divider()
@@ -490,7 +490,7 @@ enum MatterActivityIcons {
         switch type {
         case "DEADLINE": "hourglass"
         case "HEARING": "building.columns"
-        case "TASK": "checkmark.circle"
+        case "TASK": "checkmark"
         case "EVENT": "calendar"
         case "RECORD": "text.bubble"
         default: "circle"

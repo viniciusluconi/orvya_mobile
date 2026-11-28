@@ -138,7 +138,7 @@ struct FinEntriesSection: View {
             } else if let error = list.error, list.items.isEmpty {
                 ErrorStateView(error: error) { await reload() }.selectionDisabled()
             } else if list.items.isEmpty {
-                EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês, a busca ou os filtros.", systemImage: "line.3.horizontal.decrease.circle")
+                EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês, a busca ou os filtros.", systemImage: "line.3.horizontal.decrease")
                     .selectionDisabled()
             } else {
                 Section {
@@ -189,7 +189,7 @@ struct FinEntriesSection: View {
                 if e.settled {
                     Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: "arrow.uturn.backward") }
                 } else {
-                    Button { settling = e } label: { Label(e.isIn ? "Marcar como recebida" : "Marcar como paga", systemImage: "checkmark.circle") }
+                    Button { settling = e } label: { Label(e.isIn ? "Marcar como recebida" : "Marcar como paga", systemImage: "checkmark") }
                 }
                 Button { editing = e } label: { Label("Editar", systemImage: "pencil") }
             }
@@ -249,7 +249,7 @@ struct FinEntriesSection: View {
                 .disabled(selectingAll || bulkRunning)
             Spacer()
             Menu {
-                Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: "checkmark.circle") }
+                Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: "checkmark") }
                 Button { Task { await runBulk(.unsettle) } } label: { Label("Desfazer baixas", systemImage: "arrow.uturn.backward") }
                 Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: "trash") }
             } label: {
@@ -269,7 +269,7 @@ struct FinEntriesSection: View {
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Button { showFilters = true } label: {
-                Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
             }
             .accessibilityIdentifier("financial.filtros")
             if access.canWrite {

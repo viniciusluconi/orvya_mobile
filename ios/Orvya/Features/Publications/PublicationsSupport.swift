@@ -122,7 +122,7 @@ extension ActivityType {
         switch self {
         case .deadline: "flag"
         case .hearing: "building.columns"
-        case .task: "checkmark.circle"
+        case .task: "checkmark"
         case .event: "calendar"
         case .record: "doc.text"
         }

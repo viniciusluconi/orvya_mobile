@@ -224,7 +224,7 @@ struct AlertsView: View {
                                 }
                                 .swipeActions(edge: .trailing) {
                                     Button { Task { await toggleImportant(a) } } label: {
-                                        Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark.circle")
+                                        Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark")
                                     }
                                     .tint(a.important ? Color.gray : Color.statusDanger)
                                 }
@@ -233,7 +233,7 @@ struct AlertsView: View {
                                         Label(a.isUnread ? "Marcar como lida" : "Marcar como não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
                                     }
                                     Button { Task { await toggleImportant(a) } } label: {
-                                        Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: "exclamationmark.circle")
+                                        Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: "exclamationmark")
                                     }
                                     if a.link != nil {
                                         Button { open(a) } label: { Label("Abrir", systemImage: "arrow.up.forward.app") }
@@ -277,12 +277,12 @@ struct AlertsView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if unreadOnly {
-                    Button { Task { await markAll(read: true) } } label: { Label("Marcar todas como lidas", systemImage: "checkmark.circle") }
+                    Button { Task { await markAll(read: true) } } label: { Label("Marcar todas como lidas", systemImage: "checkmark") }
                         .accessibilityIdentifier("alerts.marcarTodasLidas")
                 } else {
                     Button { Task { await markAll(read: false) } } label: { Label("Marcar todas como não lidas", systemImage: "envelope.badge") }
                 }
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                 Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
             } label: {
                 Label("Mais", systemImage: "ellipsis")
@@ -514,7 +514,7 @@ private struct AlertRow: View {
         case .lawsuit: "folder"
         case .task: "checklist"
         case .calendar: "calendar"
-        case .financial: "dollarsign.circle"
+        case .financial: "dollarsign"
         case .customerPortal: "person.2"
         case .integration: "powerplug"
         case .other: "bell"

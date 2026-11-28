@@ -81,7 +81,7 @@ struct FinEntryFormView: View {
             Section { BannerView(text: "Lançamentos de transferência não podem ser editados. Exclua a transferência e crie outra.") }
         }
         if fromBill, let n = editing?.bill?.number {
-            Section { BannerView(text: "Lançamento gerado pela fatura nº \(n). Valor e contato seguem a fatura.", tone: .neutral, systemImage: "info.circle") }
+            Section { BannerView(text: "Lançamento gerado pela fatura nº \(n). Valor e contato seguem a fatura.", tone: .neutral, systemImage: "info") }
         }
         FinFormError(runner: runner)
         Section {

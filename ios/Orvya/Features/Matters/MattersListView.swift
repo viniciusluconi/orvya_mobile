@@ -256,7 +256,7 @@ private struct MattersListContent: View {
                 Button {
                     Task { await toggleImportant(item) }
                 } label: {
-                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? "exclamationmark.circle" : "exclamationmark.circle.fill")
+                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? "exclamationmark" : "exclamationmark.circle.fill")
                 }
                 .tint(.statusDanger)
                 Button {
@@ -277,7 +277,7 @@ private struct MattersListContent: View {
             if !readOnly, canEdit(item) {
                 Button {
                     Task { await toggleImportant(item) }
-                } label: { Label(item.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark.circle") }
+                } label: { Label(item.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark") }
                 Button {
                     Task { await toggleStatus(item) }
                 } label: { Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward") }
@@ -296,7 +296,7 @@ private struct MattersListContent: View {
             Button {
                 showFilters = true
             } label: {
-                Label("Filtros", systemImage: model.filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                Label("Filtros", systemImage: model.filters.activeCount > 0 ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
             }
             .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
             .accessibilityIdentifier("matters.filtros")
@@ -319,7 +319,7 @@ private struct MattersListContent: View {
                     }
                     .pickerStyle(.menu)
                     if !readOnly {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                             .accessibilityIdentifier("matters.selecionar")
                     }
                     Button { showHistory = true } label: { Label("Andamentos", systemImage: "clock.arrow.circlepath") }
@@ -377,7 +377,7 @@ private struct MattersListContent: View {
                     Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
                     Divider()
                     Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark.circle.fill") }
-                    Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark.circle") }
+                    Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark") }
                     Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
                     Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
                     Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }

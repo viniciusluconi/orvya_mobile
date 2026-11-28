@@ -99,7 +99,7 @@ struct RgpsArrearsView: View {
             let extras = (model.array("descontos").count, model.array("acrescimos").count, model.array("periodosBeneficioVantajoso").count)
             if extras.0 + extras.1 + extras.2 > 0 {
                 Section {
-                    BannerView(text: "O arquivo da Fábrica trouxe \(extras.0) desconto(s), \(extras.1) acréscimo(s) e \(extras.2) período(s) de benefício mais vantajoso. Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.", tone: .info, systemImage: "info.circle")
+                    BannerView(text: "O arquivo da Fábrica trouxe \(extras.0) desconto(s), \(extras.1) acréscimo(s) e \(extras.2) período(s) de benefício mais vantajoso. Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.", tone: .info, systemImage: "info")
                 }
             }
             if liquidation { RgpsArrearsResultSection(detail: model.detail) } else { RgpsCauseResultSection(detail: model.detail) }
@@ -239,7 +239,7 @@ struct RgpsArrearsView: View {
             if editable {
                 Button {
                     model.setArray("outroDebitos", items + [.object(["data": .string(""), "valor": .null, "descricao": .string("")])])
-                } label: { Label("Incluir débito", systemImage: "plus.circle") }
+                } label: { Label("Incluir débito", systemImage: "plus") }
             }
         } header: {
             Text("Outros débitos")
@@ -324,7 +324,7 @@ struct RgpsBenefitListSection: View {
             if editable {
                 Button {
                     model.setArray(path, items + [RgpsArrearsView.newBenefit()])
-                } label: { Label(paid ? "Incluir benefício pago" : "Incluir benefício devido", systemImage: "plus.circle") }
+                } label: { Label(paid ? "Incluir benefício pago" : "Incluir benefício devido", systemImage: "plus") }
             }
         } header: {
             Text(title)

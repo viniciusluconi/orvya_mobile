@@ -229,7 +229,7 @@ struct CalcMultiEntityPicker: View {
             Button {
                 adding = true
             } label: {
-                Label(ids.isEmpty ? "Adicionar" : "Adicionar outro", systemImage: "plus.circle")
+                Label(ids.isEmpty ? "Adicionar" : "Adicionar outro", systemImage: "plus")
             }
         }
         .sheet(isPresented: $adding) {

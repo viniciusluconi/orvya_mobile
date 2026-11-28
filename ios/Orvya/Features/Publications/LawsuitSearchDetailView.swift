@@ -137,7 +137,7 @@ struct LawsuitSearchDetailView: View {
 
     @ViewBuilder private func pausedSections(_ s: LawsuitSearch) -> some View {
         Section {
-            BannerView(text: "Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.", tone: .warning, systemImage: "pause.circle")
+            BannerView(text: "Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.", tone: .warning, systemImage: "pause")
             Text("\(s.resultCount) processo(s) encontrado(s) · \(s.importedCount ?? 0) importado(s)").font(.footnote)
             if canCreate, s.canResumeSearch {
                 operationButton(.resume, title: "Retomar busca")
@@ -153,7 +153,7 @@ struct LawsuitSearchDetailView: View {
             if s.isPending {
                 BannerView(text: "Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode sair desta tela.", tone: .info, systemImage: "clock")
             } else if (s.importFailedCount ?? 0) == 0, !["FAILED", "NOT_FOUND", "LINKED"].contains(s.status) {
-                BannerView(text: "Os processos elegíveis foram adicionados ao escritório.", tone: .info, systemImage: "info.circle")
+                BannerView(text: "Os processos elegíveis foram adicionados ao escritório.", tone: .info, systemImage: "info")
             }
             if s.status == "FAILED" {
                 BannerView(text: s.errorMessage ?? "A pesquisa foi interrompida.", tone: .danger)
@@ -236,7 +236,7 @@ struct LawsuitSearchDetailView: View {
                     }
                 }
                 if let batchProgress {
-                    Label(batchProgress, systemImage: "arrow.down.circle").font(.footnote)
+                    Label(batchProgress, systemImage: "arrow.down").font(.footnote)
                 }
             }
             Section("Processos encontrados") {

@@ -426,7 +426,7 @@ struct ProfileNotificationsView: View {
     private var pushRow: some View {
         switch pushStatus {
         case .authorized, .provisional, .ephemeral:
-            Label("Notificações permitidas neste iPhone", systemImage: "checkmark.circle").foregroundStyle(Color.statusSuccess)
+            Label("Notificações permitidas neste iPhone", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
         case .denied:
             VStack(alignment: .leading, spacing: 8) {
                 Label("Notificações desligadas nos Ajustes do iPhone", systemImage: "bell.slash")

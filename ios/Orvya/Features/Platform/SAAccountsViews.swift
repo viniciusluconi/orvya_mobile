@@ -138,10 +138,10 @@ struct SATenantsListView: View {
                     }
                     Divider()
                     if access.canWrite && editMode == .inactive {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                     }
                     Button { Task { await exportCSV() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
-                } label: { Label("Filtros", systemImage: filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                } label: { Label("Filtros", systemImage: filter == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease") }
                     .accessibilityIdentifier("superadmin.escritorios.filtros")
             }
             if editMode == .active {
@@ -665,9 +665,9 @@ struct SAUsersListView: View {
                         Text("Último login").tag("lastLoginAt:desc")
                     }
                     Divider()
-                    if canWrite && editMode == .inactive { Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") } }
+                    if canWrite && editMode == .inactive { Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") } }
                     Button { Task { await exportCSV() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
             }
             if editMode == .active {
                 ToolbarItemGroup(placement: .bottomBar) {
@@ -785,7 +785,7 @@ struct SAUserDetailView: View {
                         }
                         .swipeActions {
                             if canWrite && !s.current {
-                                Button(role: .destructive) { Task { await revoke(session: s.id) } } label: { Label("Encerrar", systemImage: "xmark.circle") }
+                                Button(role: .destructive) { Task { await revoke(session: s.id) } } label: { Label("Encerrar", systemImage: "xmark") }
                             }
                         }
                     }

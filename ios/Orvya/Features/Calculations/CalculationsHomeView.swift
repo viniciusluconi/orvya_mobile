@@ -34,7 +34,7 @@ struct CalculationsHomeView: View {
                         card("RGPS Benefícios", "Tempo de contribuição e RMI.", "clock", .brandPrimary, id: "beneficios") {
                             RgpsBenefitsView(id: nil)
                         }
-                        card("RGPS Atrasados", "Atrasados e valor da causa.", "dollarsign.circle", .statusWarning, id: "atrasados") {
+                        card("RGPS Atrasados", "Atrasados e valor da causa.", "dollarsign", .statusWarning, id: "atrasados") {
                             RgpsArrearsView(id: nil)
                         }
                         card("Meus cálculos", "Cálculos salvos do escritório.", "folder", .statusSuccess, id: "meus") {
@@ -197,7 +197,7 @@ struct DebtCalculationsListView: View {
                     }
                 }
             } else if loader.items.isEmpty {
-                EmptyStateView(title: "Nenhum cálculo encontrado", systemImage: "line.3.horizontal.decrease.circle")
+                EmptyStateView(title: "Nenhum cálculo encontrado", systemImage: "line.3.horizontal.decrease")
             } else {
                 List(selection: $selection) {
                     if model.filtering, let total = loader.total {
@@ -282,7 +282,7 @@ struct DebtCalculationsListView: View {
                     ForEach(["DRAFT", "COMPUTED", "STALE"], id: \.self) { s in Text(CalcCatalog.statusLabels[s] ?? s).tag(String?.some(s)) }
                 }
             } label: {
-                Label("Filtrar", systemImage: model.status == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                Label("Filtrar", systemImage: model.status == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
             }
             .accessibilityIdentifier("calculations.filtro")
         }

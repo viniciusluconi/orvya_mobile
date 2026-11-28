@@ -76,7 +76,7 @@ struct FinChargeProviderView: View {
                     InfoRow(label: "Credenciada em", value: BR.dateTime(data.credentialedAt, timeZone: session.finAccess.timeZone))
                     InfoRow(label: "Último evento recebido", value: data.lastEventAt.map { BR.dateTime($0, timeZone: session.finAccess.timeZone) } ?? "Nenhum evento recebido ainda")
                     if data.environment == "SIMULATED" {
-                        BannerView(text: "Modo simulado: os boletos e PIX emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info.circle")
+                        BannerView(text: "Modo simulado: os boletos e PIX emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info")
                     }
                     if canEdit {
                         Button(efi ? "Trocar credenciais" : "Trocar chave") { replacing = true; test = nil }
@@ -134,10 +134,10 @@ struct FinChargeProviderView: View {
                             .disabled(!canEdit || !credentialsFilled || runner.isRunning)
                         if let t = test {
                             if t.ok {
-                                Label(efi ? "Conectado — credenciais válidas" : "Conectado — Wallet \(t.walletId ?? "—")", systemImage: "checkmark.circle").foregroundStyle(Color.statusSuccess)
+                                Label(efi ? "Conectado — credenciais válidas" : "Conectado — Wallet \(t.walletId ?? "—")", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
                                 if let b = t.balance { Text("Saldo disponível \(BR.money(b))").font(.footnote).foregroundStyle(.secondary) }
                             } else {
-                                Label(t.error ?? "Falha na conexão.", systemImage: "xmark.circle").foregroundStyle(Color.statusDanger)
+                                Label(t.error ?? "Falha na conexão.", systemImage: "xmark").foregroundStyle(Color.statusDanger)
                             }
                         }
                     }
@@ -417,7 +417,7 @@ struct FinEfiCertificateSection: View {
                 }
                 if let probes {
                     ForEach(probes, id: \.scope) { p in
-                        Label(p.label, systemImage: p.ok ? "checkmark.circle" : "xmark.circle")
+                        Label(p.label, systemImage: p.ok ? "checkmark" : "xmark")
                             .foregroundStyle(p.ok ? Color.statusSuccess : Color.statusDanger)
                             .accessibilityLabel("\(p.label): \(p.ok ? "autorizado" : "recusado")")
                     }

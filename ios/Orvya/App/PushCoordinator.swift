@@ -87,7 +87,7 @@ final class PushCoordinator: NSObject {
         } else if let matterId = payload.movementMatterId {
             router?.push(.matter(id: matterId, tab: "events"), on: .matters)
         } else {
-            router?.tab = .alerts
+            router?.push(.module("alerts"), on: .home)
         }
     }
 }

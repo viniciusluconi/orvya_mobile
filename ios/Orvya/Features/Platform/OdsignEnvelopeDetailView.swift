@@ -429,7 +429,7 @@ struct OdsignLinkSheet: View {
                     Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: $autoArchive)
                 }
                 if let doc = detail.signedDocument {
-                    Section { BannerView(text: "Documento assinado já guardado: \(doc.description)", tone: .success, systemImage: "checkmark.circle") }
+                    Section { BannerView(text: "Documento assinado já guardado: \(doc.description)", tone: .success, systemImage: "checkmark") }
                 }
                 if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
             }
@@ -484,7 +484,7 @@ struct OdsignSettingsView: View {
             List {
                 if !c.canManage {
                     Section {
-                        BannerView(text: c.connected ? "A conta ODSign \(c.account?.name ?? "") está conectada. Só administradores do escritório configuram a integração." : "Peça a um administrador para conectar a conta ODSign do escritório.", tone: .info, systemImage: "info.circle")
+                        BannerView(text: c.connected ? "A conta ODSign \(c.account?.name ?? "") está conectada. Só administradores do escritório configuram a integração." : "Peça a um administrador para conectar a conta ODSign do escritório.", tone: .info, systemImage: "info")
                     }
                 } else {
                     Section("Conta ODSign") {

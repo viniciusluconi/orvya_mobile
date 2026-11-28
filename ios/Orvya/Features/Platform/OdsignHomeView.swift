@@ -212,7 +212,7 @@ struct OdsignHomeView: View {
                     filterMenu
                     Divider()
                     if editMode == .inactive {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                     }
                     Button { Task { await syncNow() } } label: { Label("Atualizar com o ODSign", systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(!c.connected)
@@ -221,7 +221,7 @@ struct OdsignHomeView: View {
                         Button { showSettings = true } label: { Label("Configurações do ODSign", systemImage: "gearshape") }
                     }
                 } label: {
-                    Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease.circle.fill" : "ellipsis")
+                    Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease" : "ellipsis")
                 }
                 .accessibilityIdentifier("odsign.menu")
             }
@@ -512,7 +512,7 @@ struct OdsignConnectionBanner: View {
         if let status = connection.status, status != "ACTIVE" {
             if status == "ACCOUNT_INACTIVE" {
                 BannerView(text: "A conta está parada no ODSign. \(connection.reason ?? "") \(connection.canManage ? "Envios e downloads voltam sozinhos quando a conta for reativada no ODSign." : "Fale com um administrador do escritório.")",
-                           tone: .warning, systemImage: "pause.circle")
+                           tone: .warning, systemImage: "pause")
                     .listRowSeparator(.hidden)
             } else {
                 BannerView(text: (status == "REVOKED" ? "A conexão foi desfeita no ODSign. " : "A conexão com o ODSign está parada. ")

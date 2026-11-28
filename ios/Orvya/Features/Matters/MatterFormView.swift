@@ -229,7 +229,7 @@ struct MatterFormView: View {
                         Button {
                             addParty(pole)
                         } label: {
-                            Label(pole == "ACTIVE" ? "Adicionar ao polo ativo" : "Adicionar ao polo passivo", systemImage: "plus.circle")
+                            Label(pole == "ACTIVE" ? "Adicionar ao polo ativo" : "Adicionar ao polo passivo", systemImage: "plus")
                         }
                         .accessibilityIdentifier("matters.form.parte.\(pole.lowercased())")
                     }

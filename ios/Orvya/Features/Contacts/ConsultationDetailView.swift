@@ -176,7 +176,7 @@ struct ConsultationDetailView: View {
                     Button { sheet = .edit } label: { Label("Editar", systemImage: "pencil") }
                         .accessibilityIdentifier("consultations.detail.editar")
                     Button { Task { await toggleStatus(c) } } label: {
-                        Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark.circle" : "arrow.uturn.backward.circle")
+                        Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
                     }
                     .accessibilityIdentifier("consultations.detail.status")
                 }

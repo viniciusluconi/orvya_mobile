@@ -173,7 +173,7 @@ struct ChargesListView: View {
                             if access.canWrite { Button("Adicionar cobrança") { creating = true }.buttonStyle(.borderedProminent) }
                         }
                     } else {
-                        EmptyStateView(title: "Nenhuma cobrança encontrada", systemImage: "line.3.horizontal.decrease.circle")
+                        EmptyStateView(title: "Nenhuma cobrança encontrada", systemImage: "line.3.horizontal.decrease")
                     }
                 }
                 .selectionDisabled()
@@ -266,7 +266,7 @@ struct ChargesListView: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             Menu {
                 Button { showFilters = true } label: {
-                    Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease.circle")
+                    Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease")
                 }
                 Picker("Ordenar por", selection: $sort) {
                     Text("Emissão").tag("created")
@@ -295,7 +295,7 @@ struct ChargesListView: View {
                     }
                 }
             } label: {
-                Label("Mais", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "ellipsis")
+                Label("Mais", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease" : "ellipsis")
             }
             .accessibilityIdentifier("financial.cobrancas.mais")
             if access.canWrite {
@@ -314,7 +314,7 @@ struct ChargesListView: View {
                 Button { bulkAction = .dueDate } label: { Label("Alterar vencimentos", systemImage: "calendar") }
                 if !efi && caps.allowsInvoices { Button { startReview(.invoice, chosen) } label: { Label("Emitir ou consultar notas fiscais", systemImage: "doc.text") } }
                 if efi {
-                    Button { bulkAction = .settle } label: { Label("Marcar como pagas", systemImage: "checkmark.circle") }
+                    Button { bulkAction = .settle } label: { Label("Marcar como pagas", systemImage: "checkmark") }
                     Button { bulkAction = .note } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") }
                     Button { bulkAction = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
                 }

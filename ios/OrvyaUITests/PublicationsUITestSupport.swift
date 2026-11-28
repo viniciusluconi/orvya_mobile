@@ -31,6 +31,11 @@ enum PublicationsUITest {
     /// Abre um item do menu Mais (`more.<módulo>`).
     @MainActor
     static func openMore(_ app: XCUIApplication, module: String) {
+        // Publicações virou aba própria (no lugar de Avisos).
+        if module == "publications" {
+            app.tabBars.buttons["Publicações"].tap()
+            return
+        }
         app.tabBars.buttons["Mais"].tap()
         let item = element(app, "more.\(module)")
         _ = item.waitForExistence(timeout: 10)

@@ -184,7 +184,7 @@ struct MatterSuggestList: View {
                 Button {
                     onSelect(SuggestOption(id: "new:\(trimmed)", label: trimmed, sublabel: "Novo"))
                 } label: {
-                    Label("Adicionar “\(trimmed)”", systemImage: "plus.circle")
+                    Label("Adicionar “\(trimmed)”", systemImage: "plus")
                 }
                 .accessibilityIdentifier("matters.suggest.create")
             }

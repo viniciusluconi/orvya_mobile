@@ -82,7 +82,7 @@ struct PublicationSettingsView: View {
                     BannerView(text: "Seu plano não inclui nomes para pesquisa de publicações.", tone: .warning)
                 }
                 if !data.provider.automatic {
-                    BannerView(text: "A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", tone: .neutral, systemImage: "info.circle")
+                    BannerView(text: "A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", tone: .neutral, systemImage: "info")
                 }
                 if data.captureFailures > 0 {
                     BannerView(text: (data.captureFailures == 1 ? "A última captura de publicações falhou para 1 nome. " : "A última captura de publicações falhou para \(data.captureFailures) nomes. ")

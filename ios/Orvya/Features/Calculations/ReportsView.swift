@@ -90,7 +90,7 @@ struct ReportDetailView: View {
                 Button {
                     applied = draft
                 } label: {
-                    Label("Aplicar filtros", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("Aplicar filtros", systemImage: "line.3.horizontal.decrease")
                 }
                 .disabled(busy || badRange || draftSelection != nil || !dirty)
                 .accessibilityIdentifier("reports.aplicar")
@@ -121,9 +121,9 @@ struct ReportDetailView: View {
                         Text("Alterações pendentes")
                         Text(draftSelection ?? (badRange ? "Revise as datas antes de aplicar os filtros." : "Aplique os filtros para atualizar o resultado.")).font(.footnote).foregroundStyle(.secondary)
                     }
-                } icon: { Image(systemName: "info.circle") }
+                } icon: { Image(systemName: "info") }
             } else if let selection {
-                Label(selection, systemImage: "info.circle").foregroundStyle(.secondary)
+                Label(selection, systemImage: "info").foregroundStyle(.secondary)
             } else if counting {
                 HStack { ProgressView(); Text("Consultando quantidade").foregroundStyle(.secondary) }
             } else if let countError {

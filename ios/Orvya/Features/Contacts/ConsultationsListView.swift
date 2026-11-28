@@ -123,7 +123,7 @@ struct ConsultationsListView: View {
                     .swipeActions(edge: .trailing) {
                         if !readOnly, c.permissions.canEdit {
                             Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark.circle" : "arrow.uturn.backward.circle")
+                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
                             }
                             .tint(c.isActive ? Color.graphite : Color.brandPrimary)
                         }
@@ -131,7 +131,7 @@ struct ConsultationsListView: View {
                     .contextMenu {
                         if !readOnly, c.permissions.canEdit {
                             Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark.circle" : "arrow.uturn.backward.circle")
+                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
                             }
                         }
                     }
@@ -154,7 +154,7 @@ struct ConsultationsListView: View {
             } else {
                 Button { showFilters = true } label: {
                     Label("Filtros", systemImage: model.filters.status != .active || model.filters.clientId != nil || model.filters.from != nil || model.filters.to != nil
-                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                          ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("consultations.filtros")
                 if !readOnly {
@@ -162,7 +162,7 @@ struct ConsultationsListView: View {
                         Button { showForm = true } label: { Label("Adicionar atendimento", systemImage: "plus") }
                             .accessibilityIdentifier("consultations.novo")
                         if !loader.items.isEmpty {
-                            Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                            Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                         }
                     } label: {
                         Label("Adicionar", systemImage: "plus")
@@ -175,8 +175,8 @@ struct ConsultationsListView: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 Spacer()
                 Menu {
-                    Button { Task { await runBatch(.close) } } label: { Label("Encerrar atendimentos", systemImage: "checkmark.circle") }
-                    Button { Task { await runBatch(.reopen) } } label: { Label("Reabrir atendimentos", systemImage: "arrow.uturn.backward.circle") }
+                    Button { Task { await runBatch(.close) } } label: { Label("Encerrar atendimentos", systemImage: "checkmark") }
+                    Button { Task { await runBatch(.reopen) } } label: { Label("Reabrir atendimentos", systemImage: "arrow.uturn.backward") }
                     Divider()
                     Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir atendimentos", systemImage: "trash") }
                 } label: {

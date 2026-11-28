@@ -292,7 +292,7 @@ struct SAConversationView: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "plus.circle").font(.title2)
+                            Image(systemName: "plus").font(.title2)
                         }
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityLabel("Modelo ou resposta rápida")

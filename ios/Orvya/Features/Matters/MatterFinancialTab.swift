@@ -163,7 +163,7 @@ struct MatterValuesContent: View {
                             Button { exportXlsx() } label: { Label("Exportar planilha (XLSX)", systemImage: "tablecells") }
                             if editable, !data.items.isEmpty {
                                 Button { editMode = editMode == .active ? .inactive : .active; selection = [] } label: {
-                                    Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: "checkmark.circle")
+                                    Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: "checkmark")
                                 }
                             }
                         } label: {

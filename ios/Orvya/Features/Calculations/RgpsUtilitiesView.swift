@@ -77,7 +77,7 @@ struct RgpsSpecialTimeView: View {
                     ErrorStateView(error: error) { await search() }
                 } else if let result {
                     if result.items.isEmpty {
-                        EmptyStateView(title: "Nenhum trecho encontrado", systemImage: "line.3.horizontal.decrease.circle")
+                        EmptyStateView(title: "Nenhum trecho encontrado", systemImage: "line.3.horizontal.decrease")
                     } else {
                         let items = result.items.compactMap(RgpsSpecialItem.init)
                         Section {
@@ -462,7 +462,7 @@ struct RgpsTcSimulatorView: View {
                         }
                     }
                 }
-                Button { periods.append(RgpsTcPeriod()) } label: { Label("Incluir período", systemImage: "plus.circle") }
+                Button { periods.append(RgpsTcPeriod()) } label: { Label("Incluir período", systemImage: "plus") }
             }
             Section("Resultado") {
                 switch result {

@@ -220,7 +220,7 @@ private struct MattersHistoryContent: View {
                         model.q = nil
                         Task { await loader.reload() }
                     } label: {
-                        Label("Busca: \(q)", systemImage: "xmark.circle")
+                        Label("Busca: \(q)", systemImage: "xmark")
                     }
                     .accessibilityLabel("Remover busca \(q)")
                 }

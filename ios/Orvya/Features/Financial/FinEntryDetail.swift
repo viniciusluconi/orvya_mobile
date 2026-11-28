@@ -97,10 +97,10 @@ struct FinEntryDetailView: View {
                 if e.recurrenceGroupId != nil { InfoRow(label: "Recorrência", value: "Mensal") }
             }
             if e.transfer {
-                Section { BannerView(text: "Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.", tone: .neutral, systemImage: "info.circle") }
+                Section { BannerView(text: "Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.", tone: .neutral, systemImage: "info") }
             }
             if e.billId != nil {
-                Section { BannerView(text: "Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.", tone: .neutral, systemImage: "info.circle") }
+                Section { BannerView(text: "Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.", tone: .neutral, systemImage: "info") }
             }
             if let c = e.charge { FinChargeInfoSection(charge: c) }
 
@@ -136,7 +136,7 @@ struct FinEntryDetailView: View {
                         Button {
                             if e.settled { unsettling = true } else { settling = true }
                         } label: {
-                            Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? "arrow.uturn.backward" : "checkmark.circle")
+                            Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? "arrow.uturn.backward" : "checkmark")
                         }
                         .accessibilityIdentifier("financial.baixar")
                         Button { editing = true } label: { Label("Editar", systemImage: "pencil") }

@@ -141,7 +141,7 @@ struct MatterDocumentsTab: View {
         }
         .contextMenu {
             Button { openDocument(d) } label: { Label(d.isLink ? "Abrir link" : "Abrir", systemImage: "eye") }
-            Button { router.push(.document(id: d.id)) } label: { Label("Detalhes e edição", systemImage: "info.circle") }
+            Button { router.push(.document(id: d.id)) } label: { Label("Detalhes e edição", systemImage: "info") }
             if !readOnly, d.canEdit == true {
                 Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir", systemImage: "trash") }
             }

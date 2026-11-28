@@ -382,13 +382,13 @@ struct AgendaScreen: View {
         ToolbarItemGroup(placement: .topBarTrailing) {
             if !editMode.isEditing {
                 Button { showFilters = true } label: {
-                    Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease.circle")
+                    Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("activities.filtros")
                 AddActivityMenu(center: center, context: { context(for: mode == .list ? today : anchor) })
                 Menu {
                     if !session.activityReadOnly {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                     }
                     Button { overdue = true; mode = .list } label: { Label("Atividades atrasadas", systemImage: "exclamationmark.triangle") }
                     Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }

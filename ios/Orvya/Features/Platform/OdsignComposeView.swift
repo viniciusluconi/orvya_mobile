@@ -183,7 +183,7 @@ struct OdsignComposeView: View {
             if let usage = c.plan?.usage("envelopes") {
                 Section {
                     if let limit = usage.limit, (usage.remaining ?? 0) <= 0 {
-                        BannerView(text: "O limite de \(limit) envelopes do mês do plano \(c.plan?.name ?? "") do ODSign foi atingido. O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano; o rascunho continua disponível.", tone: .warning, systemImage: "exclamationmark.circle")
+                        BannerView(text: "O limite de \(limit) envelopes do mês do plano \(c.plan?.name ?? "") do ODSign foi atingido. O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano; o rascunho continua disponível.", tone: .warning, systemImage: "exclamationmark")
                     } else {
                         Text("Plano \(c.plan?.name ?? "") do ODSign: \(usage.limit == nil ? "\(usage.used) envelopes no mês, sem limite" : "\(usage.used) de \(usage.limit ?? 0) envelopes no mês").")
                             .font(.footnote).foregroundStyle(.secondary)

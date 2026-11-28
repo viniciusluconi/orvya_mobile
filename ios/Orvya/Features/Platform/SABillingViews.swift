@@ -119,7 +119,7 @@ struct SAInvoicesListView: View {
                     }
                     Divider()
                     Button { Task { await exportCSV() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
             }
         }
         .task(id: query) {
@@ -240,7 +240,7 @@ struct SAInvoiceDetailView: View {
                         Button { confirmUndo = true } label: { Label("Desfazer recebimento em dinheiro", systemImage: "arrow.uturn.backward") }
                     }
                     if b && inv.refundable {
-                        Button { action = .refund } label: { Label(inv.refundSupported ? "Estornar" : "Estornar (indisponível para boleto)", systemImage: "arrow.uturn.left.circle") }
+                        Button { action = .refund } label: { Label(inv.refundSupported ? "Estornar" : "Estornar (indisponível para boleto)", systemImage: "arrow.uturn.left") }
                             .disabled(!inv.refundSupported)
                     }
                     if b {
@@ -252,7 +252,7 @@ struct SAInvoiceDetailView: View {
                         if inv.canSimulateRefund(mode: d.mode) && inv.isPaid { Button("Simular estorno") { Task { await simulate("PAYMENT_REFUNDED", "Estorno simulado.") } } }
                     }
                     if b && inv.isOpenRemote {
-                        Button(role: .destructive) { action = .cancel } label: { DestructiveLabel("Cancelar cobrança", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { action = .cancel } label: { DestructiveLabel("Cancelar cobrança", systemImage: "xmark") }
                     }
                 }
                 .disabled(busy)
@@ -619,10 +619,10 @@ struct SADunningView: View {
                         row(r)
                             .task { await loader.loadMoreIfNeeded(current: r) }
                             .swipeActions {
-                                if canBilling { Button { pausing = r } label: { Label("Pausar régua", systemImage: "pause.circle") }.tint(Color.statusWarning) }
+                                if canBilling { Button { pausing = r } label: { Label("Pausar régua", systemImage: "pause") }.tint(Color.statusWarning) }
                             }
                             .contextMenu {
-                                if canBilling { Button { pausing = r } label: { Label("Pausar régua", systemImage: "pause.circle") } }
+                                if canBilling { Button { pausing = r } label: { Label("Pausar régua", systemImage: "pause") } }
                                 if canAccounts { NavigationLink { SATenantDetailView(id: r.tenant.id, name: r.tenant.name) } label: { Label("Abrir escritório", systemImage: "building.2") } }
                             }
                     }
@@ -646,7 +646,7 @@ struct SADunningView: View {
                         Text("31 a 60 dias").tag(String?.some("31-60"))
                         Text("Mais de 60 dias").tag(String?.some("60+"))
                     }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
             }
         }
         .sheet(item: $pausing) { r in

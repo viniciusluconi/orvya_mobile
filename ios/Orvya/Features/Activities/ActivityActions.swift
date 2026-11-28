@@ -201,9 +201,9 @@ struct ActivityRowActions: ViewModifier {
             }
             .contextMenu {
                 if p.canComplete, !a.isRecord {
-                    Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? "checkmark.circle" : "arrow.uturn.backward") }
+                    Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward") }
                     if !a.isCanceled {
-                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark") }
                     }
                 }
                 if p.canEdit {
@@ -216,7 +216,7 @@ struct ActivityRowActions: ViewModifier {
                                 Button(ActivityPriority.label(level)) { Task { await center.setPriority(a, level, session: session, toasts: toasts) } }
                                     .disabled(level == a.priority)
                             }
-                        } label: { Label("Prioridade", systemImage: "exclamationmark.circle") }
+                        } label: { Label("Prioridade", systemImage: "exclamationmark") }
                     }
                 }
                 if p.canDelete {

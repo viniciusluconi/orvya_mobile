@@ -166,7 +166,7 @@ struct FinHonorariesList: View {
                             if !editMode.isEditing { selection = [] }
                         }
                     }
-                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease") }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -342,7 +342,7 @@ struct FinExpensesList: View {
                         Text("Todos os status").tag("")
                         ForEach(advance ? ["ADVANCED"] : ["TO_REIMBURSE", "BILLED", "REIMBURSED"], id: \.self) { Text(FinExpense.statusLabels[$0] ?? $0).tag($0) }
                     }
-                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill") }
+                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease") }
             }
         }
         .task(id: key) {

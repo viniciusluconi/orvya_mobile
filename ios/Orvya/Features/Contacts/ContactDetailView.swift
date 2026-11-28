@@ -313,7 +313,7 @@ private struct ContactsAddRow: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { Label(label, systemImage: "plus.circle") }
+        Button(action: action) { Label(label, systemImage: "plus") }
             .accessibilityIdentifier(identifier)
     }
 }

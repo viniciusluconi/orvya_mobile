@@ -391,7 +391,7 @@ struct ActivityDetailView: View {
                 }
                 if !a.isRecord {
                     if p.canComplete, !a.isCanceled {
-                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark") }
                             .accessibilityIdentifier("activities.cancelar")
                     }
                     if let url = ActivityReminder.whatsappURL(d, tz) {

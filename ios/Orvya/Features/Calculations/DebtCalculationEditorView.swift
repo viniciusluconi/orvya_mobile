@@ -254,7 +254,7 @@ struct DebtCalculationEditorView: View {
                     input.items.append(item)
                     editingItem = item
                 } label: {
-                    Label("Adicionar parcela", systemImage: "plus.circle")
+                    Label("Adicionar parcela", systemImage: "plus")
                 }
                 .disabled(input.items.count >= CalcCatalog.maxItems)
                 .accessibilityIdentifier("calculations.parcela.adicionar")

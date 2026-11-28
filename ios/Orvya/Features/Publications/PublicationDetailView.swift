@@ -171,7 +171,7 @@ struct PublicationDetailView: View {
 
     @ViewBuilder private func treatedSection(_ action: PublicationBulkAction) -> some View {
         Section {
-            BannerView(text: treatedText(action), tone: .success, systemImage: "checkmark.circle")
+            BannerView(text: treatedText(action), tone: .success, systemImage: "checkmark")
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             if let next = neighbors?.nextId {
                 Button("Ir para a próxima") { go(next) }
@@ -332,7 +332,7 @@ struct PublicationDetailView: View {
                             Button(t.label) { addType = PubActivityTypeItem(type: t) }
                         }
                     } label: {
-                        Image(systemName: "plus.circle").imageScale(.large)
+                        Image(systemName: "plus").imageScale(.large)
                     }
                     .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
                     .accessibilityIdentifier("publications.adicionarAtividade")

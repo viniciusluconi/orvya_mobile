@@ -217,12 +217,12 @@ struct DocumentsListView: View {
                     Picker("Ordenação", selection: $model.filters.sort) {
                         ForEach(DocumentSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
                     }
-                    Button { showFilters = true } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease.circle") }
+                    Button { showFilters = true } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
                         .accessibilityIdentifier("documents.filtros")
                     Button { showTemplates = true } label: { Label("Modelos", systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("documents.modelos")
                 } label: {
-                    Label("Opções", systemImage: model.filters.isFiltering ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                    Label("Opções", systemImage: model.filters.isFiltering ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("documents.opcoes")
                 Menu {
@@ -236,7 +236,7 @@ struct DocumentsListView: View {
                     }
                     if !loader.items.isEmpty {
                         Divider()
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                     }
                 } label: {
                     Label("Novo documento", systemImage: "plus")

@@ -189,7 +189,7 @@ struct PublicationsListView: View {
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier("publications.abas")
                 if noPlan {
-                    BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info.circle")
+                    BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info")
                         .listRowSeparator(.hidden)
                 }
                 if period != .all {
@@ -351,7 +351,7 @@ struct PublicationsListView: View {
                     Button { showSettings = true } label: { Label("Configurar publicações", systemImage: "gearshape") }
                         .accessibilityIdentifier("publications.configurar")
                 } label: {
-                    Label("Mais opções", systemImage: period == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Label("Mais opções", systemImage: period == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("publications.menu")
             }

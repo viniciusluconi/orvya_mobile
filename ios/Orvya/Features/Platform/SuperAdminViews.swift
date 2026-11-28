@@ -427,7 +427,7 @@ struct SAActivityView: View {
             if !scoped {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { showFilters = true } label: { Label("Filtros e período", systemImage: "line.3.horizontal.decrease.circle") }
+                        Button { showFilters = true } label: { Label("Filtros e período", systemImage: "line.3.horizontal.decrease") }
                         Button { Task { await exportCSV() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
                     } label: { Label("Mais", systemImage: "ellipsis") }
                 }

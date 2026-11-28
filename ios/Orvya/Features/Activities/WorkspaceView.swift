@@ -47,15 +47,24 @@ struct WorkspaceView: View {
         .navigationTitle("Início")
         .refreshable { await refresh() }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItemGroup(placement: .topBarLeading) {
                 Image("Symbol")
                     .resizable()
                     .scaledToFit()
                     .frame(width: 28, height: 28)
                     .accessibilityLabel("Orvya")
                     .accessibilityIdentifier("workspace.emblema")
+                NavigationLink(value: AppRoute.module("search")) {
+                    Label("Pesquisar", systemImage: "magnifyingglass")
+                }
+                .accessibilityIdentifier("workspace.pesquisa")
             }
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                NavigationLink(value: AppRoute.module("alerts")) {
+                    AlertsBellIcon(unread: AlertsBadge.shared.unread)
+                }
+                .accessibilityLabel(AlertsBadge.shared.unread > 0 ? "Avisos, \(AlertsBadge.shared.unread) não lidos" : "Avisos")
+                .accessibilityIdentifier("workspace.avisos")
                 AddActivityMenu(center: center)
             }
         }
@@ -276,5 +285,27 @@ struct WorkspaceView: View {
             envelopes = try? await ws.envelopeCounts()
             completed = try? await ws.completedEnvelopes(today: todayDate, timeZone: tz)
         }
+    }
+}
+
+/// Sino dos avisos no cabeçalho do Início, com o contador de não lidos (até 99+).
+struct AlertsBellIcon: View {
+    let unread: Int
+
+    var body: some View {
+        Image(systemName: "bell")
+            .overlay(alignment: .topTrailing) {
+                if unread > 0 {
+                    Text(unread > 99 ? "99+" : "\(unread)")
+                        .font(.caption2.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: 16, minHeight: 16)
+                        .background(Color.statusDanger, in: Capsule())
+                        .offset(x: 9, y: -7)
+                        .accessibilityHidden(true)
+                }
+            }
     }
 }

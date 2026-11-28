@@ -30,14 +30,14 @@ final class AppStoreScreenshots: XCTestCase {
         sleep(3)
         E2E.attach(self, app, "04-agenda")
 
-        app.tabBars.buttons["Avisos"].tap()
+        app.tabBars.buttons["Publicações"].tap()
         sleep(3)
-        E2E.attach(self, app, "05-avisos")
+        E2E.attach(self, app, "05-publicacoes")
 
         app.tabBars.buttons["Mais"].tap()
         sleep(2)
         E2E.attach(self, app, "06-mais")
-        for (id, name) in [("more.publications", "07-publicacoes"), ("more.contacts", "08-contatos"), ("more.financial", "09-financeiro"), ("more.documents", "10-documentos")] {
+        for (id, name) in [("more.contacts", "08-contatos"), ("more.financial", "09-financeiro"), ("more.documents", "10-documentos")] {
             let item = app.buttons[id]
             guard item.waitForExistence(timeout: 5) else { continue }
             item.tap()

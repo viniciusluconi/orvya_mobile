@@ -45,7 +45,7 @@ struct SavedCalculationsView: View {
                             ForEach(RgpsCatalogLabels.savedTypeLabels, id: \.value) { t in Text(t.label).tag(String?.some(t.value)) }
                         }
                     } label: {
-                        Label("Filtrar", systemImage: model.type == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                        Label("Filtrar", systemImage: model.type == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                     }
                 }
                 if session.me?.isReadOnly != true {
@@ -53,7 +53,7 @@ struct SavedCalculationsView: View {
                         Menu {
                             Button { newKind = "DEBT" } label: { Label("Atualização judicial", systemImage: "doc.text.magnifyingglass") }
                             Button { newKind = "BENEFICIOS" } label: { Label("RGPS Benefícios", systemImage: "clock") }
-                            Button { newKind = "ATRASADOS" } label: { Label("RGPS Atrasados", systemImage: "dollarsign.circle") }
+                            Button { newKind = "ATRASADOS" } label: { Label("RGPS Atrasados", systemImage: "dollarsign") }
                         } label: {
                             Label("Novo cálculo", systemImage: "plus")
                         }
@@ -89,7 +89,7 @@ struct SavedCalculationsView: View {
             if loader.loadedOnce && loader.items.isEmpty && !model.filtering && model.grandTotal == 0 {
                 EmptyStateView(title: "Nenhum cálculo salvo", message: "Escolha uma calculadora em Cálculos para começar.", systemImage: "folder")
             } else {
-                PagedList(loader: loader, emptyTitle: "Nenhum cálculo encontrado", emptyImage: "line.3.horizontal.decrease.circle") { item in
+                PagedList(loader: loader, emptyTitle: "Nenhum cálculo encontrado", emptyImage: "line.3.horizontal.decrease") { item in
                     NavigationLink {
                         destination(item)
                     } label: {

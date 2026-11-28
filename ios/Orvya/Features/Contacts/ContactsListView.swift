@@ -209,7 +209,7 @@ struct ContactsListView: View {
             } else {
                 Button { showFilters = true } label: {
                     Label("Filtros", systemImage: model.filters.isClient != .all || model.filters.notifications != .all || !model.filters.notificationType.isEmpty
-                          ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+                          ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("contacts.filtros")
                 Menu {
@@ -225,7 +225,7 @@ struct ContactsListView: View {
                     .accessibilityIdentifier("contacts.exportar")
                     if !readOnly, !loader.items.isEmpty {
                         Divider()
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
                             .accessibilityIdentifier("contacts.selecionar")
                     }
                 } label: {

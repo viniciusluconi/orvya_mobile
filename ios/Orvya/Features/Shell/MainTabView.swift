@@ -18,15 +18,21 @@ struct MainTabView: View {
             Tab(value: AppTab.agenda) {
                 stack(.agenda) { AgendaView() }
             } label: { TabLabel(title: "Agenda", systemImage: "calendar") }
-            Tab(value: AppTab.alerts) {
-                stack(.alerts) { AlertsView() }
-            } label: { TabLabel(title: "Avisos", systemImage: "bell") }
-            .badge(AlertsBadge.shared.unread)
+            if showsPublications {
+                Tab(value: AppTab.publications) {
+                    stack(.publications) { PublicationsListView() }
+                } label: { TabLabel(title: "Publicações", systemImage: "newspaper") }
+            }
             Tab(value: AppTab.more) {
                 stack(.more) { MoreView() }
             } label: { TabLabel(title: "Mais", systemImage: "square.grid.2x2") }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
+    }
+
+    /// Mesma regra do menu do web: plano com publicações e perfil com acesso (o colaborador não vê).
+    private var showsPublications: Bool {
+        session.me?.feature("publications") == true && session.member?.can(.publicationsAccess) == true
     }
 
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {

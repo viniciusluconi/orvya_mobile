@@ -98,11 +98,15 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(app.collectionViews["activities.lista"].waitForExistence(timeout: 20))
     }
 
-    /// A aba Avisos carrega as notificações (ou o estado vazio) e troca entre Não lidas e Lidas.
+    /// Os avisos abrem pelo sino do Início, carregam as notificações (ou o estado vazio) e trocam entre Não lidas e Lidas.
     func testAlertsTabLoadsAndSwitchesReadFilter() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        app.tabBars.buttons["Avisos"].tap()
+        app.tabBars.buttons["Início"].tap()
+        let bell = app.buttons["workspace.avisos"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["workspace.pesquisa"].exists, "pesquisa ao lado do emblema")
+        bell.tap()
         let list = app.collectionViews["alerts.lista"]
         let empty = app.otherElements["state.empty"]
         XCTAssertTrue(list.waitForExistence(timeout: 20) || empty.exists, "lista ou estado vazio")
