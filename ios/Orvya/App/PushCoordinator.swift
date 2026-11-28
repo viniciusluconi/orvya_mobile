@@ -12,6 +12,8 @@ final class PushCoordinator: NSObject {
 
     private(set) var authorization: UNAuthorizationStatus = .notDetermined
     private var service: PushService?
+    private var client: APIClient?
+    private var currentTenantId: String?
     private weak var router: AppRouter?
     private var deviceToken: String?
     private var registeredForSession = false
@@ -19,6 +21,7 @@ final class PushCoordinator: NSObject {
 
     func configure(client: APIClient, router: AppRouter) {
         service = PushService(client: client)
+        self.client = client
         self.router = router
         UNUserNotificationCenter.current().delegate = self
         Task { await refreshAuthorization() }
@@ -28,20 +31,28 @@ final class PushCoordinator: NSObject {
         authorization = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
     }
 
-    /// A sessão do portal e a impersonação não recebem push (o servidor responde 404).
+    /// A sessão do portal e a impersonação não recebem push (o servidor responde 404). Na primeira sessão do escritório
+    /// o app pede a permissão uma vez, para que todo aviso da área de notificações chegue também como push; depois disso,
+    /// ligar ou desligar fica em Meu perfil › Notificações (e nos Ajustes do iPhone).
     func sessionDidStart(_ me: Me) {
         registeredForSession = false
+        currentTenantId = me.tenant?.id
         sessionAllowsPush = !me.isPortal && me.impersonation == nil && me.tenant != nil
         guard sessionAllowsPush, !AppEnvironment.shared.isUITesting else { return }
         Task {
             await refreshAuthorization()
             if authorization == .authorized || authorization == .provisional {
                 UIApplication.shared.registerForRemoteNotifications()
+            } else if authorization == .notDetermined, !UserDefaults.standard.bool(forKey: Self.askedKey) {
+                UserDefaults.standard.set(true, forKey: Self.askedKey)
+                _ = await requestAuthorization()
             }
         }
     }
 
-    /// Pedido explícito (Meu perfil › Notificações no celular), nunca no primeiro acesso sem contexto.
+    private static let askedKey = "push.authorizationAsked"
+
+    /// Pedido da permissão: automático uma vez no primeiro acesso ao escritório, ou por Meu perfil › Notificações no celular.
     func requestAuthorization() async -> Bool {
         let granted = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .badge, .sound])) ?? false
         await refreshAuthorization()
@@ -80,9 +91,20 @@ final class PushCoordinator: NSObject {
         #endif
     }
 
+    fileprivate func refreshBadge() async {
+        await AlertsBadge.shared.refresh()
+    }
+
     fileprivate func handle(userInfo: [AnyHashable: Any]) {
         let payload = PushPayload(userInfo: userInfo)
-        if let link = payload.link {
+        // Tocar no push conta como abrir o aviso, como na área de notificações (só no escritório da sessão atual).
+        if let alertId = payload.alertId, let client, payload.tenantId == nil || payload.tenantId == currentTenantId {
+            Task {
+                _ = try? await AlertsService(client: client).markRead(id: alertId)
+                await AlertsBadge.shared.refresh()
+            }
+        }
+        if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
             router?.open(link: link)
         } else if let matterId = payload.movementMatterId {
             router?.push(.matter(id: matterId, tab: "events"), on: .matters)
@@ -93,8 +115,10 @@ final class PushCoordinator: NSObject {
 }
 
 extension PushCoordinator: UNUserNotificationCenterDelegate {
+    /// Com o app aberto o aviso também aparece como banner, e o sino do Início é atualizado na hora.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.banner, .list, .sound, .badge]
+        await refreshBadge()
+        return [.banner, .list, .sound, .badge]
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
