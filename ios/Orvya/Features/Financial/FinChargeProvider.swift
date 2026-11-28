@@ -590,6 +590,7 @@ struct FinEfiStatementView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Extrato da Efí")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $q, prompt: "Buscar no extrato")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

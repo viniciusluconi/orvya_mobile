@@ -36,6 +36,7 @@ struct SavedCalculationsView: View {
     var body: some View {
         content
             .navigationTitle("Meus cálculos")
+            .searchable(text: $model.query, prompt: "Pesquisar cálculos")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {

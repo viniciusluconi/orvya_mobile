@@ -102,7 +102,6 @@ final class ActivitiesFlowTests: XCTestCase {
         app.tabBars.buttons["Início"].tap()
         let bell = app.buttons["workspace.avisos"]
         XCTAssertTrue(bell.waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["workspace.pesquisa"].exists, "pesquisa ao lado do emblema")
         bell.tap()
         let list = app.collectionViews["alerts.lista"]
         let empty = app.otherElements["state.empty"]

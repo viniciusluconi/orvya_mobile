@@ -74,6 +74,7 @@ struct FinEntriesSection: View {
                 listContent
             }
         }
+        .searchable(text: $filters.q, prompt: "Buscar lançamentos")
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
         .task(id: filters) {

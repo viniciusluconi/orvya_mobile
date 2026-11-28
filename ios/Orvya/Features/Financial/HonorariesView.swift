@@ -152,6 +152,7 @@ struct FinHonorariesList: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.honorarios.lista")
         .environment(\.editMode, $editMode)
+        .searchable(text: $q, prompt: "Buscar")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
@@ -333,6 +334,7 @@ struct FinExpensesList: View {
         }
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.despesas.lista")
+        .searchable(text: $q, prompt: "Buscar")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

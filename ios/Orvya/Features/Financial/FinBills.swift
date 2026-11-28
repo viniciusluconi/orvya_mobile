@@ -73,6 +73,7 @@ struct FinToBillListView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .searchable(text: $q, prompt: "Buscar faturamentos")
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("financial.afaturar")
@@ -384,6 +385,7 @@ struct FinIssuedBills: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.faturas")
         .environment(\.editMode, $editMode)
+        .searchable(text: $q, prompt: "Buscar faturas")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {

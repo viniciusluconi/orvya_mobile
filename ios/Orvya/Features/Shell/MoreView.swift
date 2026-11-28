@@ -30,6 +30,7 @@ struct MoreView: View {
                 item("Documentos", "doc.on.doc", "documents")
                 if me?.feature("lawsuitSearch") == true { item("Monitor de buscas", "magnifyingglass", "lawsuitSearch") }
                 if me?.feature("odsign") == true { item("Assinaturas eletrônicas", "signature", "odsign") }
+                item("Pesquisa", "text.magnifyingglass", "search")
             }
             if member?.can(.financialAccess) == true || (member?.can(.honorariesAccess) == true && me?.feature("billing") == true) {
                 Section("Financeiro") {

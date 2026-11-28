@@ -88,6 +88,7 @@ struct PlanUsageView: View {
             invoicesSection(tz: tz)
         }
         .refreshable { await load() }
+        .searchable(text: $search, prompt: "Buscar fatura")
         .accessibilityIdentifier("account.lista")
     }
 

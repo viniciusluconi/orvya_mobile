@@ -195,6 +195,7 @@ struct OdsignHomeView: View {
         .listStyle(.plain)
         .accessibilityIdentifier("platform.lista")
         .environment(\.editMode, $editMode)
+        .searchable(text: $search, prompt: "Pesquisar envelopes")
         .refreshable {
             if c.connected { _ = try? await service.sync() }
             await reloadAll()

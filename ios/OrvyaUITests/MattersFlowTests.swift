@@ -10,6 +10,14 @@ final class MattersFlowTests: XCTestCase {
         let app = try mattersLaunchSignedIn()
         mattersOpenList(app)
 
+        // Busca: um texto que não existe mostra o estado vazio da busca.
+        let search = app.searchFields["Pesquisar processos"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("zzz-\(mattersUniqueTag())")
+        XCTAssertTrue(app.staticTexts["Nenhum processo encontrado"].waitForExistence(timeout: 15))
+        app.buttons["Cancelar"].firstMatch.tap()
+
         // Filtros: encerrados aparecem como etiqueta e podem ser removidos.
         app.buttons["matters.filtros"].tap()
         let status = app.segmentedControls["matters.filtro.situacao"]

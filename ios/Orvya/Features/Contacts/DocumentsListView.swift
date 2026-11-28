@@ -64,6 +64,7 @@ struct DocumentsListView: View {
     var body: some View {
         content
             .navigationTitle("Documentos")
+            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar documentos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }

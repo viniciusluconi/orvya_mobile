@@ -228,6 +228,8 @@ struct PublicationsListView: View {
         }
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar publicações")
+        .onSubmit(of: .search) { query = searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
         .refreshable { await refreshAll() }
         .accessibilityIdentifier("publications.lista")
         .overlay {

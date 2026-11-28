@@ -64,6 +64,8 @@ struct AgendaScreen: View {
     @State private var range: ClosedRange<LocalDate>?
     @State private var overdue = false
     @State private var filters = AgendaFilters()
+    @State private var search = ""
+    @State private var debouncedSearch = ""
     @State private var page: ActivityCalendarPage?
     @State private var error: Error?
     @State private var loading = false
@@ -107,6 +109,7 @@ struct AgendaScreen: View {
             q.people = filters.people
             if filters.roles.count < 3 { q.roles = ["RESPONSIBLE", "PARTICIPANT", "CREATOR"].filter { filters.roles.contains($0) } }
         }
+        q.q = debouncedSearch.nilIfBlank
         return q
     }
 
@@ -132,6 +135,9 @@ struct AgendaScreen: View {
             }
         }
         .navigationTitle(title ?? "Agenda")
+        // Título compacto, como no Calendário do iOS: o título grande ficava escondido atrás dos controles do topo.
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, prompt: "Pesquisar atividade")
         .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
@@ -157,6 +163,11 @@ struct AgendaScreen: View {
                 overdue = initialOverdue
                 await checkEmpty()
             }
+        }
+        .task(id: search) {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            debouncedSearch = search
         }
         .task(id: LoadKey(query: query, revision: events.revision, configured: configured)) {
             guard configured else { return }
@@ -203,8 +214,10 @@ struct AgendaScreen: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
+        // Mesmo fundo da lista agrupada: sem a faixa de outra cor entre os controles e o calendário.
+        .background(Color(.systemGroupedBackground))
     }
 
     private func chip(_ text: String, remove: @escaping () -> Void) -> some View {

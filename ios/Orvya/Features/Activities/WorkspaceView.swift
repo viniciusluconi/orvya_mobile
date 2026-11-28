@@ -54,10 +54,6 @@ struct WorkspaceView: View {
                     .frame(width: 28, height: 28)
                     .accessibilityLabel("Orvya")
                     .accessibilityIdentifier("workspace.emblema")
-                NavigationLink(value: AppRoute.module("search")) {
-                    Label("Pesquisar", systemImage: "magnifyingglass")
-                }
-                .accessibilityIdentifier("workspace.pesquisa")
             }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 NavigationLink(value: AppRoute.module("alerts")) {

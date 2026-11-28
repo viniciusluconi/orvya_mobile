@@ -249,6 +249,14 @@ private struct MattersHistoryContent: View {
         }
         .listStyle(.insetGrouped)
         .refreshable { await loader.reload() }
+        .searchable(text: $term, prompt: "Pesquisar andamentos")
+        .onSubmit(of: .search) {
+            let t = term.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { return }
+            model.q = t
+            term = ""
+            Task { await loader.reload() }
+        }
         .navigationTitle("Andamentos")
         .environment(\.editMode, $editMode)
         .toolbar {

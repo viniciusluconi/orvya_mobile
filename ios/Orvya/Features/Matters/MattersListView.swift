@@ -113,6 +113,7 @@ private struct MattersListContent: View {
     var body: some View {
         content
             .navigationTitle("Processos")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar processos")
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)
             .task {
