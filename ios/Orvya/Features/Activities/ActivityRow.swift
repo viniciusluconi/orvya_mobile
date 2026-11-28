@@ -1,7 +1,8 @@
 import OrvyaKit
 import SwiftUI
 
-/// Linha de atividade das listas (Área de trabalho, agenda, listas de tarefas): concluir, título, vínculo, data e responsável.
+/// Linha de atividade das listas (Área de trabalho, agenda, listas de tarefas): título, vínculo, data e responsável.
+/// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
     let center: ActivityActionCenter
@@ -13,26 +14,7 @@ struct ActivityRow: View {
     var body: some View {
         let a = activity
         let tz = session.activityTimeZone
-        let p = session.activityPermissions(a)
         HStack(alignment: .top, spacing: 12) {
-            if a.isRecord {
-                Image(systemName: "doc.text")
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-                    .accessibilityHidden(true)
-            } else {
-                Button { center.toggleCompletion(a) } label: {
-                    Image(systemName: a.isDone ? "checkmark.circle.fill" : a.isCanceled ? "xmark.circle.fill" : "circle")
-                        .font(.title3)
-                        .foregroundStyle(a.isDone ? Color.statusSuccess : a.isCanceled ? Color.statusDanger : a.type.tint)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .disabled(!p.canComplete || center.busyIds.contains(a.id))
-                .accessibilityLabel(ActivityText.completionLabel(a))
-                .accessibilityIdentifier("activities.concluirLinha")
-            }
             NavigationLink(value: AppRoute.activity(id: a.id)) {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {

@@ -65,14 +65,17 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(ActivitiesUI.waitGone(app.staticTexts["activities.detalhe.titulo"], timeout: 20), "o detalhe fecha depois de excluir")
     }
 
-    /// A Área de trabalho abre com os compromissos e leva às listas e à lixeira.
+    /// O Início abre com o emblema e os compromissos; as listas e a lixeira ficam no menu Mais.
     func testWorkspaceShowsSummaryListsAndTrash() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
         app.tabBars.buttons["Início"].tap()
+        XCTAssertTrue(app.images["workspace.emblema"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Compromissos"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["workspace.metrica"].firstMatch.waitForExistence(timeout: 20))
-        let lists = app.buttons["workspace.listas"]
+        XCTAssertFalse(app.staticTexts["Calendário"].exists)
+        app.tabBars.buttons["Mais"].tap()
+        let lists = app.buttons["more.workspace"]
         XCTAssertTrue(lists.waitForExistence(timeout: 10))
         lists.tap()
         XCTAssertTrue(app.buttons["workspace.lista"].firstMatch.waitForExistence(timeout: 20), "a lista padrão sempre existe")
