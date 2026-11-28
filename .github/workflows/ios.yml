@@ -1,14 +1,16 @@
-# App iOS do Orvya: camada de dados no Linux e no macOS, compilação e testes de interface no simulador,
-# compilação Release para aparelho (sem assinatura) e integração real contra uma pilha efêmera do backend.
+# App iOS do Orvya no macOS: compilação, testes de unidade do OrvyaKit no macOS, testes de interface no simulador
+# (sem servidor e de ponta a ponta), capturas da App Store e compilação Release para aparelho (sem assinatura).
+# Disparo manual: os testes de Linux, do backend e de integração rodam no servidor de desenvolvimento
+# (ios/scripts/e2e-stack.sh); para a ponta a ponta, informe a URL do túnel aberto por `e2e-stack.sh tunnel`.
 name: iOS
 
 on:
-  push:
-    branches: [main, feat/ios-app]
-    paths: ['ios/**', 'backend/**', '.github/workflows/ios.yml', 'docker-compose.yml', 'infra/**', 'scripts/**']
-  pull_request:
-    paths: ['ios/**', 'backend/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      backend_url:
+        description: 'URL do backend de integração (túnel de ios/scripts/e2e-stack.sh tunnel); vazio pula a ponta a ponta'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -23,92 +25,10 @@ env:
   XCODEGEN_VERSION: '2.49.0'
 
 jobs:
-  kit-linux:
-    name: OrvyaKit (Linux, unidade)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - name: Testes de unidade
-        run: docker run --rm -v "$PWD/ios/OrvyaKit:/pkg" -w /pkg swift:6.2-noble swift test --skip OrvyaIntegrationTests
-
-  backend:
-    name: Backend efêmero (integração do OrvyaKit e túnel para a UI)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    permissions:
-      contents: read
-      actions: read
-    steps:
-      - uses: actions/checkout@v4
-      - name: Ambiente local de teste (.env com segredos descartáveis e seed sintético)
-        run: |
-          bash scripts/orvya.sh env
-          # O túnel repassa o IP do executor macOS em X-Forwarded-For; sem proxy confiável, o PHP vê o gateway da rede
-          # do Docker, isento abaixo dos limites de tentativa de login (só nesta pilha descartável).
-          echo "TRUSTED_PROXIES=127.0.0.2/32" >> .env
-      - name: Backend com dados de demonstração
-        run: docker compose up -d --build --wait --wait-timeout 900
-      - name: Isenção de limite para o IP do gateway
-        run: |
-          gws=$(docker network inspect $(docker inspect orvya-php-nginx-1 -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}') -f '{{range .IPAM.Config}}{{.Gateway}},{{end}}' | tr -d '\n')
-          echo "RATE_LIMIT_EXEMPT_IPS=127.0.0.1,::1,${gws%,}" >> .env
-          docker compose up -d --wait app
-      - name: Túnel temporário para o simulador (cloudflared, sem conta)
-        run: |
-          curl -fsSL -o cloudflared https://github.com/cloudflare/cloudflared/releases/download/2026.11.2/cloudflared-linux-amd64
-          chmod +x cloudflared
-          nohup ./cloudflared tunnel --no-autoupdate --url http://localhost:8088 > tunnel.log 2>&1 &
-          for i in $(seq 1 60); do url=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' tunnel.log | head -1); [ -n "$url" ] && break; sleep 2; done
-          test -n "$url"
-          for i in $(seq 1 60); do curl -fsS "$url/api/v1/auth/csrf" >/dev/null && break; sleep 3; done
-          mkdir -p endpoint
-          echo "$url" > endpoint/url
-          sed -n 's/^DEMO_PASSWORD=//p' .env > endpoint/password
-      - name: Publica o endereço do túnel para o job do macOS
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-endpoint
-          path: endpoint/
-          retention-days: 1
-      - name: Testes de integração (OrvyaKit contra o backend real)
-        run: >-
-          docker run --rm --network host -v "$PWD/ios/OrvyaKit:/pkg" -w /pkg
-          -e ORVYA_IT_BASE_URL=http://localhost:8088 -e ORVYA_IT_PASSWORD="$(cat endpoint/password)"
-          swift:6.2-noble swift test --filter OrvyaIntegrationTests 2>&1 | tee integration.log;
-          test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "skipped" <(grep "Executed" integration.log | tail -1)
-      - name: Mantém o backend no ar até a UI terminar
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          for i in $(seq 1 150); do
-            st=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs" -q '.jobs[] | select(.name | startswith("App (macOS")) | .status')
-            [ "$st" = completed ] && exit 0
-            sleep 20
-          done
-          echo "A UI não terminou em 50 minutos."
-      - name: Registros do backend em caso de falha
-        if: failure()
-        run: docker compose logs --tail=200 app nginx setup
-      - name: Relatório
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ios-integration-${{ github.sha }}
-          retention-days: 14
-          path: integration.log
-      - name: Encerra o backend
-        if: always()
-        run: docker compose down -v
-
   app:
     name: App (macOS, simulador, ponta a ponta e Release)
     runs-on: macos-26
     timeout-minutes: 75
-    permissions:
-      contents: read
-      actions: read
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
@@ -124,7 +44,9 @@ jobs:
           cd ios && /tmp/xcodegen/xcodegen/bin/xcodegen generate
       - name: OrvyaKit (macOS, unidade)
         working-directory: ios/OrvyaKit
-        run: swift test --skip OrvyaIntegrationTests
+        run: |
+          set -o pipefail
+          swift test --skip OrvyaIntegrationTests 2>&1 | tail -5
       - name: Compilar para testes (simulador)
         id: build
         working-directory: ios
@@ -144,26 +66,20 @@ jobs:
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
             -only-testing:OrvyaUITests/LaunchTests -resultBundlePath build/LaunchTests.xcresult \
             | grep -E "Test Case|error|\*\*" 
-      - name: Aguarda o backend efêmero (túnel)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - name: Backend de integração
+        id: backend
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.backend_url != '' }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          URL: ${{ inputs.backend_url }}
         run: |
-          for i in $(seq 1 90); do
-            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" -q '.artifacts[].name' | grep -qx e2e-endpoint && break
-            sleep 20
-          done
-          gh run download "${GITHUB_RUN_ID}" -n e2e-endpoint -D endpoint
-          echo "ORVYA_E2E_URL=$(cat endpoint/url)" >> "$GITHUB_ENV"
-          echo "::add-mask::$(cat endpoint/password)"
-          echo "ORVYA_E2E_PASSWORD=$(cat endpoint/password)" >> "$GITHUB_ENV"
-          rm -rf endpoint
+          curl -fsS --max-time 20 "$URL/api/v1/auth/csrf" >/dev/null
+          echo "ORVYA_E2E_URL=$URL" >> "$GITHUB_ENV"
       - name: Testes de interface de ponta a ponta (simulador contra o backend real)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
         working-directory: ios
         env:
           TEST_RUNNER_ORVYA_UI_BASE_URL: ${{ env.ORVYA_E2E_URL }}
-          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ env.ORVYA_E2E_PASSWORD }}
+          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ secrets.ORVYA_E2E_PASSWORD }}
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
@@ -171,11 +87,11 @@ jobs:
             -skip-testing:OrvyaUITests/LaunchTests -resultBundlePath build/E2E.xcresult \
             | grep -E "Test Case|error|\*\*"
       - name: Capturas da App Store (iPhone 17 Pro Max, dados sintéticos)
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
         working-directory: ios
         env:
           TEST_RUNNER_ORVYA_UI_BASE_URL: ${{ env.ORVYA_E2E_URL }}
-          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ env.ORVYA_E2E_PASSWORD }}
+          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ secrets.ORVYA_E2E_PASSWORD }}
           TEST_RUNNER_ORVYA_SCREENSHOTS: '1'
         run: |
           set -o pipefail
