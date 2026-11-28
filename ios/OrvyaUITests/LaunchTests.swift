@@ -49,10 +49,12 @@ final class LaunchTests: XCTestCase {
     func testAccessibilityAuditOnLogin() throws {
         let app = launch()
         XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 15))
+        var problems: [String] = []
         try app.performAccessibilityAudit(for: [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) { issue in
-            // O logo vetorial é decorativo no topo (rótulo "Orvya"); demais problemas falham o teste.
-            false
+            problems.append("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
+            return true
         }
+        XCTAssertTrue(problems.isEmpty, problems.joined(separator: "\n"))
     }
 
     func testDarkModeAndLargestText() {

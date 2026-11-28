@@ -89,8 +89,9 @@ struct LoginView: View {
                 .disabled(email.isEmpty || password.isEmpty || runner.isRunning)
                 .accessibilityIdentifier("login.submit")
 
-                Button("Esqueci minha senha", action: onForgot)
-                    .frame(maxWidth: .infinity)
+                Button(action: onForgot) {
+                    Text("Esqueci minha senha").frame(maxWidth: .infinity, minHeight: 44)
+                }
                     .accessibilityIdentifier("login.forgot")
                 Divider().padding(.vertical, 4)
                 VStack(spacing: 12) {
@@ -98,8 +99,9 @@ struct LoginView: View {
                     Button("Criar conta do escritório", action: onSignup)
                         .buttonStyle(.orvyaSecondary)
                         .accessibilityIdentifier("login.signup")
-                    Button("Tenho um convite") { showInvite = true }
-                        .font(.subheadline)
+                    Button { showInvite = true } label: {
+                        Text("Tenho um convite").frame(maxWidth: .infinity, minHeight: 44)
+                    }
                 }
                 .frame(maxWidth: .infinity)
             }

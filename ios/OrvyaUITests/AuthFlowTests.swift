@@ -1,0 +1,55 @@
+import XCTest
+
+/// Entrada, sessão persistida no Keychain e saída, contra o backend real.
+final class AuthFlowTests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    @MainActor
+    func testLoginPersistsSessionAcrossRelaunchAndLogout() throws {
+        let app = try E2E.app()
+        app.launch()
+        try E2E.login(app)
+        XCTAssertTrue(E2E.waitForTabs(app), "abas do escritório depois do login")
+        E2E.attach(self, app, "inicio-depois-do-login")
+
+        // Reabrir sem limpar: a sessão vem do Keychain e o /auth/me confirma no servidor.
+        app.terminate()
+        let again = try E2E.app(reset: false)
+        again.launch()
+        XCTAssertTrue(E2E.waitForTabs(again), "sessão mantida ao reabrir")
+
+        again.tabBars.buttons["Mais"].tap()
+        let logout = again.buttons["more.logout"]
+        XCTAssertTrue(logout.waitForExistence(timeout: 10))
+        logout.tap()
+        XCTAssertTrue(again.textFields["login.email"].waitForExistence(timeout: 20), "volta para a entrada")
+    }
+
+    @MainActor
+    func testWrongPasswordShowsServerMessage() throws {
+        let (_, _) = try E2E.requireServer()
+        let app = try E2E.app()
+        app.launch()
+        let field = app.textFields["login.email"]
+        XCTAssertTrue(field.waitForExistence(timeout: 30))
+        field.tap()
+        field.typeText("autonomo@silva.demo")
+        let password = app.secureTextFields["login.password"]
+        password.tap()
+        password.typeText("senha-errada-123")
+        app.buttons["login.submit"].tap()
+        let error = app.staticTexts["login.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertFalse(error.label.contains("Sem conexão"), error.label)
+    }
+
+    @MainActor
+    func testPortalClientOpensPortal() throws {
+        let app = try E2E.app()
+        app.launch()
+        try E2E.login(app, email: "cliente@silva.demo")
+        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 45) || app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.buttons["Processos"].exists && app.tabBars.buttons["Agenda"].exists, "o portal não mostra as abas do escritório")
+        E2E.attach(self, app, "portal-do-cliente")
+    }
+}

@@ -102,6 +102,11 @@ final class SessionStore {
         state = .signedOut
     }
 
+    /// A conta saiu no servidor (as sessões junto): só limpa o aparelho.
+    func didDeleteAccount() async {
+        await signOutLocally(notice: "Sua conta foi excluída.")
+    }
+
     private func signOutLocally(notice: String?) async {
         TemporaryFiles.purge()
         onSignedOut?()

@@ -71,19 +71,19 @@ final class AuthIntegrationTests: XCTestCase {
         let portal = try await IT.login(.portalClient)
         XCTAssertEqual(portal.me.sessionKind, "PORTAL")
         XCTAssertNil(portal.me.plan, "o cliente não vê o plano do escritório")
-        await XCTAssertAPIError(try await portal.client.send(.get("/matters"), as: JSONValue.self), status: 404)
+        await XCTAssertAPIError(try await portal.client.send(.post("/matters/search", EmptyBody()), as: JSONValue.self), status: 404)
     }
 }
 
 final class TenantIsolationIntegrationTests: XCTestCase {
     func testOtherOfficeCannotReadMatterById() async throws {
         let silva = try await IT.login(.coordinator)
-        let page: Page<JSONValue> = try await silva.client.send(.get("/matters"))
+        let page: Page<JSONValue> = try await silva.client.send(.post("/matters/search", ["status": "ALL"]))
         guard let id = page.items.first?["id"]?.stringValue else { throw XCTSkip("seed sem processos") }
         let oliveira = try await IT.login(.otherOffice)
         XCTAssertNotEqual(oliveira.me.tenant?.id, silva.me.tenant?.id)
         await XCTAssertAPIError(try await oliveira.client.send(.get("/matters/\(id)"), as: JSONValue.self), status: 404)
-        let theirs: Page<JSONValue> = try await oliveira.client.send(.get("/matters"))
+        let theirs: Page<JSONValue> = try await oliveira.client.send(.post("/matters/search", ["status": "ALL"]))
         XCTAssertFalse(theirs.items.contains { $0["id"]?.stringValue == id })
     }
 }
