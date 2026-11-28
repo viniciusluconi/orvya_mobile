@@ -1,0 +1,509 @@
+import Observation
+import OrvyaKit
+import SwiftUI
+
+/// Contexto de criação, como o `quickAdd(kind, context)` do web.
+struct ActivityFormContext {
+    var date: LocalDate?
+    /// Início sugerido (eventos e audiências).
+    var start: Date?
+    var matter: SuggestOption?
+    var parentActivityId: String?
+    var taskListId: String?
+    var publicationId: String?
+    var movementId: String?
+    var hearingSuggestion: HearingSuggestion?
+    var onSaved: (@MainActor (ActivityDetail) -> Void)?
+}
+
+struct ActivityFormRequest: Identifiable {
+    let id = UUID()
+    var type: ActivityType
+    var editId: String?
+    var context = ActivityFormContext()
+}
+
+struct RecordFormRequest: Identifiable {
+    let id = UUID()
+    var editId: String?
+    var matter: SuggestOption?
+    var onSaved: (@MainActor (ActivityDetail) -> Void)?
+}
+
+/// Ações de uma atividade em qualquer lista ou no detalhe: concluir, cancelar, reabrir, excluir, reagendar,
+/// trocar responsável e prioridade, editar. Os diálogos são apresentados por `.activityActions(center)`.
+@MainActor
+@Observable
+final class ActivityActionCenter {
+    enum Sheet: Identifiable {
+        case form(ActivityFormRequest)
+        case record(RecordFormRequest)
+        case close(Activity, cancel: Bool)
+        case reschedule(Activity)
+        case responsible(Activity)
+
+        var id: String {
+            switch self {
+            case let .form(r): "form-\(r.id)"
+            case let .record(r): "record-\(r.id)"
+            case let .close(a, cancel): "close-\(a.id)-\(cancel)"
+            case let .reschedule(a): "reschedule-\(a.id)"
+            case let .responsible(a): "responsible-\(a.id)"
+            }
+        }
+    }
+
+    var sheet: Sheet?
+    var reopenTarget: Activity?
+    var deleteTarget: Activity?
+    private(set) var busyIds: Set<String> = []
+    /// Chamado depois de excluir (o detalhe fecha) ou concluir pelo detalhe.
+    @ObservationIgnored var onDeleted: (@MainActor (Activity) -> Void)?
+    @ObservationIgnored var onUpdated: (@MainActor (ActivityDetail) -> Void)?
+
+    func create(_ type: ActivityType, context: ActivityFormContext = ActivityFormContext()) {
+        sheet = .form(ActivityFormRequest(type: type, editId: nil, context: context))
+    }
+
+    func edit(_ a: Activity) {
+        if a.isRecord {
+            sheet = .record(RecordFormRequest(editId: a.id, matter: nil))
+        } else {
+            sheet = .form(ActivityFormRequest(type: a.type, editId: a.id))
+        }
+    }
+
+    /// Concluir abre o diálogo de resultado; encerrada, a ação é reabrir (com confirmação).
+    func toggleCompletion(_ a: Activity) {
+        if a.isOpen { sheet = .close(a, cancel: false) } else { reopenTarget = a }
+    }
+
+    func cancel(_ a: Activity) { sheet = .close(a, cancel: true) }
+    func reschedule(_ a: Activity) { sheet = .reschedule(a) }
+    func changeResponsible(_ a: Activity) { sheet = .responsible(a) }
+    func delete(_ a: Activity) { deleteTarget = a }
+
+    func run(_ a: Activity, session: SessionStore, toasts: ToastCenter, success: String = "Atividade atualizada.",
+             _ action: @escaping (ActivitiesService) async throws -> ActivityDetail) async {
+        guard !busyIds.contains(a.id) else { return }
+        busyIds.insert(a.id)
+        defer { busyIds.remove(a.id) }
+        do {
+            let detail = try await action(ActivitiesService(client: session.client))
+            toasts.success(success)
+            ActivityEvents.shared.changed()
+            onUpdated?(detail)
+        } catch APIError.cancelled {
+        } catch {
+            toasts.error(error)
+        }
+    }
+
+    func setPriority(_ a: Activity, _ value: Int, session: SessionStore, toasts: ToastCenter) async {
+        await run(a, session: session, toasts: toasts) { try await $0.quick(id: a.id, ActivityQuickPatch(priority: value)) }
+    }
+
+    func performReopen(_ a: Activity, session: SessionStore, toasts: ToastCenter) async {
+        await run(a, session: session, toasts: toasts, success: "Atividade reaberta.") { try await $0.reopen(id: a.id) }
+    }
+
+    func performDelete(_ a: Activity, session: SessionStore, toasts: ToastCenter) async {
+        guard !busyIds.contains(a.id) else { return }
+        busyIds.insert(a.id)
+        defer { busyIds.remove(a.id) }
+        do {
+            try await ActivitiesService(client: session.client).delete(id: a.id)
+            toasts.success(a.type == .task ? "A tarefa foi excluída." : "A atividade foi excluída.")
+            ActivityEvents.shared.changed()
+            onDeleted?(a)
+        } catch APIError.cancelled {
+        } catch {
+            toasts.error(error)
+        }
+    }
+}
+
+extension View {
+    /// Apresenta os formulários e diálogos do `ActivityActionCenter`.
+    func activityActions(_ center: ActivityActionCenter) -> some View {
+        modifier(ActivityActionsPresenter(center: center))
+    }
+}
+
+private struct ActivityActionsPresenter: ViewModifier {
+    @Bindable var center: ActivityActionCenter
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: $center.sheet) { sheet in
+                switch sheet {
+                case let .form(request): ActivityFormView(request: request)
+                case let .record(request): ActivityRecordFormView(request: request)
+                case let .close(a, cancel): ActivityCloseSheet(activity: a, canceling: cancel) { detail in center.onUpdated?(detail) }
+                case let .reschedule(a): ActivityRescheduleSheet(activity: a, center: center)
+                case let .responsible(a): ActivityResponsibleSheet(activity: a, center: center)
+                }
+            }
+            .confirmationDialog(reopenTitle, isPresented: Binding(get: { center.reopenTarget != nil }, set: { if !$0 { center.reopenTarget = nil } }),
+                                titleVisibility: .visible, presenting: center.reopenTarget) { a in
+                Button("Reabrir") { Task { await center.performReopen(a, session: session, toasts: toasts) } }
+                    .accessibilityIdentifier("activities.reabrir.confirmar")
+                Button("Cancelar", role: .cancel) {}
+            } message: { a in
+                Text("“\(a.title)” voltará para as atividades em aberto.")
+            }
+            .confirmationDialog("Deseja excluir esta atividade?", isPresented: Binding(get: { center.deleteTarget != nil }, set: { if !$0 { center.deleteTarget = nil } }),
+                                titleVisibility: .visible, presenting: center.deleteTarget) { a in
+                Button("Excluir", role: .destructive) { Task { await center.performDelete(a, session: session, toasts: toasts) } }
+                    .accessibilityIdentifier("activities.excluir.confirmar")
+                Button("Cancelar", role: .cancel) {}
+            } message: { a in
+                Text(a.isRecurring ? "Somente esta ocorrência será excluída. A atividade ficará na lixeira por 30 dias."
+                    : "A atividade ficará na lixeira por 30 dias e poderá ser restaurada.")
+            }
+    }
+
+    private var reopenTitle: String {
+        guard let a = center.reopenTarget else { return "Reabrir" }
+        return "Deseja reabrir \(a.type.article == "a" ? "esta" : "este") \(a.type.noun)?"
+    }
+}
+
+/// Ações de deslizar e o menu de contexto de uma linha de atividade.
+struct ActivityRowActions: ViewModifier {
+    let activity: Activity
+    let center: ActivityActionCenter
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+
+    func body(content: Content) -> some View {
+        let p = session.activityPermissions(activity)
+        let a = activity
+        content
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                if p.canComplete, !a.isRecord {
+                    Button { center.toggleCompletion(a) } label: {
+                        Label(a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward")
+                    }
+                    .tint(a.isOpen ? Color.statusSuccess : Color.brandPrimary)
+                }
+            }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if p.canDelete {
+                    Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                }
+                if p.canEdit, !a.isRecord {
+                    Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: "calendar") }
+                        .tint(Color.brandPrimary)
+                }
+            }
+            .contextMenu {
+                if p.canComplete, !a.isRecord {
+                    Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? "checkmark.circle" : "arrow.uturn.backward") }
+                    if !a.isCanceled {
+                        Button { center.cancel(a) } label: { Label("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
+                    }
+                }
+                if p.canEdit {
+                    Button { center.edit(a) } label: { Label("Editar", systemImage: "pencil") }
+                    if !a.isRecord {
+                        Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: "calendar") }
+                        Button { center.changeResponsible(a) } label: { Label("Alterar responsável", systemImage: "person.crop.circle.badge.checkmark") }
+                        Menu {
+                            ForEach(ActivityPriority.levels, id: \.self) { level in
+                                Button(ActivityPriority.label(level)) { Task { await center.setPriority(a, level, session: session, toasts: toasts) } }
+                                    .disabled(level == a.priority)
+                            }
+                        } label: { Label("Prioridade", systemImage: "exclamationmark.circle") }
+                    }
+                }
+                if p.canDelete {
+                    Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                }
+            }
+    }
+}
+
+extension View {
+    func activityRowActions(_ a: Activity, center: ActivityActionCenter) -> some View {
+        modifier(ActivityRowActions(activity: a, center: center))
+    }
+}
+
+// MARK: - Concluir ou cancelar
+
+/// Resultado (ou motivo) opcional e documentos, enviados no mesmo pedido com a chave de idempotência.
+struct ActivityCloseSheet: View {
+    let activity: Activity
+    let canceling: Bool
+    var onDone: (ActivityDetail) -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var result = ""
+    @State private var files: [PickedFile] = []
+    @State private var runner = ActionRunner()
+    @State private var confirmDiscard = false
+
+    private static let maxResult = 5000
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text(activity.title).font(.headline)
+                }
+                if let error = runner.error {
+                    Section {
+                        BannerView(text: "\(error.userMessage) \(canceling ? "O motivo" : "O resultado") e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.",
+                                   tone: .danger, systemImage: "exclamationmark.triangle")
+                    }
+                }
+                Section {
+                    TextField(canceling ? "Descreva o motivo do cancelamento" : "Descreva o resultado da atividade", text: $result, axis: .vertical)
+                        .lineLimit(4...10)
+                        .accessibilityIdentifier("activities.conclusao.resultado")
+                } header: {
+                    Text(canceling ? "Motivo" : "Resultado")
+                } footer: {
+                    HStack {
+                        Text("Opcional.")
+                        Spacer()
+                        Text("\(result.count) / \(Self.maxResult)")
+                            .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : .secondary)
+                    }
+                }
+                Section("Documentos") {
+                    PickedFilesList(files: $files)
+                    AttachmentPicker(files: $files, label: "Adicionar documentos")
+                }
+            }
+            .disabled(runner.isRunning)
+            .navigationTitle("\(canceling ? "Cancelar" : "Concluir") \(activity.type.noun)")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Voltar") { if result.isEmpty && files.isEmpty { dismiss() } else { confirmDiscard = true } }
+                        .disabled(runner.isRunning)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    if runner.isRunning {
+                        ProgressView()
+                    } else {
+                        Button(canceling ? "Cancelar \(activity.type.noun)" : "Concluir") { Task { await submit() } }
+                            .disabled(result.count > Self.maxResult)
+                            .accessibilityIdentifier("activities.conclusao.confirmar")
+                    }
+                }
+            }
+            .confirmationDialog("Descartar o que foi preenchido?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Descartar", role: .destructive) { dismiss() }
+                Button("Continuar editando", role: .cancel) {}
+            }
+            .interactiveDismissDisabled(runner.isRunning || !result.isEmpty || !files.isEmpty)
+        }
+    }
+
+    private func submit() async {
+        let uploads = files.map { ActivityUploadFile(name: $0.name, data: $0.data, mimeType: $0.mimeType) }
+        var saved: ActivityDetail?
+        let ok = await runner.run { key in
+            let svc = ActivitiesService(client: session.client)
+            let k: String? = uploads.isEmpty ? nil : key
+            if canceling {
+                saved = try await svc.cancel(id: activity.id, reason: result, files: uploads, idempotencyKey: k)
+            } else {
+                saved = try await svc.complete(id: activity.id, result: result, files: uploads, idempotencyKey: k)
+            }
+        }
+        guard ok, let saved else { return }
+        toasts.success(canceling ? "Atividade cancelada." : "Atividade concluída.")
+        ActivityEvents.shared.changed()
+        onDone(saved)
+        dismiss()
+    }
+}
+
+// MARK: - Reagendar
+
+struct ActivityRescheduleSheet: View {
+    let activity: Activity
+    let center: ActivityActionCenter
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var day = Date()
+    @State private var time = Date()
+    @State private var saving = false
+
+    var body: some View {
+        let tz = session.activityTimeZone
+        NavigationStack {
+            Form {
+                Section {
+                    Text(activity.title).font(.headline)
+                    Text(ActivityText.when(activity, tz).nilIfBlank ?? "Sem data").foregroundStyle(.secondary)
+                }
+                Section("Atalhos") {
+                    Button("Amanhã") { apply(.tomorrow) }
+                    Button("Próxima segunda") { apply(.nextMonday) }
+                    if activity.type == .task, activity.dueDate != nil {
+                        Button("Remover a data", role: .destructive) { apply(.none) }
+                    }
+                }
+                Section(activity.hasScheduledTime ? "Nova data e hora" : "Nova data") {
+                    DatePicker("Data", selection: $day, displayedComponents: [.date])
+                    if activity.hasScheduledTime {
+                        DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute])
+                    }
+                }
+            }
+            .environment(\.timeZone, tz)
+            .disabled(saving)
+            .navigationTitle("Reagendar")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    if saving { ProgressView() } else {
+                        Button("Aplicar") { applyPicked() }.accessibilityIdentifier("activities.reagendar.aplicar")
+                    }
+                }
+            }
+            .onAppear {
+                let current = activity.scheduleDay(timeZone: tz) ?? LocalDate(Date(), timeZone: tz)
+                day = ActivityClock.noon(current, tz)
+                time = activity.startAt ?? ActivityClock.nextHalfHour(tz)
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func apply(_ preset: ActivityReschedulePreset) {
+        let a = activity
+        saving = true
+        Task {
+            await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
+                // Com hora, os atalhos mantêm o horário (o servidor desloca o início).
+                try await svc.reschedule(id: a.id, preset)
+            }
+            saving = false
+            dismiss()
+        }
+    }
+
+    private func applyPicked() {
+        let tz = session.activityTimeZone
+        let target = LocalDate(day, timeZone: tz)
+        let a = activity
+        let start: Date? = a.hasScheduledTime ? ActivityClock.moving(time, to: target, tz) : nil
+        saving = true
+        Task {
+            await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
+                try await svc.reschedule(id: a.id, to: target, startAt: start)
+            }
+            saving = false
+            dismiss()
+        }
+    }
+}
+
+// MARK: - Responsável
+
+/// Escolha de um usuário ativo ou de uma equipe com membros.
+enum ResponsibleChoice: Hashable {
+    case user(String)
+    case team(String)
+}
+
+struct ResponsibleList: View {
+    let current: ResponsibleChoice?
+    var popsOnSelect = false
+    let onSelect: (ResponsibleChoice) -> Void
+
+    @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var directory = ActivityDirectory.shared
+    @State private var query = ""
+
+    var body: some View {
+        let me = session.me?.user.id
+        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let users = directory.activeMembers.filter { q.isEmpty || $0.name.lowercased().contains(q) }
+        let teams = directory.assignableTeams.filter { q.isEmpty || $0.name.lowercased().contains(q) }
+        List {
+            if directory.failed && directory.members.isEmpty {
+                ErrorStateView(error: APIError.network(message: "")) { await directory.ensure(session, force: true) }
+            }
+            Section("Usuários") {
+                ForEach(users) { m in
+                    row(m.userId == me ? "\(m.name) (eu)" : m.name, subtitle: m.email, selected: current == .user(m.userId)) { pick(.user(m.userId)) }
+                }
+            }
+            if !teams.isEmpty {
+                Section("Equipes") {
+                    ForEach(teams) { t in
+                        row(t.name, subtitle: t.memberIds.count == 1 ? "1 membro" : "\(t.memberIds.count) membros", selected: current == .team(t.id)) { pick(.team(t.id)) }
+                    }
+                }
+            }
+        }
+        .searchable(text: $query, prompt: "Buscar pessoa ou equipe")
+        .task { await directory.ensure(session) }
+    }
+
+    private func pick(_ choice: ResponsibleChoice) {
+        onSelect(choice)
+        if popsOnSelect { dismiss() }
+    }
+
+    private func row(_ title: String, subtitle: String?, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                AvatarView(name: title, size: 28)
+                VStack(alignment: .leading) {
+                    Text(title).foregroundStyle(.primary)
+                    if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                }
+                Spacer()
+                if selected { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+            }
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct ActivityResponsibleSheet: View {
+    let activity: Activity
+    let center: ActivityActionCenter
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ResponsibleList(current: activity.responsibleTeamId.map(ResponsibleChoice.team) ?? activity.responsibleId.map(ResponsibleChoice.user)) { choice in
+                let a = activity
+                Task {
+                    let patch: ActivityQuickPatch
+                    switch choice {
+                    case let .user(id): patch = ActivityQuickPatch(responsibleId: id)
+                    case let .team(id): patch = ActivityQuickPatch(responsibleTeamId: id)
+                    }
+                    await center.run(a, session: session, toasts: toasts, success: "Responsável alterado.") { svc in
+                        try await svc.quick(id: a.id, patch)
+                    }
+                    dismiss()
+                }
+            }
+            .navigationTitle("Alterar responsável")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+        }
+    }
+}
