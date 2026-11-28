@@ -6,7 +6,7 @@ import PackageDescription
 let package = Package(
     name: "OrvyaKit",
     defaultLocalization: "pt-BR",
-    platforms: [.iOS(.v17), .macOS(.v14)],
+    platforms: [.iOS(.v18), .macOS(.v15)],
     products: [
         .library(name: "OrvyaKit", targets: ["OrvyaKit"]),
     ],

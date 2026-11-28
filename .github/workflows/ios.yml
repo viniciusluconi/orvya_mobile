@@ -32,6 +32,42 @@ jobs:
       - name: Testes de unidade
         run: docker run --rm -v "$PWD/ios/OrvyaKit:/pkg" -w /pkg swift:6.2-noble swift test --skip OrvyaIntegrationTests
 
+  integration:
+    name: Integração real (OrvyaKit contra a pilha efêmera do backend)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ambiente local de teste (.env com segredos descartáveis e seed sintético)
+        run: bash scripts/orvya.sh env
+      - name: Backend com dados de demonstração
+        run: docker compose up -d --build --wait --wait-timeout 900
+      # O cliente chega ao nginx pelo gateway da rede do Docker: isenta só esse IP dos limites de tentativa de login.
+      - name: Isenção de limite para o IP do executor
+        run: |
+          gws=$(docker network inspect $(docker inspect orvya-php-nginx-1 -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}') -f '{{range .IPAM.Config}}{{.Gateway}},{{end}}' | tr -d '\n')
+          echo "RATE_LIMIT_EXEMPT_IPS=127.0.0.1,::1,${gws%,}" >> .env
+          docker compose up -d --wait app
+      - name: Testes de integração
+        run: >-
+          docker run --rm --network host -v "$PWD/ios/OrvyaKit:/pkg" -w /pkg
+          -e ORVYA_IT_BASE_URL=http://localhost:8088 -e ORVYA_IT_PASSWORD="$(sed -n 's/^DEMO_PASSWORD=//p' .env)"
+          swift:6.2-noble swift test --filter OrvyaIntegrationTests 2>&1 | tee integration.log;
+          test "${PIPESTATUS[0]}" -eq 0 && ! grep -q "skipped" <(grep "Executed" integration.log | tail -1)
+      - name: Registros do backend em caso de falha
+        if: failure()
+        run: docker compose logs --tail=200 app nginx setup
+      - name: Relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-integration-${{ github.sha }}
+          retention-days: 14
+          path: integration.log
+      - name: Encerra o backend
+        if: always()
+        run: docker compose down -v
+
   app:
     name: App (macOS, simulador e Release)
     runs-on: macos-26
