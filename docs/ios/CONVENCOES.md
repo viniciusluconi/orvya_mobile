@@ -1,0 +1,51 @@
+# App iOS do Orvya — convenções de implementação
+
+Fonte de verdade do comportamento: o código atual do backend (`backend/app/Modules`) e do web (`frontend/apps/web/src/modules`). Os inventários em `docs/ios/inventario/` resumem telas, ações e contratos; confira no código quando houver dúvida.
+
+## Camadas
+
+| Camada | Onde | Regras |
+| --- | --- | --- |
+| Dados (`OrvyaKit`) | `ios/OrvyaKit/Sources/OrvyaKit/Models/<Módulo>.swift` e `Services/<Módulo>Service.swift` | Sem UIKit/SwiftUI. Compila e testa no Linux. `struct XService: Sendable { let client: APIClient }` com um método `async throws` por endpoint. |
+| Interface | `ios/Orvya/Features/<Grupo>/` | SwiftUI, iOS 18, Swift 6 com concorrência estrita. Uma pasta por grupo. |
+| Testes de integração | `ios/OrvyaKit/Tests/OrvyaIntegrationTests/<Módulo>IntegrationTests.swift` | Contra o backend real do CI (seed sintético). Criam e apagam os próprios dados. |
+| Testes de interface | `ios/OrvyaUITests/` | XCUITest. Os fluxos contra o backend usam `ORVYA_BASE_URL` e as contas do seed. |
+
+## OrvyaKit
+
+- `APIClient.send(_:as:)` decodifica; `execute(_:)` ignora a resposta; `download(_:)` devolve `DownloadedFile` (nome pelo `Content-Disposition`).
+- `Endpoint.get/post/put/patch/delete`, `Endpoint(.post, path, body: .multipart(form), headers: [...])`. `Query` monta a query string (ignora vazios, repete listas).
+- Cabeçalhos: `Idempotency-Key` onde o backend aceita (criação de contato, monitor, conclusão de atividade…): use a chave do `ActionRunner` (`runner.run { key in ... }`). `If-Match: <version>` nas edições com versão (processos, atividades); trate `409 VERSION_CONFLICT` relendo o registro.
+- Modelos: `Decodable, Sendable, Identifiable, Hashable` quando fizer sentido. Campos que podem faltar ou vir nulos são opcionais. Enums de status como `String` (ou enum com `unknown`), para não quebrar com valores novos do servidor.
+- Dinheiro: sempre `String` decimal da API (`"1234.5"`); exibir com `BR.money(_:)`, enviar com `BR.parseMoney(_:)`. Nunca `Double` para valores monetários.
+- Datas: instantes como `Date` (ISO com milissegundos). Datas civis (vencimento, prazo, nascimento) como `LocalDate`, que aceita `YYYY-MM-DD` e `YYYY-MM-DDT00:00:00.000Z` sem recuar um dia. Exibir com `BR.date/BR.dateTime/BR.time` no fuso `session.me?.timeZone` (padrão America/Sao_Paulo). Data-hora enviada leva o fuso (`OrvyaJSON.formatInstant`).
+- Paginação: `Page<T>` (cursor), `NumberedPage<T>` (página). Outros formatos: modele o que o backend devolve.
+- Partes sem esquema fixo: `JSONValue`.
+- Consultas de apoio já prontas: `LookupService` (`/suggest`, `/lookups/members`, `/lookups/teams`).
+
+## Interface
+
+- Ambiente: `@Environment(SessionStore.self) var session` (`session.client`, `session.me`, `session.member`), `@Environment(ToastCenter.self) var toasts`, `@Environment(AppRouter.self) var router`.
+- Estados: `Loader` (valor único), `PagedLoader` + `PagedList` (listas por cursor, puxar para atualizar, rolagem infinita), `ActionRunner` (ações com indicador, erro e chave de idempotência; `runner.message(for: "campo")` para erros de campo). Componentes: `LoadingStateView`, `ErrorStateView` (sem conexão, acesso negado, não encontrado, plano), `EmptyStateView`, `BannerView`, `StatusBadge`, `AvatarView`, `InfoRow`, `FieldErrorText`, `.confirmDelete`.
+- Seletores: `EntityPicker` (busca em `/suggest`), `MemberPicker`. Arquivos: `AttachmentPicker` + `PickedFilesList` (Arquivos, Fotos, digitalização pela câmera), `FilePreviewer` + `.filePreview(...)` (Quick Look com compartilhar/salvar), `MultipartForm.addFiles`.
+- Navegação: `NavigationLink(value: AppRoute.matter(id:))` etc. já tem destino registrado em todas as abas (`RouteDestination`). Telas internas do módulo: `NavigationLink { Tela() } label: {...}` ou `.navigationDestination(for: RotaDoMódulo.self)` declarado na tela raiz do módulo. Formulários de criação/edição em `.sheet` com `NavigationStack`, `Form`, botões "Cancelar" (`.cancellationAction`) e "Salvar" (`.confirmationAction`).
+- Retorno visual: `toasts.success("Processo salvo.")` depois de confirmado pelo servidor; nunca antes.
+- Permissões: esconda ou desabilite com `session.member?.can(...)`, `canEditActivity`, `canViewMatter`, `session.me?.feature("chave")` e `session.me?.isReadOnly` (escritório somente leitura ou impersonação só leitura). O servidor confere de novo: 403/404 aparecem pelo `ErrorStateView` ou pelo toast.
+- Textos em português do Brasil com acentuação correta e os mesmos nomes do web. Nada de "em breve", botão sem ação ou dado fictício.
+- Acessibilidade: fontes do sistema (Dynamic Type; nada de tamanho fixo em texto), `accessibilityLabel` em botões só de ícone, `accessibilityIdentifier` nos elementos usados pelos testes (`<módulo>.<elemento>`), cores do sistema e do catálogo (modo escuro), áreas de toque de 44 pt.
+- iPhone primeiro; o app declara só iPhone (`TARGETED_DEVICE_FAMILY = 1`).
+- Compras: o app não vende planos, créditos de IA nem nada digital (App Review 3.1.1). Telas de plano mostram uso e situação, sem preço, botão de contratar ou link de pagamento.
+
+## Como verificar
+
+- Camada de dados: `docker run --rm -v /opt/orvya-ios/ios/OrvyaKit:/pkg -w /pkg swift:6.2-noble swift build --build-tests` e `swift test --skip OrvyaIntegrationTests`.
+- A interface só compila no macOS (CI). Use apenas APIs públicas do SwiftUI/UIKit do iOS 18 que você tem certeza de que existem, com assinaturas exatas; marque com `@MainActor` delegados e coordenadores de UIKit.
+- Não suba a pilha do backend neste servidor (é a produção). Os testes de integração rodam no GitHub Actions.
+
+## Matriz de paridade
+
+Cada grupo mantém `docs/ios/paridade/<grupo>.md` com a tabela:
+
+| Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
+
+Situação: `implementado` (código pronto, aguardando CI), `verificado` (teste executado no CI, com o link), `adaptado` (com o motivo) ou `fora do iOS` (com o motivo verificável). Nada é omitido.

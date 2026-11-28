@@ -88,12 +88,14 @@ final class SessionStore {
 
     func switchTenant(_ tenantId: String) async throws {
         try await auth.switchTenant(tenantId)
+        TemporaryFiles.purge()
         await client.setContextIdentity(nil)
         let me = try await auth.me()
         apply(me)
     }
 
     func logout() async {
+        TemporaryFiles.purge()
         onSignedOut?()
         await auth.logout()
         contextVersion += 1
@@ -101,6 +103,7 @@ final class SessionStore {
     }
 
     private func signOutLocally(notice: String?) async {
+        TemporaryFiles.purge()
         onSignedOut?()
         await client.resetSession()
         contextVersion += 1
