@@ -299,12 +299,18 @@ public struct AIMovementResult: Sendable, Hashable {
     }
 }
 
+/// Fonte oficial consultada na pesquisa de jurisprudência.
+public struct AISource: Sendable, Hashable {
+    public let url: String
+    public let title: String
+}
+
 /// Leitura, revisão de peça e jurisprudência: seções com citações.
 public struct AISectionsResult: Sendable, Hashable {
     public let sections: [AISection]
     public let citedParts: Int
     public let flags: [AICaseLawFlag]
-    public let sources: [(url: String, title: String)]
+    public let sources: [AISource]
     public let notes: [String]
 
     init(_ v: JSONValue) {
@@ -320,7 +326,7 @@ public struct AISectionsResult: Sendable, Hashable {
         flags = AISectionsResult.flags(v["flags"])
         sources = (v["sources"]?.arrayValue ?? []).compactMap { s in
             guard let url = s["url"]?.stringValue, url.hasPrefix("http") else { return nil }
-            return (url, s["title"]?.stringValue ?? url)
+            return AISource(url: url, title: s["title"]?.stringValue ?? url)
         }
         notes = v["notes"]?.aiStrings ?? []
     }
@@ -330,15 +336,6 @@ public struct AISectionsResult: Sendable, Hashable {
             AICaseLawFlag(text: f["text"]?.stringValue ?? "", kind: f["kind"]?.stringValue ?? "", court: f["court"]?.stringValue,
                           searchURL: f["searchUrl"]?.stringValue.flatMap { $0.hasPrefix("http") ? $0 : nil })
         }
-    }
-
-    public static func == (a: AISectionsResult, b: AISectionsResult) -> Bool {
-        a.sections == b.sections && a.citedParts == b.citedParts && a.flags == b.flags && a.notes == b.notes && a.sources.map(\.url) == b.sources.map(\.url)
-    }
-
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(sections)
-        hasher.combine(citedParts)
     }
 }
 

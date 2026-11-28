@@ -1,0 +1,403 @@
+import OrvyaKit
+import SwiftUI
+
+/// Cálculos: com os cálculos previdenciários liberados (`features.rgpsCalculations`), as calculadoras em cartões, como a
+/// página inicial do web; sem eles, a lista de cálculos de atualização judicial.
+struct CalculationsHomeView: View {
+    @Environment(SessionStore.self) private var session
+    @State private var integration: RgpsIntegrationStatus?
+
+    init() {}
+
+    private var rgpsEnabled: Bool { session.me?.flag("rgpsCalculations") == true }
+
+    var body: some View {
+        Group {
+            if session.me?.feature("calculations") == false {
+                CalcPlanUnavailable(message: "Seu plano não inclui Cálculos.")
+                    .navigationTitle("Cálculos")
+            } else if !rgpsEnabled {
+                DebtCalculationsListView()
+            } else {
+                List {
+                    if let integration, !integration.active, let message = integration.message {
+                        Section { BannerView(text: message, tone: .warning) }
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    }
+                    Section {
+                        card("Atualização judicial", "Correção, juros e honorários de débitos.", "doc.text.magnifyingglass", .brandNavy, id: "atualizacao") {
+                            DebtCalculationsListView()
+                        }
+                        card("Utilidades", "Tempo, prescrição, simuladores e PDF.", "wrench.and.screwdriver", .graphite, id: "utilidades") {
+                            RgpsUtilitiesView()
+                        }
+                        card("RGPS Benefícios", "Tempo de contribuição e RMI.", "clock", .brandPrimary, id: "beneficios") {
+                            RgpsBenefitsView(id: nil)
+                        }
+                        card("RGPS Atrasados", "Atrasados e valor da causa.", "dollarsign.circle", .statusWarning, id: "atrasados") {
+                            RgpsArrearsView(id: nil)
+                        }
+                        card("Meus cálculos", "Cálculos salvos do escritório.", "folder", .statusSuccess, id: "meus") {
+                            SavedCalculationsView()
+                        }
+                    }
+                }
+                .navigationTitle("Cálculos")
+                .accessibilityIdentifier("calculations.home")
+                .task { await loadStatus() }
+                .refreshable { await loadStatus() }
+            }
+        }
+    }
+
+    private func loadStatus() async {
+        integration = try? await CalculationsService(client: session.client).rgpsStatus()
+    }
+
+    private func card<D: View>(_ title: String, _ subtitle: String, _ icon: String, _ tint: Color, id: String, @ViewBuilder destination: @escaping () -> D) -> some View {
+        NavigationLink {
+            destination()
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: icon)
+                    .font(.title3)
+                    .foregroundStyle(tint)
+                    .frame(width: 44, height: 44)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .accessibilityIdentifier("calculations.card.\(id)")
+    }
+}
+
+// MARK: - Lista de atualização judicial
+
+@MainActor
+@Observable
+final class DebtCalculationsListModel {
+    var query = ""
+    var status: String?
+    var matterId: String?
+    var contactId: String?
+    private(set) var grandTotal: Int?
+    var loader: PagedLoader<CalcListItem>?
+
+    var filtering: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty || status != nil || matterId != nil || contactId != nil }
+
+    func setup(_ client: APIClient) {
+        guard loader == nil else { return }
+        let service = CalculationsService(client: client)
+        loader = PagedLoader { [weak self] cursor in
+            let filter = CalculationsService.ListFilter(q: self?.query, status: self?.status, matterId: self?.matterId, contactId: self?.contactId)
+            let page = try await service.list(filter, offset: Int(cursor ?? "0") ?? 0, limit: 25)
+            return page.asCursorPage
+        }
+    }
+
+    func refreshGrandTotal(_ client: APIClient) async {
+        grandTotal = try? await CalculationsService(client: client).list(limit: 1).total
+    }
+}
+
+/// Lista de cálculos de atualização: busca, filtro de situação, rolagem infinita, ações por linha e em lote.
+struct DebtCalculationsListView: View {
+    let matterId: String?
+    let contactId: String?
+
+    init(matterId: String? = nil, contactId: String? = nil) {
+        self.matterId = matterId
+        self.contactId = contactId
+    }
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var model = DebtCalculationsListModel()
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<String>()
+    @State private var showNew = false
+    @State private var confirmDeleteIds: [String] = []
+    @State private var confirmBulkDelete = false
+    @State private var runner = ActionRunner()
+    @State private var previewer = FilePreviewer()
+    @State private var shareURLs: [URL] = []
+    @State private var showShare = false
+    @State private var openId: String?
+
+    private var readOnly: Bool { session.me?.isReadOnly == true }
+    private var service: CalculationsService { CalculationsService(client: session.client) }
+
+    var body: some View {
+        content
+            .navigationTitle("Cálculos")
+            .searchable(text: $model.query, prompt: "Pesquisar cálculos")
+            .toolbar { toolbar }
+            .environment(\.editMode, $editMode)
+            .task {
+                model.matterId = matterId
+                model.contactId = contactId
+                model.setup(session.client)
+                await model.loader?.reload()
+                await model.refreshGrandTotal(session.client)
+            }
+            .task(id: model.query) {
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled, model.loader?.loadedOnce == true else { return }
+                await model.loader?.reload()
+            }
+            .onChange(of: model.status) { _, _ in Task { await model.loader?.reload() } }
+            .refreshable {
+                await model.loader?.reload()
+                await model.refreshGrandTotal(session.client)
+            }
+            .navigationDestination(isPresented: $showNew) {
+                DebtCalculationEditorView(id: nil, prefillMatterId: matterId, prefillContactId: contactId)
+            }
+            .navigationDestination(item: $openId) { id in DebtCalculationEditorView(id: id) }
+            .confirmDelete("Excluir cálculo?", message: "As parcelas e os resultados salvos serão excluídos.", isPresented: Binding(get: { !confirmDeleteIds.isEmpty }, set: { if !$0 { confirmDeleteIds = [] } })) {
+                let ids = confirmDeleteIds
+                Task { await bulk("Excluindo…", ids: ids, success: "Cálculo excluído.") { try await service.delete($0) } }
+            }
+            .confirmDelete("Excluir \(selection.count) cálculos?", message: "As parcelas e os resultados salvos serão excluídos.", isPresented: $confirmBulkDelete) {
+                let ids = Array(selection)
+                Task { await bulk("Excluindo…", ids: ids, success: "Cálculos excluídos.") { try await service.delete($0) } }
+            }
+            .sheet(isPresented: $showShare) {
+                CalcShareSheet(urls: shareURLs)
+            }
+            .filePreview(previewer)
+            .overlay {
+                if runner.isRunning { ProgressView().padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) }
+            }
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let loader = model.loader {
+            if !loader.loadedOnce && loader.isLoading {
+                LoadingStateView()
+            } else if let error = loader.error, loader.items.isEmpty {
+                ErrorStateView(error: error) { await loader.reload() }
+            } else if loader.items.isEmpty && !model.filtering && model.grandTotal == 0 {
+                ContentUnavailableView {
+                    Label("Faça cálculos de débitos no Orvya", systemImage: "function")
+                } description: {
+                    Text("Corrija valores, aplique juros e gere a memória de cálculo.")
+                } actions: {
+                    if !readOnly {
+                        Button("Adicionar cálculo") { showNew = true }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("calculations.vazio.novo")
+                    }
+                }
+            } else if loader.items.isEmpty {
+                EmptyStateView(title: "Nenhum cálculo encontrado", systemImage: "line.3.horizontal.decrease.circle")
+            } else {
+                List(selection: $selection) {
+                    if model.filtering, let total = loader.total {
+                        Text("\(total) de \(model.grandTotal ?? total) cálculos")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .listRowSeparator(.hidden)
+                            .selectionDisabled()
+                    }
+                    ForEach(loader.items) { item in
+                        row(item)
+                            .tag(item.id)
+                            .task { await loader.loadMoreIfNeeded(current: item) }
+                    }
+                    if loader.isLoadingMore {
+                        HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                    }
+                }
+                .listStyle(.plain)
+                .accessibilityIdentifier("calculations.lista")
+            }
+        } else {
+            LoadingStateView()
+        }
+    }
+
+    private func row(_ item: CalcListItem) -> some View {
+        Button {
+            if editMode == .inactive { openId = item.id }
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(item.title).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                    Spacer()
+                    Text(item.grandTotalDisplay.map { BR.money($0) } ?? "—")
+                        .font(.subheadline.monospacedDigit())
+                        .foregroundStyle(.primary)
+                }
+                if !item.links.isEmpty {
+                    Text(item.links).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+                HStack(spacing: 8) {
+                    CalcStatusBadge(status: item.status)
+                    if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .accessibilityIdentifier("calculations.item")
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !readOnly && item.canManage {
+                Button("Excluir", role: .destructive) { confirmDeleteIds = [item.id] }
+            }
+            if !readOnly {
+                Button("Duplicar") { Task { await duplicate(item.id) } }.tint(.brandPrimary)
+            }
+        }
+        .contextMenu {
+            if !readOnly {
+                Button { Task { await duplicate(item.id) } } label: { Label("Duplicar", systemImage: "doc.on.doc") }
+                if item.canManage {
+                    Button { Task { await bulk("Calculando…", ids: [item.id], success: "Cálculo recalculado.") { _ = try await service.run($0) } } } label: {
+                        Label("Recalcular", systemImage: "arrow.clockwise")
+                    }
+                }
+            }
+            if item.status != "DRAFT" {
+                Button { Task { await previewer.open({ try await service.pdf(item.id) }, toasts: toasts) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") }
+            }
+            if !readOnly && item.canManage {
+                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { Label("Excluir", systemImage: "trash") }
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Picker("Situação", selection: $model.status) {
+                    Text("Todas as situações").tag(String?.none)
+                    ForEach(["DRAFT", "COMPUTED", "STALE"], id: \.self) { s in Text(CalcCatalog.statusLabels[s] ?? s).tag(String?.some(s)) }
+                }
+            } label: {
+                Label("Filtrar", systemImage: model.status == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+            }
+            .accessibilityIdentifier("calculations.filtro")
+        }
+        if !readOnly {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { showNew = true } label: { Label("Novo cálculo", systemImage: "plus") }
+                    .accessibilityIdentifier("calculations.novo")
+            }
+            ToolbarItem(placement: .topBarLeading) {
+                Button(editMode == .active ? "OK" : "Selecionar") {
+                    editMode = editMode == .active ? .inactive : .active
+                    if editMode == .inactive { selection = [] }
+                }
+                .disabled(model.loader?.items.isEmpty ?? true)
+                .accessibilityIdentifier("calculations.selecionar")
+            }
+        }
+        if editMode == .active {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Menu {
+                    Button { Task { await bulkPdfs() } } label: { Label("Baixar PDFs", systemImage: "arrow.down.doc") }
+                    Button { Task { await bulk("Duplicando…", ids: Array(selection), success: "Cálculos duplicados.") { _ = try await service.duplicate($0) } } } label: {
+                        Label("Duplicar cálculos", systemImage: "doc.on.doc")
+                    }
+                    Button { Task { await bulk("Calculando…", ids: Array(selection), success: "Cálculos recalculados.") { _ = try await service.run($0) } } } label: {
+                        Label("Recalcular", systemImage: "arrow.clockwise")
+                    }
+                    Button(role: .destructive) { confirmBulkDelete = true } label: { Label("Excluir cálculos", systemImage: "trash") }
+                } label: {
+                    Text(selection.isEmpty ? "Ações" : "Ações (\(selection.count))")
+                }
+                .disabled(selection.isEmpty || runner.isRunning)
+                .accessibilityIdentifier("calculations.lote")
+            }
+        }
+    }
+
+    private func duplicate(_ id: String) async {
+        var newId: String?
+        let ok = await runner.run { _ in newId = try await service.duplicate(id) }
+        if ok, let newId {
+            toasts.success("Cálculo duplicado.")
+            await model.loader?.reload()
+            openId = newId
+        } else if let e = runner.error {
+            toasts.error(e)
+        }
+    }
+
+    /// Ação por item com relatório de falhas parciais (como a seleção em lote do web).
+    private func bulk(_ label: String, ids: [String], success: String, _ action: @escaping (String) async throws -> Void) async {
+        var failures: [String] = []
+        _ = await runner.run { _ in
+            for id in ids {
+                do { try await action(id) } catch { failures.append((error as? APIError)?.userMessage ?? APIError.genericMessage) }
+            }
+        }
+        if failures.isEmpty {
+            toasts.success(success)
+        } else if failures.count == ids.count {
+            toasts.error(failures[0])
+        } else {
+            toasts.error("\(ids.count - failures.count) de \(ids.count) concluídos. \(failures[0])")
+        }
+        selection = []
+        editMode = .inactive
+        await model.loader?.reload()
+        await model.refreshGrandTotal(session.client)
+    }
+
+    /// Baixa o PDF de cada cálculo calculado (os rascunhos ficam de fora) e abre o compartilhamento.
+    private func bulkPdfs() async {
+        let items = (model.loader?.items ?? []).filter { selection.contains($0.id) && $0.status != "DRAFT" }
+        guard !items.isEmpty else {
+            toasts.error("Os rascunhos não têm PDF: calcule antes.")
+            return
+        }
+        var urls: [URL] = []
+        var failed = 0
+        _ = await runner.run { _ in
+            for item in items {
+                do { urls.append(try TemporaryFiles.write(try await service.pdf(item.id))) } catch { failed += 1 }
+            }
+        }
+        if failed > 0 { toasts.error("\(failed) PDF não puderam ser gerados. Tente de novo em instantes.") }
+        guard !urls.isEmpty else { return }
+        shareURLs = urls
+        showShare = true
+        selection = []
+        editMode = .inactive
+    }
+}
+
+/// Folha de compartilhamento de vários arquivos baixados (PDFs em lote, segmentos).
+struct CalcShareSheet: View {
+    let urls: [URL]
+    @Environment(\.dismiss) private var dismiss
+
+    init(urls: [URL]) { self.urls = urls }
+
+    var body: some View {
+        NavigationStack {
+            List(urls, id: \.self) { url in
+                ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc.richtext") }
+            }
+            .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos prontos")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
+                if urls.count > 1 {
+                    ToolbarItem(placement: .topBarLeading) {
+                        ShareLink(items: urls) { Label("Compartilhar todos", systemImage: "square.and.arrow.up") }
+                    }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
+    }
+}
