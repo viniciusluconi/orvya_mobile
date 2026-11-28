@@ -1,21 +1,20 @@
 import XCTest
 
 /// Fluxos principais de Processos contra o backend real: lista, busca, filtros, cadastro, detalhe, andamento e exclusão.
-@MainActor
 final class MattersFlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
     }
 
     func testListSearchAndFilters() throws {
-        let app = try MattersUI.launchSignedIn()
-        MattersUI.openMatters(app)
+        let app = try mattersLaunchSignedIn()
+        mattersOpenList(app)
 
         // Busca: um texto que não existe mostra o estado vazio da busca.
         let search = app.searchFields["Pesquisar processos"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
-        search.typeText("zzz-\(MattersUI.uniqueTag())")
+        search.typeText("zzz-\(mattersUniqueTag())")
         XCTAssertTrue(app.staticTexts["Nenhum processo encontrado"].waitForExistence(timeout: 15))
         app.buttons["Cancelar"].firstMatch.tap()
 
@@ -32,17 +31,17 @@ final class MattersFlowTests: XCTestCase {
     }
 
     func testCreateOpenAddMovementAndDeleteMatter() throws {
-        let app = try MattersUI.launchSignedIn()
-        MattersUI.openMatters(app)
-        let tag = MattersUI.uniqueTag()
+        let app = try mattersLaunchSignedIn()
+        mattersOpenList(app)
+        let tag = mattersUniqueTag()
 
         // Cadastro: cliente do seed no polo ativo, qualificação Autor, assunto único.
         app.buttons["matters.novo"].tap()
         app.buttons["matters.novo.processo"].tap()
         XCTAssertTrue(app.buttons["matters.salvar"].waitForExistence(timeout: 10))
         app.segmentedControls["matters.form.tipo"].buttons["Extrajudicial"].tap()
-        MattersUI.pick(app, field: "matters.form.parte.nome", typing: "a")
-        MattersUI.pick(app, field: "matters.form.parte.qualificacao", typing: "Autor", choose: "Autor")
+        mattersPick(app, field: "matters.form.parte.nome", typing: "a")
+        mattersPick(app, field: "matters.form.parte.qualificacao", typing: "Autor", choose: "Autor")
         let client = app.switches["matters.form.parte.cliente"].firstMatch
         XCTAssertTrue(client.waitForExistence(timeout: 5))
         if (client.value as? String) != "1" { client.tap() }
@@ -79,8 +78,8 @@ final class MattersFlowTests: XCTestCase {
     }
 
     func testOpenExistingMatterTabs() throws {
-        let app = try MattersUI.launchSignedIn()
-        MattersUI.openMatters(app)
+        let app = try mattersLaunchSignedIn()
+        mattersOpenList(app)
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "matters.row.")).firstMatch
         guard first.waitForExistence(timeout: 20) else { throw XCTSkip("seed sem processos visíveis") }
         first.tap()

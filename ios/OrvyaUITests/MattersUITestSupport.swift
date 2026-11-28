@@ -2,11 +2,11 @@ import XCTest
 
 /// Apoio dos testes de interface de Processos contra o backend real (pilha do CI com o seed de demonstração).
 /// Variáveis: ORVYA_UI_BASE_URL (ex. http://localhost:8088) e ORVYA_UI_PASSWORD (senha das contas do seed).
-@MainActor
-enum MattersUI {
-    static let account = "coordenador@silva.demo"
+/// Métodos de `XCTestCase` (mesma isolação dos testes, como `launch` em `LaunchTests`).
+extension XCTestCase {
+    var mattersAccount: String { "coordenador@silva.demo" }
 
-    static func launchSignedIn(file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
+    func mattersLaunchSignedIn(file: StaticString = #filePath, line: UInt = #line) throws -> XCUIApplication {
         let env = ProcessInfo.processInfo.environment
         guard let base = env["ORVYA_UI_BASE_URL"], !base.isEmpty, let password = env["ORVYA_UI_PASSWORD"], !password.isEmpty else {
             throw XCTSkip("Sem ORVYA_UI_BASE_URL/ORVYA_UI_PASSWORD: os fluxos de Processos só rodam contra a pilha do CI.")
@@ -19,7 +19,7 @@ enum MattersUI {
         let email = app.textFields["login.email"]
         XCTAssertTrue(email.waitForExistence(timeout: 20), "tela de entrada", file: file, line: line)
         email.tap()
-        email.typeText(account)
+        email.typeText(mattersAccount)
         let secret = app.secureTextFields["login.password"]
         secret.tap()
         secret.typeText(password)
@@ -29,7 +29,7 @@ enum MattersUI {
     }
 
     /// Abre a aba Processos e espera a lista (ou o estado vazio do módulo).
-    static func openMatters(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+    func mattersOpenList(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         app.tabBars.buttons["Processos"].tap()
         let list = app.descendants(matching: .any)["matters.lista"]
         let empty = app.buttons["matters.empty.add"]
@@ -41,7 +41,7 @@ enum MattersUI {
     }
 
     /// Escolhe uma opção no seletor com busca (`MatterSuggestField`): digita e toca no primeiro resultado com o texto.
-    static func pick(_ app: XCUIApplication, field identifier: String, typing text: String, choose label: String? = nil,
+    func mattersPick(_ app: XCUIApplication, field identifier: String, typing text: String, choose label: String? = nil,
                      file: StaticString = #filePath, line: UInt = #line) {
         let field = app.buttons[identifier].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10), "campo \(identifier)", file: file, line: line)
@@ -50,16 +50,19 @@ enum MattersUI {
         XCTAssertTrue(search.waitForExistence(timeout: 10), "busca do seletor", file: file, line: line)
         search.tap()
         search.typeText(text)
+        // A lista da folha é a última apresentada (o formulário continua por baixo).
+        let lists = app.collectionViews
+        let sheet = lists.element(boundBy: max(0, lists.count - 1))
         let option: XCUIElement
         if let label {
-            option = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
+            option = sheet.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch
         } else {
             // Primeiro resultado da busca (depois do eventual "Adicionar …").
-            option = app.collectionViews.buttons.matching(NSPredicate(format: "NOT (label BEGINSWITH %@)", "Adicionar")).firstMatch
+            option = sheet.buttons.matching(NSPredicate(format: "NOT (label BEGINSWITH %@)", "Adicionar")).firstMatch
         }
         XCTAssertTrue(option.waitForExistence(timeout: 15), "resultado da busca \(text)", file: file, line: line)
         option.tap()
     }
 
-    static func uniqueTag() -> String { "ui-\(Int(Date().timeIntervalSince1970))" }
+    func mattersUniqueTag() -> String { "ui-\(Int(Date().timeIntervalSince1970))" }
 }
