@@ -44,7 +44,7 @@ enum ContactsUITest {
     /// Elemento cujo rótulo contém o texto (linhas da lista combinam os textos num só rótulo).
     @MainActor
     static func containing(_ app: XCUIApplication, _ text: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", text)).firstMatch
     }
 
     @MainActor
