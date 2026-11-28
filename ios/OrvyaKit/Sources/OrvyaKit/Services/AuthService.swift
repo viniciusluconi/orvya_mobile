@@ -5,6 +5,12 @@ public struct LoginResult: Decodable, Sendable {
     public let redirectTo: String?
 }
 
+/// Início do login com Google no app: client ID do cliente iOS e nonce de uso único emitido pelo servidor.
+public struct GoogleAppStart: Decodable, Sendable, Equatable {
+    public let clientId: String
+    public let nonce: String
+}
+
 public struct ResetChallenge: Decodable, Sendable, Equatable {
     public let token: String
     public let expiresAt: Date?
@@ -66,11 +72,15 @@ public struct AuthService: Sendable {
         try await client.execute(.post("/auth/reset-password", Body(token: linkToken, password: password)))
     }
 
-    /// Entrar com o Google no app: troca o código de uso único do retorno (`orvya://auth/google?code=`) pela sessão,
-    /// provando o verificador PKCE do próprio app. Os cookies da sessão chegam nesta resposta.
-    public func googleAppExchange(code: String, verifier: String) async throws -> LoginResult {
-        struct Body: Encodable { let code: String; let verifier: String }
-        return try await client.send(.post("/auth/google/app/exchange", Body(code: code, verifier: verifier)))
+    /// Entrar com o Google no app, passo 1: o servidor devolve o client ID iOS e um nonce de uso único.
+    public func googleAppStart() async throws -> GoogleAppStart {
+        try await client.send(.post("/auth/google/app/start"))
+    }
+
+    /// Passo 2: o ID token que o Google emitiu para o cliente iOS vira a sessão (cookies nesta resposta).
+    public func googleAppSignIn(idToken: String) async throws -> LoginResult {
+        struct Body: Encodable { let idToken: String }
+        return try await client.send(.post("/auth/google/app/token", Body(idToken: idToken)))
     }
 
     public func inviteInfo(token: String) async throws -> InviteInfo {

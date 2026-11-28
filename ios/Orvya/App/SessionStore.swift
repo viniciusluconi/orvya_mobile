@@ -80,9 +80,9 @@ final class SessionStore {
         apply(me)
     }
 
-    /// Entrar com o Google: o código de uso único do retorno vira a sessão (cookies guardados no Keychain).
-    func loginWithGoogle(code: String, verifier: String) async throws {
-        _ = try await auth.googleAppExchange(code: code, verifier: verifier)
+    /// Entrar com o Google: o ID token do cliente iOS vira a sessão (cookies guardados no Keychain).
+    func loginWithGoogle(idToken: String) async throws {
+        _ = try await auth.googleAppSignIn(idToken: idToken)
         let me = try await auth.me()
         apply(me)
     }

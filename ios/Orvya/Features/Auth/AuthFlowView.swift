@@ -163,14 +163,16 @@ struct LoginView: View {
         googleError = nil
         googleBusy = true
         defer { googleBusy = false }
-        let pkce = GoogleSignIn.makeVerifier()
-        let base = await session.client.configuration.baseURL
-        guard let url = GoogleSignIn.startURL(baseURL: base, challenge: pkce.challenge) else { return }
         do {
-            let callback = try await webAuth.authenticate(using: url, callbackURLScheme: GoogleSignIn.callbackScheme, preferredBrowserSession: .shared)
-            let code = try GoogleSignIn.code(from: callback)
-            try await session.loginWithGoogle(code: code, verifier: pkce.verifier)
+            let start = try await session.auth.googleAppStart()
+            let request = GoogleSignIn.Request(clientId: start.clientId, nonce: start.nonce)
+            guard let url = request.authorizationURL else { throw GoogleSignIn.Failure(code: "falhou") }
+            let callback = try await webAuth.authenticate(using: url, callbackURLScheme: request.callbackScheme, preferredBrowserSession: .shared)
+            let code = try request.code(from: callback)
+            let idToken = try await request.idToken(exchanging: code)
+            try await session.loginWithGoogle(idToken: idToken)
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+        } catch let e as GoogleSignIn.Failure where e.code == "cancelado" {
         } catch let e as GoogleSignIn.Failure {
             googleError = e.errorDescription
         } catch let e as APIError {

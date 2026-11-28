@@ -24,13 +24,13 @@ Testes: `backend/tests/Feature/AccountDeletionTest.php` (6 cenários) e a regres
 - Sessão: cookies `orvya_sid` e `orvya_csrf` guardados no Keychain e enviados pelo app no cabeçalho `Cookie`; `X-CSRF-Token` nas mutações; `X-Orvya-Context` com a identidade do `/auth/me`. Nenhum token novo foi criado.
 - Push do APNs: `POST/DELETE /me/devices` (`docs/modulos/notificacoes-push.md`).
 
-## Entrar com o Google no app (`/auth/google/start?app=ios`, `POST /auth/google/app/exchange`)
+## Entrar com o Google no app (`POST /auth/google/app/start`, `POST /auth/google/app/token`)
 
-O retorno do Google na web abre a sessão gravando o cookie no navegador, que o app não compartilha. No app:
+O app usa o cliente OAuth do tipo **iOS** do Google Cloud (bundle `net.orvya.ios`, client ID em `config/orvya.php › google.ios_client_id`, variável opcional `GOOGLE_IOS_CLIENT_ID`). Esse cliente não tem segredo e não depende do secret do cliente da Web.
 
-1. O app gera um verificador PKCE e abre, numa `ASWebAuthenticationSession`, `GET /api/v1/auth/google/start?purpose=LOGIN&app=ios&challenge=<S256 do verificador>`. Só `LOGIN`; sem `challenge` válido (43 caracteres base64url) o retorno é `orvya://auth/google?erro=falhou`.
-2. O estado do fluxo segue no cookie `orvya_oauth` (o `state` ganha o prefixo `app.`, para que o erro de cookie expirado também volte ao app).
-3. No retorno, só entra uma conta já ligada ao Google (`googleSub`). Não há cadastro de escritório: o retorno é `erro=sem-conta`, ou `erro=vinculo-necessario` quando o e-mail já tem conta. Com sucesso, o servidor guarda no Redis um código de uso único (`google:app:code:<sha256>`, 2 minutos, com o usuário, o `googleSub` e o desafio) e redireciona para `orvya://auth/google?code=<código>`. Nenhuma sessão é aberta no navegador.
-4. `POST /api/v1/auth/google/app/exchange { code, verifier }`, rota pública com CSRF, consome o código, mesmo com duas trocas simultâneas. Depois confere `S256(verifier)` e o vínculo Google e abre a sessão com `AuthService::startSession` (método `GOOGLE`, sessão persistente). A resposta é a mesma do login com senha (`{ redirectTo }` e os cookies). Código inválido, expirado, já usado ou com verificador errado → `422 GOOGLE_CODE_INVALID`.
+1. `POST /auth/google/app/start` (público, com CSRF) devolve `{ clientId, nonce }`. O nonce fica no Redis (`google:app:nonce:<sha256>`, 10 minutos). Com o login Google desligado: `422 GOOGLE_DISABLED`.
+2. O app abre `accounts.google.com/o/oauth2/v2/auth` numa `ASWebAuthenticationSession`, com o client ID iOS, PKCE S256, `state`, o nonce e o retorno `com.googleusercontent.apps.<id>:/oauth2redirect`. Depois troca o código pelo ID token em `oauth2.googleapis.com/token`, sem segredo.
+3. `POST /auth/google/app/token { idToken }`: o servidor consome o nonce do token, uso único mesmo com dois envios simultâneos. Depois confere assinatura (JWKS do Google), emissor, audiência e `azp` do cliente iOS, validade e nonce, e entra só em conta já ligada (`googleSub`). Não há cadastro de escritório pelo app. A sessão é aberta com `AuthService::startSession` (método `GOOGLE`, persistente) e a resposta é a mesma do login com senha.
+4. Erros: `422 GOOGLE_LOGIN_FAILED` com `details.reason`, um entre `sessao-expirada`, `sem-conta`, `vinculo-necessario`, `desativado`, `email-nao-verificado`, `indisponivel` e `falhou`, e a mensagem igual à da web.
 
 Testes: `GoogleAuthTest::test_app_do_iphone_*`.
