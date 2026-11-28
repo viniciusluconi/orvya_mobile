@@ -242,7 +242,7 @@ final class ActivitiesIntegrationTests: XCTestCase {
         await XCTAssertAPIError(try await svc.reschedule(id: deadline.id, .none), status: 422, code: "DATE_REQUIRED")
 
         // Registro do processo (texto rico, data e hora).
-        let matters: Page<JSONValue> = try await session.client.send(.get("/matters"))
+        let matters: Page<JSONValue> = try await session.client.send(.post("/matters/search", ["status": "ALL"]))
         guard let matterId = matters.items.first?["id"]?.stringValue else { throw XCTSkip("seed sem processos") }
         let record = try await svc.createRecord(ActivityRecordInput(contentHtml: "<p>Registro \(suffix)</p>", matterId: matterId, responsibleId: session.me.user.id,
                                                                     date: ActivityIT.today, time: "09:30"))
