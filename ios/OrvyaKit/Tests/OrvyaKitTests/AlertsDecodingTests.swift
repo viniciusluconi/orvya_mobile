@@ -55,7 +55,7 @@ final class AlertsDecodingTests: XCTestCase {
 
     func testMatterSuggestionsList() throws {
         let json = #"{"items":[{"event":"CANCELED","title":"Audiência","date":null,"time":null,"previousDate":null,"previousTime":null,"modality":null,"meetingUrl":null,"location":null,"courthouse":null,"courtRoom":null,"rule":"CANCELED/SEM_DATA","confidence":0.42,"movementId":"mv2","action":"CANCEL","activities":[{"id":"a9","title":"Audiência una","startAt":"2026-12-01T13:00:00.000Z","canApply":true}],"excerpt":null,"canApply":true,"feedback":null}]}"#
-        let r = try OrvyaJSON.decoder().decode(MatterHearingSuggestions.self, from: Data(json.utf8))
+        let r = try OrvyaJSON.decoder().decode(AlertsMatterHearingSuggestions.self, from: Data(json.utf8))
         XCTAssertEqual(r.items.first?.activities.first?.id, "a9")
         XCTAssertTrue(r.items.first?.isLowConfidence == true)
     }

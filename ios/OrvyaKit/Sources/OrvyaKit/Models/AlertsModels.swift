@@ -228,7 +228,7 @@ public struct HearingFeedbackResult: Decodable, Sendable {
     public let vote: String?
 }
 
-public struct MatterHearingSuggestions: Decodable, Sendable {
+public struct AlertsMatterHearingSuggestions: Decodable, Sendable {
     public let items: [HearingSuggestion]
 
     enum CodingKeys: String, CodingKey { case items }

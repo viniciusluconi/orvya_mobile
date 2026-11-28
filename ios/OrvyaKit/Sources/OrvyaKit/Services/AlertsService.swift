@@ -64,7 +64,7 @@ public struct AlertsService: Sendable {
 
     /// Sugestões da lista de andamentos do processo (sem depender do aviso).
     public func matterSuggestions(matterId: String) async throws -> [HearingSuggestion] {
-        let r: MatterHearingSuggestions = try await client.send(.get("/matters/\(matterId)/hearing-suggestions"))
+        let r: AlertsMatterHearingSuggestions = try await client.send(.get("/matters/\(matterId)/hearing-suggestions"))
         return r.items
     }
 
