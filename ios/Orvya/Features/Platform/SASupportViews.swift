@@ -1,5 +1,8 @@
 import OrvyaKit
+import PhotosUI
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 
 // Super Admin › Atendimento: conversas do WhatsApp da plataforma e do chat do site/app, com resposta em tempo quase real
 // (a lista atualiza a cada 10 s e a conversa aberta a cada 4 s, como a SPA).
@@ -335,54 +338,9 @@ struct SAConversationView: View {
                         .accessibilityIdentifier("superadmin.modelo")
                 }
             } else {
-                PickedFilesList(files: $files)
-                HStack(alignment: .bottom, spacing: 8) {
-                    if d.hasTemplates || !quickReplies.isEmpty {
-                        Menu {
-                            if d.hasTemplates { Button { showTemplates = true } label: { Label("Modelo aprovado", systemImage: "text.badge.checkmark") } }
-                            if !quickReplies.isEmpty {
-                                Menu("Respostas rápidas") {
-                                    ForEach(quickReplies) { r in Button(r.shortcut) { text = r.text } }
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "plus").font(.title2).foregroundStyle(Color.primary)
-                        }
-                        .frame(minWidth: 36, minHeight: 40)
-                        .accessibilityLabel("Modelo ou resposta rápida")
-                        .accessibilityIdentifier("superadmin.conversa.mais")
-                    }
-                    HStack(alignment: .bottom, spacing: 6) {
-                        TextField(files.isEmpty ? "Mensagem" : "Legenda (opcional)", text: $text, axis: .vertical)
-                            .lineLimit(1...6)
-                            .padding(.vertical, 8)
-                            .accessibilityIdentifier("superadmin.conversa.texto")
-                            .onChange(of: text) { _, value in typing(value) }
-                        if d.acceptsFiles {
-                            AttachmentPicker(files: $files, maxFiles: 1, label: "Anexar arquivo")
-                                .labelStyle(.iconOnly)
-                                .font(.body)
-                                .foregroundStyle(Color("ChatMeta"))
-                                .frame(minWidth: 32, minHeight: 36)
-                        }
-                    }
-                    .padding(.leading, 14)
-                    .padding(.trailing, 6)
-                    .background(Color("ChatBubbleIn"), in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color(.separator), lineWidth: 0.5))
-                    Button { Task { await send() } } label: {
-                        Group {
-                            if sending { ProgressView().tint(.white) } else { Image(systemName: "paperplane.fill").font(.body.weight(.semibold)) }
-                        }
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(Color("ChatAccent"), in: Circle())
-                    }
-                    .opacity(sending || (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty) ? 0.5 : 1)
-                    .disabled(sending || (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty))
-                    .accessibilityLabel("Enviar")
-                    .accessibilityIdentifier("superadmin.conversa.enviar")
-                }
+                SAChatComposer(text: $text, files: $files, sending: sending, acceptsFiles: d.acceptsFiles,
+                               hasTemplates: d.hasTemplates, quickReplies: quickReplies,
+                               onTemplates: { showTemplates = true }, onTyping: { typing($0) }, onSend: { Task { await send() } })
             }
         }
         .padding(.horizontal, 10)
@@ -821,5 +779,238 @@ private struct SANewConversationSheet: View {
         } catch {
             toasts.error(error)
         }
+    }
+}
+
+// MARK: - Barra de digitação (layout do WhatsApp para iOS)
+
+/// "+" com anexos (Fotos e vídeos, Câmera, Documento) e os recursos do atendimento (modelos, respostas rápidas);
+/// campo arredondado com o botão de emoji; à direita, a câmera sem texto ou o envio verde com texto ou anexo.
+struct SAChatComposer: View {
+    @Binding var text: String
+    @Binding var files: [PickedFile]
+    let sending: Bool
+    let acceptsFiles: Bool
+    let hasTemplates: Bool
+    let quickReplies: [SAQuickReply]
+    let onTemplates: () -> Void
+    let onTyping: (String) -> Void
+    let onSend: () -> Void
+
+    @Environment(ToastCenter.self) private var toasts
+    @State private var showImporter = false
+    @State private var showPhotos = false
+    @State private var showCamera = false
+    @State private var showEmoji = false
+    @State private var photoItems: [PhotosPickerItem] = []
+    @FocusState private var focused: Bool
+
+    private var canSend: Bool { !sending && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !files.isEmpty) }
+    private var cameraAvailable: Bool { acceptsFiles && UIImagePickerController.isSourceTypeAvailable(.camera) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            PickedFilesList(files: $files)
+            HStack(alignment: .bottom, spacing: 8) {
+                plusMenu
+                HStack(alignment: .bottom, spacing: 4) {
+                    TextField(files.isEmpty ? "Mensagem" : "Legenda (opcional)", text: $text, axis: .vertical)
+                        .lineLimit(1...6)
+                        .focused($focused)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("superadmin.conversa.texto")
+                        .onChange(of: text) { _, value in onTyping(value) }
+                    Button { showEmoji = true } label: {
+                        Image(systemName: "face.smiling")
+                            .font(.title3)
+                            .foregroundStyle(Color("ChatMeta"))
+                            .frame(width: 32, height: 36)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Emojis")
+                    .accessibilityIdentifier("superadmin.conversa.emoji")
+                }
+                .padding(.leading, 14)
+                .padding(.trailing, 4)
+                .background(Color("ChatBubbleIn"), in: RoundedRectangle(cornerRadius: 20))
+                .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color(.separator), lineWidth: 0.5))
+                if canSend || sending || !cameraAvailable {
+                    sendButton
+                } else {
+                    Button { showCamera = true } label: {
+                        Image(systemName: "camera")
+                            .font(.title3)
+                            .foregroundStyle(Color.primary)
+                            .frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Câmera")
+                    .accessibilityIdentifier("superadmin.conversa.camera")
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: canSend)
+        }
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.item], allowsMultipleSelection: false) { result in
+            switch result {
+            case let .success(urls):
+                guard let url = urls.first else { return }
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                if let data = try? Data(contentsOf: url) { attach(PickedFile(name: url.lastPathComponent, data: data)) }
+            case let .failure(error):
+                toasts.error(error)
+            }
+        }
+        .photosPicker(isPresented: $showPhotos, selection: $photoItems, maxSelectionCount: 1, matching: .any(of: [.images, .videos]))
+        .onChange(of: photoItems) { _, items in
+            guard let item = items.first else { return }
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    let type = item.supportedContentTypes.first
+                    attach(PickedFile(name: "foto.\(type?.preferredFilenameExtension ?? "jpg")", data: data, mimeType: type?.preferredMIMEType))
+                }
+                photoItems = []
+            }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraCapture { data in
+                if let data { attach(PickedFile(name: "foto.jpg", data: data, mimeType: "image/jpeg")) }
+                showCamera = false
+            }
+            .ignoresSafeArea()
+        }
+        .sheet(isPresented: $showEmoji) {
+            EmojiPickerSheet { emoji in text += emoji }
+                .presentationDetents([.height(340), .medium])
+                .presentationDragIndicator(.visible)
+        }
+    }
+
+    private var plusMenu: some View {
+        Menu {
+            if acceptsFiles {
+                Section {
+                    Button { showPhotos = true } label: { Label("Fotos e vídeos", systemImage: "photo.on.rectangle") }
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button { showCamera = true } label: { Label("Câmera", systemImage: "camera") }
+                    }
+                    Button { showImporter = true } label: { Label("Documento", systemImage: "doc") }
+                }
+            }
+            if hasTemplates || !quickReplies.isEmpty {
+                Section {
+                    if hasTemplates { Button(action: onTemplates) { Label("Modelo aprovado", systemImage: "text.badge.checkmark") } }
+                    if !quickReplies.isEmpty {
+                        Menu {
+                            ForEach(quickReplies) { r in Button(r.shortcut) { text = r.text } }
+                        } label: { Label("Respostas rápidas", systemImage: "bolt") }
+                    }
+                }
+            }
+        } label: {
+            Image(systemName: "plus")
+                .font(.title2)
+                .foregroundStyle(Color.primary)
+                .frame(width: 36, height: 40)
+        }
+        .disabled(!acceptsFiles && !hasTemplates && quickReplies.isEmpty)
+        .accessibilityLabel("Anexar, modelo ou resposta rápida")
+        .accessibilityIdentifier("superadmin.conversa.mais")
+    }
+
+    private var sendButton: some View {
+        Button(action: onSend) {
+            Group {
+                if sending { ProgressView().tint(.white) } else { Image(systemName: "paperplane.fill").font(.body.weight(.semibold)) }
+            }
+            .foregroundStyle(.white)
+            .frame(width: 40, height: 40)
+            .background(Color("ChatAccent"), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .opacity(canSend || sending ? 1 : 0.5)
+        .disabled(!canSend)
+        .accessibilityLabel("Enviar")
+        .accessibilityIdentifier("superadmin.conversa.enviar")
+    }
+
+    /// Um arquivo por mensagem (como o canal aceita), até 25 MB.
+    private func attach(_ file: PickedFile) {
+        guard file.size <= MultipartForm.maxFileBytes else {
+            toasts.error("\(file.name) passa de 25 MB.")
+            return
+        }
+        files = [file]
+    }
+}
+
+/// Painel de emojis no estilo do WhatsApp, por categoria; o toque insere no texto.
+struct EmojiPickerSheet: View {
+    let onPick: (String) -> Void
+
+    @State private var category = 0
+
+    private static let categories: [(title: String, symbol: String, emojis: String)] = [
+        ("Frequentes", "clock", "👍🙏😊😂❤️👏🙂😉✅🤝😃😅🎉👌💪😁🥰😍🤔🙌"),
+        ("Sorrisos", "face.smiling", "😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗😚😙😋😛😜🤪😝🤑🤗🤭🤫🤔🤐🤨😐😑😶😏😒🙄😬😮‍💨🤥😌😔😪🤤😴😷🤒🤕🤢🤮🥵🥶🥴😵🤯🤠🥳😎🤓🧐😕😟🙁😮😯😲😳🥺😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬"),
+        ("Gestos", "hand.raised", "👋🤚🖐✋🖖👌🤌🤏✌️🤞🤟🤘🤙👈👉👆👇☝️👍👎✊👊🤛🤜👏🙌👐🤲🤝🙏✍️💅🤳💪"),
+        ("Pessoas", "person", "👶🧒👦👧🧑👨👩🧓👴👵👮🕵️💂👷🤴👸👳👲🧕🤵👰🤰🤱👼🎅🤶🧑‍⚖️👨‍⚖️👩‍⚖️🧑‍💼👨‍💼👩‍💼🧑‍💻👨‍💻👩‍💻"),
+        ("Objetos", "briefcase", "⚖️📄📃📑📎🖇📌📍✂️🗂📁📂🗃🗄🗒📅📆🗓📇📈📉📊📋📝✏️🖊🖋💼🏛🔍🔎🔒🔓🔑💡📞☎️📱💻⌨️🖨✉️📧📨📩📤📥📦"),
+        ("Símbolos", "heart", "❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝✅☑️✔️❌❎⭕️❗️❓‼️⁉️⚠️🔴🟠🟡🟢🔵🟣⚫️⚪️⭐️🌟✨🔥💯🆗🆕🆓"),
+    ]
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 4), count: 8)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Picker("Categoria", selection: $category) {
+                ForEach(Self.categories.indices, id: \.self) { i in
+                    Image(systemName: Self.categories[i].symbol).tag(i).accessibilityLabel(Self.categories[i].title)
+                }
+            }
+            .pickerStyle(.segmented)
+            .padding(12)
+            ScrollView {
+                LazyVGrid(columns: columns, spacing: 6) {
+                    ForEach(Array(Self.categories[category].emojis.map(String.init).enumerated()), id: \.offset) { _, emoji in
+                        Button { onPick(emoji) } label: {
+                            Text(emoji).font(.system(size: 30)).frame(maxWidth: .infinity, minHeight: 40)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+            }
+        }
+    }
+}
+
+/// Câmera do sistema para fotografar e anexar (o texto de permissão está no Info.plist).
+struct CameraCapture: UIViewControllerRepresentable {
+    let completion: (Data?) -> Void
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(completion: completion) }
+
+    @MainActor
+    final class Coordinator: NSObject, @preconcurrency UIImagePickerControllerDelegate, @preconcurrency UINavigationControllerDelegate {
+        let completion: (Data?) -> Void
+        init(completion: @escaping (Data?) -> Void) { self.completion = completion }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            let image = info[.originalImage] as? UIImage
+            completion(image?.jpegData(compressionQuality: 0.85))
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) { completion(nil) }
     }
 }
