@@ -20,13 +20,6 @@ struct SASupportListView: View {
         Group {
             if let list {
                 List {
-                    if let c = list.counts {
-                        Section {
-                            PlatformStatGrid(tiles: [("Aguardando a equipe", BR.integer(c.waiting), .warning), ("Comigo", BR.integer(c.mine), .info),
-                                                     ("Não lidas", BR.integer(c.unread), .danger), ("Pedem atenção", BR.integer(c.attention), .neutral)])
-                                .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-                        }
-                    }
                     if let channel = list.channel, !channel.ready {
                         Section { BannerView(text: channel.reason ?? "O WhatsApp da plataforma não está pronto.", tone: .warning, systemImage: "exclamationmark.bubble") }
                     }
@@ -37,13 +30,15 @@ struct SASupportListView: View {
                         ForEach(list.conversations) { c in
                             Button { opened = c.id } label: { SAConversationRow(conversation: c) }
                                 .foregroundStyle(.primary)
+                                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                .alignmentGuide(.listRowSeparatorLeading) { _ in 82 }
                                 .accessibilityIdentifier("superadmin.conversa.\(c.id)")
                         }
                     } footer: {
                         if list.more { Text("Refine a busca para ver conversas mais antigas.") }
                     }
                 }
-                .listStyle(.insetGrouped)
+                .listStyle(.plain)
                 .accessibilityIdentifier("platform.lista")
             } else if let error {
                 ErrorStateView(error: error) { await load() }
@@ -94,38 +89,82 @@ struct SASupportListView: View {
 private struct SAConversationRow: View {
     let conversation: SAConversation
 
+    private var unread: Bool { conversation.unread > 0 }
+
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            AvatarView(name: conversation.title, size: 36)
+        HStack(alignment: .center, spacing: 12) {
+            AvatarView(name: conversation.title, size: 52)
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Text(conversation.title).font(.headline).lineLimit(1)
-                    Spacer()
-                    if let at = conversation.lastMessageAt { Text(BR.relative(at)).font(.caption).foregroundStyle(.secondary) }
-                }
-                if let preview = conversation.preview {
-                    Text("\(conversation.direction == "OUT" ? "Você: " : "")\(preview)").font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                }
-                HStack(spacing: 6) {
-                    StatusBadge(text: conversation.channelLabel)
-                    if conversation.waiting { StatusBadge(text: "Aguardando", tone: .warning) }
-                    else if conversation.mode == "AI" && conversation.assistant { StatusBadge(text: "Assistente", tone: .ai) }
-                    if let a = conversation.assignee?.name { Text(a).font(.caption).foregroundStyle(.secondary) }
-                    if conversation.closed { StatusBadge(text: "Encerrada") }
-                    Spacer()
-                    if conversation.unread > 0 {
-                        Text("\(conversation.unread)").font(.caption2.weight(.bold)).foregroundStyle(.white)
-                            .padding(.horizontal, 6).padding(.vertical, 2).background(Color.statusDanger, in: Capsule())
-                            .accessibilityLabel("\(conversation.unread) não lida(s)")
+                HStack(alignment: .firstTextBaseline) {
+                    Text(conversation.title).font(.body.weight(.semibold)).lineLimit(1)
+                    Spacer(minLength: 8)
+                    if let at = conversation.lastMessageAt {
+                        Text(SAChatTime.listLabel(at))
+                            .font(.footnote)
+                            .foregroundStyle(unread ? Color("ChatGreen") : Color("ChatMeta"))
                     }
                 }
-                if !conversation.tenants.isEmpty || !conversation.portal.isEmpty {
-                    Text(conversation.tenants.isEmpty ? "Cliente do portal: \(conversation.portal.joined(separator: ", "))" : conversation.tenants.joined(separator: ", "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let preview = conversation.preview {
+                            HStack(spacing: 3) {
+                                if conversation.direction == "OUT" {
+                                    Image(systemName: "checkmark").font(.caption2.weight(.semibold)).foregroundStyle(Color("ChatMeta"))
+                                        .accessibilityHidden(true)
+                                }
+                                Text(preview).lineLimit(2)
+                            }
+                            .font(.subheadline)
+                            .foregroundStyle(Color("ChatMeta"))
+                        }
+                        Text(details).font(.caption).foregroundStyle(Color("ChatMeta")).lineLimit(1)
+                    }
+                    Spacer(minLength: 8)
+                    if unread {
+                        Text("\(conversation.unread)")
+                            .font(.caption.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .frame(minWidth: 22, minHeight: 22)
+                            .background(Color("ChatGreen"), in: Capsule())
+                            .accessibilityLabel("\(conversation.unread) não lida(s)")
+                    }
                 }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    /// Canal, situação e escritórios em uma linha discreta (no lugar dos selos).
+    private var details: String {
+        var parts = [conversation.channelLabel]
+        if conversation.closed { parts.append("Encerrada") }
+        else if conversation.waiting { parts.append("Aguardando a equipe") }
+        else if conversation.mode == "AI" && conversation.assistant { parts.append("Assistente") }
+        else if let a = conversation.assignee?.name { parts.append("Com \(a)") }
+        if !conversation.tenants.isEmpty { parts.append(conversation.tenants.joined(separator: ", ")) }
+        else if !conversation.portal.isEmpty { parts.append("Portal: \(conversation.portal.joined(separator: ", "))") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// Horários no padrão do WhatsApp: hora de hoje, "Ontem", dia da semana nesta semana, depois a data.
+enum SAChatTime {
+    static func listLabel(_ date: Date, now: Date = Date()) -> String {
+        let tz = TimeZone.saoPaulo
+        let today = LocalDate(now, timeZone: tz)
+        let day = LocalDate(date, timeZone: tz)
+        if day == today { return BR.time(date, timeZone: tz) }
+        if day == today.adding(days: -1) { return "Ontem" }
+        if day > today.adding(days: -7) {
+            let f = DateFormatter()
+            f.locale = BR.locale
+            f.timeZone = tz
+            f.dateFormat = "EEEE"
+            return f.string(from: date).capitalizedFirst
+        }
+        return BR.date(date, timeZone: tz)
     }
 }
 
@@ -218,20 +257,31 @@ struct SAConversationView: View {
     @ViewBuilder
     private func timeline(_ d: SAConversationDetail) -> some View {
         ScrollViewReader { proxy in
-            List {
-                Section { header(d) }
-                if hasMore {
-                    Button { Task { await loadOlder() } } label: {
-                        HStack { Spacer(); if loadingOlder { ProgressView() } else { Text("Mensagens anteriores") }; Spacer() }
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    header(d)
+                        .padding(.bottom, 6)
+                    if hasMore {
+                        Button { Task { await loadOlder() } } label: {
+                            Group { if loadingOlder { ProgressView() } else { Text("Mensagens anteriores") } }
+                                .font(.footnote.weight(.medium))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
+                                .background(Color("ChatBubbleIn"), in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color("ChatSystemText"))
+                    }
+                    ForEach(items) { item in
+                        SAThreadItemView(item: item) { media in openMedia(media, item) }
+                            .id(item.key)
                     }
                 }
-                ForEach(items) { item in
-                    SAThreadItemView(item: item) { media in openMedia(media, item) }
-                        .listRowSeparator(.hidden)
-                        .id(item.key)
-                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 10)
             }
-            .listStyle(.plain)
+            .background(Color("ChatBackground"))
+            .scrollDismissesKeyboard(.interactively)
             .refreshable { await open() }
             .onChange(of: items.last?.key) { _, key in
                 if let key { withAnimation { proxy.scrollTo(key, anchor: .bottom) } }
@@ -242,24 +292,34 @@ struct SAConversationView: View {
 
     @ViewBuilder
     private func header(_ d: SAConversationDetail) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text([d.row.channelLabel, d.contact?.phone ?? d.row.phone ?? d.row.email].compactMap { $0 }.joined(separator: " · ")).font(.subheadline)
+        VStack(spacing: 3) {
+            Text([d.row.channelLabel, d.contact?.phone ?? d.row.phone ?? d.row.email].compactMap { $0 }.joined(separator: " · "))
+                .font(.footnote.weight(.medium))
+            Text(statusLine(d)).font(.caption)
             if let u = d.user {
-                Text("Usuário: \(u.name)\(u.email.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(.secondary)
+                Text("Usuário: \(u.name)\(u.email.map { " · \($0)" } ?? "")").font(.caption)
                 let tenants = (u.tenants ?? []).compactMap { t in t.name.map { t.portal == true ? "\($0) (portal)" : $0 } }
-                if !tenants.isEmpty { Text(tenants.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary) }
+                if !tenants.isEmpty { Text(tenants.joined(separator: ", ")).font(.caption) }
             } else if !d.row.tenants.isEmpty {
-                Text("Escritórios com este celular: \(d.row.tenants.joined(separator: ", "))").font(.caption).foregroundStyle(.secondary)
+                Text("Escritórios com este celular: \(d.row.tenants.joined(separator: ", "))").font(.caption)
             }
-            HStack(spacing: 6) {
-                StatusBadge(text: d.row.mode == "HUMAN" ? (d.row.assignee.map { "Com \($0.name ?? "a equipe")" } ?? "Aguardando a equipe") : "Assistente", tone: d.row.mode == "HUMAN" ? .info : .ai)
-                if d.row.verified { StatusBadge(text: "Identidade confirmada", tone: .success) }
-                if d.row.closed { StatusBadge(text: "Encerrada") }
-            }
-            if let reason = d.handoffReason { Text("Motivo da passagem: \(reason)").font(.caption).foregroundStyle(.secondary) }
-            if let ends = d.windowEndsAt, d.row.windowOpen { Text("Janela de atendimento até \(BR.dateTime(ends, timeZone: .saoPaulo))").font(.caption).foregroundStyle(.secondary) }
-            if let rating = d.row.rating { Text("Nota: \(rating)\(d.ratingComment.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(.secondary) }
+            if let reason = d.handoffReason { Text("Motivo da passagem: \(reason)").font(.caption) }
+            if let ends = d.windowEndsAt, d.row.windowOpen { Text("Janela de atendimento até \(BR.dateTime(ends, timeZone: .saoPaulo))").font(.caption) }
+            if let rating = d.row.rating { Text("Nota: \(rating)\(d.ratingComment.map { " · \($0)" } ?? "")").font(.caption) }
         }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(Color("ChatSystemText"))
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(Color("ChatSystem"), in: RoundedRectangle(cornerRadius: 10))
+        .frame(maxWidth: 320)
+    }
+
+    private func statusLine(_ d: SAConversationDetail) -> String {
+        var parts: [String] = [d.row.mode == "HUMAN" ? (d.row.assignee.map { "Com \($0.name ?? "a equipe")" } ?? "Aguardando a equipe") : "Assistente"]
+        if d.row.verified { parts.append("Identidade confirmada") }
+        if d.row.closed { parts.append("Encerrada") }
+        return parts.joined(separator: " · ")
     }
 
     // MARK: Resposta
@@ -277,12 +337,6 @@ struct SAConversationView: View {
             } else {
                 PickedFilesList(files: $files)
                 HStack(alignment: .bottom, spacing: 8) {
-                    if d.acceptsFiles {
-                        AttachmentPicker(files: $files, maxFiles: 1, label: "Anexar arquivo")
-                            .labelStyle(.iconOnly)
-                            .font(.title2)
-                            .frame(minWidth: 44, minHeight: 44)
-                    }
                     if d.hasTemplates || !quickReplies.isEmpty {
                         Menu {
                             if d.hasTemplates { Button { showTemplates = true } label: { Label("Modelo aprovado", systemImage: "text.badge.checkmark") } }
@@ -292,28 +346,46 @@ struct SAConversationView: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "plus").font(.title2)
+                            Image(systemName: "plus").font(.title2).foregroundStyle(Color.primary)
                         }
-                        .frame(minWidth: 44, minHeight: 44)
+                        .frame(minWidth: 36, minHeight: 40)
                         .accessibilityLabel("Modelo ou resposta rápida")
                         .accessibilityIdentifier("superadmin.conversa.mais")
                     }
-                    TextField(files.isEmpty ? "Mensagem" : "Legenda (opcional)", text: $text, axis: .vertical)
-                        .lineLimit(1...5)
-                        .textFieldStyle(.roundedBorder)
-                        .accessibilityIdentifier("superadmin.conversa.texto")
-                        .onChange(of: text) { _, value in typing(value) }
-                    Button { Task { await send() } } label: {
-                        if sending { ProgressView() } else { Image(systemName: "paperplane.fill").font(.title2) }
+                    HStack(alignment: .bottom, spacing: 6) {
+                        TextField(files.isEmpty ? "Mensagem" : "Legenda (opcional)", text: $text, axis: .vertical)
+                            .lineLimit(1...6)
+                            .padding(.vertical, 8)
+                            .accessibilityIdentifier("superadmin.conversa.texto")
+                            .onChange(of: text) { _, value in typing(value) }
+                        if d.acceptsFiles {
+                            AttachmentPicker(files: $files, maxFiles: 1, label: "Anexar arquivo")
+                                .labelStyle(.iconOnly)
+                                .font(.body)
+                                .foregroundStyle(Color("ChatMeta"))
+                                .frame(minWidth: 32, minHeight: 36)
+                        }
                     }
-                    .frame(minWidth: 44, minHeight: 44)
+                    .padding(.leading, 14)
+                    .padding(.trailing, 6)
+                    .background(Color("ChatBubbleIn"), in: RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Color(.separator), lineWidth: 0.5))
+                    Button { Task { await send() } } label: {
+                        Group {
+                            if sending { ProgressView().tint(.white) } else { Image(systemName: "paperplane.fill").font(.body.weight(.semibold)) }
+                        }
+                        .foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(Color("ChatAccent"), in: Circle())
+                    }
+                    .opacity(sending || (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty) ? 0.5 : 1)
                     .disabled(sending || (text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && files.isEmpty))
                     .accessibilityLabel("Enviar")
                     .accessibilityIdentifier("superadmin.conversa.enviar")
                 }
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(.bar)
     }
@@ -450,7 +522,8 @@ struct SAConversationView: View {
     }
 }
 
-/// Mensagem (recebida à esquerda, enviada à direita) ou evento (ao centro).
+/// Mensagem no balão do WhatsApp (recebida à esquerda em branco, enviada à direita em verde) com a hora e as
+/// confirmações dentro do balão; eventos ficam ao centro, como os avisos do sistema.
 private struct SAThreadItemView: View {
     let item: SAThreadItem
     let onMedia: (SAThreadItem.Media) -> Void
@@ -458,41 +531,102 @@ private struct SAThreadItemView: View {
     var body: some View {
         if item.isEvent {
             Text(item.text ?? item.action ?? "")
-                .font(.caption).foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(Color("ChatSystemText"))
                 .multilineTextAlignment(.center)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Color("ChatBubbleIn"), in: RoundedRectangle(cornerRadius: 8))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
         } else {
-            HStack {
-                if !item.isInbound { Spacer(minLength: 40) }
-                VStack(alignment: item.isInbound ? .leading : .trailing, spacing: 4) {
-                    if !item.isInbound, let label = item.label { Text(label).font(.caption2).foregroundStyle(.secondary) }
-                    VStack(alignment: .leading, spacing: 6) {
-                        if let media = item.media {
-                            Button { onMedia(media) } label: {
-                                Label(media.name ?? item.typeLabel ?? "Arquivo", systemImage: media.isLocation ? "mappin.and.ellipse" : media.type == "image" ? "photo" : media.type == "audio" ? "waveform" : media.type == "video" ? "film" : "doc")
-                            }
-                            .buttonStyle(.borderless)
-                            if let e = media.error, media.url == nil { Text(e).font(.caption2).foregroundStyle(.secondary) }
-                        }
-                        if let unsupported = item.unsupported {
-                            Text(unsupported.label).font(.subheadline.weight(.semibold))
-                            Text(unsupported.text).font(.caption)
-                        } else if let text = item.text, !text.isEmpty {
-                            Text(text).textSelection(.enabled)
-                        } else if item.template != nil {
-                            Text("Modelo: \(item.template ?? "")").font(.subheadline)
-                        }
-                    }
-                    .padding(10)
-                    .background(item.isInbound ? Color(.secondarySystemBackground) : Color.buttonPrimary.opacity(0.15), in: RoundedRectangle(cornerRadius: 12))
-                    Text([BR.time(item.at, timeZone: .saoPaulo), item.statusLabel, item.intent].compactMap { $0?.nilIfBlank }.joined(separator: " · "))
-                        .font(.caption2).foregroundStyle(.secondary)
-                    if let e = item.error { Text(e).font(.caption2).foregroundStyle(Color.statusDanger) }
-                }
-                if item.isInbound { Spacer(minLength: 40) }
+            HStack(alignment: .bottom, spacing: 0) {
+                if !item.isInbound { Spacer(minLength: 56) }
+                bubble
+                if item.isInbound { Spacer(minLength: 56) }
             }
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private var bubble: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if !item.isInbound, let label = item.label {
+                Text(label).font(.caption.weight(.semibold)).foregroundStyle(Color("ChatAccent"))
+            }
+            if let media = item.media {
+                Button { onMedia(media) } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: media.isLocation ? "mappin.and.ellipse" : media.type == "image" ? "photo" : media.type == "audio" ? "waveform" : media.type == "video" ? "film" : "doc")
+                            .font(.title3)
+                        Text(media.name ?? item.typeLabel ?? "Arquivo").font(.subheadline).lineLimit(2)
+                    }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                if let e = media.error, media.url == nil { Text(e).font(.caption2).foregroundStyle(Color("ChatMeta")) }
+            }
+            if let unsupported = item.unsupported {
+                Text(unsupported.label).font(.subheadline.weight(.semibold))
+                Text(unsupported.text).font(.footnote)
+            } else if let text = item.text, !text.isEmpty {
+                Text(text).font(.body).textSelection(.enabled)
+            } else if item.template != nil {
+                Text("Modelo: \(item.template ?? "")").font(.subheadline)
+            }
+            HStack(spacing: 4) {
+                if let intent = item.intent?.nilIfBlank { Text(intent) }
+                Spacer(minLength: 0)
+                Text(BR.time(item.at, timeZone: .saoPaulo))
+                if !item.isInbound { SAMessageStatusIcon(status: item.status, label: item.statusLabel) }
+            }
+            .font(.caption2)
+            .foregroundStyle(Color("ChatMeta"))
+            if let e = item.error { Text(e).font(.caption2).foregroundStyle(Color.statusDanger) }
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 5)
+        .background(item.isInbound ? Color("ChatBubbleIn") : Color("ChatBubbleOut"), in: RoundedRectangle(cornerRadius: 14))
+        .shadow(color: .black.opacity(0.08), radius: 0.5, y: 1)
+    }
+}
+
+/// Confirmações do WhatsApp: relógio (na fila), ✓ enviada, ✓✓ entregue, ✓✓ azul lida e alerta quando falha.
+struct SAMessageStatusIcon: View {
+    let status: String?
+    let label: String?
+
+    var body: some View {
+        Group {
+            switch status?.lowercased() {
+            case "queued", "accepted":
+                Image(systemName: "clock")
+            case "sent":
+                Image(systemName: "checkmark")
+            case "delivered":
+                doubleCheck.foregroundStyle(Color("ChatMeta"))
+            case "read":
+                doubleCheck.foregroundStyle(Color("ChatRead"))
+            case "failed":
+                Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.statusDanger)
+            default:
+                EmptyView()
+            }
+        }
+        .font(.caption2.weight(.semibold))
+        .accessibilityLabel(label ?? "")
+    }
+
+    private var doubleCheck: some View {
+        ZStack(alignment: .leading) {
+            Image(systemName: "checkmark")
+            Image(systemName: "checkmark").offset(x: 4)
+        }
+        .padding(.trailing, 4)
     }
 }
 
