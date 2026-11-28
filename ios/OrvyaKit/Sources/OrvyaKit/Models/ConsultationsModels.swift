@@ -282,7 +282,7 @@ public enum ConsultationHTML {
         return stripped.range(of: "<[a-zA-Z]", options: .regularExpression) != nil
     }
 
-    static func decodeEntities(_ s: String) -> String {
+    public static func decodeEntities(_ s: String) -> String {
         var out = s
         let named: [String: String] = ["&nbsp;": " ", "&lt;": "<", "&gt;": ">", "&quot;": "\"", "&#39;": "'", "&apos;": "'"]
         for (k, v) in named { out = out.replacingOccurrences(of: k, with: v) }

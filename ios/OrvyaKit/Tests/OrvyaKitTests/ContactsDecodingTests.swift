@@ -112,7 +112,7 @@ final class ContactsDecodingTests: XCTestCase {
     func testRelatedTabs() throws {
         let d = OrvyaJSON.decoder()
         let matters = try d.decode([ContactMatterRow].self, from: Data(#"[{"id":"m1","title":"Maria Souza x INSS","type":"LAWSUIT","status":"ACTIVE","cnjNumber":"00012345620268260100","responsibleId":"u1","responsibleTeamId":null,"lastMovementAt":"2026-11-10T12:00:00.000Z","actionType":null,"courtForum":null,"isClient":true,"responsibleName":"Carla Mendes"}]"#.utf8))
-        XCTAssertEqual(matters.first?.typeLabel, "Processo")
+        XCTAssertEqual(matters.first?.typeLabel, "Judicial")
         XCTAssertTrue(matters.first?.isClient == true)
         let consultations = try d.decode([ContactConsultationRow].self, from: Data(#"[{"id":"c1","subject":"Revisão de contrato","status":"CLOSED","responsibleId":"u2","lastNoteAt":null,"createdAt":"2026-09-01T12:00:00.000Z","matterId":null,"responsibleName":null}]"#.utf8))
         XCTAssertEqual(consultations.first?.status, "CLOSED")

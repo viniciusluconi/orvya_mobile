@@ -740,7 +740,8 @@ public struct ContactMatterRow: Decodable, Sendable, Identifiable, Hashable {
         lastMovementAt = c.cgLenient(Date.self, .lastMovementAt)
     }
 
-    public var typeLabel: String { type == "CASE" ? "Caso" : "Processo" }
+    /// `MATTER_TYPE_LABEL`: Judicial / Extrajudicial.
+    public var typeLabel: String { type == "CASE" ? "Extrajudicial" : "Judicial" }
     public var statusLabel: String { status == "ACTIVE" ? "Ativo" : "Encerrado" }
 }
 

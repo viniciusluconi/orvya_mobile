@@ -65,6 +65,21 @@ public struct DocumentsService: Sendable {
         try await client.send(.post("/documents/link", input))
     }
 
+    /// `POST /documents/draft` — documento padrão em HTML (não compartilhado), sem modelo.
+    public func createDraft(description: String, contentHtml: String, links: DocumentLinks = DocumentLinks()) async throws -> DocumentRecord {
+        struct Body: Encodable {
+            let description: String
+            let contentHtml: String
+            let matterId: String?
+            let consultationId: String?
+            let contactId: String?
+            let responsibleId: String?
+        }
+        return try await client.send(.post("/documents/draft", Body(description: description, contentHtml: contentHtml, matterId: links.matterId,
+                                                                     consultationId: links.consultationId, contactId: links.contactId,
+                                                                     responsibleId: links.responsibleId)))
+    }
+
     /// `POST /documents/from-template` — documento padrão HTML a partir de modelo HTML (422 `DOCX_TEMPLATE` para Word).
     public func createFromTemplate(_ input: DocumentFromTemplateInput) async throws -> DocumentRecord {
         try await client.send(.post("/documents/from-template", input))
