@@ -9,11 +9,19 @@ import FoundationNetworking
 /// fora da produção). O seed de desenvolvimento cria os escritórios `dev-cenario-1..6` (ativos, teste, inadimplente,
 /// suspenso e cancelado), com 6 faturas cada (sem registro no provedor), auditoria e os usuários convidado/inativo.
 final class SuperadminIntegrationTests: XCTestCase {
+    /// O identificador (slug) vem do nome no seed (`Silva & Associados` → `silva-associados`); os cenários usam `dev-cenario-N`.
     private func tenant(_ service: SuperadminService, slug: String) async throws -> SATenant {
         var q = SATenantQuery()
         q.q = slug
         let page = try await service.tenants(q)
         return try XCTUnwrap(page.data.first { $0.slug == slug }, "o seed cria o escritório \(slug)")
+    }
+
+    private func tenant(_ service: SuperadminService, named name: String) async throws -> SATenant {
+        var q = SATenantQuery()
+        q.q = name
+        let page = try await service.tenants(q)
+        return try XCTUnwrap(page.data.first { $0.name.caseInsensitiveCompare(name) == .orderedSame }, "o seed cria o escritório \(name)")
     }
 
     private func user(_ service: SuperadminService, email: String) async throws -> SAUser {
@@ -58,7 +66,7 @@ final class SuperadminIntegrationTests: XCTestCase {
         XCTAssertTrue(pastDue.data.allSatisfy { $0.status == "PAST_DUE" })
         XCTAssertFalse(pastDue.data.isEmpty)
 
-        let silva = try await tenant(sa, slug: "silva")
+        let silva = try await tenant(sa, named: "Silva & Associados")
         let detail = try await sa.tenant(id: silva.id)
         XCTAssertEqual(detail.name, "Silva & Associados")
         XCTAssertGreaterThanOrEqual(detail.activeMembers, 4)
