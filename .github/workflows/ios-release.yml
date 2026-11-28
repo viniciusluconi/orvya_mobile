@@ -1,0 +1,108 @@
+# Archive assinado e .ipa para a App Store (e envio opcional ao App Store Connect).
+# Só roda com os segredos da conta Apple, criados depois da autorização do dono na etapa de distribuição:
+#   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD   certificado Apple Distribution (.p12)
+#   IOS_APPSTORE_PROFILE_BASE64                         perfil de provisionamento App Store "Orvya App Store" (net.orvya.app)
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64        chave da API do App Store Connect (só para o envio)
+# Disparo: tag `ios-v1.0.0-1` (versão-build) ou manual quando o arquivo estiver no branch padrão.
+name: iOS release
+
+on:
+  push:
+    tags: ['ios-v*']
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Enviar ao App Store Connect (TestFlight) depois de gerar o .ipa'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-release
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Archive assinado (App Store)
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      XCODE_VERSION: '26.6'
+      XCODEGEN_VERSION: '2.49.0'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Segredos presentes
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          PROFILE: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$PROFILE" ]; then
+            echo "::error::Faltam o certificado de distribuição e o perfil App Store (etapa Apple pendente)."; exit 1
+          fi
+      - name: Xcode e XcodeGen
+        run: |
+          sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          curl -fsSL -o /tmp/xcodegen.zip "https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          cd ios && /tmp/xcodegen/xcodegen/bin/xcodegen generate
+      - name: Chaveiro temporário com o certificado e o perfil
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_APPSTORE_PROFILE_BASE64 }}
+        run: |
+          KC="$RUNNER_TEMP/orvya.keychain-db"; KCPW=$(openssl rand -hex 16)
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/dist.p12"
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROFILE" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/orvya-appstore.mobileprovision"
+      - name: Versão e build pela tag
+        if: startsWith(github.ref, 'refs/tags/ios-v')
+        run: |
+          tag="${GITHUB_REF_NAME#ios-v}"; version="${tag%-*}"; build="${tag##*-}"
+          sed -i '' "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $version/; s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $build/" ios/Config/Base.xcconfig
+          grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" ios/Config/Base.xcconfig
+      - name: Archive
+        working-directory: ios
+        run: |
+          xcodebuild archive -project Orvya.xcodeproj -scheme Orvya -configuration Release \
+            -destination "generic/platform=iOS" -archivePath build/Orvya.xcarchive \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+            PROVISIONING_PROFILE_SPECIFIER="Orvya App Store" DEVELOPMENT_TEAM=X23B5MZ5FB > build-archive.log 2>&1 \
+            || { grep -E "error:" build-archive.log | head -50; exit 1; }
+      - name: Exportar .ipa
+        working-directory: ios
+        run: |
+          xcodebuild -exportArchive -archivePath build/Orvya.xcarchive -exportOptionsPlist Config/ExportOptions-AppStore.plist \
+            -exportPath build/ipa
+          ls -la build/ipa
+      - name: Enviar ao App Store Connect
+        if: ${{ inputs.upload }}
+        working-directory: ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p private_keys && echo "$ASC_KEY_P8" | base64 --decode > "private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          xcrun altool --upload-app -f build/ipa/Orvya.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          rm -rf private_keys
+      - name: Artefato (.ipa e símbolos)
+        uses: actions/upload-artifact@v4
+        with:
+          name: orvya-ios-${{ github.ref_name }}
+          retention-days: 30
+          path: |
+            ios/build/ipa/*.ipa
+            ios/build/Orvya.xcarchive/dSYMs
+      - name: Remove o chaveiro temporário
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/orvya.keychain-db" || true
