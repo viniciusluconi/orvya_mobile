@@ -27,7 +27,8 @@ final class ContactsIntegrationTests: XCTestCase {
         let key = UUID().uuidString.lowercased()
 
         let created = try await svc.create(input, idempotencyKey: key)
-        XCTAssertEqual(created.name, name)
+        // O servidor padroniza a caixa dos nomes próprios ("ios-it" vira "Ios-it"): compara sem diferenciar.
+        XCTAssertEqual(created.name.lowercased(), name.lowercased())
         XCTAssertEqual(created.canEdit, true)
         XCTAssertEqual(created.documents.cpf, "52998224725", "CPF gravado só com dígitos")
         XCTAssertEqual(created.birthDate?.iso, "1985-03-10")
@@ -143,10 +144,10 @@ final class ContactsIntegrationTests: XCTestCase {
         imported.q = "Import"
         imported.isClient = .all
         let page = try await svc.list(imported, limit: 200)
-        let mine = page.items.filter { $0.name.hasSuffix(suffix) }
+        let mine = page.items.filter { $0.name.lowercased().hasSuffix(suffix.lowercased()) }
         XCTAssertEqual(mine.count, 2)
-        XCTAssertEqual(mine.first { $0.name.hasPrefix("Import Dois") }?.kind, "COMPANY")
-        XCTAssertEqual(mine.first { $0.name.hasPrefix("Import Um") }?.isClient, true)
+        XCTAssertEqual(mine.first { $0.name.lowercased().hasPrefix("import dois") }?.kind, "COMPANY")
+        XCTAssertEqual(mine.first { $0.name.lowercased().hasPrefix("import um") }?.isClient, true)
 
         var exportFilter = ContactFilters()
         exportFilter.q = suffix
