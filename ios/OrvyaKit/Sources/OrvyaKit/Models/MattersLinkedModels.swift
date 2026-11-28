@@ -43,12 +43,12 @@ public enum MatterActivityLabels {
     public static let statuses: [(value: String, label: String)] = [
         ("ALL", "Todas"), ("OPEN", "Em aberto"), ("OVERDUE", "Vencidas"), ("DONE", "Concluídas"), ("CANCELED", "Canceladas"),
     ]
-    public static let priorities: [(value: Int, label: String)] = [(0, "Sem prioridade"), (1, "Baixa"), (2, "Média"), (3, "Alta")]
+    public static let priorities: [(value: Int, label: String)] = [(3, "Alta"), (2, "Média"), (1, "Baixa"), (0, "Sem prioridade")]
     public static let sorts: [(value: String, label: String)] = [
         ("dueDate:asc", "Data: próximas primeiro"), ("priority:desc", "Prioridade: alta primeiro"), ("createdAt:desc", "Mais recentes"),
     ]
     public static let modalities: [(value: String, label: String)] = [
-        ("PRESENCIAL", "Presencial"), ("VIRTUAL", "Virtual"), ("HIBRIDO", "Híbrida"), ("NAO_SE_APLICA", "Não se aplica"),
+        ("PRESENCIAL", "Presencial"), ("VIRTUAL", "Virtual"), ("HIBRIDO", "Híbrido"), ("NAO_SE_APLICA", "Não se aplica"),
     ]
 
     public static func status(_ v: String) -> String {
@@ -323,6 +323,20 @@ public struct MatterConsultationInput: Encodable, Sendable, Equatable {
 
 public struct MatterCreatedRef: Decodable, Sendable, Hashable {
     public let id: String
+}
+
+/// Pré-preenchimento de "Transformar em processo" (`POST /consultations/{id}/convert`).
+public struct MatterConsultationPrefill: Decodable, Sendable, Hashable {
+    public struct Client: Decodable, Sendable, Hashable {
+        public let id: String
+        public let name: String
+    }
+
+    public let title: String
+    public let fromConsultationId: String?
+    public let responsibleId: String?
+    public let clients: [Client]
+    public let notes: String?
 }
 
 // MARK: - Honorários e despesas do processo

@@ -1,0 +1,657 @@
+import Observation
+import OrvyaKit
+import SwiftUI
+
+/// Raiz da aba Processos: lista com busca, filtros, ordenação, seleção e ações em lote (`/app/matters`).
+struct MattersListView: View {
+    @Environment(SessionStore.self) var session
+
+    init() {}
+
+    var body: some View {
+        MattersListContent(client: session.client)
+            .id(session.contextVersion)
+    }
+}
+
+/// Estado da lista: filtros aplicados, ordenação, busca e o resultado paginado.
+@MainActor
+@Observable
+final class MattersListModel {
+    let service: MattersService
+    var filters = MatterFilters.default
+    var sort = MatterSort.lastMovementDesc
+    var query = ""
+    /// Nomes dos filtros escolhidos por busca (cliente, equipe), para as etiquetas.
+    var labels: [String: String] = [:]
+    private(set) var grandTotal: Int? = nil
+    private(set) var bulkProgress: Double? = nil
+    private(set) var bulkMessage: String? = nil
+    @ObservationIgnored private(set) var loader: PagedLoader<MatterListItem>! = nil
+
+    init(client: APIClient) {
+        service = MattersService(client: client)
+        loader = PagedLoader { [weak self] cursor in
+            guard let self else { return Page(items: [], nextCursor: nil, total: 0) }
+            return try await self.fetch(cursor)
+        }
+    }
+
+    var effectiveFilters: MatterFilters {
+        var f = filters
+        f.q = query.trimmingCharacters(in: .whitespacesAndNewlines).nilIfBlank
+        return f
+    }
+
+    private func fetch(_ cursor: String?) async throws -> Page<MatterListItem> {
+        let page = try await service.search(effectiveFilters, sort: sort, limit: 30, cursor: cursor)
+        if cursor == nil { grandTotal = page.grandTotal }
+        return page.page
+    }
+
+    var isBulkRunning: Bool { bulkProgress != nil }
+
+    /// Envia o lote e acompanha a tarefa; os que falharam voltam selecionados.
+    func runBulk(_ action: MatterBulkAction, ids: [String], clientId: String? = nil, responsibleId: String? = nil, toasts: ToastCenter) async -> Set<String> {
+        guard !ids.isEmpty, !isBulkRunning else { return Set(ids) }
+        bulkProgress = 0
+        bulkMessage = action.runningMessage(count: ids.count) + "…"
+        defer {
+            bulkProgress = nil
+            bulkMessage = nil
+        }
+        do {
+            let result = try await service.runBulk(action, ids: ids, clientId: clientId, responsibleId: responsibleId) { p in
+                Task { @MainActor [weak self] in self?.bulkProgress = p }
+            }
+            let message = action.doneMessage(done: result.done, failed: result.failed.count)
+            if result.failed.isEmpty {
+                toasts.success(message)
+            } else {
+                var reason = ""
+                if let first = result.errors.first {
+                    reason = " " + (first.title.map { title in "\(title): " } ?? "") + first.message
+                }
+                toasts.error(message + reason + " Os que falharam permanecem selecionados.")
+            }
+            await loader.reload()
+            return Set(result.failed)
+        } catch {
+            toasts.error(error)
+            await loader.reload()
+            return Set(ids)
+        }
+    }
+}
+
+private struct MattersListContent: View {
+    @Environment(SessionStore.self) var session
+    @Environment(ToastCenter.self) var toasts
+    @Environment(AppRouter.self) var router
+
+    @State var model: MattersListModel
+    @State var search = ""
+    @State var editMode: EditMode = .inactive
+    @State var selection = Set<String>()
+    @State var showFilters = false
+    @State var showNewMatter = false
+    @State var showHistory = false
+    @State var bulkSheet: MattersBulkSheet? = nil
+    @State var confirm: MattersBulkAskAction? = nil
+    @State var selectingAll = false
+    @State var rowDelete: MatterListItem? = nil
+    @State var previewer = FilePreviewer()
+
+    init(client: APIClient) {
+        _model = State(initialValue: MattersListModel(client: client))
+    }
+
+    private var readOnly: Bool { session.matterReadOnly }
+    private var loader: PagedLoader<MatterListItem> { model.loader }
+    private var isSelecting: Bool { editMode == .active }
+
+    var body: some View {
+        content
+            .navigationTitle("Processos")
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar processos")
+            .toolbar { toolbar }
+            .environment(\.editMode, $editMode)
+            .task {
+                if !loader.loadedOnce { await loader.reload() }
+            }
+            .task(id: search) {
+                guard search != model.query else { return }
+                try? await Task.sleep(nanoseconds: 350_000_000)
+                guard !Task.isCancelled else { return }
+                model.query = search
+                selection = []
+                await loader.reload()
+            }
+            .sheet(isPresented: $showFilters) {
+                MatterFiltersSheet(initial: model.filters, labels: model.labels) { filters, labels in
+                    model.filters = filters
+                    model.labels = labels
+                    selection = []
+                    Task { await loader.reload() }
+                }
+            }
+            .sheet(isPresented: $showNewMatter) {
+                MatterFormView(mode: .create(MatterFormPrefill())) { saved in
+                    showNewMatter = false
+                    Task { await loader.reload() }
+                    router.push(.matter(id: saved.id))
+                }
+            }
+            .sheet(item: $bulkSheet) { sheet in
+                MattersBulkParamsSheet(kind: sheet, count: selection.count) { clientId, responsibleId in
+                    bulkSheet = nil
+                    Task { await bulk(sheet == .client ? .changeClient : .changeResponsible, clientId: clientId, responsibleId: responsibleId) }
+                }
+            }
+            .confirmationDialog(confirm?.title ?? "", isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible, presenting: confirm) { ask in
+                Button(ask.confirmLabel, role: ask.action == .delete ? .destructive : nil) {
+                    Task { await bulk(ask.action) }
+                }
+                Button("Cancelar", role: .cancel) {}
+            } message: { ask in
+                Text(ask.message)
+            }
+            .confirmDelete("Excluir \(rowDelete?.title ?? "processo")?", message: MatterDetailTexts.deleteMessage,
+                           isPresented: Binding(get: { rowDelete != nil }, set: { if !$0 { rowDelete = nil } })) {
+                if let item = rowDelete { Task { await deleteRow(item) } }
+            }
+            .navigationDestination(isPresented: $showHistory) { MattersHistoryView() }
+            .safeAreaInset(edge: .bottom) { bulkBar }
+            .filePreview(previewer)
+    }
+
+    // MARK: - Conteúdo
+
+    @ViewBuilder
+    private var content: some View {
+        if !loader.loadedOnce && loader.isLoading {
+            LoadingStateView()
+        } else if let error = loader.error, loader.items.isEmpty {
+            ErrorStateView(error: error) { await loader.reload() }
+        } else if loader.loadedOnce, loader.items.isEmpty, model.grandTotal == 0, !model.effectiveFilters.isFiltering {
+            ContentUnavailableView {
+                Label("Gerencie e organize seus processos no Orvya", systemImage: "briefcase")
+            } description: {
+                Text("Busque nos tribunais ou adicione manualmente.")
+            } actions: {
+                if !readOnly {
+                    Button("Adicionar processo") { showNewMatter = true }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("matters.empty.add")
+                }
+            }
+            .refreshable { await loader.reload() }
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
+        List(selection: $selection) {
+            if !chips.isEmpty || model.effectiveFilters.isFiltering {
+                Section {
+                    if !chips.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(chips) { chip in
+                                    Button {
+                                        chip.clear()
+                                        selection = []
+                                        Task { await loader.reload() }
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Text(chip.label).lineLimit(1)
+                                            Image(systemName: "xmark").font(.caption2)
+                                        }
+                                        .font(.footnote)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 6)
+                                        .background(Color(.secondarySystemFill), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Remover filtro \(chip.label)")
+                                }
+                            }
+                        }
+                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                    }
+                    if model.effectiveFilters.isFiltering, let total = loader.total {
+                        Label("\(total) de \(model.grandTotal ?? total) processos", systemImage: "list.bullet")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("matters.count")
+                    }
+                }
+            }
+            if loader.items.isEmpty {
+                EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass")
+                    .listRowSeparator(.hidden)
+            }
+            ForEach(loader.items) { item in
+                row(item)
+                    .task { await loader.loadMoreIfNeeded(current: item) }
+            }
+            if loader.isLoadingMore {
+                HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowSeparator(.hidden)
+            }
+        }
+        .listStyle(.plain)
+        .refreshable { await loader.reload() }
+        .accessibilityIdentifier("matters.lista")
+    }
+
+    private func row(_ item: MatterListItem) -> some View {
+        NavigationLink(value: AppRoute.matter(id: item.id)) {
+            MatterListRow(item: item)
+        }
+        .accessibilityIdentifier("matters.row.\(item.id)")
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !readOnly, canEdit(item) {
+                Button {
+                    Task { await toggleImportant(item) }
+                } label: {
+                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? "exclamationmark.circle" : "exclamationmark.circle.fill")
+                }
+                .tint(.statusDanger)
+                Button {
+                    Task { await toggleStatus(item) }
+                } label: {
+                    Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward")
+                }
+                .tint(.graphite)
+            }
+        }
+        .contextMenu {
+            if let cnj = item.cnjNumber {
+                Button {
+                    UIPasteboard.general.string = BR.cnj(cnj)
+                    toasts.success("Número do processo copiado.")
+                } label: { Label("Copiar número do processo", systemImage: "doc.on.doc") }
+            }
+            if !readOnly, canEdit(item) {
+                Button {
+                    Task { await toggleImportant(item) }
+                } label: { Label(item.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark.circle") }
+                Button {
+                    Task { await toggleStatus(item) }
+                } label: { Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward") }
+            }
+            if !readOnly, canDelete(item) {
+                Button(role: .destructive) { rowDelete = item } label: { Label("Excluir", systemImage: "trash") }
+            }
+        }
+    }
+
+    // MARK: - Barra de ferramentas
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Button {
+                showFilters = true
+            } label: {
+                Label("Filtros", systemImage: model.filters.activeCount > 0 ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
+            }
+            .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
+            .accessibilityIdentifier("matters.filtros")
+        }
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            if isSelecting {
+                Button("OK") {
+                    editMode = .inactive
+                    selection = []
+                }
+                .accessibilityIdentifier("matters.selecionar.ok")
+            } else {
+                Menu {
+                    Picker("Ordenar", selection: Binding(get: { model.sort }, set: { value in
+                        model.sort = value
+                        selection = []
+                        Task { await loader.reload() }
+                    })) {
+                        ForEach(MatterSort.allCases) { sort in Text(sort.label).tag(sort) }
+                    }
+                    .pickerStyle(.menu)
+                    if !readOnly {
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
+                            .accessibilityIdentifier("matters.selecionar")
+                    }
+                    Button { showHistory = true } label: { Label("Andamentos", systemImage: "clock.arrow.circlepath") }
+                        .accessibilityIdentifier("matters.andamentos")
+                    Section("Exportar") {
+                        Button { export(nil) } label: {
+                            Label("Planilha (XLSX)", systemImage: "tablecells")
+                        }
+                        Button { export("LISTA") } label: {
+                            Label("Lista (PDF)", systemImage: "list.bullet.rectangle")
+                        }
+                        Button { export("FICHA") } label: {
+                            Label("Fichas (PDF)", systemImage: "doc.richtext")
+                        }
+                        Button { export("RESUMO") } label: {
+                            Label("Resumo (PDF)", systemImage: "chart.bar.doc.horizontal")
+                        }
+                    }
+                } label: {
+                    Label("Mais opções", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("matters.mais")
+                if !readOnly {
+                    Menu {
+                        Button { showNewMatter = true } label: { Label("Processo", systemImage: "briefcase") }
+                            .accessibilityIdentifier("matters.novo.processo")
+                        if session.me?.feature("lawsuitSearch") == true {
+                            Button { router.push(.module("lawsuitSearch")) } label: { Label("Busca de processos automática", systemImage: "magnifyingglass") }
+                        }
+                    } label: {
+                        Label("Adicionar", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("matters.novo")
+                }
+            }
+        }
+    }
+
+    // MARK: - Lote
+
+    @ViewBuilder
+    private var bulkBar: some View {
+        if let progress = model.bulkProgress {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(model.bulkMessage ?? "Processando…").font(.footnote)
+                ProgressView(value: progress)
+            }
+            .padding()
+            .background(.regularMaterial)
+            .accessibilityIdentifier("matters.lote.progresso")
+        } else if isSelecting {
+            HStack {
+                Menu {
+                    Button { bulkSheet = .client } label: { Label("Alterar clientes", systemImage: "person.crop.circle") }
+                    Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
+                    Divider()
+                    Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark.circle.fill") }
+                    Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark.circle") }
+                    Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
+                    Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
+                    Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }
+                    Button { Task { await bulk(.unlink) } } label: { Label("Desvincular do tribunal", systemImage: "wifi.slash") }
+                    Divider()
+                    Button(role: .destructive) { confirm = .delete(selection.count) } label: { Label("Excluir", systemImage: "trash") }
+                } label: {
+                    Label("Ações", systemImage: "ellipsis.circle")
+                }
+                .disabled(selection.isEmpty || model.isBulkRunning)
+                .accessibilityIdentifier("matters.lote.acoes")
+                Spacer()
+                Text(selection.isEmpty ? "Nenhum selecionado" : "\(selection.count) selecionado(s)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if let total = loader.total, total > selection.count {
+                    Button(selectingAll ? "Selecionando…" : "Todos (\(total))") {
+                        Task { await selectAll() }
+                    }
+                    .disabled(selectingAll)
+                    .accessibilityIdentifier("matters.lote.todos")
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            .background(.regularMaterial)
+        }
+    }
+
+    private func bulk(_ action: MatterBulkAction, clientId: String? = nil, responsibleId: String? = nil) async {
+        let ids = Array(selection)
+        let failed = await model.runBulk(action, ids: ids, clientId: clientId, responsibleId: responsibleId, toasts: toasts)
+        selection = failed
+        if failed.isEmpty { editMode = .inactive }
+    }
+
+    private func selectAll() async {
+        selectingAll = true
+        defer { selectingAll = false }
+        do {
+            selection = Set(try await model.service.allIds(model.effectiveFilters, sort: model.sort))
+        } catch {
+            toasts.error(error)
+        }
+    }
+
+    // MARK: - Ações por linha
+
+    private func canEdit(_ item: MatterListItem) -> Bool {
+        session.member?.canEditRecord(createdById: item.createdById, responsibleId: item.responsibleId) ?? false
+    }
+
+    private func canDelete(_ item: MatterListItem) -> Bool {
+        session.member?.canDeleteRecord(createdById: item.createdById) ?? false
+    }
+
+    private func toggleImportant(_ item: MatterListItem) async {
+        await matterPerform(toasts, success: item.isImportant ? "Marca de importante removida." : "Processo marcado como importante.") {
+            try await model.service.setImportant(item.id, !item.isImportant)
+        }
+        await loader.reload()
+    }
+
+    private func toggleStatus(_ item: MatterListItem) async {
+        let closing = item.status == "ACTIVE"
+        await matterPerform(toasts, success: closing ? "O processo foi encerrado." : "O processo foi ativado.") {
+            if closing {
+                _ = try await model.service.close(item.id)
+            } else {
+                _ = try await model.service.reopen(item.id)
+            }
+        }
+        await loader.reload()
+    }
+
+    private func deleteRow(_ item: MatterListItem) async {
+        if await matterPerform(toasts, success: "O processo foi excluído", { try await model.service.delete(item.id) }) {
+            loader.remove(id: item.id)
+        }
+    }
+
+    /// Planilha (`kind == nil`) ou PDF da lista (`LISTA`, `FICHA`, `RESUMO`) com os filtros em vigor.
+    private func export(_ kind: String?) {
+        let service = model.service
+        let filters = model.effectiveFilters
+        let sort = model.sort
+        Task {
+            await previewer.open({
+                if let kind { return try await service.printList(kind: kind, filters, sort: sort) }
+                return try await service.exportList(filters, sort: sort)
+            }, toasts: toasts)
+        }
+    }
+
+    // MARK: - Etiquetas dos filtros
+
+    private struct Chip: Identifiable {
+        let id: String
+        let label: String
+        let clear: () -> Void
+    }
+
+    private var chips: [Chip] {
+        var out: [Chip] = []
+        let f = model.filters
+        if f.status != "ALL" {
+            out.append(Chip(id: "status", label: "Situação: \(f.status == "ACTIVE" ? "Ativos" : "Encerrados")") { model.filters.status = "ALL" })
+        }
+        if let lm = f.lastMovement {
+            var text = MatterLabels.lastMovementKind(lm.kind)
+            if lm.from != nil || lm.to != nil {
+                text += " \(lm.from.map { BR.date($0) } ?? "…") a \(lm.to.map { BR.date($0) } ?? "…")"
+            }
+            out.append(Chip(id: "lm", label: text) { model.filters.lastMovement = nil })
+        }
+        for id in f.responsibleIds {
+            out.append(Chip(id: "r\(id)", label: "Responsável \(model.labels["user:\(id)"] ?? "")".trimmingCharacters(in: .whitespaces)) {
+                model.filters.responsibleIds.removeAll { $0 == id }
+            })
+        }
+        for id in f.clientIds {
+            out.append(Chip(id: "c\(id)", label: "Contato \(model.labels["client:\(id)"] ?? "")".trimmingCharacters(in: .whitespaces)) {
+                model.filters.clientIds.removeAll { $0 == id }
+            })
+        }
+        if let team = f.teamId {
+            out.append(Chip(id: "team", label: "Equipe \(model.labels["team:\(team)"] ?? "")".trimmingCharacters(in: .whitespaces)) { model.filters.teamId = nil })
+        }
+        if f.type != "ALL" {
+            out.append(Chip(id: "type", label: MatterLabels.type(f.type)) { model.filters.type = "ALL" })
+        }
+        if f.important == true {
+            out.append(Chip(id: "imp", label: "Importantes") { model.filters.important = nil })
+        }
+        for m in f.monitorStatus {
+            out.append(Chip(id: "m\(m)", label: MatterLabels.monitorStatus(m)) { model.filters.monitorStatus.removeAll { $0 == m } })
+        }
+        for i in f.instances {
+            out.append(Chip(id: "i\(i)", label: "Grau \(MatterLabels.instance(i))") { model.filters.instances = [] })
+        }
+        return out
+    }
+}
+
+/// Linha da lista: número (ou ficha), vínculo com o tribunal, partes, classe/assunto, juízo e último andamento.
+struct MatterListRow: View {
+    let item: MatterListItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(item.displayNumber)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if !item.isCase {
+                    MatterMonitorIcon(monitored: item.isMonitored, status: item.monitorStatus)
+                }
+                if item.isImportant {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.statusDanger)
+                        .accessibilityLabel("Importante")
+                }
+                if item.status == "CLOSED" { StatusBadge(text: "Encerrado") }
+                Spacer(minLength: 0)
+            }
+            Text(item.title)
+                .font(.body)
+                .lineLimit(2)
+            let classe = item.actionType ?? (item.isCase ? "Extrajudicial" : nil)
+            if let classe {
+                Text([classe, item.subject].compactMap { $0 }.joined(separator: " · "))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            HStack(spacing: 8) {
+                if let forum = item.forum, !forum.isEmpty {
+                    Text(MatterCourtText.format(forum.components(separatedBy: " / ")))
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if let last = item.lastMovementAt {
+                    Text("Últ. andamento \(BR.date(last, timeZone: .saoPaulo))")
+                        .monospacedDigit()
+                }
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Folhas de parâmetro do lote.
+enum MattersBulkSheet: String, Identifiable {
+    case client, responsible
+    var id: String { rawValue }
+}
+
+/// Confirmações do lote.
+enum MattersBulkAskAction: Identifiable {
+    case close(Int), monitor(Int), delete(Int)
+
+    var id: String { "\(action.rawValue)" }
+
+    var action: MatterBulkAction {
+        switch self {
+        case .close: .close
+        case .monitor: .createMonitors
+        case .delete: .delete
+        }
+    }
+
+    var title: String {
+        switch self {
+        case let .close(n): "Encerrar \(n) processos selecionados?"
+        case .monitor: "Vincular ao tribunal?"
+        case let .delete(n): "Deseja excluir \(n) processo(s)?"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .close: "Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes."
+        case let .monitor(n): "Cada número CNJ distinto ocupará uma vaga de monitoramento (\(n) selecionado(s))."
+        case .delete: "Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita. Processos com lançamentos financeiros vinculados não serão excluídos."
+        }
+    }
+
+    var confirmLabel: String {
+        switch self {
+        case .close: "Encerrar processos"
+        case .monitor: "Confirmar"
+        case .delete: "Excluir mesmo assim"
+        }
+    }
+}
+
+/// "Alterar clientes" / "Alterar responsáveis" do lote.
+struct MattersBulkParamsSheet: View {
+    let kind: MattersBulkSheet
+    let count: Int
+    let onApply: (_ clientId: String?, _ responsibleId: String?) -> Void
+
+    @Environment(\.dismiss) var dismiss
+    @State var client: SuggestOption? = nil
+    @State var responsible: String? = nil
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("\(count) processo(s) selecionado(s).").foregroundStyle(.secondary)
+                    if kind == .client {
+                        MatterSuggestField(title: "Novo cliente", type: .contact, selection: $client, placeholder: "Digite o nome do cliente")
+                    } else {
+                        MatterMemberField(title: "Responsável", userId: $responsible)
+                    }
+                }
+            }
+            .navigationTitle(kind == .client ? "Alterar clientes" : "Alterar responsáveis")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Aplicar") { onApply(client?.id, responsible) }
+                        .disabled(kind == .client ? client == nil : responsible == nil)
+                        .accessibilityIdentifier("matters.lote.aplicar")
+                }
+            }
+        }
+    }
+}

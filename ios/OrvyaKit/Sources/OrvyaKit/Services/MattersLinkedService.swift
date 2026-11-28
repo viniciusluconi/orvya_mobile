@@ -132,6 +132,17 @@ public struct MattersLinkedService: Sendable {
         try await client.send(.post("/consultations", input))
     }
 
+    /// Dados do atendimento para cadastrar o processo a partir dele.
+    public func convertConsultation(_ id: String, type: String) async throws -> MatterConsultationPrefill {
+        struct Body: Encodable { let type: String }
+        return try await client.send(.post("/consultations/\(id)/convert", Body(type: type)))
+    }
+
+    /// Nome do contato (pré-preenchimento do cliente pelo contato).
+    public func contact(_ id: String) async throws -> MatterNamedRef {
+        try await client.send(.get("/contacts/\(id)"))
+    }
+
     public func deleteConsultation(_ id: String) async throws {
         try await client.execute(.delete("/consultations/\(id)"))
     }
