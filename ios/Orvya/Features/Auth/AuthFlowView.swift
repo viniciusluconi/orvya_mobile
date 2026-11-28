@@ -95,7 +95,7 @@ struct LoginView: View {
                     .accessibilityIdentifier("login.forgot")
                 Divider().padding(.vertical, 4)
                 VStack(spacing: 12) {
-                    Text("Ainda não usa o Orvya?").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Ainda não usa o Orvya?").font(.subheadline).foregroundStyle(.primary)
                     Button("Criar conta do escritório", action: onSignup)
                         .buttonStyle(.orvyaSecondary)
                         .accessibilityIdentifier("login.signup")
