@@ -620,7 +620,7 @@ public struct SARevokeResult: Decodable, Sendable, Equatable {
     public let revoked: Int
 }
 
-public struct SABulkResult: Decodable, Sendable, Equatable {
+public struct SABulkResult: Decodable, Sendable, Equatable, Identifiable {
     public struct Item: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
         public let name: String?
@@ -631,6 +631,8 @@ public struct SABulkResult: Decodable, Sendable, Equatable {
     public let ok: Int
     public let failed: Int
     public let results: [Item]
+
+    public var id: String { results.map(\.id).joined(separator: ",") + "|\(ok)|\(failed)" }
 }
 
 public struct SAOption: Decodable, Sendable, Identifiable, Hashable {

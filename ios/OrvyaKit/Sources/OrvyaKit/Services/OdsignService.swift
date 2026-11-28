@@ -136,4 +136,24 @@ public struct OdsignService: Sendable {
         struct Body: Encodable { let kind: String; let description: String? }
         return try await client.send(.post(envelopePath(id, "/archive"), Body(kind: kind, description: description)))
     }
+
+    // MARK: - Apoio do Configurar envelope
+
+    /// Documentos do Orvya (arquivos e documentos padrão) para incluir no envelope.
+    public func orvyaDocuments(search: String?, limit: Int = 30) async throws -> [OdsignOrvyaDocument] {
+        var q = Query()
+        q.add("q", search?.nilIfBlank)
+        q.add("limit", limit)
+        let page: Page<OdsignOrvyaDocument> = try await client.send(.get("/documents", query: q.items))
+        return page.items.filter { $0.kind != "LINK" }
+    }
+
+    /// Nome, primeiro e-mail e primeiro telefone do contato (`GET /contacts/{id}`), para o destinatário.
+    public func contactPrefill(id: String) async throws -> OdsignContactPrefill {
+        let c: JSONValue = try await client.send(.get("/contacts/\(PlatformPath.segment(id))"))
+        return OdsignContactPrefill(
+            id: id, name: c["name"]?.stringValue ?? "",
+            email: c["emails"]?.arrayValue?.first?["address"]?.stringValue,
+            phone: c["phones"]?.arrayValue?.first?["number"]?.stringValue)
+    }
 }

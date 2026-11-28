@@ -849,3 +849,35 @@ public struct OdsignUpload: Sendable, Hashable {
         self.mimeType = mimeType
     }
 }
+
+/// Documento já guardado no Orvya para incluir no envelope (`GET /documents`; links não entram).
+public struct OdsignOrvyaDocument: Decodable, Sendable, Identifiable, Hashable {
+    public let id: String
+    public let description: String
+    public let fileName: String?
+    public let sizeBytes: Int?
+    public let kind: String?
+
+    enum CodingKeys: String, CodingKey { case id, description, fileName, sizeBytes, kind }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        description = c.platformLoose(String.self, .description) ?? ""
+        fileName = c.platformLoose(String.self, .fileName)
+        sizeBytes = c.platformLoose(PlatformText.self, .sizeBytes)?.int
+        kind = c.platformLoose(String.self, .kind)
+    }
+
+    /// Nome no envelope: o arquivo, ou o documento padrão em PDF.
+    public var name: String { fileName ?? "\(description).pdf" }
+    public var fileExtension: String { (name as NSString).pathExtension.lowercased() }
+}
+
+/// Dados do contato para preencher um destinatário.
+public struct OdsignContactPrefill: Sendable, Hashable {
+    public let id: String
+    public let name: String
+    public let email: String?
+    public let phone: String?
+}
