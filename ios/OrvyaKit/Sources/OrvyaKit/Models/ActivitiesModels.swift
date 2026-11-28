@@ -424,6 +424,13 @@ public struct ActivityTitleCatalogItem: Decodable, Sendable, Hashable, Identifia
     public let type: String
     public let name: String
     public let defaultDescription: String?
+
+    public init(id: String, type: String, name: String, defaultDescription: String?) {
+        self.id = id
+        self.type = type
+        self.name = name
+        self.defaultDescription = defaultDescription
+    }
 }
 
 public struct ActivityHoliday: Decodable, Sendable, Hashable, Identifiable {

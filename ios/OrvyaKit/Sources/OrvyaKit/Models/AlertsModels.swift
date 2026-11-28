@@ -126,6 +126,27 @@ public struct AlertItem: Decodable, Sendable, Hashable, Identifiable {
         hearingSuggestions = try c.decodeIfPresent([HearingSuggestion].self, forKey: .hearingSuggestions) ?? []
     }
 
+    private init(copy base: AlertItem, readAt: Date?, important: Bool) {
+        id = base.id
+        category = base.category
+        self.important = important
+        title = base.title
+        body = base.body
+        link = base.link
+        self.readAt = readAt
+        createdAt = base.createdAt
+        movementMatterId = base.movementMatterId
+        contextLabel = base.contextLabel
+        matter = base.matter
+        hearingSuggestions = base.hearingSuggestions
+    }
+
+    /// Este aviso com a leitura e a importância devolvidas pelo servidor (as respostas de marcar não trazem
+    /// o vínculo nem as sugestões decoradas da lista).
+    public func applying(_ server: AlertItem) -> AlertItem {
+        AlertItem(copy: self, readAt: server.readAt, important: server.important)
+    }
+
     public var isUnread: Bool { readAt == nil }
     public var categoryValue: AlertCategory { AlertCategory(rawValue: category) ?? .other }
 

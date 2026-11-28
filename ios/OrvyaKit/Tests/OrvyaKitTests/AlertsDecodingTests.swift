@@ -30,6 +30,18 @@ final class AlertsDecodingTests: XCTestCase {
         XCTAssertEqual(AlertItem.formatText(a.title), "Novo andamento em 0001234-56.2026.8.26.0100")
     }
 
+    func testApplyingKeepsContextAndSuggestions() throws {
+        let listed = try OrvyaJSON.decoder().decode(AlertItem.self, from: Data(Self.movementAlert.utf8))
+        // A resposta de marcar vem sem a decoração da lista.
+        let server = try OrvyaJSON.decoder().decode(AlertItem.self, from: Data(#"{"id":"al1","category":"MOVEMENT","important":true,"title":"Novo andamento","body":null,"link":null,"readAt":"2026-11-28T13:00:00.000Z","createdAt":"2026-11-28T12:00:00.000Z"}"#.utf8))
+        let merged = listed.applying(server)
+        XCTAssertFalse(merged.isUnread)
+        XCTAssertTrue(merged.important)
+        XCTAssertEqual(merged.hearingSuggestions.count, 1)
+        XCTAssertEqual(merged.matter?.id, "m1")
+        XCTAssertEqual(merged.link, listed.link)
+    }
+
     func testPlainAlertPageAndCounts() throws {
         let json = #"{"items":[{"id":"al2","tenantId":"t1","userId":"u1","category":"TASK","important":true,"title":"Você é o responsável por uma tarefa","body":"Revisar minuta","link":"/app/workspace?activity=a1","readAt":"2026-11-28T13:00:00.000Z","createdAt":"2026-11-28T12:00:00.000Z","movementMatterId":null,"movementGroupKey":null,"movementIds":[],"handledMovementIds":[],"contextLabel":"Revisar minuta","matter":null}],"nextCursor":"eyJvIjozMH0","total":31}"#
         let page = try OrvyaJSON.decoder().decode(Page<AlertItem>.self, from: Data(json.utf8))
