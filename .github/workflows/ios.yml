@@ -129,11 +129,12 @@ jobs:
         id: build
         working-directory: ios
         run: |
-          set -o pipefail
+          mkdir -p build
           xcodebuild build-for-testing -project Orvya.xcodeproj -scheme Orvya -configuration Debug \
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
-            CODE_SIGNING_ALLOWED=NO | tee build/build.log | grep -E "error:|warning: .*Orvya/|BUILD|\*\*" || true
-          test "${PIPESTATUS[0]}" -eq 0
+            CODE_SIGNING_ALLOWED=NO > build/build.log 2>&1 && code=0 || code=$?
+          grep -E "error:|warning: .*/ios/Orvya/|\*\* BUILD" build/build.log | sort -u | head -300 || true
+          exit $code
       - name: Testes de interface (simulador, sem servidor)
         working-directory: ios
         run: |
@@ -191,7 +192,9 @@ jobs:
           set -o pipefail
           xcodebuild build -project Orvya.xcodeproj -scheme Orvya -configuration Release \
             -destination "generic/platform=iOS" -derivedDataPath build/dd-release \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | grep -E "error:|BUILD|\*\*"
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO > build/release.log 2>&1 && code=0 || code=$?
+          grep -E "error:|\*\* BUILD" build/release.log | sort -u | head -100 || true
+          exit $code
       - name: Relatórios
         if: always()
         uses: actions/upload-artifact@v4
@@ -202,4 +205,5 @@ jobs:
             xcode-version.txt
             ios/build/*.xcresult
             ios/build/build.log
+            ios/build/release.log
             ios/build/screenshots/
