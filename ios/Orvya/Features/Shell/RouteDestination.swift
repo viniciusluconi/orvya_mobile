@@ -37,7 +37,7 @@ struct ModuleView: View {
         case "consultations": ConsultationsListView()
         case "documents": DocumentsListView()
         case "publications": PublicationsListView()
-        case "lawsuitSearch": LawsuitSearchView()
+        case "lawsuitSearch", "lawsuit-search": LawsuitSearchView()
         case "odsign": OdsignHomeView()
         case "search": GlobalSearchView()
         case "financial": FinancialHomeView()
