@@ -286,7 +286,7 @@ struct MatterMovementRow: View {
                 Button { edit() } label: { Label("Editar andamento", systemImage: "pencil") }
             }
             if !readOnly, movement.permissions?.canDelete == true {
-                Button(role: .destructive) { askDelete = true } label: { Label("Excluir andamento", systemImage: "trash") }
+                Button(role: .destructive) { askDelete = true } label: { DestructiveLabel("Excluir andamento", systemImage: "trash") }
             }
         }
         Button {

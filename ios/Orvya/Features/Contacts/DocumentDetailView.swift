@@ -44,7 +44,7 @@ struct DocumentDetailView: View {
                             Label(d.shareWithClient ? "Ocultar do cliente" : "Compartilhar com o cliente", systemImage: d.shareWithClient ? "eye.slash" : "person.crop.circle.badge.checkmark")
                         }
                         Divider()
-                        Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                             .accessibilityIdentifier("documents.detail.excluir")
                     } label: {
                         Label("Mais ações", systemImage: "ellipsis.circle")
@@ -258,7 +258,7 @@ struct DocumentTemplatesView: View {
                         Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: "plus.square.on.square") }
                         Button { Task { await move(t, by: -1) } } label: { Label("Mover para cima", systemImage: "arrow.up") }
                         Button { Task { await move(t, by: 1) } } label: { Label("Mover para baixo", systemImage: "arrow.down") }
-                        Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { deleting = t } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 }
             }

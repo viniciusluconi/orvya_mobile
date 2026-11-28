@@ -48,6 +48,7 @@ struct ConsultationsListView: View {
             .navigationTitle("Atendimentos")
             .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar atendimentos")
             .environment(\.editMode, $editMode)
+            .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .task(id: model.filters) {
                 model.configure(session.client)
@@ -177,7 +178,7 @@ struct ConsultationsListView: View {
                     Button { Task { await runBatch(.close) } } label: { Label("Encerrar atendimentos", systemImage: "checkmark.circle") }
                     Button { Task { await runBatch(.reopen) } } label: { Label("Reabrir atendimentos", systemImage: "arrow.uturn.backward.circle") }
                     Divider()
-                    Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir atendimentos", systemImage: "trash") }
+                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir atendimentos", systemImage: "trash") }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")
                 }

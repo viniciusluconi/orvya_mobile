@@ -66,7 +66,7 @@ struct MoreView: View {
             Section {
                 item("Ajuda e suporte", "questionmark.circle", "support")
                 Button(role: .destructive) { Task { await session.logout() } } label: {
-                    Label("Sair", systemImage: "rectangle.portrait.and.arrow.right")
+                    DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right")
                 }
                 .accessibilityIdentifier("more.logout")
             }

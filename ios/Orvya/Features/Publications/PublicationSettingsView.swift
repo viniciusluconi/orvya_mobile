@@ -31,6 +31,7 @@ struct PublicationSettingsView: View {
             }
         }
         .navigationTitle("Configurar publicações")
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             if let data, !data.items.isEmpty {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -119,7 +120,7 @@ struct PublicationSettingsView: View {
                         .contextMenu {
                             if !readOnly {
                                 Button { form = PubSearchFormItem(search: s) } label: { Label("Editar", systemImage: "pencil") }
-                                Button(role: .destructive) { toDelete = s } label: { Label("Excluir", systemImage: "trash") }
+                                Button(role: .destructive) { toDelete = s } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                             }
                         }
                     }

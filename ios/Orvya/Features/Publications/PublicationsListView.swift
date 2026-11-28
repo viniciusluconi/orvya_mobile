@@ -90,6 +90,7 @@ struct PublicationsListView: View {
             }
         }
         .navigationTitle("Publicações")
+        .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .navigationDestination(isPresented: $showSettings) { PublicationSettingsView() }
         .sheet(isPresented: $showImport) {
@@ -284,7 +285,7 @@ struct PublicationsListView: View {
     @ViewBuilder private func swipe(_ p: Publication) -> some View {
         if !readOnly, p.statusValue != .assigned {
             Button(role: .destructive) { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
-                Label("Não é do escritório", systemImage: "trash")
+                DestructiveLabel("Não é do escritório", systemImage: "trash")
             }
             if p.statusValue == .received {
                 Button { rowConfirm = RowConfirm(action: .discard, publication: p) } label: {
@@ -321,7 +322,7 @@ struct PublicationsListView: View {
             }
             if p.statusValue != .assigned {
                 Button(role: .destructive) { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
-                    Label("Não é do escritório (excluir)", systemImage: "trash")
+                    DestructiveLabel("Não é do escritório (excluir)", systemImage: "trash")
                 }
             }
         }

@@ -193,7 +193,7 @@ struct MatterValuesContent: View {
                         .contextMenu {
                             if editable {
                                 Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar valor", systemImage: "pencil") }
-                                Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir valor", systemImage: "trash") }
+                                Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir valor", systemImage: "trash") }
                             }
                         }
                 }

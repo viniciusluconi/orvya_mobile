@@ -136,6 +136,7 @@ struct DebtCalculationsListView: View {
         content
             .navigationTitle("Cálculos")
             .searchable(text: $model.query, prompt: "Pesquisar cálculos")
+            .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)
             .task {
@@ -267,7 +268,7 @@ struct DebtCalculationsListView: View {
                 Button { Task { await previewer.open({ try await service.pdf(item.id) }, toasts: toasts) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") }
             }
             if !readOnly && item.canManage {
-                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { Label("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { DestructiveLabel("Excluir", systemImage: "trash") }
             }
         }
     }
@@ -309,7 +310,7 @@ struct DebtCalculationsListView: View {
                     Button { Task { await bulk("Calculando…", ids: Array(selection), success: "Cálculos recalculados.") { _ = try await service.run($0) } } } label: {
                         Label("Recalcular", systemImage: "arrow.clockwise")
                     }
-                    Button(role: .destructive) { confirmBulkDelete = true } label: { Label("Excluir cálculos", systemImage: "trash") }
+                    Button(role: .destructive) { confirmBulkDelete = true } label: { DestructiveLabel("Excluir cálculos", systemImage: "trash") }
                 } label: {
                     Text(selection.isEmpty ? "Ações" : "Ações (\(selection.count))")
                 }

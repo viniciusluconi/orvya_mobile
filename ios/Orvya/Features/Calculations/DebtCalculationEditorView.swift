@@ -308,7 +308,7 @@ struct DebtCalculationEditorView: View {
                         Button { Task { await duplicate() } } label: { Label("Duplicar", systemImage: "doc.on.doc") }
                     }
                     if editable {
-                        Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 } label: {
                     Label("Mais ações", systemImage: "ellipsis.circle")

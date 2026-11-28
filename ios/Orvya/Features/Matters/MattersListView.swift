@@ -283,7 +283,7 @@ private struct MattersListContent: View {
                 } label: { Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward") }
             }
             if !readOnly, canDelete(item) {
-                Button(role: .destructive) { rowDelete = item } label: { Label("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { rowDelete = item } label: { DestructiveLabel("Excluir", systemImage: "trash") }
             }
         }
     }
@@ -383,7 +383,7 @@ private struct MattersListContent: View {
                     Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }
                     Button { Task { await bulk(.unlink) } } label: { Label("Desvincular do tribunal", systemImage: "wifi.slash") }
                     Divider()
-                    Button(role: .destructive) { confirm = .delete(selection.count) } label: { Label("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                 } label: {
                     Label("Ações", systemImage: "ellipsis.circle")
                 }

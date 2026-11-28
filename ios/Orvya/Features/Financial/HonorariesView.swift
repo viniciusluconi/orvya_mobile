@@ -140,7 +140,7 @@ struct FinHonorariesList: View {
                             .contextMenu {
                                 Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: "pencil") }
                                 if session.finAccess.canWrite && h.isEditable {
-                                    Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                                 }
                             }
                             .task { await list.loadMore(after: h) }
@@ -323,7 +323,7 @@ struct FinExpensesList: View {
                             .contextMenu {
                                 Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: "pencil") }
                                 if session.finAccess.canWrite && e.isEditable {
-                                    Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                                 }
                             }
                             .task { await list.loadMore(after: e) }

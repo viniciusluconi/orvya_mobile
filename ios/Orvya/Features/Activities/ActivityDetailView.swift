@@ -391,7 +391,7 @@ struct ActivityDetailView: View {
                 }
                 if !a.isRecord {
                     if p.canComplete, !a.isCanceled {
-                        Button { center.cancel(a) } label: { Label("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
                             .accessibilityIdentifier("activities.cancelar")
                     }
                     if let url = ActivityReminder.whatsappURL(d, tz) {
@@ -405,7 +405,7 @@ struct ActivityDetailView: View {
                 } label: { Label("Copiar título", systemImage: "doc.on.doc") }
                 if p.canDelete {
                     Divider()
-                    Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { center.delete(a) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                         .accessibilityIdentifier("activities.excluir")
                 }
             } label: {
@@ -474,8 +474,8 @@ struct ActivityChecklistsSection: View {
                     if canChange {
                         // O menu é a confirmação: um toque na lixeira e outro em "Excluir checklist".
                         Menu {
-                            Button(role: .destructive) { Task { await remove(c) } } label: { Label("Excluir checklist", systemImage: "trash") }
-                        } label: { Image(systemName: "trash") }
+                            Button(role: .destructive) { Task { await remove(c) } } label: { DestructiveLabel("Excluir checklist", systemImage: "trash") }
+                        } label: { Image(systemName: "trash").foregroundStyle(Color.statusDanger) }
                             .accessibilityLabel("Excluir checklist")
                     }
                 }

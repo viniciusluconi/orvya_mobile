@@ -296,7 +296,7 @@ struct ChargeDetailView: View {
                     Button { linkingContact = true } label: { Label(r.contactId != nil ? "Trocar o contato vinculado" : "Vincular ao cadastro de contatos", systemImage: "person.crop.circle.badge.plus") }
                 }
                 if (efi && r.isOpen) || (!efi && r.isRemovable) {
-                    Button(role: .destructive) { confirmCancel = true } label: { Label(efi ? (detail?.carnet != nil ? "Cancelar parcela" : "Cancelar cobrança") : "Remover cobrança", systemImage: "trash") }
+                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel(efi ? (detail?.carnet != nil ? "Cancelar parcela" : "Cancelar cobrança") : "Remover cobrança", systemImage: "trash") }
                         .accessibilityIdentifier("financial.excluir")
                 }
             }
@@ -337,7 +337,7 @@ struct ChargeDetailView: View {
                     } label: { Label("Replicar carnê", systemImage: "doc.on.doc") }
                     if hasOpen {
                         if row != nil { Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") } }
-                        Button(role: .destructive) { confirmCancelCarnet = true } label: { Label("Cancelar carnê", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark.circle") }
                     }
                     if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") } }
                     if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "printer") } }

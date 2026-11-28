@@ -553,7 +553,7 @@ private struct MatterPartyEditor: View {
                         Button(action: onMove) { Label("Mover para o polo ativo", systemImage: "arrow.left.arrow.right") }
                     }
                     if canRemove {
-                        Button(role: .destructive, action: onRemove) { Label("Remover parte", systemImage: "trash") }
+                        Button(role: .destructive, action: onRemove) { DestructiveLabel("Remover parte", systemImage: "trash") }
                     }
                 } label: {
                     Image(systemName: "ellipsis.circle")

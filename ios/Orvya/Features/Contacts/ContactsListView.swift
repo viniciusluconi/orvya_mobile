@@ -54,6 +54,7 @@ struct ContactsListView: View {
             .navigationTitle("Contatos")
             .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar contatos")
             .environment(\.editMode, $editMode)
+            .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .task(id: model.filters) {
                 model.configure(session.client)
@@ -177,7 +178,7 @@ struct ContactsListView: View {
                         Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
                     }
                     if !readOnly, c.canDelete == true {
-                        Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 }
             }
@@ -251,7 +252,7 @@ struct ContactsListView: View {
                     }
                     .disabled(selection.count < 2 || selection.count > 10)
                     Divider()
-                    Button(role: .destructive) { confirmBatchDelete = true } label: { Label("Excluir selecionados", systemImage: "trash") }
+                    Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir selecionados", systemImage: "trash") }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")
                 }

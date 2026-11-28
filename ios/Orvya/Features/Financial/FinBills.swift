@@ -454,7 +454,7 @@ struct FinIssuedBills: View {
                 if session.finAccess.canWrite {
                     Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: "checkmark.circle") }
                     Button { confirmReopen = true } label: { Label("Desfazer pagamentos", systemImage: "arrow.uturn.backward") }
-                    Button(role: .destructive) { confirmCancel = true } label: { Label("Cancelar faturas", systemImage: "xmark.circle") }
+                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark.circle") }
                 }
             } label: {
                 Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
@@ -688,7 +688,7 @@ struct FinBillDetailView: View {
                         Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: "arrow.uturn.backward") }
                     }
                     if b.isOpen {
-                        Button(role: .destructive) { confirmCancel = true } label: { Label("Cancelar fatura", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark.circle") }
                             .accessibilityIdentifier("financial.fatura.cancelar")
                     }
                 }

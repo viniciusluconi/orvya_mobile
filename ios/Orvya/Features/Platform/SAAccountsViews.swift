@@ -120,6 +120,7 @@ struct SATenantsListView: View {
         .environment(\.editMode, $editMode)
         .searchable(text: $search, prompt: "Nome, identificador, CNPJ ou e-mail")
         .refreshable { await reload() }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -505,7 +506,7 @@ struct SATenantMembersView: View {
                         if m.status == "ACTIVE" && !m.isOwner { Button("Desativar", role: .destructive) { deactivating = m } }
                         if m.status == "INACTIVE" { Button("Ativar") { Task { await setStatus(m, "ACTIVE") } } }
                     }
-                    NavigationLink { SAUserDetailView(id: m.userId, name: m.name) } label: { Label("Abrir usuário", systemImage: "person") }
+                    NavigationLink { SAUserDetailView(id: m.userId, name: m.name) } label: { DestructiveLabel("Abrir usuário", systemImage: "person") }
                 }
             }
             .listStyle(.insetGrouped)
@@ -640,6 +641,7 @@ struct SAUsersListView: View {
         .environment(\.editMode, $editMode)
         .searchable(text: $search, prompt: "Nome ou e-mail")
         .refreshable { await loader?.reload() }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

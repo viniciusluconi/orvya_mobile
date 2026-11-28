@@ -226,7 +226,7 @@ struct ActivityBulkMenu: View {
             Button { bulk.open(.reschedule, chosen: chosen, session: session, toasts: toasts) } label: { Label("Reagendar", systemImage: "calendar") }
             Button { bulk.open(.priority, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar prioridade", systemImage: "exclamationmark.circle") }
             Divider()
-            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { Label("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
         } label: {
             Text(chosen.isEmpty ? "Ações" : "Ações (\(chosen.count))")
         }

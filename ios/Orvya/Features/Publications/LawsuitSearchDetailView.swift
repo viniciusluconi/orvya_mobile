@@ -342,7 +342,7 @@ struct LawsuitSearchDetailView: View {
                         Button { Task { await operate(.resume) } } label: { Label("Retomar busca", systemImage: "play") }
                             .disabled(!canCreate || readOnly)
                     }
-                    Button(role: .destructive) { confirmRemove = true } label: { Label("Remover busca", systemImage: "trash") }
+                    Button(role: .destructive) { confirmRemove = true } label: { DestructiveLabel("Remover busca", systemImage: "trash") }
                         .disabled(readOnly || !s.canManageSearch)
                 } label: {
                     Label("Ações da busca", systemImage: "ellipsis.circle")

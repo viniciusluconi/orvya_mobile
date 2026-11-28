@@ -161,7 +161,7 @@ struct IntegrationOdsignView: View {
                             Button { Task { await start(.switch) } } label: { Label("Trocar de conta", systemImage: "arrow.left.arrow.right") }
                                 .disabled(runner.isRunning || c.oauthAvailable != true || waitingAttempt != nil)
                         }
-                        Button(role: .destructive) { confirmDisconnect = true } label: { Label("Desconectar", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { confirmDisconnect = true } label: { DestructiveLabel("Desconectar", systemImage: "xmark.circle") }
                             .disabled(runner.isRunning)
                     }
                     Section {
@@ -423,7 +423,7 @@ struct IntegrationChargesView: View {
                         Button { Task { await verify() } } label: { Label("Verificar webhook", systemImage: "checkmark.shield") }
                             .disabled(runner.isRunning)
                     }
-                    Button(role: .destructive) { confirmDisconnect = true } label: { Label("Descredenciar", systemImage: "xmark.circle") }
+                    Button(role: .destructive) { confirmDisconnect = true } label: { DestructiveLabel("Descredenciar", systemImage: "xmark.circle") }
                         .disabled(runner.isRunning)
                 }
             }

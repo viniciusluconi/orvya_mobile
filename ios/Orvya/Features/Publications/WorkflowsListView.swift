@@ -55,6 +55,7 @@ struct WorkflowsListView: View {
             }
         }
         .navigationTitle("Workflows")
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             if enabled, canManage {
                 ToolbarItemGroup(placement: .topBarTrailing) {
@@ -119,7 +120,7 @@ struct WorkflowsListView: View {
                 .contextMenu {
                     if canManage {
                         Button { editor = WorkflowEditorItem(workflowId: w.id) } label: { Label("Editar", systemImage: "pencil") }
-                        Button(role: .destructive) { toDelete = w } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { toDelete = w } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 }
             }

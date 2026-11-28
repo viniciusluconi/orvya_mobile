@@ -331,11 +331,11 @@ struct OdsignEnvelopeDetailView: View {
                 Button { center.linking = d } label: { Label("Vincular contato ou processo", systemImage: "link") }
             }
             if writable && e.voidable {
-                Button(role: .destructive) { center.voidAndDelete = false; center.voiding = e } label: { Label("Anular", systemImage: "nosign") }
+                Button(role: .destructive) { center.voidAndDelete = false; center.voiding = e } label: { DestructiveLabel("Anular", systemImage: "nosign") }
                     .accessibilityIdentifier("odsign.anular")
             }
             if center.canDelete(e, connected: connected, readOnly: readOnly) {
-                Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
+                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
                     .accessibilityIdentifier("odsign.excluir")
             }
         }

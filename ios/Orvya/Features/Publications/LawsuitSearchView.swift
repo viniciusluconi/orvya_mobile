@@ -79,6 +79,7 @@ struct LawsuitSearchView: View {
             }
         }
         .navigationTitle("Monitor de buscas")
+        .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .navigationDestination(isPresented: $showNew) {
             LawsuitNewSearchView(initialKind: group == .batch ? .oab : .cnj) { created in
@@ -206,7 +207,7 @@ struct LawsuitSearchView: View {
 
     @ViewBuilder private func swipe(_ s: LawsuitSearch) -> some View {
         if !readOnly, s.canManageSearch {
-            Button(role: .destructive) { toRemove = s } label: { Label("Remover", systemImage: "trash") }
+            Button(role: .destructive) { toRemove = s } label: { DestructiveLabel("Remover", systemImage: "trash") }
         }
         if canCreate, s.status == "FAILED", s.canRetry != false {
             Button { Task { await operate(.retry, [s]) } } label: { Label(s.isLink ? "Sincronizar" : "Tentar novamente", systemImage: "arrow.clockwise") }
@@ -239,7 +240,7 @@ struct LawsuitSearchView: View {
             Button { Task { await operate(.resume, [s]) } } label: { Label("Retomar busca", systemImage: "play") }
         }
         if !readOnly, s.canManageSearch {
-            Button(role: .destructive) { toRemove = s } label: { Label("Remover busca", systemImage: "trash") }
+            Button(role: .destructive) { toRemove = s } label: { DestructiveLabel("Remover busca", systemImage: "trash") }
         }
     }
 

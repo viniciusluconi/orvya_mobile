@@ -63,7 +63,7 @@ struct FinAccountsView: View {
                         }
                         if canWrite {
                             Button { editing = a } label: { Label("Editar", systemImage: "pencil") }
-                            if !a.isDefault { Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: "trash") } }
+                            if !a.isDefault { Button(role: .destructive) { deleting = a } label: { DestructiveLabel("Excluir", systemImage: "trash") } }
                         }
                     }
             }

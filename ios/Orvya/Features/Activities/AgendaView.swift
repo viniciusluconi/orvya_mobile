@@ -142,6 +142,7 @@ struct AgendaScreen: View {
         }
         .navigationTitle(title ?? "Agenda")
         .searchable(text: $search, prompt: "Pesquisar atividade")
+        .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
         .safeAreaInset(edge: .top) { header }
@@ -640,7 +641,7 @@ struct AgendaIcalSheet: View {
                     }
                     Section {
                         Button(role: .destructive) { confirmRotate = true } label: {
-                            if rotating { ProgressView() } else { Label("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
+                            if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
                         }
                         .disabled(rotating)
                     } footer: {

@@ -145,7 +145,7 @@ struct ConsultationDetailView: View {
                         }
                         Button { UIPasteboard.general.string = n.plainText } label: { Label("Copiar texto", systemImage: "doc.on.doc") }
                         if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
-                            Button(role: .destructive) { deletingNote = n } label: { Label("Excluir registro", systemImage: "trash") }
+                            Button(role: .destructive) { deletingNote = n } label: { DestructiveLabel("Excluir registro", systemImage: "trash") }
                         }
                     }
                 }
@@ -189,11 +189,11 @@ struct ConsultationDetailView: View {
                     Task { await previewer.open({ try await svc.report(cid) }, toasts: toasts) }
                 } label: { Label("Relatório em PDF", systemImage: "doc.richtext") }
                 if !readOnly, c.notes.contains(where: { $0.permissions.canDelete }), c.notes.count > 1 {
-                    Button { sheet = .deleteNotes } label: { Label("Excluir registros…", systemImage: "checklist") }
+                    Button(role: .destructive) { sheet = .deleteNotes } label: { DestructiveLabel("Excluir registros…", systemImage: "checklist") }
                 }
                 if !readOnly, c.permissions.canDelete {
                     Divider()
-                    Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                         .accessibilityIdentifier("consultations.detail.excluir")
                 }
             } label: {

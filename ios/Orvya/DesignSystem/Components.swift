@@ -185,3 +185,36 @@ extension View {
         }
     }
 }
+
+/// Rótulo das ações destrutivas (Excluir, Remover, Cancelar a atividade…) com o ícone em vermelho, como o texto.
+/// Menus e diálogos do sistema descartam a cor de um SF Symbol comum; a imagem pintada e renderizada como original
+/// mantém o vermelho. Não use em swipe actions, que desenham o ícone branco sobre o fundo vermelho.
+struct DestructiveLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label {
+            Text(title).foregroundStyle(Color.statusDanger)
+        } icon: {
+            Image(uiImage: Self.redSymbol(systemImage))
+        }
+    }
+
+    static func redSymbol(_ name: String) -> UIImage {
+        let color = UIColor(named: "StatusDanger") ?? .systemRed
+        return (UIImage(systemName: name) ?? UIImage()).withTintColor(color, renderingMode: .alwaysOriginal)
+    }
+}
+
+extension View {
+    /// Esconde a barra de abas enquanto há seleção em lote, para a barra de ações de baixo não ficar coberta (iOS 26).
+    func hidesTabBar(_ hidden: Bool) -> some View {
+        toolbar(hidden ? .hidden : .automatic, for: .tabBar)
+    }
+}

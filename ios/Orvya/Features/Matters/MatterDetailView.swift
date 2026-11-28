@@ -326,7 +326,7 @@ private struct MatterDetailContent: View {
         Button { download(.parties) } label: { Label("Exportar partes (XLSX)", systemImage: "tablecells") }
         if !readOnly && m.permissions.canDelete {
             Divider()
-            Button(role: .destructive) { ask = .delete } label: { Label("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { ask = .delete } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                 .accessibilityIdentifier("matters.detalhe.excluir")
         }
     }

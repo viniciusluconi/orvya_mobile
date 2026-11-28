@@ -105,6 +105,7 @@ struct AlertsView: View {
         .navigationTitle("Notificações")
         .environment(\.editMode, $editMode)
         .safeAreaInset(edge: .top) { header }
+        .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .activityActions(center)
         .sheet(item: $review) { r in

@@ -62,7 +62,7 @@ struct AdminTeamsView: View {
                         .contextMenu {
                             if !readOnly {
                                 Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: "pencil") }
-                                Button(role: .destructive) { confirmDelete = t } label: { Label("Excluir equipe", systemImage: "trash") }
+                                Button(role: .destructive) { confirmDelete = t } label: { DestructiveLabel("Excluir equipe", systemImage: "trash") }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -76,6 +76,7 @@ struct AdminTeamsView: View {
         }
         .navigationTitle("Equipe")
         .navigationBarTitleDisplayMode(.inline)
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { form = .new } label: { Label("Adicionar equipe", systemImage: "plus") }
@@ -279,7 +280,7 @@ struct AdminTitleItemsList: View {
                     .contextMenu {
                         if !readOnly {
                             Button { form = .edit(item) } label: { Label("Editar item", systemImage: "pencil") }
-                            Button(role: .destructive) { confirmDelete = item } label: { Label("Excluir item", systemImage: "trash") }
+                            Button(role: .destructive) { confirmDelete = item } label: { DestructiveLabel("Excluir item", systemImage: "trash") }
                         }
                     }
                 }
@@ -287,6 +288,7 @@ struct AdminTitleItemsList: View {
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { form = .new } label: { Label("Cadastrar item", systemImage: "plus") }
@@ -464,7 +466,7 @@ struct AdminHolidaysView: View {
                         }
                         .contextMenu {
                             if !h.national, !readOnly {
-                                Button(role: .destructive) { confirmDelete = h } label: { Label("Remover \(h.name)", systemImage: "trash") }
+                                Button(role: .destructive) { confirmDelete = h } label: { DestructiveLabel("Remover \(h.name)", systemImage: "trash") }
                             }
                         }
                     }

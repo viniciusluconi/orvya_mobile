@@ -129,6 +129,7 @@ struct AdminMembersList: View {
             if state.value == nil { state = .loading }
             await load()
         }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { form = .new } label: { Label("Adicionar usuário", systemImage: "person.badge.plus") }
@@ -216,9 +217,9 @@ struct AdminMembersList: View {
         if !readOnly {
             Button { form = .edit(m) } label: { Label("Editar", systemImage: "pencil") }
             if m.canResend { Button { Task { await resend(m) } } label: { Label("Reenviar convite", systemImage: "paperplane") } }
-            if m.canDeactivate { Button(role: .destructive) { confirmDeactivate = m } label: { Label("Desativar", systemImage: "person.fill.xmark") } }
+            if m.canDeactivate { Button(role: .destructive) { confirmDeactivate = m } label: { DestructiveLabel("Desativar", systemImage: "person.fill.xmark") } }
             if m.canReactivate { Button { Task { await setStatus(m, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") } }
-            if m.canDelete { Button(role: .destructive) { confirmDelete = m } label: { Label("Excluir usuário", systemImage: "trash") } }
+            if m.canDelete { Button(role: .destructive) { confirmDelete = m } label: { DestructiveLabel("Excluir usuário", systemImage: "trash") } }
         }
     }
 
@@ -447,7 +448,7 @@ struct AdminPortalClientsList: View {
                             .contextMenu {
                                 if !readOnly {
                                     if c.canResend { Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") } }
-                                    if c.status != "INACTIVE" { Button(role: .destructive) { confirmDeactivate = c } label: { Label("Desativar acesso", systemImage: "person.fill.xmark") } }
+                                    if c.status != "INACTIVE" { Button(role: .destructive) { confirmDeactivate = c } label: { DestructiveLabel("Desativar acesso", systemImage: "person.fill.xmark") } }
                                     if c.canReactivate { Button { Task { await setStatus(c, .active) } } label: { Label("Reativar acesso", systemImage: "person.fill.checkmark") } }
                                 }
                             }
@@ -466,6 +467,7 @@ struct AdminPortalClientsList: View {
             if state.value == nil { state = .loading }
             await load()
         }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Label("Adicionar cliente", systemImage: "plus") }

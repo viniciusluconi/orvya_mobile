@@ -256,7 +256,7 @@ struct ChargesListView: View {
                 Button { startReview(.link, [r]) } label: { Label("Vincular a lançamento", systemImage: "link") }
             }
             if r.isRemovable {
-                Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar carnê" : "Remover cobrança", systemImage: "trash") }
+                Button(role: .destructive) { removing = [r] } label: { DestructiveLabel(r.isCarnet ? "Cancelar carnê" : "Remover cobrança", systemImage: "trash") }
             }
         }
     }
@@ -325,7 +325,7 @@ struct ChargesListView: View {
                 }
                 Divider()
                 Button { Task { await boletos(chosen) } } label: { Label("Baixar boletos", systemImage: "arrow.down.doc") }
-                Button(role: .destructive) { removing = chosen.filter(\.isRemovable) } label: { Label("Remover cobranças", systemImage: "trash") }
+                Button(role: .destructive) { removing = chosen.filter(\.isRemovable) } label: { DestructiveLabel("Remover cobranças", systemImage: "trash") }
             } label: {
                 Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
             }

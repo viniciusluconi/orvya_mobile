@@ -200,6 +200,7 @@ struct OdsignHomeView: View {
             if c.connected { _ = try? await service.sync() }
             await reloadAll()
         }
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: "square.and.pencil") }
@@ -364,10 +365,10 @@ struct OdsignHomeView: View {
             }
             if !readOnly { Button { center.compose = OdsignComposeSeed(copyFrom: e.id) } label: { Label("Copiar", systemImage: "doc.on.doc") } }
             if writable && e.voidable {
-                Button(role: .destructive) { center.voidAndDelete = false; center.voiding = e } label: { Label("Anular", systemImage: "nosign") }
+                Button(role: .destructive) { center.voidAndDelete = false; center.voiding = e } label: { DestructiveLabel("Anular", systemImage: "nosign") }
             }
             if center.canDelete(e, connected: c.connected, readOnly: readOnly) {
-                Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
+                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
             }
         } else if !readOnly {
             Button { Task { await runPrimary("restore", e) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }

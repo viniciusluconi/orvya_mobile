@@ -499,7 +499,7 @@ struct PortalProfileView: View {
                         Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(.red)
                     }
                     .accessibilityIdentifier("portal.deleteAccount")
-                    Button(role: .destructive) { confirmLogout = true } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
+                    Button(role: .destructive) { confirmLogout = true } label: { DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
                         .accessibilityIdentifier("portal.sair")
                 }
             }

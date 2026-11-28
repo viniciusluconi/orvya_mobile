@@ -203,7 +203,7 @@ struct ActivityRowActions: ViewModifier {
                 if p.canComplete, !a.isRecord {
                     Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? "checkmark.circle" : "arrow.uturn.backward") }
                     if !a.isCanceled {
-                        Button { center.cancel(a) } label: { Label("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
                     }
                 }
                 if p.canEdit {
@@ -220,7 +220,7 @@ struct ActivityRowActions: ViewModifier {
                     }
                 }
                 if p.canDelete {
-                    Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { center.delete(a) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                 }
             }
     }
@@ -293,7 +293,8 @@ struct ActivityCloseSheet: View {
                     if runner.isRunning {
                         ProgressView()
                     } else {
-                        Button(canceling ? "Cancelar \(activity.type.noun)" : "Concluir") { Task { await submit() } }
+                        Button(canceling ? "Cancelar \(activity.type.noun)" : "Concluir", role: canceling ? .destructive : nil) { Task { await submit() } }
+                            .tint(canceling ? Color.statusDanger : nil)
                             .disabled(result.count > Self.maxResult)
                             .accessibilityIdentifier("activities.conclusao.confirmar")
                     }

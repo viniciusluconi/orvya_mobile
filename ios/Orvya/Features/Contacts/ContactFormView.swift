@@ -308,7 +308,7 @@ struct ContactFormView: View {
                 addressField(i, "País", \.country, "country")
                 Button(role: .destructive) {
                     if i < input.addresses.count { input.addresses.remove(at: i) }
-                } label: { Label("Remover endereço", systemImage: "trash") }
+                } label: { DestructiveLabel("Remover endereço", systemImage: "trash") }
             }
         }
         Section {

@@ -225,6 +225,7 @@ struct TaskListsManageView: View {
         .environment(\.editMode, $editMode)
         .disabled(busy)
         .navigationTitle("Gerenciar listas")
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(editMode.isEditing ? "OK" : "Editar") {
@@ -395,6 +396,7 @@ struct ActivityTrashView: View {
         .environment(\.editMode, $editMode)
         .disabled(busy)
         .navigationTitle("Lixeira")
+        .hidesTabBar(editMode.isEditing)
         .toolbar {
             if !readOnly && !items.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {

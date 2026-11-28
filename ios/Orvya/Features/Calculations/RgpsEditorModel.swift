@@ -528,6 +528,8 @@ struct RgpsEditorChrome: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // O botão de calcular fica embaixo: a barra de abas flutuante o cobriria.
+            .hidesTabBar(true)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(model.dirty && model.editable(readOnly: readOnly))
@@ -550,7 +552,7 @@ struct RgpsEditorChrome: ViewModifier {
                                 } label: { Label("Duplicar", systemImage: "doc.on.doc") }
                             }
                             if model.editable(readOnly: readOnly) {
-                                Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                                Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                                     .disabled(model.isRunning)
                             }
                         } label: {

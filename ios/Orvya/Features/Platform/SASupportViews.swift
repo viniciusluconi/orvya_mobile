@@ -328,7 +328,7 @@ struct SAConversationView: View {
                 Button { Task { _ = await act("Conversa devolvida ao assistente.") { try await service.release(conversationId: id) } } } label: { Label("Devolver ao assistente", systemImage: "sparkles") }
             }
             if !d.row.closed {
-                Button(role: .destructive) { confirmClose = true } label: { Label("Encerrar atendimento", systemImage: "checkmark.bubble") }
+                Button(role: .destructive) { confirmClose = true } label: { DestructiveLabel("Encerrar atendimento", systemImage: "checkmark.bubble") }
             }
             Button { editingContact = true } label: { Label("Salvar contato", systemImage: "person.crop.circle.badge.plus") }
         }
@@ -336,7 +336,7 @@ struct SAConversationView: View {
             Button { openURL(url) } label: { Label("Abrir no WhatsApp", systemImage: "arrow.up.right.square") }
         }
         if access.canWrite, d.contact != nil {
-            Button(role: .destructive) { confirmDeleteContact = true } label: { Label("Excluir contato (pedido do titular)", systemImage: "trash") }
+            Button(role: .destructive) { confirmDeleteContact = true } label: { DestructiveLabel("Excluir contato (pedido do titular)", systemImage: "trash") }
         }
     }
 

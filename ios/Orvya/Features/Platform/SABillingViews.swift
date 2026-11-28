@@ -252,7 +252,7 @@ struct SAInvoiceDetailView: View {
                         if inv.canSimulateRefund(mode: d.mode) && inv.isPaid { Button("Simular estorno") { Task { await simulate("PAYMENT_REFUNDED", "Estorno simulado.") } } }
                     }
                     if b && inv.isOpenRemote {
-                        Button(role: .destructive) { action = .cancel } label: { Label("Cancelar cobrança", systemImage: "xmark.circle") }
+                        Button(role: .destructive) { action = .cancel } label: { DestructiveLabel("Cancelar cobrança", systemImage: "xmark.circle") }
                     }
                 }
                 .disabled(busy)

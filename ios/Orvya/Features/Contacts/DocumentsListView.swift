@@ -66,6 +66,7 @@ struct DocumentsListView: View {
             .navigationTitle("Documentos")
             .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar documentos")
             .environment(\.editMode, $editMode)
+            .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .task(id: model.filters) {
                 model.configure(session.client)
@@ -202,7 +203,7 @@ struct DocumentsListView: View {
             Button { Task { await setShared(d, !d.shareWithClient) } } label: {
                 Label(d.shareWithClient ? "Ocultar do cliente" : "Compartilhar com o cliente", systemImage: d.shareWithClient ? "eye.slash" : "person.crop.circle.badge.checkmark")
             }
-            Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { deleting = d } label: { DestructiveLabel("Excluir", systemImage: "trash") }
         }
     }
 
@@ -255,7 +256,7 @@ struct DocumentsListView: View {
                         Button { Task { await runBatch(.share) } } label: { Label("Compartilhar com clientes", systemImage: "person.crop.circle.badge.checkmark") }
                         Button { Task { await runBatch(.unshare) } } label: { Label("Ocultar dos clientes", systemImage: "eye.slash") }
                         Divider()
-                        Button(role: .destructive) { confirmBatchDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                     }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")

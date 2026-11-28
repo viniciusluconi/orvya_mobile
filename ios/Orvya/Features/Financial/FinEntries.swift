@@ -193,7 +193,7 @@ struct FinEntriesSection: View {
                 }
                 Button { editing = e } label: { Label("Editar", systemImage: "pencil") }
             }
-            Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
         }
     }
 
@@ -251,7 +251,7 @@ struct FinEntriesSection: View {
             Menu {
                 Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: "checkmark.circle") }
                 Button { Task { await runBulk(.unsettle) } } label: { Label("Desfazer baixas", systemImage: "arrow.uturn.backward") }
-                Button(role: .destructive) { bulkDelete = true } label: { Label("Excluir lançamentos", systemImage: "trash") }
+                Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: "trash") }
             } label: {
                 Label("Ações (\(selection.count))", systemImage: "ellipsis.circle")
             }

@@ -184,7 +184,7 @@ struct AdminOfficeView: View {
             }
             .disabled(readOnly || runner.isRunning)
             if hasLogo {
-                Button(role: .destructive) { confirmRemoveLogo = true } label: { Label("Remover", systemImage: "trash") }
+                Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: "trash") }
                     .disabled(readOnly || runner.isRunning)
             }
         } header: {
@@ -450,7 +450,7 @@ struct AdminSecurityView: View {
             List {
                 Section {
                     Button(role: .destructive) { confirm = true } label: {
-                        Label("Encerrar as sessões de todos", systemImage: "rectangle.portrait.and.arrow.right")
+                        DestructiveLabel("Encerrar as sessões de todos", systemImage: "rectangle.portrait.and.arrow.right")
                     }
                     .disabled(runner.isRunning)
                     .accessibilityIdentifier("admin.logoutAll")

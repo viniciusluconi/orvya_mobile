@@ -202,7 +202,7 @@ struct ContactDetailView: View {
                             .accessibilityIdentifier("contacts.detail.editar")
                     }
                     if c.canDelete == true {
-                        Button(role: .destructive) { confirmDelete = true } label: { Label("Excluir contato", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir contato", systemImage: "trash") }
                             .accessibilityIdentifier("contacts.detail.excluir")
                     }
                 } label: {
@@ -756,7 +756,7 @@ private struct ContactNotificationsTab: View {
                     }
                     .contextMenu {
                         if !readOnly {
-                            Button(role: .destructive) { removing = n } label: { Label("Remover notificação", systemImage: "trash") }
+                            Button(role: .destructive) { removing = n } label: { DestructiveLabel("Remover notificação", systemImage: "trash") }
                         }
                     }
                     .confirmationDialog("Remover notificação", isPresented: Binding(get: { removing?.id == n.id }, set: { if !$0 { removing = nil } }),
