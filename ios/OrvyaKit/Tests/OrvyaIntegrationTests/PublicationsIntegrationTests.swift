@@ -112,8 +112,19 @@ final class PublicationsIntegrationTests: XCTestCase {
         await XCTAssertAPIError(try await svc.link(id: own[0].id, matterId: "inexistente"), status: 422)
 
         // Atividade avulsa ligada à publicação (sem concluí-la), depois excluída.
+        // O título vem da tabela do tipo: sem item, o servidor recusa (como o formulário do web exige).
+        await XCTAssertAPIError(try await svc.createActivity(PublicationStandaloneActivityInput(
+            type: .deadline, title: "Réplica", titleItemId: "inexistente", description: nil, dueDate: LocalDate.today.adding(days: 20),
+            startAt: nil, endAt: nil, responsibleId: me, taskListId: nil, matterId: matterId, sourcePublicationId: own[0].id)), status: 422)
+        let titles = try await svc.titleItems(type: .deadline)
+        var createdTitle: ActivityTitleCatalogItem?
+        if titles.isEmpty {
+            createdTitle = try await ActivitiesService(client: s.client).createTitleItem(type: .deadline, name: "Réplica \(suffix)", defaultDescription: nil)
+        }
+        let title = try XCTUnwrap(titles.first ?? createdTitle)
+        XCTAssertEqual(title.type, "DEADLINE")
         let activity = try await svc.createActivity(PublicationStandaloneActivityInput(
-            type: .deadline, title: "Réplica \(suffix)", description: "Criada a partir da publicação (teste).", dueDate: LocalDate.today.adding(days: 20),
+            type: .deadline, title: title.name, titleItemId: title.id, description: "Criada a partir da publicação (teste).", dueDate: LocalDate.today.adding(days: 20),
             startAt: nil, endAt: nil, responsibleId: me, taskListId: nil, matterId: matterId, sourcePublicationId: own[0].id))
         var detail = try await svc.detail(id: own[0].id)
         XCTAssertEqual(detail.statusValue, .received)
@@ -122,6 +133,7 @@ final class PublicationsIntegrationTests: XCTestCase {
         try await s.client.execute(.delete("/activities/\(activity.id)"))
         detail = try await svc.detail(id: own[0].id)
         XCTAssertEqual(detail.activitiesCount, 0)
+        if let createdTitle { try await ActivitiesService(client: s.client).deleteTitleItem(type: .deadline, id: createdTitle.id) }
 
         // Tarefa avulsa usa a lista padrão da pessoa.
         let lists = try await svc.taskLists()

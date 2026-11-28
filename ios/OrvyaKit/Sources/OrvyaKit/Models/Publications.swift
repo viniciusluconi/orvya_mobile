@@ -517,6 +517,8 @@ public struct PublicationTaskList: Decodable, Sendable, Hashable, Identifiable {
 public struct PublicationStandaloneActivityInput: Encodable, Sendable {
     public var type: String
     public var title: String
+    /// Item da tabela de títulos do tipo (`/activity-title-items/{type}`): o servidor exige e usa o nome dele.
+    public var titleItemId: String
     public var description: String?
     public var dueDate: LocalDate?
     public var startAt: Date?
@@ -526,10 +528,11 @@ public struct PublicationStandaloneActivityInput: Encodable, Sendable {
     public var matterId: String?
     public var sourcePublicationId: String
 
-    public init(type: ActivityType, title: String, description: String?, dueDate: LocalDate?, startAt: Date?, endAt: Date?,
+    public init(type: ActivityType, title: String, titleItemId: String, description: String?, dueDate: LocalDate?, startAt: Date?, endAt: Date?,
                 responsibleId: String, taskListId: String?, matterId: String?, sourcePublicationId: String) {
         self.type = type.rawValue
         self.title = title
+        self.titleItemId = titleItemId
         self.description = description
         self.dueDate = dueDate
         self.startAt = startAt
