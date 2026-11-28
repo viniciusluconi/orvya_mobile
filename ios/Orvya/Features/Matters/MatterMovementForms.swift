@@ -238,7 +238,7 @@ private struct MattersHistoryContent: View {
             }
             ForEach(loader.items) { mv in
                 MatterMovementRow(movement: mv, matter: nil, showMatter: true, query: model.q ?? "", showActions: true, open: nil,
-                                  onChanged: { await loader.reload() }, onSuggestionsChanged: nil,
+                                  onChanged: { await loader.reload() },
                                   onEdit: { editing = $0 },
                                   onCreateActivity: { movement, kind in
                                       activity = MatterActivityRequest(matter: MatterChoice(id: movement.matterId, title: movement.matter?.title ?? "Processo"), type: kind, movementId: movement.id)

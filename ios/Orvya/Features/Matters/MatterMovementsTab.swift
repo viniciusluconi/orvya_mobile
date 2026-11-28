@@ -19,7 +19,6 @@ struct MatterMovementsTab: View {
     @State var loading = false
     @State var loadingMore = false
     @State var error: Error? = nil
-    @State var suggestions: [MatterHearingSuggestion] = []
     @State var highlighted: String? = nil
     @State var pendingFocus: String? = nil
     @State var started = false
@@ -65,8 +64,8 @@ struct MatterMovementsTab: View {
                     EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "clock.arrow.circlepath")
                 }
                 ForEach(items) { mv in
-                    MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv), suggestions: suggestions.filter { $0.movementId == mv.id },
-                                      showActions: true, open: open, onChanged: { await changed() }, onSuggestionsChanged: { await reloadSuggestions() })
+                    MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
+                                      showActions: true, open: open, onChanged: { await changed() })
                         .id(mv.id)
                         .listRowBackground(highlighted == mv.id ? Color.brandPrimary.opacity(0.12) : nil)
                         .task { await loadMoreIfNeeded(mv) }
@@ -137,7 +136,6 @@ struct MatterMovementsTab: View {
         } catch {
             self.error = error
         }
-        await reloadSuggestions()
     }
 
     private func loadMoreIfNeeded(_ mv: MatterMovement) async {
@@ -155,10 +153,6 @@ struct MatterMovementsTab: View {
         await reload()
         await onChanged()
     }
-
-    private func reloadSuggestions() async {
-        suggestions = (try? await svc.hearingSuggestions(matter.id)) ?? suggestions
-    }
 }
 
 /// Um andamento no formato das consultas dos tribunais: data, movimento (nome em destaque + complemento) e "movimentado por".
@@ -167,13 +161,11 @@ struct MatterMovementRow: View {
     /// Processo do andamento (na lista global, o processo vem no próprio andamento).
     let matter: MatterDetail?
     var instanceLabel: String?
-    var suggestions: [MatterHearingSuggestion] = []
     var showMatter = false
     var query = ""
     var showActions = true
     let open: ((MatterSheet) -> Void)?
     var onChanged: (() async -> Void)?
-    var onSuggestionsChanged: (() async -> Void)?
     /// Na lista global: editar e criar atividade abrem o formulário daqui.
     var onEdit: ((MatterMovement) -> Void)?
     var onCreateActivity: ((MatterMovement, String) -> Void)?
@@ -182,8 +174,6 @@ struct MatterMovementRow: View {
     @Environment(ToastCenter.self) var toasts
     @Environment(AppRouter.self) var router
     @State var askDelete = false
-    @State var voting = false
-    @State var cancelTarget: (suggestion: MatterHearingSuggestion, activityId: String)? = nil
 
     private var parsed: MatterMovementText { movement.parsed }
     private var tz: TimeZone { session.matterTimeZone }
@@ -204,12 +194,7 @@ struct MatterMovementRow: View {
                 MatterExpandableText(text: MatterHTML.plainText(movement.contentHtml))
             } else {
                 if !parsed.title.isEmpty {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        if let kind = parsed.kind {
-                            StatusBadge(text: kind.rawValue, tone: kind == .decision ? .info : kind == .hearing ? .neutral : .warning)
-                        }
-                        Text(parsed.title).font(.subheadline.weight(.semibold))
-                    }
+                    Text(parsed.title).font(.subheadline.weight(.semibold))
                 }
                 if !parsed.body.isEmpty {
                     MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? .primary : .secondary, expanded: !query.isEmpty)
@@ -223,7 +208,6 @@ struct MatterMovementRow: View {
                         .font(.caption)
                 }
             }
-            ForEach(suggestions) { s in suggestionChip(s) }
         }
         .padding(.vertical, 4)
         .contextMenu { menuItems }
@@ -238,12 +222,6 @@ struct MatterMovementRow: View {
         }
         .confirmDelete("Excluir andamento?", message: "Esta ação não poderá ser desfeita.", isPresented: $askDelete) {
             Task { await delete() }
-        }
-        .confirmationDialog("Cancelar audiência?", isPresented: Binding(get: { cancelTarget != nil }, set: { if !$0 { cancelTarget = nil } }), titleVisibility: .visible) {
-            Button("Confirmar cancelamento", role: .destructive) { Task { await cancelHearing() } }
-            Button("Fechar", role: .cancel) {}
-        } message: {
-            Text(cancelTarget?.suggestion.title ?? "")
         }
         .accessibilityIdentifier("matters.andamento.\(movement.id)")
     }
@@ -304,89 +282,5 @@ struct MatterMovementRow: View {
         if await matterPerform(toasts, success: "O andamento foi excluído.", { try await svc.deleteMovement(movement.matterId, movementId: movement.id) }) {
             await onChanged?()
         }
-    }
-
-    // MARK: - Sugestões de audiência
-
-    private func suggestionChip(_ s: MatterHearingSuggestion) -> some View {
-        HStack(spacing: 4) {
-            Button {
-                apply(s)
-            } label: {
-                Label(s.label, systemImage: "calendar.badge.checkmark")
-                    .font(.caption)
-                    .lineLimit(2)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Sugestão: \(s.label)")
-            .accessibilityHint(s.isLowConfidence ? "Sugestão com baixa confiança: confira a data no andamento." : "")
-            Button { Task { await vote(s, "UP") } } label: {
-                Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup").frame(minWidth: 32, minHeight: 32)
-            }
-            .buttonStyle(.borderless)
-            .disabled(voting)
-            .accessibilityLabel("Sugestão correta")
-            Button { Task { await vote(s, "DOWN") } } label: {
-                Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown").frame(minWidth: 32, minHeight: 32)
-            }
-            .buttonStyle(.borderless)
-            .disabled(voting)
-            .accessibilityLabel("Sugestão incorreta")
-        }
-        .overlay(alignment: .topLeading) {
-            if s.isLowConfidence {
-                RoundedRectangle(cornerRadius: 8).strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [3])).foregroundStyle(.secondary).allowsHitTesting(false)
-            }
-        }
-    }
-
-    /// Criar abre o formulário preenchido; cancelar confirma; redesignar abre a audiência no módulo de Atividades.
-    private func apply(_ s: MatterHearingSuggestion) {
-        let candidates = s.activities.filter(\.canApply)
-        guard s.canApply, !readOnly else {
-            toasts.info(s.eventLabel + ": " + s.title)
-            return
-        }
-        switch s.action {
-        case "CREATE":
-            open?(.activity(type: "HEARING", movementId: s.movementId, suggestion: s))
-        case "CANCEL":
-            if let first = candidates.first { cancelTarget = (s, first.id) } else { toasts.info("Não há audiência ativa para cancelar.") }
-        default:
-            if let first = candidates.first {
-                router.push(.activity(id: first.id))
-            } else {
-                open?(.activity(type: "HEARING", movementId: s.movementId, suggestion: s))
-            }
-        }
-    }
-
-    private func vote(_ s: MatterHearingSuggestion, _ value: String) async {
-        let matterId = movement.matterId
-        voting = true
-        defer { voting = false }
-        let svc = MattersService(client: session.client)
-        let undo = s.feedback == value
-        let ok = await matterPerform(toasts) {
-            if undo {
-                try await svc.removeHearingVote(matterId, movementId: s.movementId)
-            } else {
-                try await svc.voteHearingSuggestion(matterId, movementId: s.movementId, vote: value)
-            }
-        }
-        if ok, !undo {
-            toasts.success(value == "DOWN" ? "Sugestão marcada como incorreta. Ela não será exibida novamente." : "Obrigado! A sugestão foi marcada como correta.")
-        }
-        await onSuggestionsChanged?()
-    }
-
-    private func cancelHearing() async {
-        guard let target = cancelTarget else { return }
-        let linked = MattersLinkedService(client: session.client)
-        if await matterPerform(toasts, success: "Audiência cancelada.", { try await linked.cancelActivity(target.activityId, sourceMovementId: target.suggestion.movementId) }) {
-            await onSuggestionsChanged?()
-            await onChanged?()
-        }
-        cancelTarget = nil
     }
 }

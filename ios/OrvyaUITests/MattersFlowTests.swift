@@ -54,7 +54,8 @@ final class MattersFlowTests: XCTestCase {
 
         // Detalhe aberto com a visão geral.
         XCTAssertTrue(app.descendants(matching: .any)["matters.visaoGeral"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.staticTexts["matters.detalhe.titulo"].exists)
+        // O título fica na barra de navegação; a visão geral traz só atividades, dados processuais e partes.
+        XCTAssertTrue(app.staticTexts["Dados processuais"].exists || app.staticTexts["DADOS PROCESSUAIS"].exists)
 
         // Andamento manual pela aba Andamentos.
         app.buttons["matters.aba.events"].tap()
