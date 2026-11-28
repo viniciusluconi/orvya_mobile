@@ -544,6 +544,6 @@ public struct PublicationStandaloneActivityInput: Encodable, Sendable {
 /// Atividade criada (o servidor devolve o registro completo; aqui interessa o id).
 public struct PublicationStandaloneActivity: Decodable, Sendable, Hashable, Identifiable {
     public let id: String
-    public let type: String
-    public let title: String
+    public let type: String?
+    public let title: String?
 }
