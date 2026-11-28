@@ -8,10 +8,10 @@ Situação: rascunho preparado sem acesso à conta Apple. Nada aqui foi enviado 
 | --- | --- | --- |
 | Nome | Orvya | marca |
 | Subtítulo (até 30) | Gestão para advocacia | proposta |
-| Bundle ID | `net.orvya.app` | `docs/modulos/notificacoes-push.md` (`APNS_TOPIC`) e `ios/Config/Base.xcconfig` |
+| Bundle ID | `net.orvya.ios` | criado em 28/11/2026; o `net.orvya.app` pertence a um registro removido do App Store Connect, que o dono decidiu não restaurar |
+| App no App Store Connect | Orvya, ID 6840423268, SKU `orvya-iphone` | criado em 28/11/2026 |
 | Equipe | `X23B5MZ5FB` | `APNS_TEAM_ID` padrão do backend (confirmar na conta) |
 | Versão / build | 1.0.0 (1) | `ios/Config/Base.xcconfig` |
-| SKU | `orvya-ios` | proposta |
 | Idioma principal | Português (Brasil) | |
 | Dispositivos | iPhone (iOS 18 ou posterior) | `TARGETED_DEVICE_FAMILY = 1` |
 | Categoria | Negócios (principal), Produtividade (secundária) | proposta |

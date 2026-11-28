@@ -57,7 +57,7 @@ public final class KeychainCredentialStore: CredentialStore, @unchecked Sendable
     private let account: String
     private let accessGroup: String?
 
-    public init(service: String = "net.orvya.app.session", account: String = "default", accessGroup: String? = nil) {
+    public init(service: String = "net.orvya.ios.session", account: String = "default", accessGroup: String? = nil) {
         self.service = service
         self.account = account
         self.accessGroup = accessGroup

@@ -4,7 +4,7 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 
 | Item | Valor |
 | --- | --- |
-| Bundle ID | `net.orvya.app` |
+| Bundle ID | `net.orvya.ios` (o `net.orvya.app` ficou com um registro removido do App Store Connect) |
 | iOS mínimo | 18.0 (mesmos aparelhos do iOS 17: iPhone XS/XR em diante; libera a API `Tab`, `@Entry` e melhorias do Observation) |
 | Dispositivos | iPhone (`TARGETED_DEVICE_FAMILY = 1`) |
 | Xcode / SDK | Xcode 26.6, SDK iOS 26.5 (exigência da App Store desde 28/04/2026: Xcode 26 e SDK 26) |

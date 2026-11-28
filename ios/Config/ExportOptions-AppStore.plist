@@ -12,8 +12,8 @@
 	<string>manual</string>
 	<key>provisioningProfiles</key>
 	<dict>
-		<key>net.orvya.app</key>
-		<string>Orvya App Store</string>
+		<key>net.orvya.ios</key>
+		<string>Orvya iOS App Store</string>
 	</dict>
 	<key>uploadSymbols</key>
 	<true/>

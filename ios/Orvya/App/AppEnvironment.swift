@@ -19,7 +19,7 @@ final class AppEnvironment {
         let configured = (Bundle.main.object(forInfoDictionaryKey: "OrvyaBaseURL") as? String) ?? "https://app.orvya.net"
         let override = isUITesting ? env["ORVYA_BASE_URL"] : nil
         baseURL = URL(string: override ?? configured) ?? URL(string: "https://app.orvya.net")!
-        let store: CredentialStore = KeychainCredentialStore(service: isUITesting ? "net.orvya.app.session.uitests" : "net.orvya.app.session")
+        let store: CredentialStore = KeychainCredentialStore(service: isUITesting ? "net.orvya.ios.session.uitests" : "net.orvya.ios.session")
         if args.contains("-reset-session") { store.clear() }
         credentialStore = store
         client = APIClient(configuration: APIConfiguration(baseURL: baseURL, userAgent: Self.userAgent), store: store)

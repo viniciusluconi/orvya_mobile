@@ -1,7 +1,7 @@
 # Archive assinado e .ipa para a App Store (e envio opcional ao App Store Connect).
 # Só roda com os segredos da conta Apple, criados depois da autorização do dono na etapa de distribuição:
 #   IOS_DIST_CERT_P12_BASE64, IOS_DIST_CERT_PASSWORD   certificado Apple Distribution (.p12)
-#   IOS_APPSTORE_PROFILE_BASE64                         perfil de provisionamento App Store "Orvya App Store" (net.orvya.app)
+#   IOS_APPSTORE_PROFILE_BASE64                         perfil de provisionamento App Store "Orvya iOS App Store" (net.orvya.ios)
 #   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64        chave da API do App Store Connect (só para o envio)
 # Disparo: tag `ios-v1.0.0-1` (versão-build) ou manual quando o arquivo estiver no branch padrão.
 name: iOS release
@@ -76,7 +76,7 @@ jobs:
           xcodebuild archive -project Orvya.xcodeproj -scheme Orvya -configuration Release \
             -destination "generic/platform=iOS" -archivePath build/Orvya.xcarchive \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="Orvya App Store" DEVELOPMENT_TEAM=X23B5MZ5FB > build-archive.log 2>&1 \
+            PROVISIONING_PROFILE_SPECIFIER="Orvya iOS App Store" DEVELOPMENT_TEAM=X23B5MZ5FB > build-archive.log 2>&1 \
             || { grep -E "error:" build-archive.log | head -50; exit 1; }
       - name: Exportar .ipa
         working-directory: ios
@@ -84,17 +84,28 @@ jobs:
           xcodebuild -exportArchive -archivePath build/Orvya.xcarchive -exportOptionsPlist Config/ExportOptions-AppStore.plist \
             -exportPath build/ipa
           ls -la build/ipa
-      - name: Enviar ao App Store Connect
-        if: ${{ inputs.upload }}
+      - name: Enviar ao App Store Connect (TestFlight)
+        if: ${{ startsWith(github.ref, 'refs/tags/ios-v') || inputs.upload }}
         working-directory: ios
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
         run: |
-          mkdir -p private_keys && echo "$ASC_KEY_P8" | base64 --decode > "private_keys/AuthKey_${ASC_KEY_ID}.p8"
-          xcrun altool --upload-app -f build/ipa/Orvya.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
-          rm -rf private_keys
+          KEY="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          echo "$ASC_KEY_P8" | base64 --decode > "$KEY"
+          xcodebuild -exportArchive -archivePath build/Orvya.xcarchive -exportOptionsPlist Config/ExportOptions-Upload.plist \
+            -exportPath build/upload -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" > upload.log 2>&1 && code=0 || code=$?
+          grep -E "error|Upload|succeeded|EXPORT" upload.log | tail -40 || true
+          if [ "$code" -ne 0 ]; then
+            echo "Envio pelo xcodebuild falhou; tentando o altool."
+            mkdir -p ~/.private_keys && cp "$KEY" ~/.private_keys/
+            xcrun altool --upload-app -f build/ipa/Orvya.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" && code=0
+            rm -rf ~/.private_keys
+          fi
+          rm -f "$KEY"
+          exit $code
       - name: Artefato (.ipa e símbolos)
         uses: actions/upload-artifact@v4
         with:
