@@ -78,6 +78,8 @@ struct ErrorEnvelope: Decodable {
 
     struct Details: Decodable {
         let fieldErrors: [FieldError]?
+        /// Lista de erros sem esquema fixo (motor de cálculos).
+        let errors: JSONValue?
     }
 
     let error: Body?

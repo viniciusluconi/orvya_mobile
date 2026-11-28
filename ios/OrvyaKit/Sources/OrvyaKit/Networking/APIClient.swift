@@ -316,7 +316,15 @@ public actor APIClient {
         let tooLarge = status == 413
         let code = envelope?.error?.code ?? (tooLarge ? "PAYLOAD_TOO_LARGE" : "HTTP_ERROR")
         let message = envelope?.error?.message ?? (tooLarge ? APIError.uploadTooLargeMessage : APIError.genericMessage)
-        return .server(status: status, code: code, message: message, fieldErrors: envelope?.error?.details?.fieldErrors ?? [],
+        var fields = envelope?.error?.details?.fieldErrors ?? []
+        // Erros do motor de cálculos (`details.errors[]` de CALCULATION_INVALID): viram itens `errors.N` da lista de campos.
+        for (i, item) in (envelope?.error?.details?.errors?.arrayValue ?? []).enumerated() {
+            guard let text = item["message"]?.stringValue, !text.isEmpty else { continue }
+            let seq = item["seq"]?.intValue
+            let prefixed = seq.map { s in text.hasPrefix("Parcela \(s)") ? text : "Parcela \(s): \(text)" } ?? text
+            fields.append(FieldError(path: "errors.\(i)", message: prefixed))
+        }
+        return .server(status: status, code: code, message: message, fieldErrors: fields,
                        requestId: envelope?.error?.requestId ?? response.value(forHTTPHeaderField: "X-Request-Id"))
     }
 }
