@@ -71,7 +71,7 @@ final class AlertsIntegrationTests: XCTestCase {
 
     func testMatterHearingSuggestionsAreScopedToVisibleMatters() async throws {
         let silva = try await IT.login(.coordinator)
-        let matters: Page<JSONValue> = try await silva.client.send(.get("/matters"))
+        let matters: Page<JSONValue> = try await silva.client.send(.post("/matters/search", ["status": "ALL"]))
         guard let matterId = matters.items.first?["id"]?.stringValue else { throw XCTSkip("seed sem processos") }
         _ = try await AlertsService(client: silva.client).matterSuggestions(matterId: matterId)
         let other = try await IT.login(.otherOffice)
