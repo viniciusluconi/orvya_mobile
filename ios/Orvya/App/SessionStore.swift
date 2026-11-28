@@ -80,6 +80,13 @@ final class SessionStore {
         apply(me)
     }
 
+    /// Entrar com o Google: o código de uso único do retorno vira a sessão (cookies guardados no Keychain).
+    func loginWithGoogle(code: String, verifier: String) async throws {
+        _ = try await auth.googleAppExchange(code: code, verifier: verifier)
+        let me = try await auth.me()
+        apply(me)
+    }
+
     /// Depois de um fluxo que já abriu a sessão no servidor (cadastro verificado, convite aceito).
     func didOpenSession() async throws {
         let me = try await auth.me()

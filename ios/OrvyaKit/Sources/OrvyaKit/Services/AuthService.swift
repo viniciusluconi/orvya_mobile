@@ -11,14 +11,6 @@ public struct ResetChallenge: Decodable, Sendable, Equatable {
     public let resendAt: Date?
 }
 
-public struct SignupChallenge: Decodable, Sendable, Equatable {
-    public let token: String
-    public let email: String?
-    public let phone: String?
-    public let expiresAt: Date?
-    public let resendAt: Date?
-}
-
 public struct InviteInfo: Decodable, Sendable, Equatable {
     public let email: String
     public let name: String?
@@ -35,43 +27,6 @@ public struct SessionInfo: Decodable, Sendable, Identifiable, Equatable {
     public let createdAt: Date?
     public let lastSeenAt: Date?
     public let current: Bool
-}
-
-public struct SignupRequest: Encodable, Sendable {
-    public struct Attribution: Encodable, Sendable {
-        public var sources: [String]
-        public var other: String
-        public init(sources: [String], other: String = "") {
-            self.sources = sources
-            self.other = other
-        }
-    }
-
-    public var officeName: String?
-    public var name: String
-    public var email: String
-    public var phone: String
-    public var password: String
-    public var attribution: Attribution?
-    /// Origem do acesso: o app identifica o canal do cadastro.
-    public var origin: [String: String]?
-
-    public init(officeName: String?, name: String, email: String, phone: String, password: String, attribution: Attribution?) {
-        self.officeName = officeName
-        self.name = name
-        self.email = email
-        self.phone = phone
-        self.password = password
-        self.attribution = attribution
-        origin = ["utm_source": "ios-app"]
-    }
-
-    /// Opções de "Como conheceu o Orvya" (SIGNUP_SOURCE_LABELS).
-    public static let sources: [(code: String, label: String)] = [
-        ("GOOGLE", "Pesquisa no Google"), ("INSTAGRAM", "Instagram"), ("FACEBOOK", "Facebook"), ("YOUTUBE", "YouTube"),
-        ("LINKEDIN", "LinkedIn"), ("REFERRAL", "Indicação de amigos ou colegas"), ("WHATSAPP", "WhatsApp"),
-        ("ADS", "Anúncios na internet"), ("EVENTS", "Eventos jurídicos"), ("OTHER", "Outros"),
-    ]
 }
 
 /// Autenticação e sessão (`backend/app/Modules/Auth`).
@@ -111,18 +66,11 @@ public struct AuthService: Sendable {
         try await client.execute(.post("/auth/reset-password", Body(token: linkToken, password: password)))
     }
 
-    public func signup(_ request: SignupRequest) async throws -> SignupChallenge {
-        try await client.send(.post("/auth/signup", request))
-    }
-
-    public func verifySignup(token: String, code: String) async throws -> LoginResult {
-        struct Body: Encodable { let token: String; let code: String }
-        return try await client.send(.post("/auth/signup/verify", Body(token: token, code: code)))
-    }
-
-    public func resendSignup(token: String, email: String? = nil, phone: String? = nil) async throws -> SignupChallenge {
-        struct Body: Encodable { let token: String; let email: String?; let phone: String? }
-        return try await client.send(.post("/auth/signup/resend", Body(token: token, email: email, phone: phone)))
+    /// Entrar com o Google no app: troca o código de uso único do retorno (`orvya://auth/google?code=`) pela sessão,
+    /// provando o verificador PKCE do próprio app. Os cookies da sessão chegam nesta resposta.
+    public func googleAppExchange(code: String, verifier: String) async throws -> LoginResult {
+        struct Body: Encodable { let code: String; let verifier: String }
+        return try await client.send(.post("/auth/google/app/exchange", Body(code: code, verifier: verifier)))
     }
 
     public func inviteInfo(token: String) async throws -> InviteInfo {

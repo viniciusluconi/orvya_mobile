@@ -1,19 +1,19 @@
+import AuthenticationServices
 import OrvyaKit
 import SwiftUI
 
-/// Telas públicas: entrar, recuperar a senha, cadastrar o escritório e aceitar convite.
+/// Telas públicas: entrar (e-mail e senha ou Google), recuperar a senha e aceitar convite. O cadastro de escritório fica na web.
 struct AuthFlowView: View {
-    enum Route: Hashable { case forgot, signup, invite(String) }
+    enum Route: Hashable { case forgot, invite(String) }
     @State private var path = NavigationPath()
     @Environment(AppRouter.self) private var router
 
     var body: some View {
         NavigationStack(path: $path) {
-            LoginView(onForgot: { path.append(Route.forgot) }, onSignup: { path.append(Route.signup) }, onInvite: { path.append(Route.invite($0)) })
+            LoginView(onForgot: { path.append(Route.forgot) }, onInvite: { path.append(Route.invite($0)) })
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .forgot: ForgotPasswordView()
-                    case .signup: SignupView()
                     case let .invite(token): AcceptInviteView(token: token)
                     }
                 }
@@ -23,10 +23,12 @@ struct AuthFlowView: View {
 
 struct LoginView: View {
     let onForgot: () -> Void
-    let onSignup: () -> Void
     let onInvite: (String) -> Void
 
     @Environment(SessionStore.self) private var session
+    @Environment(\.webAuthenticationSession) private var webAuth
+    @State private var googleBusy = false
+    @State private var googleError: String?
     @State private var email = ""
     @State private var password = ""
     @State private var runner = ActionRunner()
@@ -79,6 +81,9 @@ struct LoginView: View {
                 if let error = runner.error, error.fieldMessages.isEmpty {
                     BannerView(text: error.userMessage, tone: .danger)
                         .accessibilityIdentifier("login.error")
+                } else if let googleError {
+                    BannerView(text: googleError, tone: .danger)
+                        .accessibilityIdentifier("login.google.error")
                 }
                 Button {
                     Task { await submit() }
@@ -86,24 +91,40 @@ struct LoginView: View {
                     if runner.isRunning { ProgressView().tint(.white) } else { Text("Entrar") }
                 }
                 .buttonStyle(.orvyaPrimary)
-                .disabled(email.isEmpty || password.isEmpty || runner.isRunning)
+                .disabled(email.isEmpty || password.isEmpty || runner.isRunning || googleBusy)
                 .accessibilityIdentifier("login.submit")
+
+                HStack(spacing: 12) {
+                    VStack { Divider() }
+                    Text("ou").font(.footnote).foregroundStyle(.secondary)
+                    VStack { Divider() }
+                }
+                .accessibilityHidden(true)
+
+                Button {
+                    Task { await signInWithGoogle() }
+                } label: {
+                    HStack(spacing: 10) {
+                        if googleBusy {
+                            ProgressView()
+                        } else {
+                            Image("GoogleG").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
+                        }
+                        Text("Entrar com o Google")
+                    }
+                }
+                .buttonStyle(.orvyaSecondary)
+                .disabled(runner.isRunning || googleBusy)
+                .accessibilityIdentifier("login.google")
 
                 Button(action: onForgot) {
                     Text("Esqueci minha senha").frame(maxWidth: .infinity, minHeight: 44)
                 }
                     .accessibilityIdentifier("login.forgot")
-                Divider().padding(.vertical, 4)
-                VStack(spacing: 12) {
-                    Text("Ainda não usa o Orvya?").font(.subheadline).foregroundStyle(.primary)
-                    Button("Criar conta do escritório", action: onSignup)
-                        .buttonStyle(.orvyaSecondary)
-                        .accessibilityIdentifier("login.signup")
-                    Button { showInvite = true } label: {
-                        Text("Tenho um convite").frame(maxWidth: .infinity, minHeight: 44)
-                    }
+                Button { showInvite = true } label: {
+                    Text("Tenho um convite").frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("login.invite")
             }
             .padding(24)
             .frame(maxWidth: 520)
@@ -135,8 +156,33 @@ struct LoginView: View {
         return t
     }
 
+    /// Abre o Google no navegador do sistema e troca o retorno pela sessão. Cancelar a janela não mostra erro.
+    private func signInWithGoogle() async {
+        focus = nil
+        runner.error = nil
+        googleError = nil
+        googleBusy = true
+        defer { googleBusy = false }
+        let pkce = GoogleSignIn.makeVerifier()
+        let base = await session.client.configuration.baseURL
+        guard let url = GoogleSignIn.startURL(baseURL: base, challenge: pkce.challenge) else { return }
+        do {
+            let callback = try await webAuth.authenticate(using: url, callbackURLScheme: GoogleSignIn.callbackScheme, preferredBrowserSession: .shared)
+            let code = try GoogleSignIn.code(from: callback)
+            try await session.loginWithGoogle(code: code, verifier: pkce.verifier)
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+        } catch let e as GoogleSignIn.Failure {
+            googleError = e.errorDescription
+        } catch let e as APIError {
+            googleError = e.userMessage
+        } catch {
+            googleError = GoogleSignIn.message(for: "falhou")
+        }
+    }
+
     private func submit() async {
         focus = nil
+        googleError = nil
         await runner.run { _ in try await session.login(email: email, password: password) }
     }
 }

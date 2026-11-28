@@ -20,7 +20,8 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.secureTextFields["login.password"].exists)
         XCTAssertFalse(app.buttons["login.submit"].isEnabled, "Entrar fica desabilitado sem e-mail e senha")
         XCTAssertTrue(app.buttons["login.forgot"].exists)
-        XCTAssertTrue(app.buttons["login.signup"].exists)
+        XCTAssertTrue(app.buttons["login.google"].exists)
+        XCTAssertFalse(app.buttons["login.signup"].exists)
     }
 
     func testLoginShowsNetworkErrorWithoutServer() {

@@ -82,8 +82,8 @@ APIs com motivo declarado: `UserDefaults` (CA92.1).
 
 ## Conta e login
 
-- Cadastro do escritório no app (teste grátis, sem pagamento) e exclusão da conta em Meu perfil › Excluir minha conta (contrato em `docs/ios/CONTRATOS-BACKEND.md`).
-- Login de terceiros: o app do iPhone não oferece "Entrar com Google" (diretriz 4.8 exigiria uma opção equivalente, como "Iniciar sessão com a Apple"). Quem tem conta só do Google cria uma senha por "Esqueci minha senha". Adaptação registrada na matriz de paridade.
+- Sem cadastro de escritório no app (decisão do dono, 28/11/2026): só entrar, recuperar a senha e aceitar convite. Exclusão da conta em Meu perfil › Excluir minha conta (contrato em `docs/ios/CONTRATOS-BACKEND.md`).
+- Login de terceiros: o app oferece "Entrar com o Google" (pedido do dono, 28/11/2026). **Antes de enviar à revisão**, a diretriz 4.8 exige uma opção equivalente, como "Iniciar sessão com a Apple" (capability no App ID e verificação do token da Apple no backend). Para o TestFlight interno não há essa exigência.
 
 ## Modelo comercial e regras de pagamento
 
