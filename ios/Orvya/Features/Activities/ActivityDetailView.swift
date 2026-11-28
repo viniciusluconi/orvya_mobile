@@ -370,6 +370,19 @@ struct ActivityDetailView: View {
     @ToolbarContentBuilder private func toolbar(_ d: ActivityDetail, p: ActivityPermissions) -> some ToolbarContent {
         let a = d.activity
         let tz = session.activityTimeZone
+        // Concluir (ou Reabrir) no topo, à direita, em azul; as demais ações ficam no menu ao lado.
+        if !a.isRecord {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(a.isOpen ? "Concluir" : "Reabrir") {
+                    center.toggleCompletion(a)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(Color.buttonPrimary)
+                .fontWeight(.semibold)
+                .disabled(!p.canComplete || center.busyIds.contains(a.id))
+                .accessibilityIdentifier(a.isOpen ? "activities.concluir" : "activities.reabrir")
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 if p.canEdit {
@@ -399,19 +412,6 @@ struct ActivityDetailView: View {
                 Label("Mais ações", systemImage: "ellipsis.circle")
             }
             .accessibilityIdentifier("activities.mais")
-        }
-        if !a.isRecord {
-            ToolbarItem(placement: .bottomBar) {
-                Button {
-                    center.toggleCompletion(a)
-                } label: {
-                    Label(a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward")
-                        .labelStyle(.titleAndIcon)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!p.canComplete || center.busyIds.contains(a.id))
-                .accessibilityIdentifier(a.isOpen ? "activities.concluir" : "activities.reabrir")
-            }
         }
     }
 }
