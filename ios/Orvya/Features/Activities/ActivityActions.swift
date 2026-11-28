@@ -192,7 +192,9 @@ struct ActivityRowActions: ViewModifier {
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if p.canDelete {
-                    Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                    // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação e ela volta se a pessoa desistir.
+                    Button { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                        .tint(Color.statusDanger)
                 }
                 if p.canEdit, !a.isRecord {
                     Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: "calendar") }
@@ -260,6 +262,8 @@ struct ActivityCloseSheet: View {
                     Section {
                         BannerView(text: "\(error.userMessage) \(canceling ? "O motivo" : "O resultado") e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.",
                                    tone: .danger, systemImage: "exclamationmark.triangle")
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
                 }
                 Section {
@@ -281,6 +285,7 @@ struct ActivityCloseSheet: View {
                     AttachmentPicker(files: $files, label: "Adicionar documentos")
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle("\(canceling ? "Cancelar" : "Concluir") \(activity.type.noun)")
             .navigationBarTitleDisplayMode(.inline)

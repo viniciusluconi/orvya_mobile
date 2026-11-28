@@ -57,7 +57,7 @@ struct PlatformStatGrid: View {
     }
 }
 
-/// Linha com valor longo (PIX, linha digitável, identificador) e o botão Copiar.
+/// Linha com valor longo (Pix, linha digitável, identificador) e o botão Copiar.
 struct PlatformCopyRow: View {
     let label: String
     let value: String
@@ -76,10 +76,10 @@ struct PlatformCopyRow: View {
             } label: {
                 Label("Copiar", systemImage: "doc.on.doc")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.borderless)
+            .font(.subheadline)
             .accessibilityIdentifier(identifier ?? "copy.\(label)")
         }
-        .padding(.vertical, 4)
     }
 }
 
@@ -129,6 +129,7 @@ struct PlatformReasonSheet: View {
                 }
                 if let error { Section { FieldErrorText(message: error) } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -151,6 +152,7 @@ struct PlatformReasonSheet: View {
             .onAppear { if choice.isEmpty { choice = presets.first ?? "" } }
             .interactiveDismissDisabled(running)
         }
+        .presentationDetents([.medium, .large])
     }
 }
 

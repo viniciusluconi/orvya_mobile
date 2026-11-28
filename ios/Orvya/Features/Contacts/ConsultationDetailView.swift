@@ -41,7 +41,7 @@ struct ConsultationDetailView: View {
             case let .loaded(c): content(c)
             }
         }
-        .navigationTitle(state.value?.subject ?? "Atendimento")
+        .navigationTitle("Atendimento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let c = state.value { toolbar(c) }
@@ -73,18 +73,16 @@ struct ConsultationDetailView: View {
     private func content(_ c: Consultation) -> some View {
         List {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(c.subject).font(.title3.weight(.semibold))
-                        StatusBadge(text: c.statusLabel, tone: c.isActive ? .success : .neutral)
-                    }
-                    Text("Atendimento").font(.subheadline).foregroundStyle(.secondary)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(c.subject).font(.title3.weight(.semibold))
+                    Spacer(minLength: 8)
+                    StatusBadge(text: c.statusLabel, tone: c.isActive ? .success : .neutral)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("consultations.detail.header")
                 ForEach(c.clients) { client in
                     NavigationLink(value: AppRoute.contact(id: client.id)) {
-                        LabeledContent(c.clients.count > 1 ? "Clientes" : "Cliente", value: client.name)
+                        LabeledContent("Cliente", value: client.name)
                     }
                 }
                 if let m = c.matter {
@@ -124,11 +122,10 @@ struct ConsultationDetailView: View {
                         HStack {
                             Text(n.occurredAt.map { BR.dateTime($0, timeZone: timeZone) } ?? "").font(.subheadline.weight(.semibold))
                             Spacer()
-                            if let author = n.authorName { Text("Por \(author)").font(.caption).foregroundStyle(.secondary) }
+                            if let author = n.authorName { Text("Por \(author)").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         ContactsHTMLText(html: n.contentHtml)
                     }
-                    .padding(.vertical, 4)
                     .accessibilityIdentifier("consultations.note.\(n.id)")
                     .swipeActions(edge: .trailing) {
                         if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
@@ -156,6 +153,7 @@ struct ConsultationDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
         .refreshable { await load() }
         .accessibilityIdentifier("consultations.detail")
     }
@@ -309,6 +307,7 @@ private struct ConsultationNoteEditor: View {
                     if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

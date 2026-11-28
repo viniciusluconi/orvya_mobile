@@ -31,6 +31,7 @@ struct PlanUsageView: View {
             }
         }
         .navigationTitle("Plano de uso")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             guard session.member?.can(.planManage) == true, state.value == nil else { return }
             state = .loading
@@ -79,7 +80,9 @@ struct PlanUsageView: View {
             if let overdue = o.overdueInvoice {
                 Section {
                     NavigationLink { InvoiceDetailView(invoice: overdue) } label: {
-                        BannerView(text: "Fatura vencida em \(BR.date(overdue.dueDate, timeZone: .saoPaulo)): \(overdue.title).", tone: .danger, systemImage: "exclamationmark.triangle")
+                        Label("Fatura vencida em \(BR.date(overdue.dueDate, timeZone: .saoPaulo)): \(overdue.title).", systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.statusDanger)
                     }
                 }
             }
@@ -96,6 +99,7 @@ struct PlanUsageView: View {
     private func subscriptionSection(_ o: SubscriptionOverview, tz: TimeZone) -> some View {
         if let s = o.subscription {
             Section {
+                LabeledContent("Situação") { StatusBadge(text: s.statusLabel, tone: Self.tone(s.status)) }
                 LabeledContent("Plano", value: s.plan.name)
                 LabeledContent("Ciclo", value: s.cycleLabel)
                 if s.isComplimentary { LabeledContent("Cobrança", value: "Assinatura de cortesia") }
@@ -122,25 +126,18 @@ struct PlanUsageView: View {
                     Text("Cancelamento agendado: o acesso continua até \(BR.date(cancelAt, timeZone: tz)).").font(.footnote).foregroundStyle(Color.statusWarning)
                 }
                 if s.hasScheduledChange {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Mudança agendada: \(s.pendingPlan?.name ?? s.plan.name) · \(SubscriptionOverview.cycleLabel(s.pendingCycle ?? s.cycle)) a partir de \(BR.date(s.pendingChangeAt, timeZone: tz)).")
-                            .font(.footnote)
-                        Button("Cancelar mudança") { confirmUndoChange = true }
-                            .buttonStyle(.bordered)
-                            .disabled(runner.isRunning)
-                            .accessibilityIdentifier("plan.undoChange")
-                    }
+                    Text("Mudança agendada: \(s.pendingPlan?.name ?? s.plan.name) · \(SubscriptionOverview.cycleLabel(s.pendingCycle ?? s.cycle)) a partir de \(BR.date(s.pendingChangeAt, timeZone: tz)).")
+                        .font(.footnote)
+                    Button("Cancelar mudança agendada") { confirmUndoChange = true }
+                        .disabled(runner.isRunning)
+                        .accessibilityIdentifier("plan.undoChange")
                 }
                 if s.canCancel {
                     Button("Cancelar assinatura", role: .destructive) { showCancel = true }
                         .accessibilityIdentifier("plan.cancel")
                 }
             } header: {
-                HStack {
-                    Text("Sua assinatura")
-                    Spacer()
-                    StatusBadge(text: s.statusLabel, tone: Self.tone(s.status))
-                }
+                Text("Sua assinatura")
             } footer: {
                 Text("Contratação, troca de plano e pagamento das faturas são feitos no Orvya pelo navegador.")
             }
@@ -189,13 +186,13 @@ struct PlanUsageView: View {
             case let .loaded(all):
                 let shown = filter.apply(all, search: search)
                 if shown.isEmpty {
-                    Text(all.isEmpty ? "Nenhuma fatura" : "Nenhuma fatura encontrada").foregroundStyle(.secondary)
+                    Text(all.isEmpty ? "Nenhuma fatura." : "Nenhuma fatura encontrada.").foregroundStyle(.secondary)
                 }
                 ForEach(shown) { i in
                     NavigationLink { InvoiceDetailView(invoice: i) } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(i.title)
+                                Text(i.title).lineLimit(2)
                                 Text("Vencimento \(BR.date(i.dueDate, timeZone: .saoPaulo))\(i.paidAt.map { " · pago em \(BR.date($0, timeZone: tz))" } ?? "")")
                                     .font(.caption).foregroundStyle(.secondary)
                             }
@@ -268,7 +265,8 @@ struct PlanCancelSheet: View {
                     Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
                 }
             }
-            .navigationTitle("Cancelar assinatura?")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Cancelar assinatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Voltar") { dismiss() } }

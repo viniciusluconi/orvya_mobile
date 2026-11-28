@@ -25,6 +25,8 @@ struct AdminAccessView: View {
                 AdminMembersList()
             }
         }
+        // Mesmo fundo da lista agrupada, para o seletor não ficar numa faixa de outra cor.
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Acesso")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -101,10 +103,16 @@ struct AdminMembersList: View {
                         Text("Nenhum usuário encontrado").foregroundStyle(.secondary)
                     }
                     ForEach(members) { m in
-                        row(m)
+                        // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                        Group {
+                            if editMode.isEditing || readOnly {
+                                row(m)
+                            } else {
+                                Button { form = .edit(m) } label: { row(m) }
+                                    .foregroundStyle(.primary)
+                            }
+                        }
                             .tag(m.id)
-                            .contentShape(Rectangle())
-                            .onTapGesture { if editMode == .inactive, !readOnly { form = .edit(m) } }
                             .swipeActions(edge: .trailing) {
                                 if !readOnly {
                                     if m.canDelete { Button("Excluir", role: .destructive) { confirmDelete = m } }
@@ -194,10 +202,10 @@ struct AdminMembersList: View {
             AvatarView(name: m.name, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(m.name).font(.body.weight(.semibold))
+                    Text(m.name).font(.body.weight(.semibold)).lineLimit(1)
                     if m.isMe { Text("(você)").foregroundStyle(.secondary) }
                 }
-                Text(m.email).font(.caption).foregroundStyle(.secondary)
+                Text(m.email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Text([m.accessProfile?.label ?? m.profile, m.extraAccess.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption)
                 if m.memberStatus == .invited, let exp = m.inviteExpiresAt {
@@ -357,6 +365,7 @@ struct AdminMemberFormSheet: View {
                     if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(member == nil ? "Adicionar usuário" : "Editar usuário")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -431,7 +440,8 @@ struct AdminPortalClientsList: View {
             List(selection: $selection) {
                 Section {
                     if clients.isEmpty {
-                        EmptyStateView(title: "Nenhum cliente com acesso ao portal", message: "Convide clientes para acompanharem processos, documentos e faturas pelo portal.", systemImage: "person.crop.rectangle")
+                        EmptyStateView(title: "Nenhum cliente no portal", message: "Convide clientes para acompanharem processos, documentos e faturas pelo portal.", systemImage: "person.crop.rectangle")
+                            .listRowBackground(Color.clear)
                     }
                     ForEach(clients) { c in
                         row(c)
@@ -518,8 +528,8 @@ struct AdminPortalClientsList: View {
         let tz = session.me?.timeZone ?? .saoPaulo
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(c.displayName).font(.body.weight(.semibold))
-                Text(c.email).font(.caption).foregroundStyle(.secondary)
+                Text(c.displayName).font(.body.weight(.semibold)).lineLimit(1)
+                Text(c.email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 Text("Último acesso: \(c.lastLoginAt.map { BR.date($0, timeZone: tz) } ?? "—") · Convidado em \(BR.date(c.createdAt, timeZone: tz))")
                     .font(.caption2).foregroundStyle(.secondary)
             }
@@ -588,6 +598,7 @@ struct AdminPortalClientSheet: View {
                     HStack {
                         TextField("E-mail", text: Binding(get: { email }, set: { email = $0; manual = true }))
                             .keyboardType(.emailAddress)
+                            .textContentType(.emailAddress)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .accessibilityIdentifier("admin.portal.email")
@@ -598,7 +609,7 @@ struct AdminPortalClientSheet: View {
                     Text("O cliente recebe por e-mail o link para criar a senha.")
                 }
             }
-            .navigationTitle("Adicionar cliente ao portal")
+            .navigationTitle("Convidar cliente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -608,6 +619,7 @@ struct AdminPortalClientSheet: View {
                         .accessibilityIdentifier("account.salvar")
                 }
             }
+            .presentationDetents([.medium, .large])
             .onChange(of: contact) { _, c in
                 manual = false
                 email = ""

@@ -70,6 +70,8 @@ struct DebtCalculationEditorView: View {
         .navigationTitle(currentId == nil ? "Novo cálculo" : "Cálculo de débitos")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(dirty && editable)
+        // O botão de calcular fica embaixo, como nos editores RGPS: a barra de abas flutuante o cobriria.
+        .hidesTabBar(true)
         .toolbar { toolbar }
         .task {
             if indices.isEmpty { indices = (try? await service.indices()) ?? [] }
@@ -121,19 +123,8 @@ struct DebtCalculationEditorView: View {
                         .accessibilityIdentifier("calculations.memoria")
                 }
             }
-            Section {
-                Button {
-                    Task { await saveAndRun() }
-                } label: {
-                    Text("Salvar e calcular").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.orvyaPrimary)
-                .listRowInsets(EdgeInsets())
-                .disabled(!editable || runner.isRunning)
-                .accessibilityIdentifier("calculations.calcular")
-            }
-            .listRowBackground(Color.clear)
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
         .refreshable { if currentId != nil { await load(force: true) } }
         .accessibilityIdentifier("calculations.editor")
@@ -231,7 +222,7 @@ struct DebtCalculationEditorView: View {
                     itemRow(item)
                 }
                 .accessibilityIdentifier("calculations.parcela")
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable && input.items.count > 1 {
                         Button("Remover", role: .destructive) { input.items.removeAll { $0.id == item.id } }
                     }
@@ -314,6 +305,18 @@ struct DebtCalculationEditorView: View {
                     Label("Mais ações", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("calculations.mais")
+            }
+        }
+        if session.me?.feature("calculations") != false && (currentId == nil || detail != nil) {
+            ToolbarItem(placement: .bottomBar) {
+                Button {
+                    Task { await saveAndRun() }
+                } label: {
+                    Text("Salvar e calcular").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!editable || runner.isRunning)
+                .accessibilityIdentifier("calculations.calcular")
             }
         }
     }
@@ -457,6 +460,7 @@ struct CalcItemEditorSheet: View {
                 }
             }
             .disabled(!editable)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Parcela")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

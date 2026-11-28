@@ -102,6 +102,7 @@ struct ReportDetailView: View {
             }
             resultSection
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(type.label)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(busy)
@@ -125,7 +126,7 @@ struct ReportDetailView: View {
             } else if let selection {
                 Label(selection, systemImage: "info").foregroundStyle(.secondary)
             } else if counting {
-                HStack { ProgressView(); Text("Consultando quantidade").foregroundStyle(.secondary) }
+                HStack { ProgressView(); Text("Consultando…").foregroundStyle(.secondary) }
             } else if let countError {
                 ErrorStateView(error: countError) { await loadCount() }
             } else if let count {
@@ -133,7 +134,7 @@ struct ReportDetailView: View {
                     Text("Nenhum registro encontrado").accessibilityIdentifier("reports.contagem")
                 } else {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(BR.integer(count.count)).font(.title.weight(.semibold).monospacedDigit())
+                        Text(BR.integer(count.count)).font(.title2.weight(.semibold).monospacedDigit())
                         Text(count.text).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)

@@ -55,23 +55,30 @@ struct SuggestSearchList: View {
 
     var body: some View {
         List {
-            if let error {
-                ErrorStateView(error: error) { await search() }
-            } else if results.isEmpty && !loading {
-                EmptyStateView(title: query.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
-            }
             ForEach(results) { option in
                 Button {
                     onSelect(option)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).foregroundStyle(.primary)
-                        if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
+                        Text(option.label).foregroundStyle(.primary).lineLimit(2)
+                        if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                     }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .overlay {
+            // Estados fora das linhas: dentro do List o ContentUnavailableView vira uma linha com fundo e separador.
+            if let error {
+                ErrorStateView(error: error) { await search() }
+            } else if results.isEmpty {
+                if loading {
+                    ProgressView()
+                } else {
+                    EmptyStateView(title: query.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
                 }
             }
         }
-        .overlay { if loading && results.isEmpty { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -116,17 +123,19 @@ struct MemberPicker: View {
                     HStack {
                         AvatarView(name: m.name, size: 28)
                         VStack(alignment: .leading) {
-                            Text(m.name).foregroundStyle(.primary)
-                            if let e = m.email { Text(e).font(.caption).foregroundStyle(.secondary) }
+                            Text(m.name).foregroundStyle(.primary).lineLimit(1)
+                            if let e = m.email { Text(e).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         Spacer()
-                        if selection.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                        if selection.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityHidden(true) }
                     }
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(selection.contains(m.userId) ? .isSelected : [])
             }
         }
         .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
 

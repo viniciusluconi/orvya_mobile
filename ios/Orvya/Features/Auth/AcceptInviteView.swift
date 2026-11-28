@@ -40,7 +40,10 @@ struct AcceptInviteView: View {
                         }
                     }
                     .padding(24)
+                    .frame(maxWidth: 520)
+                    .frame(maxWidth: .infinity)
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onAppear { if name.isEmpty { name = invite.name ?? "" } }
             }
         }

@@ -85,7 +85,7 @@ struct LawsuitSearchDetailView: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 if s.oabRerunFailed {
-                    BannerView(text: s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
+                    LawsuitNotice(text: s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
                 }
             }
             if s.isLink {
@@ -108,11 +108,11 @@ struct LawsuitSearchDetailView: View {
     @ViewBuilder private func linkSections(_ s: LawsuitSearch) -> some View {
         Section {
             if s.isSuspended {
-                BannerView(text: "O monitoramento está suspenso pela cota. Libere uma vaga para retomar a coleta.", tone: .warning)
+                LawsuitNotice(text: "O monitoramento está suspenso pela cota. Libere uma vaga para retomar a coleta.", tone: .warning)
             } else if s.isPending {
-                BannerView(text: s.monitoringStatus == "RUNNING" ? "Sincronizando os andamentos…" : "Aguardando a próxima coleta de andamentos.", tone: .info, systemImage: "clock")
+                LawsuitNotice(text: s.monitoringStatus == "RUNNING" ? "Sincronizando os andamentos…" : "Aguardando a próxima coleta de andamentos.", tone: .info, systemImage: "clock")
             } else if s.status == "FAILED" {
-                BannerView(text: s.errorMessage ?? "Não foi possível sincronizar os andamentos deste processo.", tone: .danger)
+                LawsuitNotice(text: s.errorMessage ?? "Não foi possível sincronizar os andamentos deste processo.", tone: .danger)
                 operationButton(.retry, title: "Tentar sincronizar novamente")
                     .disabled(!canCreate || s.canRetry == false || operating != nil)
             }
@@ -137,7 +137,7 @@ struct LawsuitSearchDetailView: View {
 
     @ViewBuilder private func pausedSections(_ s: LawsuitSearch) -> some View {
         Section {
-            BannerView(text: "Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.", tone: .warning, systemImage: "pause")
+            LawsuitNotice(text: "Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.", tone: .warning, systemImage: "pause")
             Text("\(s.resultCount) processo(s) encontrado(s) · \(s.importedCount ?? 0) importado(s)").font(.footnote)
             if canCreate, s.canResumeSearch {
                 operationButton(.resume, title: "Retomar busca")
@@ -151,16 +151,16 @@ struct LawsuitSearchDetailView: View {
     @ViewBuilder private func autoImportSections(_ s: LawsuitSearch) -> some View {
         Section {
             if s.isPending {
-                BannerView(text: "Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode sair desta tela.", tone: .info, systemImage: "clock")
+                LawsuitNotice(text: "Os processos são adicionados automaticamente e monitorados até o limite do plano. Você pode sair desta tela.", tone: .info, systemImage: "clock")
             } else if (s.importFailedCount ?? 0) == 0, !["FAILED", "NOT_FOUND", "LINKED"].contains(s.status) {
-                BannerView(text: "Os processos elegíveis foram adicionados ao escritório.", tone: .info, systemImage: "info")
+                LawsuitNotice(text: "Os processos elegíveis foram adicionados ao escritório.", tone: .info, systemImage: "info.circle")
             }
             if s.status == "FAILED" {
-                BannerView(text: s.errorMessage ?? "A pesquisa foi interrompida.", tone: .danger)
+                LawsuitNotice(text: s.errorMessage ?? "A pesquisa foi interrompida.", tone: .danger)
                 operationButton(.retry, title: "Retomar busca").disabled(!canCreate || operating != nil)
             }
             if let failed = s.importFailedCount, failed > 0 {
-                BannerView(text: "\(failed) processo(s) não puderam ser adicionados. Os demais já estão no escritório.", tone: .warning)
+                LawsuitNotice(text: "\(failed) processo(s) não puderam ser adicionados. Os demais já estão no escritório.", tone: .warning)
                 Button {
                     Task { await retryAutoImport() }
                 } label: {
@@ -193,7 +193,7 @@ struct LawsuitSearchDetailView: View {
             }
         } else if s.status == "FAILED" {
             Section {
-                BannerView(text: s.errorMessage ?? "Não foi possível concluir a busca.", tone: .danger)
+                LawsuitNotice(text: s.errorMessage ?? "Não foi possível concluir a busca.", tone: .danger)
                 operationButton(.retry, title: "Tentar novamente").disabled(!canCreate || operating != nil)
             }
         } else if s.status == "NOT_FOUND" {
@@ -208,10 +208,15 @@ struct LawsuitSearchDetailView: View {
                     if s.monitorsOnImport {
                         Text("Os processos importados passam a ser monitorados quando houver vaga.").font(.footnote).foregroundStyle(.secondary)
                     } else {
-                        Toggle("Monitorar os processos importados (usa uma vaga por CNJ distinto)", isOn: $monitor)
-                            .accessibilityIdentifier("lawsuit.monitorar")
+                        Toggle(isOn: $monitor) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Monitorar os importados")
+                                Text("Usa uma vaga por CNJ distinto.").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityIdentifier("lawsuit.monitorar")
                     }
-                    Toggle("Selecionar para importar em lote", isOn: $selecting)
+                    Toggle("Importar em lote", isOn: $selecting)
                         .onChange(of: selecting) { _, on in if !on { pickAll = false; pickIds = [] } }
                     if selecting {
                         HStack {
@@ -262,20 +267,21 @@ struct LawsuitSearchDetailView: View {
             }
             if let mid = r.importedMatterId {
                 Button("Ver processo importado") { router.push(.matter(id: mid)) }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderless)
+                    .font(.subheadline)
             } else {
                 Button {
                     Task { await importOne(r) }
                 } label: {
-                    HStack { Text("Importar processo"); if importing == r.resultIndex { ProgressView() } }
+                    HStack(spacing: 6) { Text("Importar processo").fontWeight(.semibold); if importing == r.resultIndex { ProgressView() } }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.borderless)
+                .font(.subheadline)
                 .disabled(!canCreate || importBusy)
                 .accessibilityLabel("Importar processo \(r.cnjFormatted ?? "")")
                 .accessibilityIdentifier("lawsuit.importar")
             }
         }
-        .padding(.vertical, 2)
     }
 
     private func resultLabel(_ r: LawsuitSearchResult, fallbackTitle: String?) -> some View {
@@ -302,7 +308,7 @@ struct LawsuitSearchDetailView: View {
                     resultLabel(r, fallbackTitle: nil)
                     Text(state(r)).font(.caption).foregroundStyle(r.isImported ? Color.statusSuccess : Color.secondary)
                     if let mid = r.importedMatterId {
-                        Button("Abrir processo") { router.push(.matter(id: mid)) }.buttonStyle(.bordered)
+                        Button("Abrir processo") { router.push(.matter(id: mid)) }.buttonStyle(.borderless).font(.subheadline)
                     }
                 }
             }
@@ -515,6 +521,19 @@ struct LawsuitSearchDetailView: View {
             let extra = (r?.pendingMovements ?? 0) > 0 ? " Os andamentos de \(r?.pendingMovements ?? 0) serão buscados na próxima sincronização." : ""
             toasts.success("\(done) \(done == 1 ? "processo importado" : "processos importados") com sucesso.\(extra)")
         }
+    }
+}
+
+/// Aviso dentro de uma linha da lista (a faixa colorida do BannerView ficava como uma caixa dentro do cartão).
+struct LawsuitNotice: View {
+    let text: String
+    var tone: StatusTone = .warning
+    var systemImage = "exclamationmark.triangle"
+
+    var body: some View {
+        Label(text, systemImage: systemImage)
+            .font(.footnote)
+            .foregroundStyle(tone == .neutral ? Color.secondary : tone.color)
     }
 }
 

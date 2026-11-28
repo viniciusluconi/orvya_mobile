@@ -186,7 +186,7 @@ struct ChargesListView: View {
                             FinChargeRowView(row: r, efi: efi, contactLinks: contactLinks)
                         }
                         .tag(r.id)
-                        .swipeActions {
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if access.canWrite && r.isRemovable {
                                 Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar" : "Remover", systemImage: "trash") }
                             }
@@ -655,7 +655,7 @@ struct FinChargeFiltersSheet: View {
                     Button("Limpar filtros", role: .destructive) { draft = FinChargeListFilters() }
                 }
             }
-            .navigationTitle("Filtros das cobranças")
+            .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

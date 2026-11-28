@@ -68,6 +68,7 @@ struct ActivityRecordFormView: View {
                         }
                     }
                     .environment(\.timeZone, tz)
+                    .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)
                 }
             }

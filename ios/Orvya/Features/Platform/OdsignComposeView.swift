@@ -127,9 +127,13 @@ struct OdsignComposeView: View {
                     Button("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enviar") { Task { await submit(send: true) } }
-                        .disabled(submitting != nil || session.me?.isReadOnly == true || connection?.value?.connected != true)
-                        .accessibilityIdentifier("platform.salvar")
+                    if submitting == true {
+                        ProgressView()
+                    } else {
+                        Button("Enviar") { Task { await submit(send: true) } }
+                            .disabled(submitting != nil || session.me?.isReadOnly == true || connection?.value?.connected != true)
+                            .accessibilityIdentifier("platform.salvar")
+                    }
                 }
             }
             .confirmationDialog("Descartar o envelope?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -294,18 +298,19 @@ struct OdsignComposeView: View {
             }
 
             Section {
-                Button { Task { await submit(send: true) } } label: {
-                    HStack { Spacer(); if submitting == true { ProgressView() } else { Label("Enviar para assinatura", systemImage: "paperplane") }; Spacer() }
-                }
-                .disabled(submitting != nil || session.me?.isReadOnly == true)
-                .accessibilityIdentifier("odsign.enviarAssinatura")
                 Button { Task { await submit(send: false) } } label: {
-                    HStack { Spacer(); if submitting == false { ProgressView() } else { Label("Salvar rascunho", systemImage: "envelope.open") }; Spacer() }
+                    HStack {
+                        Text("Salvar como rascunho")
+                        if submitting == false { Spacer(); ProgressView() }
+                    }
                 }
                 .disabled(submitting != nil || session.me?.isReadOnly == true)
                 .accessibilityIdentifier("odsign.salvarRascunho")
+            } footer: {
+                Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .onChange(of: recipients) { _, _ in dirty = true }
     }
 
@@ -576,7 +581,7 @@ struct OdsignRecipientEditor: View {
                     }
                 }
                 TextField(draft.channel == "email" ? "E-mail" : "E-mail (opcional com WhatsApp ou SMS)", text: $draft.email)
-                    .keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(locked)
+                    .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(locked)
                     .accessibilityIdentifier("odsign.destinatario.email")
                 FieldErrorText(message: e("email"))
                 if draft.phoneNeeded {
@@ -648,7 +653,8 @@ struct OdsignRecipientEditor: View {
                 }
             }
         }
-        .navigationTitle(draft.name.isEmpty ? "Destinatário \(index + 1)" : draft.name)
+        .scrollDismissesKeyboard(.interactively)
+        .navigationTitle("Destinatário \(index + 1)")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: contact) { _, option in
             guard let option else { return }
@@ -717,7 +723,6 @@ struct OdsignFieldEditor: View {
             }
             Toggle("Obrigatório", isOn: $field.required)
         }
-        .padding(.vertical, 4)
     }
 }
 

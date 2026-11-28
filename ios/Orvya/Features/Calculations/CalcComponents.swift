@@ -185,6 +185,7 @@ struct CalcMultiSelect: View {
                 }
             }
             .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !selection.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) { Button("Limpar") { selection = [] } }

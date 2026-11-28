@@ -14,6 +14,7 @@ struct AdminHomeView: View {
         if me?.membership?.can(.adminAccess) != true {
             EmptyStateView(title: "Acesso restrito", message: "Somente administradores do escritório acessam esta área.", systemImage: "lock")
                 .navigationTitle("Configurações")
+                .navigationBarTitleDisplayMode(.inline)
         } else {
             List {
                 if me?.isReadOnly == true {
@@ -50,6 +51,7 @@ struct AdminHomeView: View {
                 }
             }
             .navigationTitle("Configurações")
+            .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("account.lista")
         }
     }
@@ -92,15 +94,7 @@ struct AdminOfficeView: View {
                         InfoRow(label: "Prazos no fim do ano", value: s ? "Suspensos de 20/12 a 20/01" : "Correm normalmente")
                     }
                 } header: {
-                    HStack {
-                        Text("Dados do escritório")
-                        Spacer()
-                        Button("Editar") { editing = true }
-                            .font(.footnote)
-                            .textCase(nil)
-                            .disabled(readOnly)
-                            .accessibilityIdentifier("admin.office.edit")
-                    }
+                    Text("Dados do escritório")
                 }
                 if let hasLogo = o.hasLogo {
                     logoSection(hasLogo: hasLogo)
@@ -117,8 +111,8 @@ struct AdminOfficeView: View {
                     }
                 }
                 Section {
-                    dangerRow(title: "Financeiro", detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
-                    dangerRow(title: "Conta inteira", detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
+                    dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
+                    dangerRow(detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
                 } header: {
                     Text("Zona de perigo")
                 }
@@ -144,6 +138,15 @@ struct AdminOfficeView: View {
         }
         .navigationTitle("Escritório")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if state.value != nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Editar") { editing = true }
+                        .disabled(readOnly)
+                        .accessibilityIdentifier("admin.office.edit")
+                }
+            }
+        }
         .task {
             if state.value == nil { state = .loading; await load() }
             if session.me?.flag("aiAnalysisSetup") == true { ai = try? await service.aiSettings() }
@@ -170,13 +173,12 @@ struct AdminOfficeView: View {
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 6))
                         .accessibilityLabel("Logotipo do escritório")
                 } else {
-                    Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary).accessibilityLabel("Sem logotipo")
+                    Image(systemName: "photo").font(.title2).foregroundStyle(.secondary).accessibilityLabel("Sem logotipo")
                 }
                 Spacer()
             }
-            .padding(.vertical, 8)
             PhotosPicker(selection: $logoItem, matching: .images) {
-                Label(hasLogo ? "Trocar" : "Enviar logotipo", systemImage: "square.and.arrow.up")
+                Label(hasLogo ? "Trocar logotipo" : "Enviar logotipo", systemImage: "square.and.arrow.up")
             }
             .disabled(readOnly || runner.isRunning)
             if hasLogo {
@@ -190,15 +192,15 @@ struct AdminOfficeView: View {
         }
     }
 
-    private func dangerRow(title: String, detail: String, button: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-            Text(detail).font(.footnote).foregroundStyle(.secondary)
-            Button(button, role: .destructive, action: action)
-                .buttonStyle(.bordered)
-                .disabled(readOnly || runner.isRunning)
+    /// Ação destrutiva como linha simples da lista (texto vermelho), com a explicação logo abaixo.
+    private func dangerRow(detail: String, button: String, action: @escaping () -> Void) -> some View {
+        Button(role: .destructive, action: action) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(button)
+                Text(detail).font(.footnote).foregroundStyle(.secondary)
+            }
         }
-        .padding(.vertical, 4)
+        .disabled(readOnly || runner.isRunning)
     }
 
     private func load() async {
@@ -253,9 +255,9 @@ struct AdminOfficeFormSheet: View {
                     field("CPF/CNPJ", $document, key: "document").keyboardType(.numberPad)
                     field("OAB", $oab, key: "oabNumber")
                     field("CCM", $ccm, key: "ccm")
-                    field("Telefone", $phone, key: "phone").keyboardType(.phonePad)
-                    field("E-mail", $email, key: "email").keyboardType(.emailAddress).textInputAutocapitalization(.never)
-                    field("Site", $website, key: "website").keyboardType(.URL).textInputAutocapitalization(.never)
+                    field("Telefone", $phone, key: "phone").keyboardType(.phonePad).textContentType(.telephoneNumber)
+                    field("E-mail", $email, key: "email").keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    field("Site", $website, key: "website").keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Área de atuação (separadas por vírgula)", text: $areas)
                     if office.deadlineRecessSuspension != nil {
                         Toggle("Suspender prazos de 20/12 a 20/01 (CPC, art. 220)", isOn: $suspension)
@@ -264,6 +266,7 @@ struct AdminOfficeFormSheet: View {
                 Section("Endereço") {
                     TextField("CEP", text: Binding(get: { address.zipCode ?? "" }, set: { address.zipCode = $0 }))
                         .keyboardType(.numberPad)
+                        .textContentType(.postalCode)
                         .onChange(of: address.zipCode ?? "") { _, cep in Task { await fillCep(cep) } }
                     FieldErrorText(message: runner.message(for: "address.zipCode"))
                     addressField("Rua", \.street, key: "street")
@@ -279,7 +282,8 @@ struct AdminOfficeFormSheet: View {
                     addressField("País", \.country, key: "country")
                 }
             }
-            .navigationTitle("Editar dados do escritório")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Editar escritório")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -364,6 +368,7 @@ struct AdminAiCreditsView: View {
             List {
                 if !s.active {
                     EmptyStateView(title: "Créditos de IA desligados", message: "A análise com IA do escritório não usa créditos.", systemImage: "sparkles")
+                        .listRowBackground(Color.clear)
                 } else {
                     let tz = session.me?.timeZone ?? .saoPaulo
                     Section {
@@ -414,6 +419,7 @@ struct AdminAiCreditsView: View {
                                         .monospacedDigit()
                                         .foregroundStyle(m.amount < 0 ? Color.statusDanger : Color.statusSuccess)
                                 }
+                                .accessibilityElement(children: .combine)
                             }
                         }
                     }
@@ -458,14 +464,15 @@ struct AdminSecurityView: View {
                         Text("Nenhuma sessão ativa.").foregroundStyle(.secondary)
                     }
                     ForEach(sessions) { s in
-                        VStack(alignment: .leading, spacing: 3) {
+                        VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text(s.userName ?? s.email ?? "—").font(.subheadline.weight(.semibold))
+                                Text(s.userName ?? s.email ?? "—").font(.subheadline.weight(.semibold)).lineLimit(1)
                                 if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
                             }
                             Text(ProfileRules.describeUserAgent(s.userAgent)).font(.caption)
                             Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.caption).foregroundStyle(.secondary)
                         }
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }

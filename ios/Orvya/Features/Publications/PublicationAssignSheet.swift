@@ -77,6 +77,7 @@ struct PublicationAssignSheet: View {
                 }
                 activitySections
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -88,7 +89,7 @@ struct PublicationAssignSheet: View {
                     if saving {
                         ProgressView()
                     } else {
-                        Button("Salvar e concluir") { Task { await save() } }
+                        Button("Concluir") { Task { await save() } }
                             .disabled(!loaded)
                             .accessibilityIdentifier("publications.salvar")
                     }
@@ -130,7 +131,6 @@ struct PublicationAssignSheet: View {
                             .environment(\.timeZone, tz)
                         if !row.requiresDate {
                             Button("Remover vencimento", role: .destructive) { row.date = nil }
-                                .font(.footnote)
                         }
                     } else {
                         Button(row.requiresDate ? "Definir data" : "Definir vencimento") {
@@ -148,7 +148,6 @@ struct PublicationAssignSheet: View {
                         let target = row.id
                         rows.removeAll { $0.id == target }
                     }
-                    .font(.footnote)
                 } header: {
                     Text(row.type.label)
                 } footer: {
@@ -242,7 +241,7 @@ struct PublicationBulkActivitiesFlow: View {
     var body: some View {
         Group {
             if let publication {
-                PublicationAssignSheet(publication: publication, title: "Adicionar atividades — \(index + 1) de \(queue.ids.count)", dismissOnDone: false) { _ in
+                PublicationAssignSheet(publication: publication, title: "Publicação \(index + 1) de \(queue.ids.count)", dismissOnDone: false) { _ in
                     onProcessed(publication.id)
                     next()
                 }
@@ -256,12 +255,12 @@ struct PublicationBulkActivitiesFlow: View {
                             LoadingStateView(message: "Carregando publicação…")
                         }
                     }
-                    .navigationTitle("Adicionar atividades — \(index + 1) de \(queue.ids.count)")
+                    .navigationTitle("Publicação \(index + 1) de \(queue.ids.count)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
                         if error != nil {
-                            ToolbarItem(placement: .confirmationAction) { Button("Pular publicação") { next() } }
+                            ToolbarItem(placement: .confirmationAction) { Button("Pular") { next() } }
                         }
                     }
                 }

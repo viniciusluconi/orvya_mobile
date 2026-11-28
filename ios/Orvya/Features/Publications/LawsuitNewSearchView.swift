@@ -58,6 +58,19 @@ struct LawsuitNewSearchView: View {
         }
         .navigationTitle("Buscar processos")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if allowed, canCreate {
+                ToolbarItem(placement: .confirmationAction) {
+                    if runner.isRunning {
+                        ProgressView()
+                    } else {
+                        Button("Buscar") { Task { await submit() } }
+                            .disabled(submitDisabled)
+                            .accessibilityIdentifier("lawsuit.nova.buscar")
+                    }
+                }
+            }
+        }
         .task {
             guard allowed, canCreate else { return }
             await loadQuota()
@@ -86,21 +99,10 @@ struct LawsuitNewSearchView: View {
             case .oab: oabSections
             case .source: sourceSections
             }
-            Section {
-                Button {
-                    Task { await submit() }
-                } label: {
-                    HStack {
-                        Spacer()
-                        if runner.isRunning { ProgressView() } else { Text("Buscar processos").fontWeight(.semibold) }
-                        Spacer()
-                    }
-                }
-                .disabled(runner.isRunning || submitDisabled)
-                .accessibilityIdentifier("lawsuit.nova.buscar")
-            }
             quotaSection
         }
+        .scrollDismissesKeyboard(.interactively)
+        .disabled(runner.isRunning)
         .accessibilityIdentifier("lawsuit.nova.formulario")
         .sheet(isPresented: $pickingCourt) {
             NavigationStack {
@@ -118,7 +120,7 @@ struct LawsuitNewSearchView: View {
         switch k {
         case .cnj: "Número CNJ"
         case .oab: "OAB"
-        case .source: "Tribunal ou fonte"
+        case .source: "Tribunal"
         }
     }
 
@@ -150,7 +152,7 @@ struct LawsuitNewSearchView: View {
 
     @ViewBuilder private var oabSections: some View {
         if let m = oabModality, m.isDisabled {
-            Section { BannerView(text: m.availability?.message ?? "Esta forma de busca está desativada no momento.", tone: .warning) }
+            Section { LawsuitNotice(text: m.availability?.message ?? "Esta forma de busca está desativada no momento.", tone: .warning) }
         }
         Section {
             TextField("123456 ou 123456A", text: $oab)
@@ -227,13 +229,13 @@ struct LawsuitNewSearchView: View {
             }
             if let m = selected {
                 if m.isDisabled {
-                    Section { BannerView(text: m.availability?.message ?? "Esta forma de busca está desativada no momento.", tone: .warning) }
+                    Section { LawsuitNotice(text: m.availability?.message ?? "Esta forma de busca está desativada no momento.", tone: .warning) }
                 }
                 let warnings = m.notices.filter { $0.tone == "warning" }
                 let infos = m.notices.filter { $0.tone != "warning" }
                 if !warnings.isEmpty || !infos.isEmpty {
                     Section {
-                        ForEach(warnings, id: \.code) { n in BannerView(text: n.text, tone: .warning) }
+                        ForEach(warnings, id: \.code) { n in LawsuitNotice(text: n.text, tone: .warning) }
                         if !infos.isEmpty {
                             DisclosureGroup("Como esta fonte funciona") {
                                 ForEach(infos, id: \.code) { n in Text(n.text).font(.footnote).foregroundStyle(.secondary) }

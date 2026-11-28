@@ -22,11 +22,12 @@ struct CalculationsHomeView: View {
                 List {
                     if let integration, !integration.active, let message = integration.message {
                         Section { BannerView(text: message, tone: .warning) }
-                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
                     Section {
                         card("Atualização judicial", "Correção, juros e honorários de débitos.", "doc.text.magnifyingglass", .brandNavy, id: "atualizacao") {
-                            DebtCalculationsListView()
+                            DebtCalculationsListView(pushed: true)
                         }
                         card("Utilidades", "Tempo, prescrição, simuladores e PDF.", "wrench.and.screwdriver", .graphite, id: "utilidades") {
                             RgpsUtilitiesView()
@@ -58,19 +59,19 @@ struct CalculationsHomeView: View {
         NavigationLink {
             destination()
         } label: {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.title3)
+                    .font(.body.weight(.medium))
                     .foregroundStyle(tint)
-                    .frame(width: 44, height: 44)
-                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .frame(width: 32, height: 32)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(title)
+                    Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
-            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
         }
         .accessibilityIdentifier("calculations.card.\(id)")
     }
@@ -109,10 +110,13 @@ final class DebtCalculationsListModel {
 struct DebtCalculationsListView: View {
     let matterId: String?
     let contactId: String?
+    /// Aberta a partir do cartão "Atualização judicial" (tela empurrada, título curto em linha).
+    let pushed: Bool
 
-    init(matterId: String? = nil, contactId: String? = nil) {
+    init(matterId: String? = nil, contactId: String? = nil, pushed: Bool = false) {
         self.matterId = matterId
         self.contactId = contactId
+        self.pushed = pushed || matterId != nil || contactId != nil
     }
 
     @Environment(SessionStore.self) private var session
@@ -134,7 +138,8 @@ struct DebtCalculationsListView: View {
 
     var body: some View {
         content
-            .navigationTitle("Cálculos")
+            .navigationTitle(pushed && matterId == nil && contactId == nil ? "Atualização judicial" : "Cálculos")
+            .navigationBarTitleDisplayMode(pushed ? .inline : .automatic)
             .searchable(text: $model.query, prompt: "Pesquisar cálculos")
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
@@ -244,7 +249,6 @@ struct DebtCalculationsListView: View {
                     if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.caption).foregroundStyle(.secondary) }
                 }
             }
-            .padding(.vertical, 2)
         }
         .accessibilityIdentifier("calculations.item")
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -275,29 +279,36 @@ struct DebtCalculationsListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                Picker("Situação", selection: $model.status) {
-                    Text("Todas as situações").tag(String?.none)
-                    ForEach(["DRAFT", "COMPUTED", "STALE"], id: \.self) { s in Text(CalcCatalog.statusLabels[s] ?? s).tag(String?.some(s)) }
+        if editMode == .active {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("OK") {
+                    editMode = .inactive
+                    selection = []
                 }
-            } label: {
-                Label("Filtrar", systemImage: model.status == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
-            }
-            .accessibilityIdentifier("calculations.filtro")
-        }
-        if !readOnly {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { showNew = true } label: { Label("Novo cálculo", systemImage: "plus") }
-                    .accessibilityIdentifier("calculations.novo")
-            }
-            ToolbarItem(placement: .topBarLeading) {
-                Button(editMode == .active ? "OK" : "Selecionar") {
-                    editMode = editMode == .active ? .inactive : .active
-                    if editMode == .inactive { selection = [] }
-                }
-                .disabled(model.loader?.items.isEmpty ?? true)
                 .accessibilityIdentifier("calculations.selecionar")
+            }
+        } else {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Picker("Situação", selection: $model.status) {
+                        Text("Todas as situações").tag(String?.none)
+                        ForEach(["DRAFT", "COMPUTED", "STALE"], id: \.self) { s in Text(CalcCatalog.statusLabels[s] ?? s).tag(String?.some(s)) }
+                    }
+                    if !readOnly {
+                        Divider()
+                        Button("Selecionar") { editMode = .active }
+                            .disabled(model.loader?.items.isEmpty ?? true)
+                    }
+                } label: {
+                    Label("Filtrar", systemImage: "line.3.horizontal.decrease")
+                }
+                .accessibilityIdentifier("calculations.filtro")
+            }
+            if !readOnly {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showNew = true } label: { Label("Novo cálculo", systemImage: "plus") }
+                        .accessibilityIdentifier("calculations.novo")
+                }
             }
         }
         if editMode == .active {
@@ -388,7 +399,7 @@ struct CalcShareSheet: View {
             List(urls, id: \.self) { url in
                 ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc.richtext") }
             }
-            .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos prontos")
+            .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }

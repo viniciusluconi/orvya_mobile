@@ -33,9 +33,16 @@ struct MatterDocumentsTab: View {
     var body: some View {
         List(selection: $selection) {
             Section {
-                TextField("Pesquisar documentos do processo", text: $term)
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("matters.documentos.busca")
+                // Campo de busca da própria aba (o .searchable ficaria na barra do processo, comum a todas as abas).
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                    TextField("Pesquisar documentos", text: $term)
+                        .submitLabel(.search)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("matters.documentos.busca")
+                }
                 Picker("Tipo de documento", selection: $kind) {
                     Text("Todos os tipos").tag(String?.none)
                     ForEach(MatterDocumentLabels.kinds, id: \.value) { k in Text(k.label).tag(String?.some(k.value)) }
@@ -46,8 +53,10 @@ struct MatterDocumentsTab: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if let error, items.isEmpty {
                     ErrorStateView(error: error) { await reload() }
+                        .listRowBackground(Color.clear)
                 } else if items.isEmpty {
-                    EmptyStateView(title: "Nenhum documento encontrado", systemImage: "doc")
+                    EmptyStateView(title: q.isEmpty && kind == nil ? "Nenhum documento" : "Nenhum documento encontrado", systemImage: "doc")
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(items) { d in
                     row(d)
@@ -56,7 +65,7 @@ struct MatterDocumentsTab: View {
                 if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
             } header: {
                 MatterSectionHeader(title: total.map { $0 == 1 ? "1 documento" : "\(BR.integer($0)) documentos" } ?? "Documentos") {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 4) {
                         if !readOnly, !items.isEmpty {
                             Button(editMode == .active ? "OK" : "Selecionar") {
                                 editMode = editMode == .active ? .inactive : .active
@@ -70,7 +79,7 @@ struct MatterDocumentsTab: View {
                                 Button { open(.generate) } label: { Label("Gerar documento", systemImage: "doc.text") }
                                 Button { open(.link) } label: { Label("Link", systemImage: "link") }
                             } label: {
-                                Image(systemName: "plus").frame(minWidth: 32, minHeight: 32)
+                                MatterHeaderIcon("plus")
                             }
                             .accessibilityLabel("Adicionar documento")
                             .accessibilityIdentifier("matters.documentos.adicionar")
@@ -81,6 +90,7 @@ struct MatterDocumentsTab: View {
         }
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await reload() }
         .task(id: "\(q)|\(kind ?? "")|\(refreshToken)") { await reload() }
         .task(id: term) {
@@ -92,7 +102,7 @@ struct MatterDocumentsTab: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(selection.isEmpty ? "Nenhum selecionado" : "\(selection.count) selecionado(s)").font(.footnote)
+                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
                     Spacer()
                     Button("Excluir", role: .destructive) {
                         askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
@@ -100,8 +110,9 @@ struct MatterDocumentsTab: View {
                     }
                     .disabled(selection.isEmpty || deleting)
                 }
-                .padding()
-                .background(.regularMaterial)
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+                .background(.bar)
             }
         }
         .confirmDelete(askDelete.count == 1 ? "Excluir documento?" : "Excluir \(askDelete.count) documentos?",
@@ -124,7 +135,7 @@ struct MatterDocumentsTab: View {
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(d.description).foregroundStyle(.primary).lineLimit(2)
+                    Text(d.description).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
                     Text(detail(d)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -257,6 +268,7 @@ struct MatterUploadFormView: View {
             }
             .navigationTitle("Enviar documento")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -309,6 +321,7 @@ struct MatterLinkFormView: View {
                 Section {
                     TextField("Link (https://)", text: $url)
                         .keyboardType(.URL)
+                        .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("matters.link.url")
@@ -323,6 +336,7 @@ struct MatterLinkFormView: View {
             }
             .navigationTitle("Adicionar link")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -392,11 +406,15 @@ struct MatterGenerateDocumentView: View {
                     FieldErrorText(message: runner.message(for: "templateId"))
                     TextField("Título", text: $title, axis: .vertical)
                     FieldErrorText(message: runner.message(for: "title"))
-                    Picker("Formato", selection: $format) {
-                        Text("Word (DOCX)").tag("DOCX")
-                        if pdfAvailable { Text("PDF").tag("PDF") }
+                    // Com uma opção só, um controle segmentado de um segmento: mostra o formato como valor.
+                    if pdfAvailable {
+                        Picker("Formato", selection: $format) {
+                            Text("Word (DOCX)").tag("DOCX")
+                            Text("PDF").tag("PDF")
+                        }
+                    } else {
+                        LabeledContent("Formato", value: "Word (DOCX)")
                     }
-                    .pickerStyle(.segmented)
                     LabeledContent("Processo", value: matter.title)
                     if let client = matter.mainClient { LabeledContent("Pessoa", value: client.contactName) }
                     MatterMemberField(title: "Responsável", userId: $responsibleId)
@@ -412,6 +430,7 @@ struct MatterGenerateDocumentView: View {
             }
             .navigationTitle("Gerar documento")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

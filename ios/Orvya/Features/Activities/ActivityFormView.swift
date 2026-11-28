@@ -110,8 +110,10 @@ private struct ActivityFormContent: View {
             }
             if conflict {
                 Section {
-                    BannerView(text: "Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.", tone: .warning)
-                    Button("Recarregar a versão mais recente") { reload() }
+                    Label("Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(Color.statusWarning)
+                    Button("Recarregar") { reload() }
                 }
             }
             Section {
@@ -169,6 +171,7 @@ private struct ActivityFormContent: View {
                 Section("Enviar resumo a pessoas externas") {
                     TextField("E-mails separados por vírgula", text: $externalEmails)
                         .keyboardType(.emailAddress)
+                        .submitLabel(.done)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     FieldErrorText(message: error("externalEmails"))
@@ -194,6 +197,7 @@ private struct ActivityFormContent: View {
             }
         }
         .environment(\.timeZone, tz)
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
@@ -324,6 +328,7 @@ private struct ActivityFormContent: View {
             if online {
                 TextField("Link (https://)", text: $meetingUrl)
                     .keyboardType(.URL)
+                    .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 FieldErrorText(message: error("meetingUrl"))
@@ -626,13 +631,6 @@ struct ActivityTitlePicker: View {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = items.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         List {
-            if let error {
-                ErrorStateView(error: error) { await load() }
-            } else if loading && items.isEmpty {
-                LoadingStateView(message: "Carregando títulos…")
-            } else if items.isEmpty {
-                EmptyStateView(title: "Nenhum título cadastrado", message: "Cadastre o primeiro título deste tipo.", systemImage: "text.badge.plus")
-            }
             if let legacyTitle {
                 Section { Text("\(legacyTitle) (título atual)").foregroundStyle(.secondary) }
             }
@@ -654,12 +652,24 @@ struct ActivityTitlePicker: View {
                 .accessibilityIdentifier("activities.tituloItem")
             }
         }
+        .overlay {
+            // Estados por cima da lista, centralizados (dentro de uma linha ficavam espremidos).
+            if let error, items.isEmpty {
+                ErrorStateView(error: error) { await load() }
+            } else if loading && items.isEmpty {
+                LoadingStateView(message: "Carregando títulos…")
+            } else if items.isEmpty {
+                EmptyStateView(title: "Nenhum título cadastrado", message: "Toque em + para cadastrar o primeiro.", systemImage: "text.badge.plus")
+            } else if shown.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+        }
         .searchable(text: $query, prompt: "Buscar título")
         .navigationTitle("Título")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button { creating = true } label: { Label("Cadastrar item", systemImage: "plus") }
+                Button { creating = true } label: { Label("Cadastrar título", systemImage: "plus") }
                     .accessibilityIdentifier("activities.tituloNovo")
             }
         }
@@ -709,6 +719,7 @@ struct TitleItemFormSheet: View {
             Form {
                 Section {
                     TextField("Título", text: $name)
+                        .submitLabel(.done)
                         .accessibilityIdentifier("activities.tituloNovo.nome")
                     FieldErrorText(message: nameError ?? runner.message(for: "name"))
                 } header: { Text("Título") }
@@ -717,8 +728,9 @@ struct TitleItemFormSheet: View {
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
                 } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
             }
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
-            .navigationTitle("Cadastrar item — \(type.label)")
+            .navigationTitle("Novo título")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

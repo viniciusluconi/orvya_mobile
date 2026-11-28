@@ -207,7 +207,7 @@ struct LawsuitSearchView: View {
 
     @ViewBuilder private func swipe(_ s: LawsuitSearch) -> some View {
         if !readOnly, s.canManageSearch {
-            Button(role: .destructive) { toRemove = s } label: { DestructiveLabel("Remover", systemImage: "trash") }
+            Button(role: .destructive) { toRemove = s } label: { Label("Remover", systemImage: "trash") }
         }
         if canCreate, s.status == "FAILED", s.canRetry != false {
             Button { Task { await operate(.retry, [s]) } } label: { Label(s.isLink ? "Sincronizar" : "Tentar novamente", systemImage: "arrow.clockwise") }
@@ -355,10 +355,11 @@ struct LawsuitSearchRow: View {
                 if let at = s.createdAt { Text("· \(s.isLink ? "desde " : "")\(BR.dateTime(at, timeZone: timeZone))") }
             }
             .font(.caption).foregroundStyle(.secondary)
-            Text(s.resultSummary).font(.caption)
-            if s.isPending { ProgressView().controlSize(.small) }
+            HStack(spacing: 6) {
+                Text(s.resultSummary).font(.caption)
+                if s.isPending { ProgressView().controlSize(.small) }
+            }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }

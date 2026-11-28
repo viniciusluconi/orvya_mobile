@@ -26,7 +26,7 @@ struct OdsignEnvelopeDetailView: View {
         PlatformLoadView(loader: loader) { d in
             content(d)
         }
-        .navigationTitle(loader?.value?.summary.subject ?? "Envelope")
+        .navigationTitle("Envelope")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if loader == nil {
@@ -47,6 +47,7 @@ struct OdsignEnvelopeDetailView: View {
         let e = d.summary
         List {
             Section {
+                Text(e.subject).font(.headline).lineLimit(3)
                 HStack {
                     StatusBadge(text: e.label, tone: PlatformTone.envelope(e.status))
                     if e.deletedAt != nil { StatusBadge(text: "Excluído do Orvya", tone: .neutral) }
@@ -170,7 +171,6 @@ struct OdsignEnvelopeDetailView: View {
                     }
                     StatusBadge(text: st.0, tone: st.1)
                 }
-                .padding(.vertical, 2)
             }
             if let matter = d.summary.matter {
                 NavigationLink(value: AppRoute.matter(id: matter.id)) { Label(matter.title, systemImage: "folder") }
@@ -438,7 +438,7 @@ struct OdsignLinkSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salvar vínculos") { Task { await save() } }
+                    Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("platform.salvar")
                 }
@@ -552,6 +552,7 @@ struct OdsignSettingsView: View {
             }
         }
         .navigationTitle("Configurações do ODSign")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             if loader == nil {
                 let service = service

@@ -149,6 +149,7 @@ struct ContactFormView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 
@@ -158,6 +159,7 @@ struct ContactFormView: View {
             TextField(isPerson ? "Nome" : "Empresa", text: $input.name,
                       prompt: Text(isPerson ? "Digite o nome do contato" : "Digite o nome da empresa"))
                 .textInputAutocapitalization(.words)
+                .textContentType(isPerson ? UITextContentType.name : UITextContentType.organizationName)
                 .accessibilityIdentifier("contacts.form.name")
             FieldErrorText(message: err("name"))
             ContactsTextField(title: isPerson ? "Apelido" : "Nome fantasia", text: $input.nickname, capitalization: .words, identifier: "contacts.form.nickname")
@@ -214,12 +216,12 @@ struct ContactFormView: View {
                                                       set: { v in if i < input.phones.count { input.phones[i].number = ContactsMasks.phone(v) } }),
                               prompt: Text("(00) 00000-0000"))
                         .keyboardType(.phonePad)
+                        .textContentType(.telephoneNumber)
                         .accessibilityIdentifier("contacts.form.phone.\(i)")
                     FieldErrorText(message: err("phones.\(i).number"))
                     TextField("Operadora", text: Binding(get: { i < input.phones.count ? (input.phones[i].carrier ?? "") : "" },
                                                          set: { v in if i < input.phones.count { input.phones[i].carrier = v.isEmpty ? nil : v } }))
                 }
-                .padding(.vertical, 4)
             }
             Button {
                 input.phones.append(ContactPhone())
@@ -246,12 +248,12 @@ struct ContactFormView: View {
                                                       set: { v in if i < input.emails.count { input.emails[i].address = v } }),
                               prompt: Text("email@exemplo.com.br"))
                         .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("contacts.form.email.\(i)")
                     FieldErrorText(message: err("emails.\(i).address"))
                 }
-                .padding(.vertical, 4)
             }
             Button {
                 input.emails.append(ContactEmail())
@@ -269,6 +271,7 @@ struct ContactFormView: View {
                                                     set: { v in if i < input.websites.count { input.websites[i].url = v } }),
                               prompt: Text("www.exemplo.com.br"))
                         .keyboardType(.URL)
+                        .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                     removeButton("Remover site") { if i < input.websites.count { input.websites.remove(at: i) } }
@@ -291,6 +294,7 @@ struct ContactFormView: View {
                 }
                 TextField("CEP", text: cepBinding(i), prompt: Text("00000-000"))
                     .keyboardType(.numberPad)
+                    .textContentType(.postalCode)
                     .accessibilityIdentifier("contacts.form.cep.\(i)")
                 FieldErrorText(message: err("addresses.\(i).zipCode"))
                 addressField(i, "Rua", \.street, "street")
@@ -332,7 +336,7 @@ struct ContactFormView: View {
         ContactsTextField(title: "Profissão", text: $input.profession)
         ContactsTextField(title: "Atividade econômica", text: $input.economicActivity, prompt: "Código CNAE")
         ContactsTextField(title: "Código", text: $input.code, prompt: "Código interno")
-        Toggle("Contato falecido?", isOn: $input.isDeceased)
+        Toggle("Falecido", isOn: $input.isDeceased)
         if input.isDeceased {
             ContactsOptionalDateField(title: "Data do óbito", date: $input.deathDate)
             FieldErrorText(message: err("deathDate"))

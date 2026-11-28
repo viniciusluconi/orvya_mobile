@@ -103,6 +103,9 @@ struct AlertsView: View {
             if let loader { list(loader) } else { LoadingStateView() }
         }
         .navigationTitle("Notificações")
+        // Tela empurrada a partir do sino do Início: título compacto, sem o grande escondido atrás das abas do topo.
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(editMode.isEditing)
         .environment(\.editMode, $editMode)
         .safeAreaInset(edge: .top) { header }
         .hidesTabBar(editMode.isEditing)
@@ -177,7 +180,8 @@ struct AlertsView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(.bar)
+        // Mesmo fundo da lista simples: sem faixa de outra cor sob a barra de navegação.
+        .background(Color(.systemBackground))
     }
 
     private func badgeCount(_ t: AlertsTab) -> Int {
@@ -203,8 +207,13 @@ struct AlertsView: View {
         } else if let error = loader.error, loader.items.isEmpty {
             ErrorStateView(error: error) { await reloadAll() }
         } else if loader.items.isEmpty {
-            List { EmptyStateView(title: emptyTitle(), systemImage: "bell.slash").listRowBackground(Color.clear) }
-                .refreshable { await reloadAll() }
+            List {
+                EmptyStateView(title: emptyTitle(), systemImage: "bell.slash")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+            }
+            .listStyle(.plain)
+            .refreshable { await reloadAll() }
         } else {
             let groups = dayGroups(loader.items)
             List(selection: $selection) {
@@ -215,7 +224,9 @@ struct AlertsView: View {
                                      onSuggestion: { s in openSuggestion(a, s) },
                                      onVote: { s, up in Task { await vote(a, s, up: up) } })
                                 .contentShape(Rectangle())
-                                .onTapGesture { if !editMode.isEditing { open(a) } }
+                                // Na seleção o toque fica com a lista (marcar a linha); fora dela, abre o aviso.
+                                // Os botões das sugestões continuam respondendo nos dois casos.
+                                .gesture(TapGesture().onEnded { open(a) }, including: editMode.isEditing ? .subviews : .all)
                                 .swipeActions(edge: .leading, allowsFullSwipe: true) {
                                     Button { Task { await toggleRead(a) } } label: {
                                         Label(a.isUnread ? "Lida" : "Não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
@@ -469,11 +480,11 @@ private struct AlertRow: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .accessibilityHint(s.isLowConfidence ? "Sugestão com baixa confiança: confira a data no andamento." : "")
-                                Button { onVote(s, true) } label: { Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup") }
+                                Button { onVote(s, true) } label: { Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup").frame(minWidth: 32, minHeight: 32) }
                                     .buttonStyle(.borderless)
                                     .disabled(busy)
                                     .accessibilityLabel("Sugestão correta")
-                                Button { onVote(s, false) } label: { Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown") }
+                                Button { onVote(s, false) } label: { Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown").frame(minWidth: 32, minHeight: 32) }
                                     .buttonStyle(.borderless)
                                     .disabled(busy)
                                     .accessibilityLabel("Sugestão incorreta")
@@ -489,7 +500,7 @@ private struct AlertRow: View {
             }
             .frame(width: 14)
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .opacity(busy ? 0.6 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("alerts.item")
@@ -605,13 +616,13 @@ struct HearingSuggestionReviewSheet: View {
                 }
             }
             .disabled(saving)
-            .navigationTitle("Revisar sugestão de audiência")
+            .navigationTitle("Sugestão de audiência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
-                        Button(s.action == "CANCEL" ? "Confirmar cancelamento" : "Revisar atividade", role: s.action == "CANCEL" ? .destructive : nil) {
+                        Button(s.action == "CANCEL" ? "Cancelar audiência" : "Continuar", role: s.action == "CANCEL" ? .destructive : nil) {
                             Task { await apply() }
                         }
                         .disabled(!canApply)

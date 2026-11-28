@@ -86,7 +86,7 @@ struct MatterFiltersSheet: View {
                         }
                     }
                 }
-                Section("Vínculo com site do tribunal") {
+                Section("Vínculo com o tribunal") {
                     ForEach(MatterLabels.monitorStatuses, id: \.value) { status in
                         Toggle(status.label, isOn: Binding(
                             get: { f.monitorStatus.contains(status.value) },
@@ -103,11 +103,12 @@ struct MatterFiltersSheet: View {
                     }
                 }
                 Section {
-                    Button("Restaurar padrão", role: .destructive) { reset() }
+                    // Não apaga dados: botão comum, sem o vermelho das ações destrutivas.
+                    Button("Limpar filtros") { reset() }
                         .accessibilityIdentifier("matters.filtro.limpar")
                 }
             }
-            .navigationTitle("Filtros dos processos")
+            .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.locale, BR.locale)
             .task { members = (try? await LookupService(client: session.client).members()) ?? [] }

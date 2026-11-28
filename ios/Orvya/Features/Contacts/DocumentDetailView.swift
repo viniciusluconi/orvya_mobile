@@ -32,7 +32,7 @@ struct DocumentDetailView: View {
             case let .loaded(d): content(d)
             }
         }
-        .navigationTitle(state.value?.kindLabel ?? "Documento")
+        .navigationTitle("Documento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let d = state.value, !readOnly, d.canEdit {
@@ -94,7 +94,7 @@ struct DocumentDetailView: View {
                     }
                 }
             } footer: {
-                if !d.isLink { Text("O arquivo abre no visualizador, de onde você pode compartilhar, salvar em Arquivos ou imprimir.") }
+                if !d.isLink { Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.") }
             }
             Section("Informações") {
                 if d.isLink {
@@ -198,7 +198,8 @@ struct DocumentTemplatesView: View {
                 }
             }
         }
-        .navigationTitle("Modelos de documento")
+        .navigationTitle("Modelos")
+        .navigationBarTitleDisplayMode(.inline)
         .environment(\.editMode, $editMode)
         .toolbar {
             if isAdmin {
@@ -235,7 +236,7 @@ struct DocumentTemplatesView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text(t.title).font(.body.weight(.semibold)).foregroundStyle(.primary)
+                            Text(t.title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
                             StatusBadge(text: t.isDocx ? "Word" : "Texto", tone: .neutral)
                         }
                         Text([t.authorName, t.updatedAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
@@ -247,6 +248,7 @@ struct DocumentTemplatesView: View {
                     if isAdmin {
                         Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: "trash") }
                         Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: "plus.square.on.square") }
+                            .tint(Color.brandPrimary)
                     }
                 }
                 .contextMenu {
@@ -424,8 +426,9 @@ private struct DocxTemplateSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
-            .navigationTitle(template == nil ? "Adicionar modelo de documento" : "Editar modelo de documento")
+            .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
@@ -567,8 +570,9 @@ private struct HTMLTemplateSheet: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
-            .navigationTitle(template == nil ? "Adicionar modelo de documento" : "Editar modelo de documento")
+            .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }

@@ -189,7 +189,7 @@ struct PublicationsListView: View {
                 .listRowSeparator(.hidden)
                 .accessibilityIdentifier("publications.abas")
                 if noPlan {
-                    BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info")
+                    BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info.circle")
                         .listRowSeparator(.hidden)
                 }
                 if period != .all {
@@ -228,7 +228,7 @@ struct PublicationsListView: View {
         }
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar publicações")
+        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar publicações")
         .onSubmit(of: .search) { query = searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
         .refreshable { await refreshAll() }
         .accessibilityIdentifier("publications.lista")
@@ -285,8 +285,9 @@ struct PublicationsListView: View {
     @ViewBuilder private func swipe(_ p: Publication) -> some View {
         if !readOnly, p.statusValue != .assigned {
             Button(role: .destructive) { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
-                DestructiveLabel("Não é do escritório", systemImage: "trash")
+                Label("Excluir", systemImage: "trash")
             }
+            .accessibilityLabel("Não é do escritório (excluir)")
             if p.statusValue == .received {
                 Button { rowConfirm = RowConfirm(action: .discard, publication: p) } label: {
                     Label("Dispensar", systemImage: "archivebox")
@@ -351,7 +352,7 @@ struct PublicationsListView: View {
                     Button { showSettings = true } label: { Label("Configurar publicações", systemImage: "gearshape") }
                         .accessibilityIdentifier("publications.configurar")
                 } label: {
-                    Label("Mais opções", systemImage: period == .all ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                    Label("Mais opções", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("publications.menu")
             }
@@ -538,7 +539,7 @@ struct PublicationRow: View {
             Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
                 .font(.subheadline)
                 .foregroundStyle(excerpt.isEmpty ? .secondary : .primary)
-                .lineLimit(6)
+                .lineLimit(3)
             VStack(alignment: .leading, spacing: 2) {
                 if p.matter != nil {
                     if p.activitiesCount > 0 {
@@ -558,7 +559,6 @@ struct PublicationRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 4)
         .accessibilityElement(children: .combine)
     }
 }

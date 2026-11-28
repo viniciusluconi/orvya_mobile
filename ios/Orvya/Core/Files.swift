@@ -169,9 +169,9 @@ struct PickedFilesList: View {
     var body: some View {
         ForEach(files) { f in
             HStack {
-                Image(systemName: "doc").foregroundStyle(.secondary)
+                Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading) {
-                    Text(f.name).lineLimit(1)
+                    Text(f.name).lineLimit(1).truncationMode(.middle)
                     Text(BR.fileSize(f.size)).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()

@@ -175,6 +175,7 @@ struct DocumentsListView: View {
                         if !readOnly, d.canEdit {
                             Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: "trash") }
                             Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: "pencil") }
+                                .tint(Color.brandPrimary)
                         }
                     }
                     .contextMenu { rowMenu(d) }
@@ -222,7 +223,7 @@ struct DocumentsListView: View {
                     Button { showTemplates = true } label: { Label("Modelos", systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("documents.modelos")
                 } label: {
-                    Label("Opções", systemImage: model.filters.isFiltering ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                    Label("Opções", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("documents.opcoes")
                 Menu {
@@ -475,7 +476,6 @@ struct DocumentRow: View {
                 .foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }

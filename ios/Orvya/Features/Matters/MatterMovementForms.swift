@@ -67,7 +67,7 @@ struct MatterMovementFormView: View {
                 }
                 if matter == nil {
                     Section {
-                        MatterSuggestField(title: "Processo", type: .matter, selection: $picked, placeholder: "Título ou número do processo")
+                        MatterSuggestField(title: "Processo", type: .matter, selection: $picked, placeholder: "Selecionar")
                         FieldErrorText(message: localErrors["matter"])
                     }
                 } else if let matter {
@@ -108,6 +108,7 @@ struct MatterMovementFormView: View {
             }
             .navigationTitle(movement == nil ? "Adicionar andamento" : "Editar andamento")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
@@ -214,6 +215,8 @@ private struct MattersHistoryContent: View {
                     Text("Automáticos").tag("AUTOMATIC")
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
                 .accessibilityIdentifier("matters.historico.fonte")
                 if let q = model.q {
                     Button {
@@ -229,12 +232,16 @@ private struct MattersHistoryContent: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if let error = loader.error, loader.items.isEmpty {
                 ErrorStateView(error: error) { await loader.reload() }
+                    .listRowBackground(Color.clear)
             } else if loader.items.isEmpty {
-                if model.q != nil || model.source != "ALL" {
-                    EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "magnifyingglass")
-                } else {
-                    EmptyStateView(title: "Acompanhe as movimentações dos seus processos", message: "Os andamentos manuais e os dos tribunais aparecem aqui.", systemImage: "clock.arrow.circlepath")
+                Group {
+                    if model.q != nil || model.source != "ALL" {
+                        EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "magnifyingglass")
+                    } else {
+                        EmptyStateView(title: "Nenhum andamento", message: "Os andamentos manuais e os dos tribunais aparecem aqui.", systemImage: "clock.arrow.circlepath")
+                    }
                 }
+                .listRowBackground(Color.clear)
             }
             ForEach(loader.items) { mv in
                 MatterMovementRow(movement: mv, matter: nil, showMatter: true, query: model.q ?? "", showActions: true, open: nil,
@@ -258,6 +265,7 @@ private struct MattersHistoryContent: View {
             Task { await loader.reload() }
         }
         .navigationTitle("Andamentos")
+        .navigationBarTitleDisplayMode(.inline)
         .environment(\.editMode, $editMode)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -275,13 +283,14 @@ private struct MattersHistoryContent: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(selection.isEmpty ? "Nenhum selecionado" : "\(selection.count) selecionado(s)").font(.footnote)
+                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Excluir andamentos", role: .destructive) { askDelete = true }
+                    Button("Excluir", role: .destructive) { askDelete = true }
                         .disabled(selection.isEmpty || deleting)
                 }
-                .padding()
-                .background(.regularMaterial)
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+                .background(.bar)
             }
         }
         .confirmDelete("Excluir andamentos?", message: "Somente os andamentos manuais que você pode excluir serão excluídos. Esta ação não poderá ser desfeita.", isPresented: $askDelete) {

@@ -36,6 +36,7 @@ struct SavedCalculationsView: View {
     var body: some View {
         content
             .navigationTitle("Meus cálculos")
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.query, prompt: "Pesquisar cálculos")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -45,7 +46,7 @@ struct SavedCalculationsView: View {
                             ForEach(RgpsCatalogLabels.savedTypeLabels, id: \.value) { t in Text(t.label).tag(String?.some(t.value)) }
                         }
                     } label: {
-                        Label("Filtrar", systemImage: model.type == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                        Label("Filtrar", systemImage: "line.3.horizontal.decrease")
                     }
                 }
                 if session.me?.isReadOnly != true {
@@ -131,7 +132,6 @@ struct SavedCalculationsView: View {
                 if let d = item.updatedAt { Text(BR.date(d, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.caption).foregroundStyle(.secondary) }
             }
         }
-        .padding(.vertical, 2)
     }
 }
 

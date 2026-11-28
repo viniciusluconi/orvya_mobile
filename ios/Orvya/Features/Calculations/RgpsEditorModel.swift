@@ -454,19 +454,20 @@ struct RgpsOutputsSection: View {
                 ForEach(d.pdfs) { pdf in
                     VStack(alignment: .leading, spacing: 6) {
                         Text("\(pdf.label)\(pdf.pages.map { " · \($0) \($0 == 1 ? "página" : "páginas")" } ?? "")")
-                        HStack {
+                        HStack(spacing: 20) {
                             Button {
                                 Task { await previewer.open({ try await model.service!.rgpsPdf(d.id, part: pdf.part, fallbackName: pdf.name) }, toasts: toasts) }
                             } label: { Label("Baixar", systemImage: "arrow.down.doc") }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.borderless)
                             Button {
                                 Task { await saveToDocuments(d, pdf) }
                             } label: {
                                 if saving == pdf.part { ProgressView() } else { Label("Salvar em Documentos", systemImage: "folder.badge.plus") }
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.borderless)
                             .disabled(saving != nil)
                         }
+                        .font(.subheadline)
                     }
                     .accessibilityIdentifier("calculations.rgps.pdf.\(pdf.part)")
                 }

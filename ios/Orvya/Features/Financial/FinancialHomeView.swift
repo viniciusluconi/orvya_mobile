@@ -84,10 +84,11 @@ struct FinancialHomeView: View {
                     Button {
                         section = s
                     } label: {
-                        Label(s.title, systemImage: s.icon)
+                        Text(s.title)
                             .font(.subheadline.weight(section == s ? .semibold : .regular))
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 32)
+                            .contentShape(Capsule())
                             .foregroundStyle(section == s ? Color.white : Color.primary)
                             .background(section == s ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
                     }
@@ -97,8 +98,9 @@ struct FinancialHomeView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .padding(.vertical, 6)
         }
+        .scrollIndicators(.hidden)
         .background(.bar)
     }
 }

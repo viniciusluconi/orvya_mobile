@@ -35,6 +35,7 @@ struct RgpsUtilitiesView: View {
             }
         }
         .navigationTitle("Utilidades")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func tool<D: View>(_ title: String, _ icon: String, _ id: String, @ViewBuilder destination: @escaping () -> D) -> some View {
@@ -62,6 +63,8 @@ struct RgpsSpecialTimeView: View {
         List {
             if let integration, !integration.active {
                 BannerView(text: integration.message ?? "A pesquisa de tempo especial depende da integração com a Fábrica de Cálculos.", tone: .warning)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             } else {
                 Section {
                     Picker("Tipo de enquadramento", selection: $type) {
@@ -93,7 +96,8 @@ struct RgpsSpecialTimeView: View {
                                     Spacer()
                                     Button("Próxima") { page += 1 }.disabled(page >= result.page.last)
                                 }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.borderless)
+                                .textCase(nil)
                             }
                         }
                     }
@@ -103,6 +107,7 @@ struct RgpsSpecialTimeView: View {
             }
         }
         .navigationTitle("Tempo especial")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $term, prompt: "Agente nocivo, atividade ou código")
         .task { integration = try? await CalculationsService(client: session.client).rgpsStatus() }
         .task(id: "\(term)|\(decrees.joined(separator: ","))|\(type)|\(page)|\(integration?.active == true)") {
@@ -145,7 +150,6 @@ struct RgpsSpecialTimeView: View {
                 Link(item.sourceName ?? "Fonte oficial", destination: url).font(.caption)
             }
         }
-        .padding(.vertical, 4)
     }
 
     private func trechos(_ list: [RgpsTrecho], font: Font) -> some View {
@@ -217,7 +221,9 @@ struct RgpsTimeSumView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Soma de tempo")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     private func keyLabel(_ k: String) -> String {
@@ -304,7 +310,9 @@ struct RgpsConverterView: View {
                 Text("Fator com duas casas; dias convertidos truncados.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Conversor especial")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -382,7 +390,9 @@ struct RgpsPrescriptionView: View {
                 prescriptionResult
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Prescrição e intervalo")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     @ViewBuilder
@@ -455,7 +465,7 @@ struct RgpsTcSimulatorView: View {
                             }
                         }
                     }
-                    .swipeActions {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button("Remover", role: .destructive) {
                             periods.removeAll { $0.id == p.id }
                             if periods.isEmpty { periods = [RgpsTcPeriod()] }
@@ -481,7 +491,9 @@ struct RgpsTcSimulatorView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Simulador TC")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -547,7 +559,9 @@ struct RgpsRmaSimulatorView: View {
                 EmptyView()
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Simulador RMA")
+        .navigationBarTitleDisplayMode(.inline)
         .task { integration = try? await CalculationsService(client: session.client).rgpsStatus() }
     }
 
@@ -616,7 +630,9 @@ struct RgpsPdfSplitterView: View {
                 .accessibilityIdentifier("calculations.segmentador.gerar")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Segmentador PDF")
+        .navigationBarTitleDisplayMode(.inline)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf], allowsMultipleSelection: false) { result in
             guard case let .success(urls) = result, let url = urls.first else { return }
             let access = url.startAccessingSecurityScopedResource()
@@ -689,10 +705,14 @@ struct RgpsPatternExtractorView: View {
                         Text("\(matches.count) \(matches.count == 1 ? "ocorrência" : "ocorrências")")
                         Spacer()
                         Button("Copiar") { UIPasteboard.general.string = matches.joined(separator: "\n") }
+                            .font(.footnote)
+                            .textCase(nil)
                     }
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Extrator de padrões")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

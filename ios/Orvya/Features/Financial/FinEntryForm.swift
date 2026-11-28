@@ -49,6 +49,7 @@ struct FinEntryFormView: View {
                     fields
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -286,12 +287,13 @@ struct FinTransferFormView: View {
                     Button("Salvar e adicionar outra") { Task { await save(another: true) } }.disabled(runner.isRunning)
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar transferência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Confirmar") { Task { await save(another: false) } }
+                    Button("Salvar") { Task { await save(another: false) } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("financial.salvar")
                 }

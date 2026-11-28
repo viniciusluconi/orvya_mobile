@@ -163,7 +163,6 @@ private struct MatterDetailContent: View {
         let m = ov.matter
         return VStack(spacing: 0) {
             tabBar(ov)
-            Divider()
             Group {
                 switch tab {
                 case .data:
@@ -180,6 +179,8 @@ private struct MatterDetailContent: View {
             }
             .frame(maxHeight: .infinity)
         }
+        // Mesmo fundo das listas agrupadas das abas: a faixa de seções e a barra de navegação não viram uma tira branca.
+        .background(Color(.systemGroupedBackground))
         .navigationTitle(m.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar(ov) }
@@ -196,33 +197,55 @@ private struct MatterDetailContent: View {
         .accessibilityIdentifier("matters.detalhe")
     }
 
+    /// Seletor das seções: faixa rolável fixa sob a barra de navegação, no mesmo fundo das listas (sem divisória), que
+    /// mantém a seção escolhida à vista ao trocar por código (ex.: "Ver todas" da visão geral).
     private func tabBar(_ ov: MatterOverview) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(MatterTab.allCases) { t in
-                    let count = tabCount(t, ov)
-                    Button {
-                        tab = t
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text(t.label)
-                            if let count { Text(BR.integer(count)).foregroundStyle(tab == t ? Color.white.opacity(0.85) : Color.secondary) }
-                        }
-                        .font(.subheadline.weight(tab == t ? .semibold : .regular))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .foregroundStyle(tab == t ? Color.white : Color.primary)
-                        .background(tab == t ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal) {
+                HStack(spacing: 8) {
+                    ForEach(MatterTab.allCases) { t in
+                        tabChip(t, count: tabCount(t, ov))
+                            .id(t)
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(tab == t ? .isSelected : [])
-                    .accessibilityLabel(count.map { "\(t.label), \($0)" } ?? t.label)
-                    .accessibilityIdentifier("matters.aba.\(t.rawValue)")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+            }
+            .scrollIndicators(.hidden)
+            .onAppear { proxy.scrollTo(tab, anchor: .center) }
+            .onChange(of: tab) { _, t in
+                withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(t, anchor: .center) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Seções do processo")
+    }
+
+    private func tabChip(_ t: MatterTab, count: Int?) -> some View {
+        let selected = tab == t
+        return Button {
+            tab = t
+        } label: {
+            HStack(spacing: 4) {
+                Text(t.label)
+                if let count {
+                    Text(BR.integer(count))
+                        .monospacedDigit()
+                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
+            .font(.subheadline.weight(selected ? .semibold : .regular))
+            .lineLimit(1)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 34)
+            .foregroundStyle(selected ? Color.white : Color.primary)
+            .background(selected ? Color.buttonPrimary : Color(.secondarySystemGroupedBackground), in: Capsule())
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityLabel(count.map { "\(t.label), \($0)" } ?? t.label)
+        .accessibilityIdentifier("matters.aba.\(t.rawValue)")
     }
 
     private func tabCount(_ t: MatterTab, _ ov: MatterOverview) -> Int? {

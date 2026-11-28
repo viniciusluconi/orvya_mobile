@@ -95,6 +95,7 @@ struct OdsignHomeView: View {
             }
         }
         .navigationTitle("Assinaturas eletrônicas")
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $opened) { id in OdsignEnvelopeDetailView(id: id) }
         .task {
             if connection == nil {
@@ -173,7 +174,7 @@ struct OdsignHomeView: View {
                                     Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
                                 }
                             }
-                            .swipeActions(edge: .leading) {
+                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
                                 if let p = center.primary(e, connected: c.connected, readOnly: readOnly) {
                                     Button { Task { await runPrimary(p.key, e) } } label: { Label(p.label, systemImage: p.icon) }
                                         .tint(Color.brandPrimary)
@@ -244,7 +245,7 @@ struct OdsignHomeView: View {
             }
         }
         .sheet(isPresented: $bulkVoid) {
-            PlatformReasonSheet(title: "Anular \(selection.count) envelope(s)", message: "Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo. Não dá para desfazer.",
+            PlatformReasonSheet(title: selection.count == 1 ? "Anular 1 envelope" : "Anular \(selection.count) envelopes", message: "Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo. Não dá para desfazer.",
                                 presets: OdsignCatalog.voidReasons, confirmLabel: "Anular", destructive: true, maxLength: 200) { reason in
                 await bulk("Envelopes anulados") { e in e.isActive && e.voidable } run: { e in _ = try await service.void(id: e.id, reason: reason) }
                 return true
@@ -263,7 +264,7 @@ struct OdsignHomeView: View {
         } message: { e in
             Text(deleteMessage(e))
         }
-        .confirmationDialog("Excluir \(selection.count) envelope(s)?", isPresented: $bulkDelete, titleVisibility: .visible) {
+        .confirmationDialog(selection.count == 1 ? "Excluir 1 envelope?" : "Excluir \(selection.count) envelopes?", isPresented: $bulkDelete, titleVisibility: .visible) {
             Button("Excluir", role: .destructive) {
                 Task { await bulk("Envelopes excluídos do Orvya") { center.canDelete($0, connected: c.connected, readOnly: readOnly) && !$0.voidable } run: { e in _ = try await service.delete(id: e.id) } }
             }
@@ -499,7 +500,6 @@ struct OdsignEnvelopeRow: View {
             let links = [envelope.contact?.name.map { "Contato: \($0)" }, envelope.matter.map { "Processo: \($0.title)" }, envelope.deletedBy?.name.map { "Excluído por \($0)" }].compactMap { $0 }
             if !links.isEmpty { Text(links.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }
@@ -570,12 +570,12 @@ struct OdsignBulkLinkSheet: View {
                     Text("O campo em branco mantém o vínculo atual de cada envelope.")
                 }
             }
-            .navigationTitle("Vincular \(count) envelope(s)")
+            .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salvar vínculos") {
+                    Button("Salvar") {
                         saving = true
                         Task {
                             await onSave(contact?.id, matter?.id)

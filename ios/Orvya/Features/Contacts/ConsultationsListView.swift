@@ -46,7 +46,7 @@ struct ConsultationsListView: View {
     var body: some View {
         content
             .navigationTitle("Atendimentos")
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar atendimentos")
+            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar atendimentos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
@@ -153,8 +153,7 @@ struct ConsultationsListView: View {
                 Button("OK") { editMode = .inactive; selection = [] }
             } else {
                 Button { showFilters = true } label: {
-                    Label("Filtros", systemImage: model.filters.status != .active || model.filters.clientId != nil || model.filters.from != nil || model.filters.to != nil
-                          ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("consultations.filtros")
                 if !readOnly {

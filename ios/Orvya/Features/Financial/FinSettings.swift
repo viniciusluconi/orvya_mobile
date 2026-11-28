@@ -52,7 +52,7 @@ struct FinAccountsView: View {
                 Button { editing = a } label: { FinAccountRow(account: a) }
                     .foregroundStyle(.primary)
                     .disabled(!canWrite)
-                    .swipeActions {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if canWrite && !a.isDefault {
                             Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: "trash") }
                         }
@@ -85,6 +85,7 @@ struct FinAccountsView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Contas")
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("financial.contas")
         .toolbar {
             if canWrite {
@@ -213,6 +214,7 @@ struct FinAccountForm: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(account == nil ? "Adicionar conta" : "Editar conta")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -284,6 +286,7 @@ struct FinCategoriesView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Categorias")
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("financial.categorias")
         .toolbar {
             if canWrite {
@@ -310,12 +313,12 @@ struct FinCategoriesView: View {
                 if c.isSystem == true { Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Categoria do sistema") }
                 Spacer()
                 if !c.allowsEntries { Text("Sem lançamento").font(.caption).foregroundStyle(.secondary) }
-                if !c.isActive { StatusBadge(text: "Inativo", tone: .neutral) }
+                if !c.isActive { StatusBadge(text: "Inativa", tone: .neutral) }
             }
         }
         .foregroundStyle(.primary)
         .disabled(!canWrite)
-        .swipeActions {
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if canWrite && c.isSystem != true {
                 Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
             }
@@ -378,6 +381,7 @@ struct FinCategoryForm: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(category == nil ? "Adicionar categoria" : "Editar categoria")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -440,13 +444,14 @@ struct FinCostCentersView: View {
                 }
                 .foregroundStyle(.primary)
                 .disabled(!canWrite)
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if canWrite { Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") } }
                 }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Centros de custo")
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("financial.centros")
         .toolbar {
             if canWrite {
@@ -497,7 +502,7 @@ struct FinCostCenterForm: View {
                     Toggle("Ativo", isOn: $active)
                 }
             }
-            .navigationTitle(center == nil ? "Adicionar centro de custo" : "Editar centro de custo")
+            .navigationTitle(center == nil ? "Novo centro de custo" : "Editar centro de custo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
@@ -540,7 +545,7 @@ struct FinBillingSettingsView: View {
                     ForEach(b.taxes, id: \.name) { t in
                         InfoRow(label: t.name, value: "\(t.pct.raw.replacingOccurrences(of: ".", with: ","))% do valor bruto, mínimo de \(BR.money(t.minRetention.raw))")
                     }
-                    InfoRow(label: "Simples nacional", value: b.simplesNacional ? "Sim, sem retenções" : "Não")
+                    InfoRow(label: "Simples Nacional", value: b.simplesNacional ? "Sim, sem retenções" : "Não")
                 }
             } else if let error = state.error {
                 ErrorStateView(error: error) { await load() }
@@ -550,6 +555,7 @@ struct FinBillingSettingsView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Faturamento")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Editar") { editing = true }
@@ -596,7 +602,7 @@ struct FinBillingSettingsForm: View {
                 }
                 Section {
                     ForEach($taxes) { $t in
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             TextField("Nome (ex.: IRRF)", text: $t.name)
                             FinPercentField(title: "Percentual", text: $t.pct)
                             FinMoneyField(title: "Retenção mínima", text: $t.min, identifier: "financial.retencao")
@@ -612,10 +618,11 @@ struct FinBillingSettingsForm: View {
                     Text("Até 10 retenções. Arraste para a esquerda para remover.")
                 }
                 Section {
-                    Toggle("Simples nacional (sem retenções)", isOn: $simples)
+                    Toggle("Simples Nacional (sem retenções)", isOn: $simples)
                 }
             }
-            .navigationTitle("Dados do faturamento")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Faturamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }

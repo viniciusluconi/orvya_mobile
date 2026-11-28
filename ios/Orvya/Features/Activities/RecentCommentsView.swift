@@ -27,7 +27,7 @@ struct RecentCommentsView: View {
                                     Text(BR.relative(c.createdAt)).font(.caption).foregroundStyle(.secondary)
                                     if c.mentioned { StatusBadge(text: "Mencionou você", tone: .info) }
                                 }
-                                Text("\(c.activity.type.label): \(c.activity.title)").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                                Text(c.activity.title).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
                                 Text(c.text.count > 160 ? String(c.text.prefix(160)) + "…" : c.text).font(.subheadline).lineLimit(4)
                             }
                         }
@@ -37,6 +37,7 @@ struct RecentCommentsView: View {
             }
         }
         .navigationTitle("Comentários")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
         .task {
             // Atualiza a cada 60 s enquanto a tela está aberta, como o painel do web.

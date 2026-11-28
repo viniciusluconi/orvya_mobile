@@ -66,14 +66,13 @@ struct ContactMergeView: View {
     private func form(_ list: [Contact]) -> some View {
         Form {
             Section {
-                Text("Escolha o contato mantido e o valor de cada campo. Telefones, e-mails, sites e endereços de todos se somam; processos, atendimentos, documentos, honorários, despesas e lançamentos passam para o contato mantido, e os demais são excluídos.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            Section("Contato mantido") {
                 ForEach(list) { c in
                     choiceRow(selected: keepId == c.id, title: c.name, subtitle: c.kindLabel) { keepId = c.id }
                 }
+            } header: {
+                Text("Contato mantido")
+            } footer: {
+                Text("Processos, atendimentos, documentos, honorários e despesas passam para o contato mantido; os demais são excluídos.")
             }
             ForEach(ContactsOption.list(ContactLabels.mergeFields).filter { f in list.contains { !$0.mergeDisplay(f.value).isEmpty } }) { field in
                 Section(field.label) {
@@ -85,14 +84,19 @@ struct ContactMergeView: View {
                     }
                 }
             }
-            Section("Telefones / e-mails") {
+            Section {
                 ForEach(list) { c in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.name).font(.subheadline.weight(.semibold))
                         Text(c.phones.map(\.number).joined(separator: ", ").nilIfBlank ?? "—").font(.caption)
                         Text(c.emails.map(\.address).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
                     }
+                    .accessibilityElement(children: .combine)
                 }
+            } header: {
+                Text("Telefones e e-mails")
+            } footer: {
+                Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
             }
         }
         .disabled(runner.isRunning)
@@ -106,9 +110,12 @@ struct ContactMergeView: View {
                     Text(subtitle).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(selected ? Color.brandPrimary : Color.secondary)
-                    .accessibilityHidden(true)
+                if selected {
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.brandPrimary)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -226,8 +233,9 @@ struct ContactImportView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
-            .navigationTitle("Importar planilha de contatos")
+            .navigationTitle("Importar contatos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

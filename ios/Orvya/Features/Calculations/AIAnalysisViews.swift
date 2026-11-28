@@ -212,7 +212,7 @@ struct AISubjectSearchView: View {
             }
         }
         .overlay { if loading && items.isEmpty { ProgressView() } }
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar \(kind.label.lowercased())")
         .navigationTitle(kind.label)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: query) {
@@ -286,7 +286,7 @@ struct AITaskView: View {
             if let loadError, latest == nil {
                 ErrorStateView(error: loadError) { await load() }
             } else if latest == nil {
-                LoadingStateView()
+                HStack { Spacer(); ProgressView(); Spacer() }
             } else if let reason = latest?.blockedReason, analysis == nil {
                 Section { Label(reason, systemImage: "nosign").foregroundStyle(.secondary) }
             } else if let a = analysis, !showForm {
@@ -296,6 +296,7 @@ struct AITaskView: View {
                 startSection
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(kind.label)
         .navigationBarTitleDisplayMode(.inline)
         .disabled(runner.isRunning)
@@ -569,10 +570,12 @@ struct AIAnalysisContent: View {
         return Button {
             Task { await sendFeedback(on ? nil : value) }
         } label: {
-            Image(systemName: on ? icon + ".fill" : icon).foregroundStyle(on ? Color.aiViolet : .secondary)
+            Image(systemName: on ? icon + ".fill" : icon)
+                .foregroundStyle(on ? Color.aiViolet : .secondary)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
-        .frame(minWidth: 44, minHeight: 44)
         .accessibilityLabel(label)
         .accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -1014,6 +1017,7 @@ struct AICreditsView: View {
             }
         }
         .navigationTitle("Créditos de IA")
+        .navigationBarTitleDisplayMode(.inline)
         .task {
             if loader == nil {
                 let svc = AIAnalysisService(client: session.client)

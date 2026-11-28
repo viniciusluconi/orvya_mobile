@@ -35,6 +35,7 @@ struct DashboardsView: View {
             case .personal: DashboardPersonalTab()
             }
         }
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Business Intelligence")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -227,7 +228,7 @@ struct DashboardOverviewTab: View {
                                 .accessibilityLabel("\(CalcMoney.number(m.variation, digits: 1))% comparado ao mês anterior")
                         }
                     }
-                    Text("Hoje: \(d.matters.lawsuits) processo(s) judicial(is) e \(d.matters.cases) extrajudicial(is) ativos.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Hoje: \(d.matters.lawsuits) \(d.matters.lawsuits == 1 ? "processo judicial" : "processos judiciais") e \(d.matters.cases) \(d.matters.cases == 1 ? "extrajudicial" : "extrajudiciais") ativos.").font(.footnote).foregroundStyle(.secondary)
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }

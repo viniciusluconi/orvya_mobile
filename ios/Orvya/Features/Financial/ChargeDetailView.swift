@@ -167,10 +167,9 @@ struct ChargeDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(r.customerName).font(.headline)
-                    Text(BR.money(r.value)).font(.largeTitle.monospacedDigit().weight(.semibold))
+                    Text(BR.money(r.value)).font(.title2.monospacedDigit().weight(.semibold))
                     StatusBadge(text: r.stateLabel, tone: .finChargeGroup(r.group))
                 }
-                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
                 InfoRow(label: "Nº", value: r.id)
                 if let p = detail?.carnet { InfoRow(label: "Parcela", value: parcelLabel(p)) }
@@ -267,7 +266,7 @@ struct ChargeDetailView: View {
             Section("Ações") {
                 if efi {
                     if r.isOpen {
-                        Button { confirmSettle = true } label: { Label("Marcar como pago", systemImage: "checkmark") }
+                        Button { confirmSettle = true } label: { Label("Marcar como paga", systemImage: "checkmark") }
                         Button { action = .dueDate } label: { Label("Alterar vencimento", systemImage: "calendar") }
                         if r.billingType != "CREDIT_CARD" {
                             Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
@@ -314,7 +313,7 @@ struct ChargeDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(c.customer?.name ?? row?.customerName ?? "").font(.headline)
-                    Text(BR.money(c.value)).font(.largeTitle.monospacedDigit().weight(.semibold))
+                    Text(BR.money(c.value)).font(.title2.monospacedDigit().weight(.semibold))
                     StatusBadge(text: c.statusLabel, tone: .finCarnet(c.status))
                 }
                 .accessibilityElement(children: .combine)
@@ -340,7 +339,7 @@ struct ChargeDetailView: View {
                         Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark") }
                     }
                     if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") } }
-                    if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "printer") } }
+                    if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") } }
                 }
             }
             if let cu = c.customer { customerSection(cu, type: "Carnê", createdAt: c.createdAt) }

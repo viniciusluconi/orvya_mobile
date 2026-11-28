@@ -23,10 +23,9 @@ struct SupportView: View {
         let firstName = SupportChatRules.callName(name: me?.user.name ?? "", nickname: me?.user.nickname)
         List {
             Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Olá, \(firstName)! Como podemos ajudar?").font(.title3.weight(.semibold))
-                }
-                .padding(.vertical, 4)
+                Text("Olá, \(firstName)! Como podemos ajudar?")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
             }
             if me?.flag("supportChat") == true {
                 Section {
@@ -72,7 +71,7 @@ struct SupportView: View {
                     ErrorStateView(error: error) { await load() }
                 case let .loaded(s):
                     if s.videos.isEmpty {
-                        Text("Os vídeos com dicas de uso aparecem aqui quando forem publicados.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Nenhum vídeo publicado ainda.").foregroundStyle(.secondary)
                     }
                     ForEach(s.videos, id: \.url) { v in
                         Button {
@@ -87,7 +86,7 @@ struct SupportView: View {
                                 .frame(width: 80, height: 45)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .accessibilityHidden(true)
-                                Text(v.title).foregroundStyle(.primary)
+                                Text(v.title).foregroundStyle(.primary).lineLimit(2)
                             }
                         }
                     }
@@ -95,6 +94,7 @@ struct SupportView: View {
             }
         }
         .navigationTitle("Suporte")
+        .navigationBarTitleDisplayMode(.inline)
         .accountSafariSheet($page)
         .refreshable { await load() }
         .task { if settings.value == nil { settings = .loading; await load() } }
@@ -375,6 +375,7 @@ struct SupportChatView: View {
                     }
                     .padding()
                 }
+                .scrollDismissesKeyboard(.interactively)
                 .onChange(of: model.messages.count) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
                 .onChange(of: model.phone) { _, _ in withAnimation { proxy.scrollTo("bottom", anchor: .bottom) } }
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }

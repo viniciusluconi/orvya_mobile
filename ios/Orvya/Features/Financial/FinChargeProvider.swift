@@ -47,7 +47,7 @@ struct FinChargeProviderView: View {
                 LoadingStateView()
             }
         }
-        .navigationTitle("Credenciamento \(state.value?.provider.map { FinChargeLabels.provider($0) } ?? "")")
+        .navigationTitle("Credenciamento")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -63,6 +63,11 @@ struct FinChargeProviderView: View {
     @ViewBuilder
     private func form(_ data: FinChargeProvider) -> some View {
         let showWizard = !data.enabled || replacing
+        formBody(data, showWizard: showWizard)
+            .scrollDismissesKeyboard(.interactively)
+    }
+
+    private func formBody(_ data: FinChargeProvider, showWizard: Bool) -> some View {
         Form {
             if let name = data.accountName { Section { InfoRow(label: "Conta financeira", value: name) } }
             FinFormError(runner: runner)
@@ -76,7 +81,7 @@ struct FinChargeProviderView: View {
                     InfoRow(label: "Credenciada em", value: BR.dateTime(data.credentialedAt, timeZone: session.finAccess.timeZone))
                     InfoRow(label: "Último evento recebido", value: data.lastEventAt.map { BR.dateTime($0, timeZone: session.finAccess.timeZone) } ?? "Nenhum evento recebido ainda")
                     if data.environment == "SIMULATED" {
-                        BannerView(text: "Modo simulado: os boletos e PIX emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info")
+                        BannerView(text: "Modo simulado: os boletos e Pix emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info")
                     }
                     if canEdit {
                         Button(efi ? "Trocar credenciais" : "Trocar chave") { replacing = true; test = nil }
@@ -149,7 +154,7 @@ struct FinChargeProviderView: View {
                     Text("A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a cadastrar no painel da Efí.")
                         .font(.footnote)
                 } else {
-                    Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e PIX.").font(.footnote)
+                    Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e Pix.").font(.footnote)
                     if let url = data.webhookUrl {
                         FinCopyRow(label: "Endereço do webhook", value: url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook")
                     }
@@ -360,11 +365,11 @@ struct FinWebhookManualSheet: View {
                     FinCopyRow(label: "Token de autenticação", value: manual.token, copiedMessage: "Token copiado.", identifier: "financial.webhook.token")
                 }
             }
-            .navigationTitle("Cadastre o webhook manualmente")
+            .navigationTitle("Cadastrar webhook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Já cadastrei — verificar") { dismiss(); onVerify() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Verificar") { dismiss(); onVerify() } }
             }
         }
     }

@@ -87,7 +87,7 @@ struct MatterOverviewTab: View {
                             Button(MatterActivityLabels.type(t)) { open(.activity(type: t, movementId: nil, suggestion: nil)) }
                         }
                     } label: {
-                        Image(systemName: "plus").frame(minWidth: 32, minHeight: 32)
+                        MatterHeaderIcon("plus")
                     }
                     .accessibilityLabel("Adicionar atividade")
                 }
@@ -155,6 +155,25 @@ struct MatterOverviewTab: View {
 
     // MARK: - Partes
 
+    private func partyRow(_ p: MatterParty, role: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(p.contactName).lineLimit(2)
+                if p.isMainClient {
+                    StatusBadge(text: "Cliente principal", tone: .info)
+                } else if p.isClient {
+                    StatusBadge(text: "Cliente")
+                }
+            }
+            Text([role, documents[p.contactId]?.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private struct RoleGroup: Identifiable {
         let id: String
         let role: String
@@ -181,30 +200,15 @@ struct MatterOverviewTab: View {
             if m.parties.isEmpty {
                 Text("Nenhuma parte cadastrada").foregroundStyle(.secondary)
             }
+            // Uma linha por parte, com a qualificação na segunda linha: várias NavigationLinks dentro de uma só linha da
+            // lista disputam o toque (a linha inteira vira um botão).
             ForEach(["ACTIVE", "PASSIVE", "OTHER"], id: \.self) { key in
                 ForEach(groups(pole: key == "OTHER" ? nil : key)) { group in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(group.parties.count > 4 ? "\(group.role) (\(group.parties.count))" : group.role)
-                            .font(.subheadline.weight(.semibold))
-                        ForEach(showAllParties ? group.parties : Array(group.parties.prefix(4))) { p in
-                            NavigationLink(value: AppRoute.contact(id: p.contactId)) {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    HStack(spacing: 6) {
-                                        Text(p.contactName).foregroundStyle(Color.brandPrimary)
-                                        if p.isMainClient {
-                                            StatusBadge(text: "Cliente principal", tone: .info)
-                                        } else if p.isClient {
-                                            StatusBadge(text: "Cliente")
-                                        }
-                                    }
-                                    if let doc = documents[p.contactId], !doc.isEmpty {
-                                        Text(doc).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
-                                    }
-                                }
-                            }
+                    ForEach(showAllParties ? group.parties : Array(group.parties.prefix(4))) { p in
+                        NavigationLink(value: AppRoute.contact(id: p.contactId)) {
+                            partyRow(p, role: group.role)
                         }
                     }
-                    .padding(.vertical, 2)
                 }
             }
             if groups(pole: "ACTIVE").contains(where: { $0.parties.count > 4 }) || groups(pole: "PASSIVE").contains(where: { $0.parties.count > 4 })

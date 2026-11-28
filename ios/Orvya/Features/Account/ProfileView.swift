@@ -17,11 +17,11 @@ struct ProfileView: View {
                 HStack(spacing: 12) {
                     AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 56)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(me?.user.displayName ?? "").font(.headline)
-                        Text(me?.user.email ?? "").font(.subheadline).foregroundStyle(.secondary)
+                        Text(me?.user.displayName ?? "").font(.headline).lineLimit(1)
+                        Text(me?.user.email ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
             }
             Section {
                 NavigationLink { ProfileIdentificationView() } label: { Label("Identificação", systemImage: "person.text.rectangle") }
@@ -50,12 +50,13 @@ struct ProfileView: View {
                 NavigationLink {
                     AccountDeletionView()
                 } label: {
-                    Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(.red)
+                    DestructiveLabel("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark")
                 }
                 .accessibilityIdentifier("profile.deleteAccount")
             }
         }
         .navigationTitle("Meu perfil")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await session.refresh() }
         .accessibilityIdentifier("account.lista")
     }
@@ -118,10 +119,13 @@ struct ProfileIdentificationView: View {
             Section {
                 TextField("Nome", text: $name)
                     .textContentType(.name)
+                    .textInputAutocapitalization(.words)
+                    .submitLabel(.next)
                     .accessibilityIdentifier("profile.name")
                 FieldErrorText(message: errors["name"])
                 TextField("Apelido", text: $nickname)
                     .textContentType(.nickname)
+                    .submitLabel(.done)
                     .accessibilityIdentifier("profile.nickname")
                 FieldErrorText(message: errors["nickname"])
             } header: {
@@ -131,7 +135,6 @@ struct ProfileIdentificationView: View {
             }
             Section {
                 LabeledContent("E-mail", value: me?.user.email ?? "")
-                Text("Para alterar o e-mail, procure o suporte.").font(.footnote).foregroundStyle(.secondary)
                 if me?.impersonation == nil {
                     Button {
                         showPhone = true
@@ -150,8 +153,11 @@ struct ProfileIdentificationView: View {
                     .accessibilityIdentifier("profile.password")
             } header: {
                 Text("Acesso")
+            } footer: {
+                Text("Para alterar o e-mail, procure o suporte.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Identificação")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -255,13 +261,14 @@ struct ProfilePhoneSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Salvar celular") { Task { await save() } }
+                    Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("account.salvar")
                 }
             }
             .onAppear { phone = current.map { BR.phone($0) } ?? "" }
         }
+        .presentationDetents([.medium, .large])
     }
 
     private func save() async {
@@ -315,7 +322,7 @@ struct ProfilePasswordSheet: View {
                     Text("Mínimo de 6 caracteres. Ao alterar a senha, as demais sessões são encerradas.")
                 }
             }
-            .navigationTitle("Alterar senha atual")
+            .navigationTitle("Alterar senha")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(!current.isEmpty || !new.isEmpty)
             .toolbar {
@@ -428,11 +435,9 @@ struct ProfileNotificationsView: View {
         case .authorized, .provisional, .ephemeral:
             Label("Notificações permitidas neste iPhone", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
         case .denied:
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Notificações desligadas nos Ajustes do iPhone", systemImage: "bell.slash")
-                Button("Abrir os Ajustes") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                }
+            Label("Notificações desligadas nos Ajustes do iPhone", systemImage: "bell.slash")
+            Button("Abrir os Ajustes") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
             }
         default:
             Button {
@@ -584,7 +589,7 @@ struct ProfileSecurityView: View {
     var body: some View {
         List {
             Section {
-                Button("Alterar senha atual") { showPassword = true }
+                Button("Alterar senha") { showPassword = true }
                     .accessibilityIdentifier("profile.password")
                 AppLockToggle()
             } header: {
@@ -608,18 +613,14 @@ struct ProfileSecurityView: View {
                                 }
                             }
                     }
-                }
-            } header: {
-                HStack {
-                    Text("Sessões ativas")
-                    Spacer()
-                    if let others = state.value?.filter({ !$0.current }), !others.isEmpty {
-                        Button("Encerrar outras sessões") { confirmOthers = true }
-                            .font(.footnote)
-                            .textCase(nil)
+                    if sessions.contains(where: { !$0.current }) {
+                        Button("Encerrar outras sessões", role: .destructive) { confirmOthers = true }
+                            .disabled(runner.isRunning)
                             .accessibilityIdentifier("profile.revokeOthers")
                     }
                 }
+            } header: {
+                Text("Sessões ativas")
             }
         }
         .navigationTitle("Segurança")
@@ -636,7 +637,8 @@ struct ProfileSecurityView: View {
             }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Encerrar \(state.value?.filter { !$0.current }.count ?? 0) sessão(ões) em outros dispositivos?")
+            let count = state.value?.filter { !$0.current }.count ?? 0
+            Text(count == 1 ? "Encerrar 1 sessão em outro aparelho?" : "Encerrar \(count) sessões em outros aparelhos?")
         }
         .alert("Desconectar conta Google", isPresented: $showUnlink) {
             SecureField("Senha atual", text: $googlePassword)
@@ -653,7 +655,7 @@ struct ProfileSecurityView: View {
         if linked != nil || settings?.googleLoginEnabled == true {
             Section {
                 if let linked {
-                    LabeledContent("Conta", value: linked.email ?? "Conta Google")
+                    LabeledContent("Conectada", value: linked.email ?? "Conta Google")
                     if let at = linked.linkedAt {
                         LabeledContent("Conectada em", value: BR.dateTime(at, timeZone: session.me?.timeZone ?? .saoPaulo))
                     }
@@ -665,11 +667,7 @@ struct ProfileSecurityView: View {
                         .foregroundStyle(.secondary)
                 }
             } header: {
-                HStack {
-                    Text("Conta Google")
-                    Spacer()
-                    if linked != nil { StatusBadge(text: "Conectada", tone: .success) }
-                }
+                Text("Conta Google")
             }
         }
     }
@@ -681,9 +679,9 @@ struct ProfileSecurityView: View {
                 .foregroundStyle(.secondary)
                 .frame(width: 24)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(ProfileRules.describeUserAgent(s.userAgent))
+                    Text(ProfileRules.describeUserAgent(s.userAgent)).lineLimit(1)
                     if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
                 }
                 Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt)) · iniciada em \(BR.dateTime(s.createdAt, timeZone: tz))")
@@ -713,7 +711,7 @@ struct ProfileSecurityView: View {
         if failed.isEmpty {
             toasts.success(ids.count > 1 ? "As outras sessões foram encerradas." : "Sessão encerrada.")
         } else if failed.count < ids.count {
-            toasts.info("\(ids.count - failed.count) de \(ids.count) sessões encerradas; \(failed.count) continua(m) ativa(s).")
+            toasts.info("\(ids.count - failed.count) de \(ids.count) sessões encerradas; \(failed.count == 1 ? "1 continua ativa" : "\(failed.count) continuam ativas").")
         } else {
             toasts.error(failed[0].userMessage)
         }
@@ -829,6 +827,7 @@ struct SwitchTenantView: View {
             }
         }
         .navigationTitle("Trocar de escritório")
+        .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("account.lista")
     }
 

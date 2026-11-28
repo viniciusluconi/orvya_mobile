@@ -33,7 +33,7 @@ struct FinEntryDetailView: View {
                 LoadingStateView()
             }
         }
-        .navigationTitle(state.value?.description ?? "Lançamento financeiro")
+        .navigationTitle(state.value.map { $0.isIn ? "Entrada" : "Saída" } ?? "Lançamento")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load() }
@@ -47,7 +47,7 @@ struct FinEntryDetailView: View {
         }
         .sheet(isPresented: $settling) {
             if let e = state.value {
-                FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: e.isIn ? "Confirmar recebimento" : "Confirmar pagamento",
+                FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: "Confirmar",
                                defaultAccountId: e.accountId, accounts: lookups.activeAccounts) { date, accountId in
                     await settle(date: date, accountId: accountId)
                 }
@@ -63,7 +63,7 @@ struct FinEntryDetailView: View {
         }
         .confirmationDialog("Excluir documento?", isPresented: Binding(get: { removingAttachment != nil }, set: { if !$0 { removingAttachment = nil } }),
                             titleVisibility: .visible, presenting: removingAttachment) { att in
-            Button("Excluir mesmo assim", role: .destructive) { Task { await removeAttachment(att) } }
+            Button("Excluir", role: .destructive) { Task { await removeAttachment(att) } }
             Button("Cancelar", role: .cancel) {}
         } message: { att in
             Text("O arquivo \"\(att.name)\" será excluído do lançamento.")
@@ -77,6 +77,7 @@ struct FinEntryDetailView: View {
     private func content(_ e: FinEntry) -> some View {
         List {
             Section {
+                Text(e.description).font(.headline).lineLimit(3)
                 LabeledContent("Valor") {
                     Text(BR.money(e.value)).font(.title3.monospacedDigit().weight(.semibold))
                         .foregroundStyle(e.isIn ? Color.statusSuccess : Color.statusDanger)
@@ -111,7 +112,7 @@ struct FinEntryDetailView: View {
                     } label: {
                         Label(att.name, systemImage: "doc")
                     }
-                    .swipeActions {
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if access.canWrite, att.id != nil {
                             Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: "trash") }
                         }

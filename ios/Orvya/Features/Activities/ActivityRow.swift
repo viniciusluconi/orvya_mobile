@@ -14,50 +14,51 @@ struct ActivityRow: View {
     var body: some View {
         let a = activity
         let tz = session.activityTimeZone
-        HStack(alignment: .top, spacing: 12) {
-            NavigationLink(value: AppRoute.activity(id: a.id)) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 6) {
-                        PriorityMark(value: a.priority)
-                        Text(a.title)
-                            .font(.body)
-                            .strikethrough(!a.isOpen)
-                            .foregroundStyle(a.isOpen ? .primary : .secondary)
-                            .lineLimit(2)
-                            .accessibilityValue(a.type.label)
-                    }
+        NavigationLink(value: AppRoute.activity(id: a.id)) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    PriorityMark(value: a.priority)
+                    Text(a.title)
+                        .font(.body)
+                        .strikethrough(!a.isOpen)
+                        .foregroundStyle(a.isOpen ? .primary : .secondary)
+                        .lineLimit(2)
+                        .accessibilityValue(a.type.label)
+                }
+                // Só ocupa espaço quando há selo: uma pilha vazia ainda soma o espaçamento da coluna.
+                if a.isDone || a.isCanceled || a.isLate || a.isRecurring {
                     HStack(spacing: 6) {
                         if a.isDone { StatusBadge(text: "Concluída", tone: .success, filled: true) }
                         if a.isCanceled { StatusBadge(text: "Cancelada", tone: .danger, filled: true) }
                         if a.isLate { StatusBadge(text: "Atrasada", tone: .danger) }
                         if a.isRecurring { Image(systemName: "repeat").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Recorrente") }
                     }
-                    if let m = a.matter {
-                        Text(m.title).font(.footnote).foregroundStyle(a.isLate ? Color.statusDanger : .secondary).lineLimit(1)
-                    } else if let c = a.consultation {
-                        Text(c.subject).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if let m = a.matter {
+                    Text(m.title).font(.footnote).foregroundStyle(a.isLate ? Color.statusDanger : .secondary).lineLimit(1)
+                } else if let c = a.consultation {
+                    Text(c.subject).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if a.isRecord {
+                    Text("Registrado por \(directory.name(a.createdById)) em \(BR.dateTime(a.createdAt, timeZone: tz))")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                HStack(spacing: 6) {
+                    if showsDate {
+                        Text(ActivityText.when(a, tz).nilIfBlank ?? "Sem data")
+                            .foregroundStyle(a.isLate ? Color.statusDanger : .secondary)
+                    } else if let t = ActivityText.timeOnly(a, tz) {
+                        Text(t).foregroundStyle(.secondary)
                     }
-                    if a.isRecord {
-                        Text("Registrado por \(directory.name(a.createdById)) em \(BR.dateTime(a.createdAt, timeZone: tz))")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 6) {
-                        if showsDate {
-                            Text(ActivityText.when(a, tz).nilIfBlank ?? "Sem data")
-                                .foregroundStyle(a.isLate ? Color.statusDanger : .secondary)
-                        } else if let t = ActivityText.timeOnly(a, tz) {
-                            Text(t).foregroundStyle(.secondary)
-                        }
-                        Spacer(minLength: 4)
-                        Text(directory.responsibleName(a)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    .font(.footnote)
-                    if !a.isOpen, let result = a.completionResult?.nilIfBlank {
-                        Text("\(a.isCanceled ? "Motivo do cancelamento" : "Resultado"): \(result) \(ActivityText.signature(a, directory, tz))")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(3)
-                    }
+                    Spacer(minLength: 4)
+                    Text(directory.responsibleName(a)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .font(.footnote)
+                if !a.isOpen, let result = a.completionResult?.nilIfBlank {
+                    Text("\(a.isCanceled ? "Motivo do cancelamento" : "Resultado"): \(result) \(ActivityText.signature(a, directory, tz))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
                 }
             }
         }

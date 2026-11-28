@@ -109,7 +109,7 @@ struct ActivityDetailView: View {
                     }
                 }
                 Section {
-                    Picker("Seções da atividade", selection: $tab) {
+                    Picker("Exibir", selection: $tab) {
                         Text("Documentos\(d.attachments.isEmpty ? "" : " (\(d.attachments.count))")").tag(DetailTab.documents)
                         Text("Atividades\(d.children.isEmpty ? "" : " (\(d.children.count))")").tag(DetailTab.activities)
                         Text("Checklists\(d.checklists.isEmpty ? "" : " (\(d.checklists.count))")").tag(DetailTab.checklists)
@@ -129,6 +129,7 @@ struct ActivityDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("activities.detalhe")
         .toolbar { toolbar(d, p: p) }
         .onChange(of: newFiles) { _, files in
@@ -161,7 +162,6 @@ struct ActivityDetailView: View {
                     }
                 }
             }
-            .padding(.vertical, 4)
             ForEach(d.breadcrumbs) { b in
                 switch b.type {
                 case "LAWSUIT", "CASE":
@@ -209,7 +209,7 @@ struct ActivityDetailView: View {
                 LabeledContent("Responsável", value: directory.responsibleName(a))
                 LabeledContent("Prioridade") { HStack(spacing: 4) { PriorityMark(value: a.priority); Text(ActivityPriority.label(a.priority)) } }
             }
-            LabeledContent("Status", value: ActivityText.statusLabel(a))
+            LabeledContent("Situação", value: ActivityText.statusLabel(a))
             InfoRow(label: "Criado por", value: directory.name(a.createdById))
             if !a.participantIds.isEmpty {
                 InfoRow(label: "Envolvidos", value: a.participantIds.map { directory.name($0) }.joined(separator: ", "))
@@ -232,12 +232,14 @@ struct ActivityDetailView: View {
                     .lineLimit(2...12)
                     .accessibilityIdentifier("activities.detalhe.observacoes")
                 if notes != notesSeed {
+                    // Botões de texto na linha, como no iOS; o destaque fica só no "Concluir" do topo.
                     HStack {
-                        Button("Descartar", role: .cancel) { notes = notesSeed }
+                        Button("Descartar") { notes = notesSeed }
+                            .foregroundStyle(.secondary)
                         Spacer()
                         if savingNotes { ProgressView() } else {
-                            Button("Salvar observações") { Task { await saveNotes(d) } }
-                                .buttonStyle(.borderedProminent)
+                            Button("Salvar") { Task { await saveNotes(d) } }
+                                .fontWeight(.semibold)
                                 .accessibilityIdentifier("activities.detalhe.salvarObservacoes")
                         }
                     }
@@ -289,8 +291,10 @@ struct ActivityDetailView: View {
                     Task { await previewer.open({ try await ActivitiesService(client: session.client).downloadAttachment(activityId: d.id, attachment: att) }, toasts: toasts) }
                 } label: {
                     HStack {
-                        Image(systemName: att.mimeType == "application/pdf" ? "doc.richtext" : "doc").foregroundStyle(.secondary)
-                        VStack(alignment: .leading) {
+                        Image(systemName: att.mimeType == "application/pdf" ? "doc.richtext" : "doc")
+                            .foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(att.fileName).foregroundStyle(.primary).lineLimit(2)
                             Text([att.sizeBytes.map(BR.fileSize), att.createdAt.map { BR.dateTime($0, timeZone: session.activityTimeZone) }].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption).foregroundStyle(.secondary)
@@ -299,7 +303,9 @@ struct ActivityDetailView: View {
                 }
                 .swipeActions {
                     if canEdit {
-                        Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: "trash") }
+                        // Sem `role: .destructive`, para a linha não sumir antes da confirmação.
+                        Button { removingAttachment = att } label: { Label("Excluir", systemImage: "trash") }
+                            .tint(Color.statusDanger)
                     }
                 }
             }
@@ -373,11 +379,10 @@ struct ActivityDetailView: View {
         // Concluir (ou Reabrir) no topo, à direita, em azul; as demais ações ficam no menu ao lado.
         if !a.isRecord {
             ToolbarItem(placement: .topBarTrailing) {
+                // Botão de texto da barra (como "OK" do sistema): azul e em semibold, sem cápsula.
                 Button(a.isOpen ? "Concluir" : "Reabrir") {
                     center.toggleCompletion(a)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Color.buttonPrimary)
                 .fontWeight(.semibold)
                 .disabled(!p.canComplete || center.busyIds.contains(a.id))
                 .accessibilityIdentifier(a.isOpen ? "activities.concluir" : "activities.reabrir")
@@ -446,6 +451,7 @@ struct ActivityChecklistsSection: View {
                         HStack {
                             Image(systemName: item.done ? "checkmark.square.fill" : "square")
                                 .foregroundStyle(item.done ? Color.statusSuccess : .secondary)
+                                .accessibilityHidden(true)
                             Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? .secondary : .primary)
                         }
                     }
@@ -472,11 +478,15 @@ struct ActivityChecklistsSection: View {
                     Spacer()
                     Text("\(c.doneCount) de \(c.items.count)")
                     if canChange {
-                        // O menu é a confirmação: um toque na lixeira e outro em "Excluir checklist".
+                        // O menu é a confirmação: um toque em "…" e outro em "Excluir checklist".
                         Menu {
                             Button(role: .destructive) { Task { await remove(c) } } label: { DestructiveLabel("Excluir checklist", systemImage: "trash") }
-                        } label: { Image(systemName: "trash").foregroundStyle(Color.statusDanger) }
-                            .accessibilityLabel("Excluir checklist")
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .padding(.leading, 12)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityLabel("Opções do checklist \(c.title)")
                     }
                 }
             }
@@ -575,11 +585,11 @@ struct ActivityCommentsSection: View {
         let tz = session.activityTimeZone
         Section("Comentários") {
             if let error {
-                ErrorStateView(error: error) { await load() }
+                InlineRetryRow(error: error) { await load() }
             } else if loading && comments.isEmpty {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if comments.isEmpty {
-                Text("Nenhum comentário. Mencione colegas para avisá-los.").foregroundStyle(.secondary)
+                Text("Nenhum comentário").foregroundStyle(.secondary)
             }
             ForEach(comments) { c in
                 VStack(alignment: .leading, spacing: 4) {
@@ -591,7 +601,6 @@ struct ActivityCommentsSection: View {
                     }
                     Text(c.text).font(.body).textSelection(.enabled)
                 }
-                .padding(.vertical, 2)
             }
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Escreva um comentário", text: $text, axis: .vertical)
@@ -671,9 +680,9 @@ struct ActivityHistorySection: View {
         let tz = session.activityTimeZone
         Section {
             if let error {
-                ErrorStateView(error: error) { await load() }
+                InlineRetryRow(error: error) { await load() }
             } else if loading && rows.isEmpty {
-                ProgressView()
+                ProgressView().frame(maxWidth: .infinity)
             } else if rows.isEmpty {
                 Text("Nenhuma alteração registrada").foregroundStyle(.secondary)
             }
@@ -687,7 +696,7 @@ struct ActivityHistorySection: View {
             HStack {
                 Text("Histórico")
                 Spacer()
-                Button("Atualizar histórico") { Task { await load() } }
+                Button("Atualizar") { Task { await load() } }
                     .font(.caption)
                     .buttonStyle(.borderless)
                     .disabled(loading)

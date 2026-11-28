@@ -221,6 +221,7 @@ struct AccountTypeToConfirmSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 }
 

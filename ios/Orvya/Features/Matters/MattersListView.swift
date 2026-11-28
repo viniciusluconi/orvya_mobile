@@ -175,7 +175,7 @@ private struct MattersListContent: View {
             ErrorStateView(error: error) { await loader.reload() }
         } else if loader.loadedOnce, loader.items.isEmpty, model.grandTotal == 0, !model.effectiveFilters.isFiltering {
             ContentUnavailableView {
-                Label("Gerencie e organize seus processos no Orvya", systemImage: "briefcase")
+                Label("Nenhum processo", systemImage: "briefcase")
             } description: {
                 Text("Busque nos tribunais ou adicione manualmente.")
             } actions: {
@@ -196,7 +196,7 @@ private struct MattersListContent: View {
             if !chips.isEmpty || model.effectiveFilters.isFiltering {
                 Section {
                     if !chips.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
+                        ScrollView(.horizontal) {
                             HStack(spacing: 8) {
                                 ForEach(chips) { chip in
                                     Button {
@@ -218,10 +218,11 @@ private struct MattersListContent: View {
                                 }
                             }
                         }
+                        .scrollIndicators(.hidden)
                         .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
                     }
                     if model.effectiveFilters.isFiltering, let total = loader.total {
-                        Label("\(total) de \(model.grandTotal ?? total) processos", systemImage: "list.bullet")
+                        Text("\(BR.integer(total)) de \(BR.integer(model.grandTotal ?? total)) processos")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("matters.count")
@@ -231,6 +232,7 @@ private struct MattersListContent: View {
             if loader.items.isEmpty {
                 EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass")
                     .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
             }
             ForEach(loader.items) { item in
                 row(item)
@@ -256,7 +258,7 @@ private struct MattersListContent: View {
                 Button {
                     Task { await toggleImportant(item) }
                 } label: {
-                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? "exclamationmark" : "exclamationmark.circle.fill")
+                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: "exclamationmark")
                 }
                 .tint(.statusDanger)
                 Button {
@@ -296,7 +298,7 @@ private struct MattersListContent: View {
             Button {
                 showFilters = true
             } label: {
-                Label("Filtros", systemImage: model.filters.activeCount > 0 ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                Label("Filtros", systemImage: "line.3.horizontal.decrease")
             }
             .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
             .accessibilityIdentifier("matters.filtros")
@@ -367,8 +369,9 @@ private struct MattersListContent: View {
                 Text(model.bulkMessage ?? "Processando…").font(.footnote)
                 ProgressView(value: progress)
             }
-            .padding()
-            .background(.regularMaterial)
+            .padding(.horizontal)
+            .padding(.vertical, 12)
+            .background(.bar)
             .accessibilityIdentifier("matters.lote.progresso")
         } else if isSelecting {
             HStack {
@@ -376,7 +379,7 @@ private struct MattersListContent: View {
                     Button { bulkSheet = .client } label: { Label("Alterar clientes", systemImage: "person.crop.circle") }
                     Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
                     Divider()
-                    Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark.circle.fill") }
+                    Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark") }
                     Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark") }
                     Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
                     Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
@@ -390,7 +393,7 @@ private struct MattersListContent: View {
                 .disabled(selection.isEmpty || model.isBulkRunning)
                 .accessibilityIdentifier("matters.lote.acoes")
                 Spacer()
-                Text(selection.isEmpty ? "Nenhum selecionado" : "\(selection.count) selecionado(s)")
+                Text(matterSelectionText(selection.count))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -403,8 +406,8 @@ private struct MattersListContent: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.vertical, 10)
-            .background(.regularMaterial)
+            .padding(.vertical, 12)
+            .background(.bar)
         }
     }
 
@@ -570,7 +573,6 @@ struct MatterListRow: View {
             .font(.caption)
             .foregroundStyle(.secondary)
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 }
@@ -597,16 +599,16 @@ enum MattersBulkAskAction: Identifiable {
 
     var title: String {
         switch self {
-        case let .close(n): "Encerrar \(n) processos selecionados?"
+        case let .close(n): n == 1 ? "Encerrar o processo selecionado?" : "Encerrar \(n) processos selecionados?"
         case .monitor: "Vincular ao tribunal?"
-        case let .delete(n): "Deseja excluir \(n) processo(s)?"
+        case let .delete(n): n == 1 ? "Excluir 1 processo?" : "Excluir \(n) processos?"
         }
     }
 
     var message: String {
         switch self {
         case .close: "Somente os processos selecionados serão encerrados. Prazos, audiências e demais atividades abertas continuarão pendentes."
-        case let .monitor(n): "Cada número CNJ distinto ocupará uma vaga de monitoramento (\(n) selecionado(s))."
+        case let .monitor(n): "Cada número CNJ distinto ocupará uma vaga de monitoramento (\(n == 1 ? "1 processo selecionado" : "\(n) processos selecionados"))."
         case .delete: "Esta operação irá excluir os processos, prazos e audiências vinculados e todas as informações relacionadas. Contatos e atendimentos serão mantidos; documentos e apensos serão desvinculados. Ela não poderá ser desfeita. Processos com lançamentos financeiros vinculados não serão excluídos."
         }
     }
@@ -634,7 +636,7 @@ struct MattersBulkParamsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("\(count) processo(s) selecionado(s).").foregroundStyle(.secondary)
+                    Text(count == 1 ? "1 processo selecionado" : "\(count) processos selecionados").foregroundStyle(.secondary)
                     if kind == .client {
                         MatterSuggestField(title: "Novo cliente", type: .contact, selection: $client, placeholder: "Digite o nome do cliente")
                     } else {
@@ -653,5 +655,6 @@ struct MattersBulkParamsSheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 }

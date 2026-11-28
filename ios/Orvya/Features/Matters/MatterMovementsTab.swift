@@ -29,8 +29,8 @@ struct MatterMovementsTab: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                Section {
-                    if !matter.instances.isEmpty {
+                if !matter.instances.isEmpty {
+                    Section {
                         Picker("Instância", selection: $instanceId) {
                             Text("Todas as instâncias").tag("")
                             Text("Processo principal").tag("ROOT")
@@ -38,40 +38,40 @@ struct MatterMovementsTab: View {
                         }
                         .accessibilityIdentifier("matters.andamentos.instancia")
                     }
-                    HStack {
-                        if let total, !items.isEmpty {
-                            Text(total == 1 ? "1 andamento" : "\(BR.integer(total)) andamentos")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        Spacer()
+                }
+                Section {
+                    if loading && items.isEmpty {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    } else if let error, items.isEmpty {
+                        ErrorStateView(error: error) { await reload() }
+                            .listRowBackground(Color.clear)
+                    } else if items.isEmpty {
+                        EmptyStateView(title: "Nenhum andamento", systemImage: "clock.arrow.circlepath")
+                            .listRowBackground(Color.clear)
+                    }
+                    ForEach(items) { mv in
+                        MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
+                                          showActions: true, open: open, onChanged: { await changed() })
+                            .id(mv.id)
+                            .listRowBackground(highlighted == mv.id ? Color.brandPrimary.opacity(0.12) : nil)
+                            .task { await loadMoreIfNeeded(mv) }
+                    }
+                    if loadingMore {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    }
+                } header: {
+                    // Mesmo padrão das abas Atividades e Documentos: total no título e "+" à direita.
+                    MatterSectionHeader(title: headerTitle) {
                         if !session.matterReadOnly {
                             Button {
                                 open(.movement(nil))
                             } label: {
-                                Label("Adicionar andamento", systemImage: "plus")
+                                MatterHeaderIcon("plus")
                             }
-                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Adicionar andamento")
                             .accessibilityIdentifier("matters.andamentos.adicionar")
                         }
                     }
-                }
-                if loading && items.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if let error, items.isEmpty {
-                    ErrorStateView(error: error) { await reload() }
-                } else if items.isEmpty {
-                    EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "clock.arrow.circlepath")
-                }
-                ForEach(items) { mv in
-                    MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
-                                      showActions: true, open: open, onChanged: { await changed() })
-                        .id(mv.id)
-                        .listRowBackground(highlighted == mv.id ? Color.brandPrimary.opacity(0.12) : nil)
-                        .task { await loadMoreIfNeeded(mv) }
-                }
-                if loadingMore {
-                    HStack { Spacer(); ProgressView(); Spacer() }
                 }
             }
             .listStyle(.insetGrouped)
@@ -93,6 +93,11 @@ struct MatterMovementsTab: View {
             }
             await reload()
         }
+    }
+
+    private var headerTitle: String {
+        guard let total, !items.isEmpty else { return "Andamentos" }
+        return total == 1 ? "1 andamento" : "\(BR.integer(total)) andamentos"
     }
 
     private func label(_ mv: MatterMovement) -> String? {
@@ -180,15 +185,14 @@ struct MatterMovementRow: View {
     private var readOnly: Bool { session.matterReadOnly }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                Text(dateText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                Spacer(minLength: 0)
-            }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(dateText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
             if showMatter, let mm = movement.matter {
+                // Link dentro da linha: .borderless deixa só o texto tocável (sem disputar o toque com "Ler mais").
                 NavigationLink(value: AppRoute.matter(id: mm.id, tab: "events", movementId: movement.id)) {
-                    Text(mm.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                    Text(mm.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 }
+                .buttonStyle(.borderless)
             }
             if movement.isManual && query.isEmpty {
                 MatterExpandableText(text: MatterHTML.plainText(movement.contentHtml))
@@ -206,10 +210,12 @@ struct MatterMovementRow: View {
                     Label([a.title, a.startAt.map { BR.dateTime($0, timeZone: tz) }, a.status != "OPEN" ? MatterActivityLabels.status(a.status) : nil]
                         .compactMap { $0 }.joined(separator: " · "), systemImage: "calendar.badge.checkmark")
                         .font(.caption)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
+                .buttonStyle(.borderless)
             }
         }
-        .padding(.vertical, 4)
         .contextMenu { menuItems }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if showActions, !readOnly, movement.permissions?.canDelete == true {
@@ -235,11 +241,16 @@ struct MatterMovementRow: View {
 
     private var meta: some View {
         let by = movement.movedBy
-        return HStack(spacing: 6) {
-            if movement.isManual { StatusBadge(text: "Registro manual") }
-            if movement.shareWithClient { StatusBadge(text: "Compartilhado com o cliente", tone: .info) }
-            if let instanceLabel { Text(instanceLabel) }
-            if let by { Text("Movimentado por: \(by)").lineLimit(1) }
+        // Selos e instância numa linha; "movimentado por" na de baixo, para não espremer tudo numa só linha estreita.
+        return VStack(alignment: .leading, spacing: 2) {
+            if movement.isManual || movement.shareWithClient || instanceLabel != nil {
+                HStack(spacing: 6) {
+                    if movement.isManual { StatusBadge(text: "Registro manual") }
+                    if movement.shareWithClient { StatusBadge(text: "Compartilhado com o cliente", tone: .info) }
+                    if let instanceLabel { Text(instanceLabel).lineLimit(1) }
+                }
+            }
+            if let by { Text("Movimentado por \(by)").lineLimit(1) }
         }
         .font(.caption)
         .foregroundStyle(.secondary)

@@ -77,16 +77,17 @@ struct PublicationActivitySheet: View {
                 } footer: {
                     if type == .hearing { Text("A audiência precisa de um processo.") }
                 }
-                Section("Descrição") {
+                Section {
                     TextField("Descrição", text: $descriptionText, axis: .vertical)
                         .lineLimit(2...6)
-                }
-                Section {
+                } header: {
+                    Text("Descrição")
+                } footer: {
                     Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
-                        .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("Nova atividade: \(type.label.lowercased())")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Adicionar \(type.label.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }

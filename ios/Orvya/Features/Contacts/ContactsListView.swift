@@ -208,8 +208,7 @@ struct ContactsListView: View {
                     .accessibilityIdentifier("contacts.selecaoFim")
             } else {
                 Button { showFilters = true } label: {
-                    Label("Filtros", systemImage: model.filters.isClient != .all || model.filters.notifications != .all || !model.filters.notificationType.isEmpty
-                          ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("contacts.filtros")
                 Menu {
@@ -319,7 +318,7 @@ struct ContactListRow: View {
             Image(systemName: contact.isPerson ? "person.fill" : "building.2.fill")
                 .font(.subheadline)
                 .foregroundStyle(contact.isClient ? Color.brandPrimary : Color.secondary)
-                .frame(width: 36, height: 36)
+                .frame(width: 32, height: 32)
                 .background(Color(.secondarySystemFill), in: Circle())
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -345,9 +344,7 @@ struct ContactListRow: View {
                     .accessibilityLabel("Com notificação")
             }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(contact.name), \(contact.kindLabel), \(contact.profileLabel)")
     }
 }
 

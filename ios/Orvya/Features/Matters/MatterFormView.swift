@@ -107,6 +107,7 @@ struct MatterFormView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
@@ -135,7 +136,8 @@ struct MatterFormView: View {
     // MARK: - Seções
 
     private var processSection: some View {
-        Section(isEditing ? "" : "Dados do processo") {
+        // Sem cabeçalho vazio na edição por grupo (Section("") reserva o espaço do título).
+        Section {
             Picker("Tipo de processo", selection: Binding(get: { input.type }, set: { value in
                 if isEditing, value == "CASE", input.type != "CASE" { askCase = true } else { input.type = value }
             })) {
@@ -144,26 +146,23 @@ struct MatterFormView: View {
             .pickerStyle(.segmented)
             .accessibilityIdentifier("matters.form.tipo")
             if !isCase {
-                VStack(alignment: .leading, spacing: 6) {
-                    TextField("Número do processo (CNJ)", text: Binding(get: { cnjText }, set: { cnjText = MatterCNJ.mask($0) }))
-                        .keyboardType(.numberPad)
-                        .monospacedDigit()
-                        .accessibilityIdentifier("matters.form.cnj")
-                    FieldErrorText(message: err("cnjNumber"))
-                    if !isEditing, session.me?.feature("lawsuitSearch") == true, !session.matterReadOnly {
-                        Button {
-                            Task { await lookup() }
-                        } label: {
-                            if lookingUp {
-                                HStack { ProgressView(); Text("Buscando…") }
-                            } else {
-                                Label("Buscar dados", systemImage: "sparkle.magnifyingglass")
-                            }
+                TextField("Número do processo (CNJ)", text: Binding(get: { cnjText }, set: { cnjText = MatterCNJ.mask($0) }))
+                    .keyboardType(.numberPad)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("matters.form.cnj")
+                FieldErrorText(message: err("cnjNumber"))
+                if !isEditing, session.me?.feature("lawsuitSearch") == true, !session.matterReadOnly {
+                    Button {
+                        Task { await lookup() }
+                    } label: {
+                        if lookingUp {
+                            HStack { ProgressView(); Text("Buscando…") }
+                        } else {
+                            Label("Buscar dados no tribunal", systemImage: "magnifyingglass")
                         }
-                        .buttonStyle(.borderless)
-                        .disabled(lookingUp || cnjText.isEmpty)
-                        .accessibilityIdentifier("matters.form.buscar")
                     }
+                    .disabled(lookingUp || cnjText.isEmpty)
+                    .accessibilityIdentifier("matters.form.buscar")
                 }
                 Picker("Instância", selection: Binding(get: { input.instance ?? "FIRST" }, set: { input.instance = $0 })) {
                     ForEach(MatterLabels.instances, id: \.value) { Text($0.label).tag($0.value) }
@@ -176,6 +175,7 @@ struct MatterFormView: View {
                 MatterSuggestField(title: "Classe", type: .actionType, selection: $actionType, creatable: true, placeholder: "Classe processual")
                 TextField("Link no tribunal (https://)", text: $urlText)
                     .keyboardType(.URL)
+                    .textContentType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 FieldErrorText(message: err("tribunalUrl"))
@@ -186,6 +186,8 @@ struct MatterFormView: View {
                     FieldErrorText(message: err("convictionValue"))
                 }
             }
+        } header: {
+            if !isEditing { Text("Dados do processo") }
         }
     }
 
@@ -245,18 +247,20 @@ struct MatterFormView: View {
     }
 
     private var notesSection: some View {
-        Section(group == nil ? (isCase ? "Descrição e observações" : "Assunto e observações") : "") {
+        Section {
             TextField(isCase ? "Descreva o processo extrajudicial" : "Assunto do processo", text: optionalText(\.subject), axis: .vertical)
                 .lineLimit(2...6)
                 .accessibilityIdentifier("matters.form.assunto")
             TextField("Observações", text: optionalText(\.notes), axis: .vertical)
                 .lineLimit(2...8)
                 .accessibilityIdentifier("matters.form.observacoes")
+        } header: {
+            if group == nil { Text(isCase ? "Descrição e observações" : "Assunto e observações") }
         }
     }
 
     private var accessSection: some View {
-        Section(group == nil ? "Responsável e acesso" : "") {
+        Section {
             MatterSuggestField(title: "Responsável", type: .responsible, selection: $responsible, placeholder: "Usuário ou equipe", identifier: "matters.form.responsavel")
             FieldErrorText(message: err("responsibleId"))
             Picker("Acesso", selection: $input.visibility) {
@@ -270,6 +274,8 @@ struct MatterFormView: View {
             if input.judicialSecrecy, session.me?.feature("aiAnalysis") == true {
                 Text("A análise com IA fica desligada para este processo.").font(.footnote).foregroundStyle(.secondary)
             }
+        } header: {
+            if group == nil { Text("Responsável e acesso") }
         }
     }
 
@@ -536,7 +542,7 @@ private struct MatterPartyEditor: View {
     let onRemove: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             MatterSuggestField(title: "Parte", type: .contact, selection: $contact, creatable: true, placeholder: "Nome da parte", identifier: "matters.form.parte.nome")
             FieldErrorText(message: contactError)
             MatterSuggestField(title: "Qualificação", type: .stakeholderRole, selection: $role, creatable: true, placeholder: "Qualificação", identifier: "matters.form.parte.qualificacao")
@@ -562,6 +568,9 @@ private struct MatterPartyEditor: View {
                 .accessibilityLabel("Mais ações da parte")
             }
         }
-        .padding(.vertical, 4)
+        // Vários botões na mesma linha do formulário: com o estilo padrão, um toque na linha acionaria todos (abrindo a
+        // busca de parte e a de qualificação juntas). Com .plain, cada campo responde só ao próprio toque.
+        .buttonStyle(.plain)
+        .padding(.vertical, 2)
     }
 }

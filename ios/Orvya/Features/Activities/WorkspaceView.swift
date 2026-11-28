@@ -30,7 +30,6 @@ struct WorkspaceView: View {
     @State private var showCanceled = false
     @State private var envelopes: WorkspaceEnvelopeCounts?
     @State private var completed: WorkspaceEnvelopeTotals?
-    @Environment(AppRouter.self) private var router
 
     private var tz: TimeZone { session.activityTimeZone }
     private var todayDate: LocalDate { LocalDate(Date(), timeZone: tz) }
@@ -59,7 +58,7 @@ struct WorkspaceView: View {
                 NavigationLink(value: AppRoute.module("alerts")) {
                     AlertsBellIcon(unread: AlertsBadge.shared.unread)
                 }
-                .accessibilityLabel(AlertsBadge.shared.unread > 0 ? "Avisos, \(AlertsBadge.shared.unread) não lidos" : "Avisos")
+                .accessibilityLabel(AlertsBadge.shared.unread > 0 ? "Notificações, \(AlertsBadge.shared.unread) não lidas" : "Notificações")
                 .accessibilityIdentifier("workspace.avisos")
                 AddActivityMenu(center: center)
             }
@@ -99,19 +98,16 @@ struct WorkspaceView: View {
         let s = summary.value
         Section {
             if case let .failed(error) = summary {
-                retryRow(error) { await loadSummary() }
+                InlineRetryRow(error: error) { await loadSummary() }
             }
-            metric("Hoje", s?.commitments.today, help: "Compromissos marcados para hoje") {
-                router.push(ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate, title: "Hoje")))
-            }
-            metric("Atrasados", s?.commitments.overdue, alert: true, help: "Prazos e atividades que já venceram") {
-                router.push(ActivitiesRoute.agenda(AgendaPreset(overdue: true, title: "Atrasados")))
-            }
-            metric("Próximos 7 dias", s?.commitments.next7Days, help: "Agenda da próxima semana") {
-                router.push(ActivitiesRoute.agenda(AgendaPreset(range: todayDate.adding(days: 1)...todayDate.adding(days: 7), title: "Próximos 7 dias")))
-            }
+            metric("Hoje", s?.commitments.today, help: "Compromissos marcados para hoje",
+                   AgendaPreset(range: todayDate...todayDate, title: "Hoje"))
+            metric("Atrasados", s?.commitments.overdue, alert: true, help: "Prazos e atividades que já venceram",
+                   AgendaPreset(overdue: true, title: "Atrasados"))
+            metric("Próximos 7 dias", s?.commitments.next7Days, help: "Agenda da próxima semana",
+                   AgendaPreset(range: todayDate.adding(days: 1)...todayDate.adding(days: 7), title: "Próximos 7 dias"))
         } header: {
-            Label("Compromissos", systemImage: "calendar")
+            Text("Compromissos")
         }
     }
 
@@ -122,7 +118,7 @@ struct WorkspaceView: View {
             matterMetric("Parados há 30 dias", s?.matters.withoutMovements30dActive)
             matterMetric("Parados há 60 dias", s?.matters.withoutMovements60dActive)
         } header: {
-            Label("Processos", systemImage: "briefcase")
+            Text("Processos")
         }
     }
 
@@ -138,7 +134,7 @@ struct WorkspaceView: View {
             NavigationLink(value: AppRoute.module("odsign")) { LabeledContent("Concluídos hoje") { countText(completed?.today) } }
             NavigationLink(value: AppRoute.module("odsign")) { LabeledContent("Concluídos na semana") { countText(completed?.week) } }
         } header: {
-            Label("Assinaturas eletrônicas", systemImage: "signature")
+            Text("Assinaturas eletrônicas")
         }
     }
 
@@ -149,20 +145,18 @@ struct WorkspaceView: View {
         Section {
             switch todayState {
             case .idle, .loading where today.isEmpty:
-                HStack { Spacer(); ProgressView(); Spacer() }
+                ProgressView().frame(maxWidth: .infinity)
             case let .failed(error) where today.isEmpty:
-                retryRow(error) { await loadToday() }
+                InlineRetryRow(error: error) { await loadToday() }
             default:
                 if today.isEmpty {
                     if !anyActivity {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("Comece adicionando suas atividades").font(.headline)
-                            AddActivityMenu(center: center)
-                            Button("Ver lixeira") { router.push(ActivitiesRoute.trash) }.buttonStyle(.borderless)
-                        }
+                        Text("Nenhuma atividade cadastrada ainda.").foregroundStyle(.secondary)
+                        AddActivityMenu(center: center)
+                        NavigationLink("Lixeira", value: ActivitiesRoute.trash)
                     } else {
                         Text("Nenhuma atividade para hoje nem atrasada.").foregroundStyle(.secondary)
-                        Button("Ver a agenda da semana") { router.push(ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias"))) }
+                        NavigationLink("Agenda da semana", value: ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias")))
                     }
                 }
                 ForEach(open) { a in
@@ -190,16 +184,11 @@ struct WorkspaceView: View {
 
     // MARK: Componentes
 
-    private func metric(_ label: String, _ value: Int?, alert: Bool = false, help: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            LabeledContent(label) {
-                HStack(spacing: 6) {
-                    countText(value, alert: alert)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-            }
+    /// Linha com o número e o indicador de navegação do sistema, igual às de Processos e Assinaturas.
+    private func metric(_ label: String, _ value: Int?, alert: Bool = false, help: String, _ preset: AgendaPreset) -> some View {
+        NavigationLink(value: ActivitiesRoute.agenda(preset)) {
+            LabeledContent(label) { countText(value, alert: alert) }
         }
-        .foregroundStyle(.primary)
         .accessibilityHint(help)
         .accessibilityIdentifier("workspace.metrica")
     }
@@ -209,15 +198,6 @@ struct WorkspaceView: View {
             Text(BR.integer(value)).monospacedDigit().foregroundStyle(alert && value > 0 ? Color.statusDanger : .primary)
         } else {
             Text("—").foregroundStyle(.secondary)
-        }
-    }
-
-    private func retryRow(_ error: Error, retry: @escaping () async -> Void) -> some View {
-        HStack {
-            Label((error as? APIError)?.userMessage ?? APIError.genericMessage, systemImage: "exclamationmark.triangle")
-                .font(.footnote).foregroundStyle(Color.statusDanger)
-            Spacer()
-            Button("Tentar novamente") { Task { await retry() } }.buttonStyle(.borderless).font(.footnote)
         }
     }
 

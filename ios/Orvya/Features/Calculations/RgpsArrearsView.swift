@@ -64,14 +64,12 @@ struct RgpsArrearsView: View {
                 form
             }
         }
-        .modifier(RgpsEditorChrome(model: model, title: title, previewer: previewer, runLabel: liquidation ? "Salvar e calcular" : "Salvar e apurar o valor da causa"))
+        .modifier(RgpsEditorChrome(model: model, title: title, previewer: previewer, runLabel: liquidation ? "Salvar e calcular" : "Salvar e apurar"))
         .task { await model.start(client: session.client, prefillMatterId: prefillMatterId, prefillContactId: prefillContactId) }
     }
 
     private var title: String {
-        if model.id == nil { return "RGPS Atrasados" }
-        if !model.description.isEmpty { return model.description }
-        return liquidation ? "RGPS Atrasados" : "Valor da causa (RGPS)"
+        liquidation ? "RGPS Atrasados" : "Valor da causa"
     }
 
     private var form: some View {
@@ -105,6 +103,7 @@ struct RgpsArrearsView: View {
             if liquidation { RgpsArrearsResultSection(detail: model.detail) } else { RgpsCauseResultSection(detail: model.detail) }
             RgpsOutputsSection(model: model, previewer: previewer)
         }
+        .scrollDismissesKeyboard(.interactively)
         .refreshable { if !model.dirty { await model.load() } }
         .accessibilityIdentifier("calculations.rgps.atrasados")
     }
@@ -226,7 +225,7 @@ struct RgpsArrearsView: View {
                     CalcDateField(title: "Juros desde", date: model.date("outroDebitos.\(i).inicioJuros"))
                     Toggle("Entra na base de honorários e multa", isOn: model.bool("outroDebitos.\(i).baseHonorariosMulta"))
                 }
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
                         Button("Remover", role: .destructive) {
                             var list = model.array("outroDebitos")
@@ -311,7 +310,7 @@ struct RgpsBenefitListSection: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
                         Button("Remover", role: .destructive) {
                             var list = model.array(path)
@@ -390,6 +389,7 @@ struct RgpsBenefitEditor: View {
             }
         }
         .disabled(!editable)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
     }

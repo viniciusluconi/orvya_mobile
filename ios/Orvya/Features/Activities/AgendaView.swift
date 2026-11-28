@@ -67,6 +67,8 @@ struct AgendaScreen: View {
     @State private var search = ""
     @State private var debouncedSearch = ""
     @State private var page: ActivityCalendarPage?
+    /// Consulta dos itens exibidos: o indicador sobre a lista só aparece quando o período ou os filtros mudaram.
+    @State private var shownQuery: ActivityListQuery?
     @State private var error: Error?
     @State private var loading = false
     @State private var moduleEmpty = false
@@ -139,6 +141,7 @@ struct AgendaScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $search, prompt: "Pesquisar atividade")
         .hidesTabBar(editMode.isEditing)
+        .navigationBarBackButtonHidden(editMode.isEditing)
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
         .safeAreaInset(edge: .top) { header }
@@ -257,7 +260,9 @@ struct AgendaScreen: View {
     private func move(_ dir: Int) {
         range = nil
         selection = []
-        anchor = ActivityClock.addingMonths(anchor, dir)
+        let next = ActivityClock.addingMonths(anchor, dir)
+        // Ao voltar ao mês atual, o dia selecionado é hoje, como no Calendário do iPhone.
+        anchor = next.year == today.year && next.month == today.month ? today : next
     }
 
     // MARK: Conteúdo
@@ -278,7 +283,11 @@ struct AgendaScreen: View {
             }
             .listStyle(.insetGrouped)
             .refreshable { await load() }
-            .overlay { if loading && !items.isEmpty { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10)) } }
+            .overlay {
+                if loading && !items.isEmpty && shownQuery != query {
+                    ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
+            }
             .accessibilityIdentifier("activities.lista")
         }
     }
@@ -291,7 +300,7 @@ struct AgendaScreen: View {
         }
         ForEach(groups) { g in
             Section(g.title(today: today)) {
-                ForEach(g.items) { a in row(a) }
+                ForEach(g.items) { a in row(a, showsDate: false) }
             }
         }
     }
@@ -306,14 +315,23 @@ struct AgendaScreen: View {
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
             .selectionDisabled()
+            // Deslizar para os lados troca o mês; o gesto simultâneo não trava a rolagem vertical da lista.
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 24).onEnded { v in
+                    let dx = v.translation.width
+                    guard abs(dx) > 60, abs(dx) > abs(v.translation.height) * 2 else { return }
+                    move(dx < 0 ? 1 : -1)
+                }
+            )
         }
         let dayItems = byDay[anchor.iso] ?? []
-        Section(BR.weekdayShort(anchor).capitalizedFirst) {
+        Section(ActivityDayGroup(day: anchor, items: dayItems).title(today: today)) {
             if dayItems.isEmpty { emptyRow("Nenhuma atividade neste dia.") }
-            ForEach(dayItems) { a in row(a) }
+            ForEach(dayItems) { a in row(a, showsDate: false) }
         }
     }
 
+    /// Nas seções por dia a linha mostra só o horário (a data já está no cabeçalho).
     private func row(_ a: Activity, showsDate: Bool = true) -> some View {
         ActivityRow(activity: a, center: center, showsDate: showsDate)
             .activityRowActions(a, center: center)
@@ -381,11 +399,13 @@ struct AgendaScreen: View {
     // MARK: Dados
 
     private func load() async {
+        let q = query
         loading = true
         defer { loading = false }
         do {
-            let result = try await ActivitiesService(client: session.client).calendar(query)
+            let result = try await ActivitiesService(client: session.client).calendar(q)
             page = result
+            shownQuery = q
             error = nil
             let ids = Set(result.items.map(\.id))
             selection = selection.filter { ids.contains($0) }
@@ -508,40 +528,32 @@ struct AgendaFiltersSheet: View {
         let me = session.me?.user.id ?? ""
         NavigationStack {
             Form {
-                Section("Atribuição") {
+                Section("Pessoas") {
+                    personRow("Todas as pessoas", selected: draft.people.isEmpty) { draft.people = [] }
+                    personRow("Somente eu", selected: draft.people == [me]) { draft.people = [me] }
+                    ForEach(directory.activeMembers) { m in
+                        personRow(m.userId == me ? "\(m.name) (eu)" : m.name, selected: draft.people.contains(m.userId)) {
+                            if draft.people.contains(m.userId) { draft.people.removeAll { $0 == m.userId } } else { draft.people.append(m.userId) }
+                        }
+                    }
+                }
+                Section {
                     roleToggle("Responsáveis", "RESPONSIBLE")
                     roleToggle("Envolvidos", "PARTICIPANT")
                     roleToggle("Quem criou", "CREATOR")
-                }
-                Section {
-                    Button { draft.people = [] } label: {
-                        HStack { Text("Todas as pessoas").foregroundStyle(.primary); Spacer(); if draft.people.isEmpty { Image(systemName: "checkmark") } }
-                    }
-                    ForEach(directory.activeMembers) { m in
-                        Button {
-                            if draft.people.contains(m.userId) { draft.people.removeAll { $0 == m.userId } } else { draft.people.append(m.userId) }
-                        } label: {
-                            HStack {
-                                Text(m.userId == me ? "\(m.name) (eu)" : m.name).foregroundStyle(.primary)
-                                Spacer()
-                                if draft.people.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
-                            }
-                        }
-                    }
                 } header: {
-                    HStack {
-                        Text("Pessoas")
-                        Spacer()
-                        Button("Somente eu") { draft.people = [me] }.font(.caption).buttonStyle(.borderless)
-                    }
+                    Text("Atribuição")
+                } footer: {
+                    Text("Vale para as pessoas escolhidas acima.")
                 }
+                .disabled(draft.people.isEmpty)
                 Section("Exibir") {
                     ForEach(ActivityType.scheduled, id: \.self) { t in
                         Toggle(t.plural, isOn: Binding(get: { draft.types.contains(t) }, set: { on in if on { draft.types.insert(t) } else { draft.types.remove(t) } }))
                     }
                 }
-                Section("Status") {
-                    Picker("Status", selection: $draft.status) {
+                Section("Situação") {
+                    Picker("Situação", selection: $draft.status) {
                         ForEach(["OPEN", "DONE", "CANCELED", "ALL"], id: \.self) { Text(AgendaFilters.statusLabel($0)).tag($0) }
                     }
                     .pickerStyle(.inline)
@@ -570,6 +582,17 @@ struct AgendaFiltersSheet: View {
         }
     }
 
+    private func personRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).foregroundStyle(.primary)
+                Spacer()
+                if selected { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+            }
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
     private func roleToggle(_ title: String, _ role: String) -> some View {
         Toggle(title, isOn: Binding(get: { draft.roles.contains(role) }, set: { on in if on { draft.roles.insert(role) } else { draft.roles.remove(role) } }))
     }
@@ -590,45 +613,47 @@ struct AgendaIcalSheet: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Group {
                 if let error {
                     ErrorStateView(error: error) { await load() }
                 } else if let feed {
-                    Section {
-                        Text(feed.url).font(.footnote.monospaced()).textSelection(.enabled)
-                        if let url = URL(string: feed.webcalUrl) {
-                            Button { openURL(url) } label: { Label("Assinar no Calendário do iPhone", systemImage: "calendar.badge.plus") }
-                                .accessibilityIdentifier("activities.ical.assinar")
+                    Form {
+                        Section {
+                            Text(feed.url).font(.footnote.monospaced()).textSelection(.enabled)
+                            if let url = URL(string: feed.webcalUrl) {
+                                Button { openURL(url) } label: { Label("Assinar no Calendário do iPhone", systemImage: "calendar.badge.plus") }
+                                    .accessibilityIdentifier("activities.ical.assinar")
+                            }
+                            Button {
+                                UIPasteboard.general.string = feed.url
+                                toasts.success("Link copiado.")
+                            } label: { Label("Copiar link", systemImage: "doc.on.doc") }
+                            if let url = URL(string: feed.url) {
+                                ShareLink(item: url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
+                            }
+                            if let outlook = outlookURL(feed.url) {
+                                Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
+                            }
+                        } header: {
+                            Text("Link da sua agenda")
+                        } footer: {
+                            Text("Eventos, audiências e prazos em que você é responsável ou envolvido. Somente leitura; os calendários atualizam periodicamente.")
                         }
-                        Button {
-                            UIPasteboard.general.string = feed.url
-                            toasts.success("Link copiado.")
-                        } label: { Label("Copiar link", systemImage: "doc.on.doc") }
-                        if let url = URL(string: feed.url) {
-                            ShareLink(item: url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
+                        Section("Google Calendar") {
+                            Text("1. Copie o link acima.\n2. No computador, abra calendar.google.com.\n3. Ao lado de Outras agendas, clique em + e escolha Do URL.\n4. Cole o link e escolha Adicionar agenda.")
+                                .font(.footnote)
                         }
-                        if let outlook = outlookURL(feed.url) {
-                            Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
+                        Section {
+                            Button(role: .destructive) { confirmRotate = true } label: {
+                                if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
+                            }
+                            .disabled(rotating)
+                        } footer: {
+                            Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
                         }
-                    } header: {
-                        Text("Link da sua agenda")
-                    } footer: {
-                        Text("Eventos, audiências e prazos em que você é responsável ou envolvido. Somente leitura; os calendários atualizam periodicamente.")
-                    }
-                    Section("Google Calendar") {
-                        Text("1. Copie o link acima.\n2. No computador, abra calendar.google.com.\n3. Ao lado de Outras agendas, toque em + e escolha Do URL.\n4. Cole o link e escolha Adicionar agenda.")
-                            .font(.footnote)
-                    }
-                    Section {
-                        Button(role: .destructive) { confirmRotate = true } label: {
-                            if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
-                        }
-                        .disabled(rotating)
-                    } footer: {
-                        Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
                     }
                 } else {
-                    ProgressView()
+                    LoadingStateView()
                 }
             }
             .navigationTitle("Assinar no calendário")

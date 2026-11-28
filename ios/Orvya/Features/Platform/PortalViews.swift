@@ -147,14 +147,13 @@ private struct PortalMatterRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(matter.title).font(.headline).foregroundStyle(Color.brandPrimary)
+                Text(matter.title).font(.headline).lineLimit(2)
                 Spacer(minLength: 8)
                 StatusBadge(text: PortalLabels.matterStatus(matter.status), tone: matter.isActive ? .success : .neutral)
             }
-            Text(line).font(.subheadline).foregroundStyle(.secondary)
+            Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
             Text(last).font(.footnote).foregroundStyle(.secondary)
         }
-        .padding(.vertical, 2)
     }
 
     private var line: String {
@@ -168,7 +167,7 @@ private struct PortalMatterRow: View {
     private var last: String {
         let base = matter.lastMovementAt.map { "Último andamento em \(BR.date($0, timeZone: .saoPaulo))" } ?? "Sem movimentações registradas"
         let shared = matter.sharedMovements ?? 0
-        return shared > 0 ? "\(base) · \(shared) andamento(s) compartilhado(s)" : base
+        return shared > 0 ? "\(base) · \(shared) \(shared == 1 ? "andamento compartilhado" : "andamentos compartilhados")" : base
     }
 }
 
@@ -219,17 +218,16 @@ struct PortalMatterDetailView: View {
     var body: some View {
         PlatformLoadView(loader: loader) { d in
             List {
-                Section {
-                    StatusBadge(text: PortalLabels.matterStatus(d.status), tone: d.status == "ACTIVE" ? .success : .neutral)
-                        .listRowBackground(Color.clear)
-                }
                 Section("Andamentos") {
                     if d.movements.isEmpty {
-                        EmptyStateView(title: "Nenhum andamento compartilhado", message: "O escritório compartilha aqui os andamentos relevantes.", systemImage: "clock.arrow.circlepath")
+                        Text("Nenhum andamento compartilhado. O escritório compartilha aqui os andamentos relevantes.").foregroundStyle(.secondary)
                     }
                     ForEach(d.movements) { mv in PortalMovementRow(movement: mv) }
                 }
                 Section("Dados do processo") {
+                    LabeledContent("Situação") {
+                        StatusBadge(text: PortalLabels.matterStatus(d.status), tone: d.status == "ACTIVE" ? .success : .neutral)
+                    }
                     InfoRow(label: "Ficha", value: d.recordNumber)
                     InfoRow(label: "Tipo", value: PortalLabels.matterType(d.type))
                     InfoRow(label: "Número", value: d.cnjFormatted)
@@ -295,7 +293,6 @@ private struct PortalMovementRow: View {
                 Text(PlatformHTML.plainText(html)).textSelection(.enabled)
             }
         }
-        .padding(.vertical, 2)
     }
 }
 
@@ -352,7 +349,6 @@ private struct PortalInvoiceRow: View {
                 badge
             }
         }
-        .padding(.vertical, 2)
     }
 
     @ViewBuilder private var badge: some View {
@@ -366,7 +362,7 @@ private struct PortalInvoiceRow: View {
     }
 }
 
-/// Opções de pagamento da fatura do escritório: PIX copia e cola, linha digitável, boleto e fatura no provedor.
+/// Opções de pagamento da fatura do escritório: Pix copia e cola, linha digitável, boleto e fatura no provedor.
 private struct PortalPaymentSheet: View {
     let invoice: PortalInvoice
     @Environment(\.dismiss) private var dismiss
@@ -386,7 +382,7 @@ private struct PortalPaymentSheet: View {
                     Section { Text("Fale com o escritório para receber a cobrança.") }
                 } else {
                     if let pix = invoice.pixPayload, !pix.isEmpty {
-                        Section { PlatformCopyRow(label: "PIX copia e cola", value: pix, copiedMessage: "Código PIX copiado.", identifier: "portal.copiarPix") }
+                        Section { PlatformCopyRow(label: "Pix copia e cola", value: pix, copiedMessage: "Código Pix copiado.", identifier: "portal.copiarPix") }
                     }
                     if let line = invoice.identificationField, !line.isEmpty {
                         Section { PlatformCopyRow(label: "Linha digitável", value: line, copiedMessage: "Linha digitável copiada.", identifier: "portal.copiarLinha") }
@@ -431,7 +427,6 @@ struct PortalNewsView: View {
                             Button("Saiba mais") { openURL(url) }.buttonStyle(.borderless)
                         }
                     }
-                    .padding(.vertical, 2)
                 }
                 .listStyle(.insetGrouped)
                 .refreshable { await loader?.load() }
@@ -496,7 +491,7 @@ struct PortalProfileView: View {
                     Button { editing = true } label: { Label("Editar meus dados", systemImage: "pencil") }
                         .accessibilityIdentifier("portal.editarPerfil")
                     NavigationLink { AccountDeletionView() } label: {
-                        Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(.red)
+                        Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(Color.statusDanger)
                     }
                     .accessibilityIdentifier("portal.deleteAccount")
                     Button(role: .destructive) { confirmLogout = true } label: { DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
@@ -590,12 +585,12 @@ private struct PortalProfileForm: View {
                         Picker("Tipo", selection: $addresses[i].type) {
                             ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
                         }
-                        field("CEP", $addresses[i].zipCode, "addresses.\(i).zipCode", keyboard: .numberPad)
-                        field("Rua", $addresses[i].street, "addresses.\(i).street")
+                        field("CEP", $addresses[i].zipCode, "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
+                        field("Rua", $addresses[i].street, "addresses.\(i).street", content: .streetAddressLine1)
                         field("Número", $addresses[i].number, "addresses.\(i).number")
                         field("Bairro", $addresses[i].district, "addresses.\(i).district")
                         TextField("Complemento", text: Binding(get: { addresses[i].complement ?? "" }, set: { addresses[i].complement = $0 }))
-                        field("Cidade", $addresses[i].city, "addresses.\(i).city")
+                        field("Cidade", $addresses[i].city, "addresses.\(i).city", content: .addressCity)
                         Picker("Estado", selection: $addresses[i].state) {
                             Text("Selecione").tag("")
                             ForEach(PortalLabels.ufs, id: \.self) { Text($0).tag($0) }
@@ -615,6 +610,7 @@ private struct PortalProfileForm: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Meus dados")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -642,9 +638,9 @@ private struct PortalProfileForm: View {
         }
     }
 
-    private func field(_ label: String, _ text: Binding<String>, _ path: String, keyboard: UIKeyboardType = .default) -> some View {
+    private func field(_ label: String, _ text: Binding<String>, _ path: String, keyboard: UIKeyboardType = .default, content: UITextContentType? = nil) -> some View {
         VStack(alignment: .leading) {
-            TextField(label, text: text).keyboardType(keyboard)
+            TextField(label, text: text).keyboardType(keyboard).textContentType(content)
             FieldErrorText(message: runner.message(for: path))
         }
     }

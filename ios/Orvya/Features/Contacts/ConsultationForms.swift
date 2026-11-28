@@ -64,6 +64,7 @@ struct ConsultationFormSheet: View {
                             }
                         }
                     }
+                    .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)
                 }
             }
@@ -177,7 +178,7 @@ struct ContactsMatterSheet: View {
                     form
                 }
             }
-            .navigationTitle(fromConsultationId == nil ? "Adicionar processo" : "Novo processo")
+            .navigationTitle("Adicionar processo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
@@ -242,6 +243,7 @@ struct ContactsMatterSheet: View {
                 TextField("Observações", text: $notes, axis: .vertical).lineLimit(3...10)
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 

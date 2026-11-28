@@ -21,19 +21,22 @@ struct GlobalSearchView: View {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         List {
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     HStack(spacing: 8) {
                         ForEach(GlobalSearchType.allCases) { t in
                             Button(t.label) { type = t }
                                 .buttonStyle(.bordered)
+                                .buttonBorderShape(.capsule)
+                                .controlSize(.small)
                                 .tint(type == t ? Color.brandPrimary : Color.secondary)
                                 .accessibilityAddTraits(type == t ? .isSelected : [])
                                 .accessibilityIdentifier("search.type.\(t.rawValue)")
                         }
                     }
-                    .padding(.vertical, 2)
                 }
-                .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+                .scrollIndicators(.hidden)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowBackground(Color.clear)
             }
             if !GlobalSearchRules.canSearch(trimmed) {
                 if trimmed.isEmpty, !recents.isEmpty {
@@ -52,6 +55,7 @@ struct GlobalSearchView: View {
                 } else {
                     Section {
                         EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
+                            .listRowBackground(Color.clear)
                     }
                 }
             } else {
@@ -59,21 +63,25 @@ struct GlobalSearchView: View {
                 case .idle, .loading:
                     Section { HStack { Spacer(); ProgressView(); Spacer() } }
                 case let .failed(error):
-                    Section { ErrorStateView(error: error) { await search() } }
+                    Section { ErrorStateView(error: error) { await search() }.listRowBackground(Color.clear) }
                 case let .loaded(results):
                     Section {
                         if results.isEmpty {
                             ContentUnavailableView.search(text: trimmed)
+                                .listRowBackground(Color.clear)
                         }
                         ForEach(results, id: \.key) { r in resultLink(r) }
                     } header: {
-                        if !results.isEmpty { Text("\(results.count) resultado(s) para “\(trimmed)”") }
+                        if !results.isEmpty {
+                            Text("\(results.count) \(results.count == 1 ? "resultado" : "resultados") para “\(trimmed)”").textCase(nil)
+                        }
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Pesquisa")
+        .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar")
         .textInputAutocapitalization(.never)
         .task(id: "\(trimmed)|\(type.rawValue)") {
@@ -92,8 +100,8 @@ struct GlobalSearchView: View {
         let route = Self.route(for: r)
         let row = HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(r.title).foregroundStyle(.primary)
-                if let s = r.subtitle?.nilIfBlank { Text(s).font(.caption).foregroundStyle(.secondary) }
+                Text(r.title).foregroundStyle(.primary).lineLimit(2)
+                if let s = r.subtitle?.nilIfBlank { Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()
             StatusBadge(text: r.typeLabel, tone: Self.tone(r.searchType ?? .all))

@@ -76,19 +76,45 @@ struct MatterCopyButton: View {
     }
 }
 
-/// Título de seção com ação à direita (lápis ou +), como os cards do web.
+/// Título de seção com ação à direita (lápis ou +), como os cards do web. A ação usa o tamanho do texto de seção
+/// realçado (não o corpo), para o cabeçalho não ficar mais alto nem o ícone maior que o título.
 struct MatterSectionHeader<Trailing: View>: View {
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             Text(title)
-            Spacer()
+                .lineLimit(1)
+            Spacer(minLength: 0)
             trailing()
-                .font(.body)
+                .font(.subheadline.weight(.semibold))
                 .textCase(nil)
         }
+    }
+}
+
+/// Ícone de ação dos cabeçalhos de seção (+, lápis, …): alvo de toque de 44 pt de largura sem aumentar o ícone.
+struct MatterHeaderIcon: View {
+    let systemImage: String
+
+    init(_ systemImage: String) {
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .frame(minWidth: 44, minHeight: 30)
+            .contentShape(Rectangle())
+    }
+}
+
+/// "Nenhum selecionado", "1 selecionado", "3 selecionados" (barras de seleção em lote).
+func matterSelectionText(_ count: Int) -> String {
+    switch count {
+    case 0: "Nenhum selecionado"
+    case 1: "1 selecionado"
+    default: "\(BR.integer(count)) selecionados"
     }
 }
 
@@ -106,8 +132,7 @@ struct MatterEditButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: "pencil")
-                .frame(minWidth: 32, minHeight: 32)
+            MatterHeaderIcon("pencil")
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
@@ -136,6 +161,8 @@ struct MatterSuggestField: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
             }
+            // A linha inteira responde ao toque mesmo com estilo .plain (vários campos na mesma linha do formulário).
+            .contentShape(Rectangle())
         }
         .foregroundStyle(.primary)
         .accessibilityIdentifier(identifier ?? "matters.picker.\(type.rawValue)")
@@ -190,8 +217,10 @@ struct MatterSuggestList: View {
             }
             if let error {
                 ErrorStateView(error: error) { await search() }
+                    .listRowBackground(Color.clear)
             } else if results.isEmpty && !loading && !(creatable && !trimmed.isEmpty) {
                 EmptyStateView(title: trimmed.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
+                    .listRowBackground(Color.clear)
             }
             ForEach(results.filter { !exclude.contains($0.id) }) { option in
                 Button {
@@ -208,6 +237,7 @@ struct MatterSuggestList: View {
         }
         .overlay { if loading && results.isEmpty { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: query) {

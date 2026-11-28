@@ -73,13 +73,15 @@ struct MatterInstanceFormView: View {
                         }
                         FieldErrorText(message: localErrors["searchType"] ?? runner.message(for: "searchType"))
                         if searchType == "CNJ" {
-                            TextField("Número do processo", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
+                            TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
                                 .keyboardType(.numberPad)
+                                .monospacedDigit()
                             FieldErrorText(message: localErrors["cnjNumber"] ?? runner.message(for: "cnjNumber"))
                         }
                     } else {
-                        TextField("Número", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
+                        TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
                             .keyboardType(.numberPad)
+                            .monospacedDigit()
                         FieldErrorText(message: runner.message(for: "cnjNumber"))
                     }
                     Picker("Monitoramento", selection: $monitor) {
@@ -95,6 +97,7 @@ struct MatterInstanceFormView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -182,6 +185,7 @@ struct MatterConsultationFormView: View {
                 }
                 Section {
                     TextField("Assunto", text: $subject)
+                        .submitLabel(.next)
                         .accessibilityIdentifier("matters.atendimento.assunto")
                     FieldErrorText(message: localErrors["subject"] ?? runner.message(for: "subject"))
                     LabeledContent("Processo", value: matter.title)
@@ -195,6 +199,7 @@ struct MatterConsultationFormView: View {
             }
             .navigationTitle("Adicionar atendimento")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -251,11 +256,13 @@ struct MatterAttachSheet: View {
                     Section { FieldErrorText(message: error.fieldMessages["childId"] ?? error.fieldMessages["parentId"] ?? error.userMessage) }
                 }
                 Section {
-                    MatterSuggestField(title: mode == .child ? "Processo a ser apensado" : "Processo principal", type: .matter, selection: $target,
-                                       placeholder: "Título ou número do processo", exclude: [matter.id], identifier: "matters.apenso.processo")
+                    MatterSuggestField(title: mode == .child ? "Processo apensado" : "Processo principal", type: .matter, selection: $target,
+                                       placeholder: "Selecionar", exclude: [matter.id], identifier: "matters.apenso.processo")
+                } footer: {
+                    Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
                 }
             }
-            .navigationTitle(mode == .child ? "Apensar outro processo a este" : "Apensar este processo a outro")
+            .navigationTitle(mode == .child ? "Apensar processo" : "Apensar a outro processo")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
             .toolbar {
@@ -267,6 +274,7 @@ struct MatterAttachSheet: View {
                 }
             }
         }
+        .presentationDetents([.medium, .large])
     }
 
     private func save() async {

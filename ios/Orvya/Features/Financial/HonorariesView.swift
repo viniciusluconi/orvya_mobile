@@ -57,6 +57,7 @@ struct FinHonorariesContent: View {
                 FinExpensesList(summary: summary.value, reloadToken: reloadToken) { changed() }
             }
         }
+        .background(Color(.systemGroupedBackground))
         .toolbar {
             if session.finAccess.canWrite {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -127,18 +128,18 @@ struct FinHonorariesList: View {
             } else if list.items.isEmpty {
                 EmptyStateView(title: "Nenhum honorário encontrado", systemImage: "briefcase").selectionDisabled()
             } else {
-                Section("\(list.total ?? list.items.count) honorário(s)") {
+                Section("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "honorário" : "honorários")") {
                     ForEach(list.items) { h in
                         Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
                             .foregroundStyle(.primary)
                             .tag(h.id)
-                            .swipeActions {
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && h.isEditable {
                                     Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: "trash") }
                                 }
                             }
                             .contextMenu {
-                                Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: "pencil") }
+                                Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: h.isEditable ? "pencil" : "eye") }
                                 if session.finAccess.canWrite && h.isEditable {
                                     Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                                 }
@@ -152,7 +153,7 @@ struct FinHonorariesList: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.honorarios.lista")
         .environment(\.editMode, $editMode)
-        .searchable(text: $q, prompt: "Buscar")
+        .searchable(text: $q, prompt: "Buscar honorários")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Menu {
@@ -166,7 +167,7 @@ struct FinHonorariesList: View {
                             if !editMode.isEditing { selection = [] }
                         }
                     }
-                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -311,17 +312,17 @@ struct FinExpensesList: View {
             } else if list.items.isEmpty {
                 EmptyStateView(title: advance ? "Nenhum adiantamento encontrado" : "Nenhuma despesa encontrada", systemImage: "creditcard")
             } else {
-                Section("\(list.total ?? list.items.count) \(advance ? "adiantamento(s)" : "despesa(s)")") {
+                Section("\(list.total ?? list.items.count) \(advance ? ((list.total ?? list.items.count) == 1 ? "adiantamento" : "adiantamentos") : ((list.total ?? list.items.count) == 1 ? "despesa" : "despesas"))") {
                     ForEach(list.items) { e in
                         Button { editing = e } label: { FinExpenseRow(expense: e, responsible: members.first { $0.userId == e.responsibleId }?.name ?? "") }
                             .foregroundStyle(.primary)
-                            .swipeActions {
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && e.isEditable {
                                     Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: "trash") }
                                 }
                             }
                             .contextMenu {
-                                Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: "pencil") }
+                                Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: e.isEditable ? "pencil" : "eye") }
                                 if session.finAccess.canWrite && e.isEditable {
                                     Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: "trash") }
                                 }
@@ -334,7 +335,7 @@ struct FinExpensesList: View {
         }
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.despesas.lista")
-        .searchable(text: $q, prompt: "Buscar")
+        .searchable(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -342,7 +343,7 @@ struct FinExpensesList: View {
                         Text("Todos os status").tag("")
                         ForEach(advance ? ["ADVANCED"] : ["TO_REIMBURSE", "BILLED", "REIMBURSED"], id: \.self) { Text(FinExpense.statusLabels[$0] ?? $0).tag($0) }
                     }
-                } label: { Label("Filtros", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease") }
+                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
             }
         }
         .task(id: key) {
@@ -515,7 +516,7 @@ struct FinHonoraryFormView: View {
                     }
                     if editing == nil {
                         Section {
-                            Stepper("Adicionar \(addCount) linha(s)", value: $addCount, in: 1...20)
+                            Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
                             Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
                                 .disabled(rows.count >= 60)
                             FieldErrorText(message: runner.message(for: "items"))
@@ -525,6 +526,7 @@ struct FinHonoraryFormView: View {
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -543,7 +545,7 @@ struct FinHonoraryFormView: View {
     }
 
     private var title: String {
-        if success { return editing == nil ? "Adicionar honorário com % no êxito" : "Editar honorário com % no êxito" }
+        if success { return editing == nil ? "Honorário de êxito" : "Editar honorário de êxito" }
         return editing == nil ? "Adicionar honorário" : "Editar honorário"
     }
 
@@ -672,7 +674,7 @@ struct FinExpenseFormView: View {
                                         Task { await previewer.open({ try await session.finBilling.downloadExpenseAttachment(id, index: a.index, name: a.name) }, toasts: toasts) }
                                     }
                                 } label: { Label(a.name, systemImage: "paperclip") }
-                                    .swipeActions {
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                         if !locked { Button(role: .destructive) { removing = a } label: { Label("Remover", systemImage: "trash") } }
                                     }
                             }
@@ -688,12 +690,13 @@ struct FinExpenseFormView: View {
                 }
                 if editing == nil {
                     Section {
-                        Stepper("Adicionar \(addCount) linha(s)", value: $addCount, in: 1...20)
+                        Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
                         Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }.disabled(rows.count >= 60)
                         FieldErrorText(message: runner.message(for: "items"))
                     }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(editing == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

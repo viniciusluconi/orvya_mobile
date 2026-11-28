@@ -61,6 +61,7 @@ struct AccountDeletionView: View {
                         } else {
                             TextField("Digite o e-mail da conta", text: $confirmEmail)
                                 .keyboardType(.emailAddress)
+                                .textContentType(.emailAddress)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
                             FieldErrorText(message: runner.message(for: "confirmEmail"))
@@ -83,6 +84,7 @@ struct AccountDeletionView: View {
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .confirmationDialog(p.mode == .immediate ? "Excluir a conta definitivamente?" : "Enviar o pedido de exclusão?", isPresented: $confirming, titleVisibility: .visible) {
             Button(p.mode == .immediate ? "Excluir" : "Enviar pedido", role: .destructive) { Task { await submit(p) } }
             Button("Cancelar", role: .cancel) {}

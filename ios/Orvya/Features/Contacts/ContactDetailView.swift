@@ -106,7 +106,8 @@ struct ContactDetailView: View {
             }
             Section {
                 tabsBar
-                    .listRowInsets(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             }
             switch tab {
             case .data:
@@ -155,7 +156,7 @@ struct ContactDetailView: View {
     }
 
     private var tabsBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal) {
             HStack(spacing: 8) {
                 ForEach(visibleTabs) { t in
                     Button {
@@ -180,6 +181,7 @@ struct ContactDetailView: View {
             }
             .padding(.horizontal, 16)
         }
+        .scrollIndicators(.hidden)
     }
 
     @ToolbarContentBuilder
@@ -283,7 +285,7 @@ private struct ContactsAsyncRows<T: Sendable, Rows: View>: View {
             switch state {
             case .idle, .loading:
                 HStack { Spacer(); ProgressView(); Spacer() }
-                    .padding(.vertical, 24)
+                    .padding(.vertical, 12)
                     .listRowBackground(Color.clear)
             case let .failed(error):
                 ErrorStateView(error: error) { await run() }
@@ -443,7 +445,7 @@ private struct ContactDataSections: View {
                 InfoItem("Nome do pai", c.fatherName), InfoItem("Nome da mãe", c.motherName), InfoItem("Nacionalidade", c.nationality),
                 InfoItem("Naturalidade", join(c.birthplaceCity, c.birthplaceCountry)), InfoItem("Origem", c.origin), InfoItem("Empresa", c.company),
                 InfoItem("Profissão", c.profession), InfoItem("Atividade econômica", c.economicActivity), InfoItem("Código", c.code),
-                InfoItem("Contato falecido?", c.isDeceased ? "Sim" + (c.deathDate.map { " — óbito em \(BR.date($0))" } ?? "") : nil),
+                InfoItem("Falecido", c.isDeceased ? "Sim" + (c.deathDate.map { " — óbito em \(BR.date($0))" } ?? "") : nil),
             ].filter { $0.value?.nilIfBlank != nil }
             if !complementary.isEmpty {
                 Section("Dados complementares") {
@@ -511,11 +513,11 @@ private struct ContactDocumentsTab: View {
                 ForEach(rows) { r in
                     NavigationLink(value: AppRoute.document(id: r.id)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.description).font(.body.weight(.semibold))
+                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
                             Text([r.fileName ?? r.url, r.typeLabel].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                             Text([r.responsibleName, r.createdAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .swipeActions(edge: .leading) {
@@ -527,8 +529,6 @@ private struct ContactDocumentsTab: View {
                     }
                 }
             }
-        } header: {
-            Text("Documentos")
         }
     }
 
@@ -563,7 +563,7 @@ private struct ContactConsultationsTab: View {
                     NavigationLink(value: AppRoute.consultation(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(r.subject).font(.body.weight(.semibold))
+                                Text(r.subject).font(.body.weight(.semibold)).lineLimit(2)
                                 Spacer()
                                 StatusBadge(text: r.status == "ACTIVE" ? "Ativo" : "Encerrado", tone: r.status == "ACTIVE" ? .success : .neutral)
                             }
@@ -574,8 +574,6 @@ private struct ContactConsultationsTab: View {
                     }
                 }
             }
-        } header: {
-            Text("Atendimentos")
         }
     }
 }
@@ -596,7 +594,7 @@ private struct ContactMattersTab: View {
                     NavigationLink(value: AppRoute.matter(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top) {
-                                Text(r.title).font(.body.weight(.semibold))
+                                Text(r.title).font(.body.weight(.semibold)).lineLimit(2)
                                 Spacer()
                                 StatusBadge(text: r.statusLabel, tone: r.status == "ACTIVE" ? .success : .neutral)
                             }
@@ -607,8 +605,6 @@ private struct ContactMattersTab: View {
                     }
                 }
             }
-        } header: {
-            Text("Processos")
         }
     }
 }
@@ -643,7 +639,7 @@ private struct ContactExpensesTab: View {
                 ForEach(rows) { r in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top) {
-                            Text(r.description).font(.body.weight(.semibold))
+                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
                             Spacer()
                             Text(BR.money(r.value)).monospacedDigit()
                         }
@@ -689,7 +685,7 @@ private struct ContactHonorariesTab: View {
                 ForEach(rows) { r in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top) {
-                            Text(r.description).font(.body.weight(.semibold))
+                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
                             Spacer()
                             StatusBadge(text: ContactLabels.billingStatuses[r.status] ?? r.status, tone: tone(r.status))
                         }
@@ -768,8 +764,6 @@ private struct ContactNotificationsTab: View {
                     }
                 }
             }
-        } header: {
-            Text("Notificações")
         } footer: {
             Text("Andamentos dos processos, audiências agendadas e faturas emitidas são enviados por e-mail.")
         }
@@ -813,6 +807,8 @@ private struct ContactNotificationSheet: View {
                 } else {
                     TextField("E-mail", text: $email, prompt: Text("email@exemplo.com.br"))
                         .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .submitLabel(.done)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("contacts.notifications.email")

@@ -45,8 +45,10 @@ struct MatterActivitiesTab: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if let error, items.isEmpty {
                     ErrorStateView(error: error) { await reload() }
+                        .listRowBackground(Color.clear)
                 } else if items.isEmpty {
-                    EmptyStateView(title: "Nenhuma atividade neste processo", systemImage: "checklist")
+                    EmptyStateView(title: "Nenhuma atividade", systemImage: "checklist")
+                        .listRowBackground(Color.clear)
                 }
                 ForEach(items) { a in
                     NavigationLink(value: AppRoute.activity(id: a.id)) {
@@ -67,7 +69,7 @@ struct MatterActivitiesTab: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "plus").frame(minWidth: 32, minHeight: 32)
+                            MatterHeaderIcon("plus")
                         }
                         .accessibilityLabel("Adicionar atividade")
                         .accessibilityIdentifier("matters.atividades.adicionar")
@@ -158,7 +160,6 @@ struct MatterActivityRowView: View {
                 }
             }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
@@ -224,15 +225,19 @@ struct MatterActivityFormView: View {
                     }
                 }
                 Section("Título") {
-                    Picker("Título da \(typeLabel.lowercased())", selection: $titleItemId) {
+                    Picker("Título", selection: $titleItemId) {
                         Text("Selecione").tag("")
                         ForEach(titleItems) { item in Text(item.name).tag(item.id) }
                     }
                     .accessibilityIdentifier("matters.atividade.titulo")
                     FieldErrorText(message: localErrors["titleItemId"] ?? runner.message(for: "titleItemId") ?? runner.message(for: "title"))
                     HStack {
-                        TextField("Cadastrar novo título", text: $newTitle)
+                        TextField("Novo título", text: $newTitle)
+                            .submitLabel(.done)
+                            .onSubmit { Task { await createTitle() } }
+                        // .borderless: sem ele, tocar em qualquer ponto da linha (inclusive no campo) aciona o botão.
                         Button("Adicionar") { Task { await createTitle() } }
+                            .buttonStyle(.borderless)
                             .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
                     }
                 }
@@ -254,6 +259,7 @@ struct MatterActivityFormView: View {
             }
             .navigationTitle("Adicionar \(typeLabel.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
@@ -304,6 +310,7 @@ struct MatterActivityFormView: View {
             TextField("Sala", text: $courtRoom)
             TextField("Link da sala virtual (https://)", text: $meetingUrl)
                 .keyboardType(.URL)
+                .textContentType(.URL)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
             FieldErrorText(message: runner.message(for: "meetingUrl"))
@@ -440,6 +447,7 @@ struct MatterRecordFormView: View {
             }
             .navigationTitle("Adicionar registro")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {

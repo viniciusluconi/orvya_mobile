@@ -515,7 +515,6 @@ struct FinCopyRow: View {
             }
             .font(.subheadline)
         }
-        .padding(.vertical, 4)
     }
 }
 
@@ -604,6 +603,7 @@ struct FinFilesSheet: View, Identifiable {
                 ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     ShareLink(items: urls) { Label("Compartilhar todos", systemImage: "square.and.arrow.up") }
+                        .accessibilityLabel("Compartilhar todos")
                 }
             }
         }

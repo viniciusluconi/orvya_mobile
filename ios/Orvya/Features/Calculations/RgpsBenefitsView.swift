@@ -54,7 +54,7 @@ struct RgpsBenefitsView: View {
                 form
             }
         }
-        .modifier(RgpsEditorChrome(model: model, title: model.id == nil ? "RGPS Benefícios" : (model.description.isEmpty ? "RGPS Benefícios" : model.description), previewer: previewer))
+        .modifier(RgpsEditorChrome(model: model, title: "RGPS Benefícios", previewer: previewer))
         .task { await model.start(client: session.client, prefillMatterId: prefillMatterId, prefillContactId: prefillContactId) }
         .confirmationDialog("Substituir os períodos?", isPresented: Binding(get: { pendingCnis != nil }, set: { if !$0 { pendingCnis = nil } }), titleVisibility: .visible) {
             Button("Substituir") { if let r = pendingCnis { applyCnis(r) }; pendingCnis = nil }
@@ -85,6 +85,7 @@ struct RgpsBenefitsView: View {
             RgpsBenefitsResultSections(detail: model.detail)
             RgpsOutputsSection(model: model, previewer: previewer)
         }
+        .scrollDismissesKeyboard(.interactively)
         .refreshable { if !model.dirty { await model.load() } }
         .accessibilityIdentifier("calculations.rgps.beneficios")
     }
@@ -182,7 +183,7 @@ struct RgpsBenefitsView: View {
                 } label: {
                     periodRow(periods[i], index: i)
                 }
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
                         Button("Remover", role: .destructive) {
                             var list = model.array("periodosContribuicao")
@@ -232,7 +233,7 @@ struct RgpsBenefitsView: View {
                         ForEach(RgpsLabels.grauDeficiencia) { o in Text(o.label).tag(o.value) }
                     }
                 }
-                .swipeActions {
+                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
                         Button("Remover", role: .destructive) {
                             var list = model.array("periodosPcd")
@@ -323,6 +324,7 @@ struct RgpsPeriodEditor: View {
             }
         }
         .disabled(!editable)
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Período \(index + 1)")
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editingSalaries) {
@@ -459,7 +461,7 @@ struct RgpsTempoView: View {
                                 Text("\(req["rotulo"]?.stringValue ?? key): \(res["porExtenso"]?.stringValue ?? "")\(res["nota"]?.stringValue.map { " (\($0))" } ?? "")")
                                     .font(.caption)
                             } icon: {
-                                Image(systemName: res["cumprido"]?.boolValue == true ? "checkmark.circle.fill" : "xmark")
+                                Image(systemName: res["cumprido"]?.boolValue == true ? "checkmark" : "xmark")
                                     .foregroundStyle(res["cumprido"]?.boolValue == true ? Color.statusSuccess : .secondary)
                             }
                         }
@@ -471,7 +473,6 @@ struct RgpsTempoView: View {
                     }
                     if let alerta = b["alerta"]?.stringValue { Text(alerta).font(.caption).foregroundStyle(Color.statusWarning) }
                 }
-                .padding(.vertical, 2)
             }
         }
     }
@@ -503,6 +504,5 @@ struct RgpsRmiBlock: View {
                 .padding(.leading, 8)
             }
         }
-        .padding(.vertical, 4)
     }
 }

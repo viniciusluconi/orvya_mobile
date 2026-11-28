@@ -125,6 +125,7 @@ struct DocumentFormSheet: View {
                 Section {
                     TextField("Link", text: $url, prompt: Text("https://"))
                         .keyboardType(.URL)
+                        .textContentType(.URL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("documents.form.url")
@@ -165,10 +166,11 @@ struct DocumentFormSheet: View {
                 } header: {
                     Text("Conteúdo")
                 } footer: {
-                    Text("O texto do documento padrão é editado no Orvya para computador; aqui você altera o título e os vínculos e baixa em PDF ou DOCX.")
+                    Text("O texto é editado no Orvya para computador. Aqui você altera o título e os vínculos.")
                 }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 
@@ -310,7 +312,7 @@ struct DocumentGenerateSheet: View {
                     if runner.isRunning {
                         ProgressView()
                     } else {
-                        Button("Gerar documento") { Task { await generate(complete: askingVariables) } }
+                        Button("Gerar") { Task { await generate(complete: askingVariables) } }
                             .disabled(templateId.isEmpty || responsibleId == nil || effectiveTitle.isEmpty || (format == .pdf && !pdfEnabled) || session.contactsReadOnly)
                             .accessibilityIdentifier("documents.gerar")
                     }
@@ -365,6 +367,7 @@ struct DocumentGenerateSheet: View {
                 if !pdfEnabled { Text("PDF indisponível no momento.") }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 
@@ -379,6 +382,7 @@ struct DocumentGenerateSheet: View {
                 Text("Campos vazios ficam em branco no documento.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 

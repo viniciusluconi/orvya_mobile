@@ -22,6 +22,7 @@ struct FinBillsSection: View {
                 FinIssuedBills(lookups: lookups)
             }
         }
+        .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -174,7 +175,7 @@ struct FinToBillClientView: View {
                     Text("\(BR.money(sum)) bruto").font(.headline.monospacedDigit())
                 }
                 Spacer()
-                Button { generating = true } label: { Label("Gerar fatura", systemImage: "doc.badge.plus") }
+                Button("Gerar fatura") { generating = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(count == 0 || !canWrite)
                     .accessibilityIdentifier("financial.gerarFatura")
@@ -190,7 +191,8 @@ struct FinToBillClientView: View {
             HStack(spacing: 12) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(selected ? Color.brandPrimary : Color.secondary)
-                    .font(.title3)
+                    .imageScale(.large)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
                     Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
@@ -267,12 +269,13 @@ struct FinGenerateBillSheet: View {
                     Text("Gera um lançamento \"A receber\" na conta padrão.")
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Gerar fatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Gerar fatura") { Task { await create() } }
+                    Button("Gerar") { Task { await create() } }
                         .disabled(runner.isRunning || preview.value == nil)
                         .accessibilityIdentifier("financial.salvar")
                 }
@@ -352,7 +355,7 @@ struct FinIssuedBills: View {
             Section {
                 FinMonthNav(year: $year, month: $month)
                 if let t = state.value {
-                    Text("\(t.count) fatura(s) · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
+                    Text("\(t.count) \(t.count == 1 ? "fatura" : "faturas") · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
@@ -394,7 +397,7 @@ struct FinIssuedBills: View {
                         ForEach(["OPEN", "OVERDUE", "PAID", "CANCELED"], id: \.self) { Text(FinBill.statusLabels[$0] ?? $0).tag($0) }
                     }
                 } label: {
-                    Label("Situação", systemImage: status.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease")
+                    Label("Situação", systemImage: "line.3.horizontal.decrease")
                 }
                 Button(editMode.isEditing ? "Concluir" : "Selecionar") {
                     editMode = editMode.isEditing ? .inactive : .active
@@ -408,12 +411,12 @@ struct FinIssuedBills: View {
         .filePreview(previewer)
         .sheet(item: $files) { $0 }
         .sheet(item: $paying) { b in
-            FinSettleSheet(title: "Marcar a fatura nº \(b.number) como paga", confirmLabel: "Marcar paga", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+            FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
                 await markPaid(b, date: date, accountId: accountId)
             }
         }
         .sheet(isPresented: $bulkPaying) {
-            FinSettleSheet(title: "Marcar faturas selecionadas como pagas", confirmLabel: "Marcar pagas", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
+            FinSettleSheet(title: "Marcar como pagas", confirmLabel: "Confirmar", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
                 Task { await bulk(.paid(date, accountId)) }
                 return true
             }
@@ -437,7 +440,7 @@ struct FinIssuedBills: View {
             Label("Imprimir separada", systemImage: "printer")
         }
         if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
-            Button { paying = b } label: { Label("Marcar paga", systemImage: "checkmark") }
+            Button { paying = b } label: { Label("Marcar como paga", systemImage: "checkmark") }
         }
     }
 
@@ -615,7 +618,7 @@ struct FinBillDetailView: View {
         }
         .sheet(isPresented: $paying) {
             if let b = state.value {
-                FinSettleSheet(title: "Marcar a fatura nº \(b.number) como paga", confirmLabel: "Marcar paga", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+                FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
                     await act("mark-paid") { try await session.finService.markBillPaid(billId, date: date, accountId: accountId) }
                 }
             }
@@ -671,15 +674,15 @@ struct FinBillDetailView: View {
             }
             if let c = b.charge { FinChargeInfoSection(charge: c) }
             if b.isOpen && b.charge == nil, let acc = b.entry?.account, acc.chargeEnabled != true {
-                Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/PIX.").font(.footnote).foregroundStyle(.secondary) }
+                Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.footnote).foregroundStyle(.secondary) }
             }
             if canWrite {
                 Section {
                     if b.isOpen {
-                        Button { paying = true } label: { Label("Marcar paga", systemImage: "checkmark") }
+                        Button { paying = true } label: { Label("Marcar como paga", systemImage: "checkmark") }
                             .accessibilityIdentifier("financial.fatura.pagar")
                         if b.charge == nil {
-                            Button { Task { await emit() } } label: { Label("Emitir boleto/PIX", systemImage: "qrcode") }
+                            Button { Task { await emit() } } label: { Label("Emitir boleto/Pix", systemImage: "qrcode") }
                                 .disabled(running)
                                 .accessibilityIdentifier("financial.fatura.boleto")
                         }

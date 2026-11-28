@@ -45,17 +45,23 @@ struct AdminTeamsView: View {
             } else {
                 List(selection: $selection) {
                     ForEach(teams) { t in
-                        VStack(alignment: .leading, spacing: 3) {
+                        let row = VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text(t.name).font(.body.weight(.semibold))
+                                Text(t.name).font(.body.weight(.semibold)).lineLimit(1)
                                 Spacer()
                                 Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.caption).foregroundStyle(.secondary)
                             }
                             Text(t.members.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                         }
+                        // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                        Group {
+                            if editMode.isEditing || readOnly {
+                                row
+                            } else {
+                                Button { form = .edit(t) } label: { row }.foregroundStyle(.primary)
+                            }
+                        }
                         .tag(t.id)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if editMode == .inactive, !readOnly { form = .edit(t) } }
                         .swipeActions {
                             if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = t } }
                         }
@@ -227,6 +233,8 @@ struct AdminTablesView: View {
             .accessibilityIdentifier("admin.tables.type")
             AdminTitleItemsList(type: type).id(type)
         }
+        // Mesmo fundo da lista, para o seletor não ficar numa faixa de outra cor.
+        .background(Color(.systemGroupedBackground))
         .navigationTitle("Tabelas")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -265,15 +273,26 @@ struct AdminTitleItemsList: View {
             List(selection: $selection) {
                 if items.isEmpty {
                     EmptyStateView(title: "Nenhum item cadastrado", message: "Cadastre os títulos que poderão ser selecionados em \(lower).", systemImage: "list.bullet.rectangle")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
                 }
                 ForEach(items) { item in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(item.name).font(.body.weight(.semibold))
-                        Text(item.defaultDescription?.nilIfBlank ?? "—").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    let row = VStack(alignment: .leading, spacing: 2) {
+                        Text(item.name).font(.body.weight(.semibold)).lineLimit(2)
+                        if let d = item.defaultDescription?.nilIfBlank {
+                            Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                    Group {
+                        if editMode.isEditing || readOnly {
+                            row
+                        } else {
+                            Button { form = .edit(item) } label: { row }.foregroundStyle(.primary)
+                        }
                     }
                     .tag(item.id)
-                    .contentShape(Rectangle())
-                    .onTapGesture { if editMode == .inactive, !readOnly { form = .edit(item) } }
                     .swipeActions {
                         if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = item } }
                     }
@@ -383,7 +402,7 @@ struct AdminTitleItemSheet: View {
                     Text("Preenchida nas novas atividades deste título.")
                 }
             }
-            .navigationTitle("\(item == nil ? "Cadastrar" : "Editar") item — \(type.singular)")
+            .navigationTitle(item == nil ? "Novo item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
@@ -450,11 +469,11 @@ struct AdminHolidaysView: View {
                 case let .failed(error):
                     ErrorStateView(error: error) { await load() }
                 case let .loaded(list):
-                    if list.isEmpty { Text("Nenhum feriado neste ano").foregroundStyle(.secondary) }
+                    if list.isEmpty { Text("Nenhum feriado neste ano.").foregroundStyle(.secondary) }
                     ForEach(list) { h in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(h.name).font(.body.weight(.semibold))
+                                Text(h.name).font(.body.weight(.semibold)).lineLimit(2)
                                 Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                             }
                             Spacer()
@@ -546,7 +565,7 @@ struct AdminHolidaySheet: View {
                     TextField("Cidade", text: $city)
                 }
             }
-            .navigationTitle("Adicionar feriado")
+            .navigationTitle("Novo feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }

@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-/// Financeiro do processo: valores cadastrais, valores do processo (matérias) e lançamentos do escritório.
+/// Financeiro do processo: valores (com os cadastrais no topo) e lançamentos do escritório.
 struct MatterFinancialTab: View {
     let overview: MatterOverview
     let refreshToken: Int
@@ -9,11 +9,10 @@ struct MatterFinancialTab: View {
     let onChanged: () async -> Void
 
     enum Part: String, CaseIterable, Identifiable {
-        case registered, values, records
+        case values, records
         var id: String { rawValue }
         var label: String {
             switch self {
-            case .registered: "Cadastrais"
             case .values: "Valores"
             case .records: "Lançamentos"
             }
@@ -21,50 +20,41 @@ struct MatterFinancialTab: View {
     }
 
     @Environment(SessionStore.self) var session
-    @State var part: Part? = nil
+    @State var part: Part = .values
 
     private var m: MatterDetail { overview.matter }
     private var canBill: Bool { (session.member?.can(.honorariesAccess) ?? false) && session.me?.feature("billing") == true }
 
-    private var parts: [Part] {
-        var out: [Part] = []
-        if m.isLawsuit { out.append(.registered) }
-        out.append(.values)
-        if canBill { out.append(.records) }
-        return out
+    private var editRegistered: (() -> Void)? {
+        guard m.permissions.canEdit && !session.matterReadOnly else { return nil }
+        let present = self.open
+        return { present(.edit(.values)) }
     }
 
     var body: some View {
-        let current = part ?? parts.first ?? .values
+        // Os valores cadastrais (causa e condenação) viraram a primeira seção de "Valores": um segmento a menos e sem
+        // uma tela com só duas linhas.
+        let current = canBill ? part : .values
         VStack(spacing: 0) {
-            Picker("Seção do financeiro", selection: Binding(get: { current }, set: { part = $0 })) {
-                ForEach(parts) { Text($0.label).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .accessibilityIdentifier("matters.financeiro.secao")
-            switch current {
-            case .registered:
-                List {
-                    Section {
-                        LabeledContent("Valor da causa", value: m.claimValue.map { BR.money($0) } ?? "Não informado")
-                        LabeledContent("Valor da condenação", value: m.convictionValue.map { BR.money($0) } ?? "Não informado")
-                    } header: {
-                        MatterSectionHeader(title: "Valores cadastrais") {
-                            if m.permissions.canEdit && !session.matterReadOnly {
-                                MatterEditButton(label: "Editar valores cadastrais") { open(.edit(.values)) }
-                            }
-                        }
-                    }
+            if canBill {
+                Picker("Seção do financeiro", selection: $part) {
+                    ForEach(Part.allCases) { Text($0.label).tag($0) }
                 }
-                .listStyle(.insetGrouped)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 2)
+                .accessibilityIdentifier("matters.financeiro.secao")
+            }
+            switch current {
             case .values:
-                MatterValuesContent(matterId: m.id, embedded: true, canEditOverride: m.permissions.canEdit, refreshToken: refreshToken, onChanged: onChanged)
+                MatterValuesContent(matterId: m.id, embedded: true, canEditOverride: m.permissions.canEdit, refreshToken: refreshToken, onChanged: onChanged,
+                                    registered: m.isLawsuit ? m : nil, onEditRegistered: editRegistered)
             case .records:
                 MatterBillingRecords(matter: m, refreshToken: refreshToken, open: open, onChanged: onChanged)
             }
         }
+        .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -88,6 +78,9 @@ struct MatterValuesContent: View {
     let canEditOverride: Bool?
     let refreshToken: Int
     let onChanged: (() async -> Void)?
+    /// Processo judicial cujos valores cadastrais (causa e condenação) abrem a lista, na aba Financeiro.
+    var registered: MatterDetail? = nil
+    var onEditRegistered: (() -> Void)? = nil
 
     @Environment(SessionStore.self) var session
     @Environment(ToastCenter.self) var toasts
@@ -138,6 +131,16 @@ struct MatterValuesContent: View {
         let allCorrected = data.items.allSatisfy { $0.correctedValue != nil }
         let showMissing = missingAfterRecalc || data.items.contains { isIndexMissing($0) }
         return List(selection: $selection) {
+            if let registered {
+                Section {
+                    LabeledContent("Valor da causa", value: registered.claimValue.map { BR.money($0) } ?? "Não informado")
+                    LabeledContent("Valor da condenação", value: registered.convictionValue.map { BR.money($0) } ?? "Não informado")
+                } header: {
+                    MatterSectionHeader(title: "Valores cadastrais") {
+                        if let onEditRegistered { MatterEditButton(label: "Editar valores cadastrais", action: onEditRegistered) }
+                    }
+                }
+            }
             Section {
                 if showMissing {
                     BannerView(text: "Alguns índices não têm série histórica: os valores marcados não foram corrigidos.", tone: .warning)
@@ -158,7 +161,7 @@ struct MatterValuesContent: View {
                 }
             } header: {
                 MatterSectionHeader(title: embedded ? "Valores do processo" : data.matter.title) {
-                    HStack(spacing: 12) {
+                    HStack(spacing: 0) {
                         Menu {
                             Button { exportXlsx() } label: { Label("Exportar planilha (XLSX)", systemImage: "tablecells") }
                             if editable, !data.items.isEmpty {
@@ -167,11 +170,11 @@ struct MatterValuesContent: View {
                                 }
                             }
                         } label: {
-                            Image(systemName: "ellipsis").frame(minWidth: 32, minHeight: 32)
+                            MatterHeaderIcon("ellipsis")
                         }
                         .accessibilityLabel("Mais ações dos valores")
                         if editable {
-                            Button { editing = MatterDemandEdit(demand: nil) } label: { Image(systemName: "plus").frame(minWidth: 32, minHeight: 32) }
+                            Button { editing = MatterDemandEdit(demand: nil) } label: { MatterHeaderIcon("plus") }
                                 .accessibilityLabel("Adicionar valor")
                                 .accessibilityIdentifier("matters.valores.adicionar")
                         }
@@ -181,7 +184,7 @@ struct MatterValuesContent: View {
                 if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
             }
             Section("Matérias") {
-                if data.items.isEmpty { Text("Nenhum valor cadastrado").foregroundStyle(.secondary) }
+                if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(.secondary) }
                 ForEach(data.items) { d in
                     demandRow(d)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -205,13 +208,14 @@ struct MatterValuesContent: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(selection.isEmpty ? "Nenhum selecionado" : "\(selection.count) selecionado(s)").font(.footnote)
+                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
                     Spacer()
-                    Button("Excluir valores", role: .destructive) { askDelete = data.items.filter { selection.contains($0.id) } }
+                    Button("Excluir", role: .destructive) { askDelete = data.items.filter { selection.contains($0.id) } }
                         .disabled(selection.isEmpty)
                 }
-                .padding()
-                .background(.regularMaterial)
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+                .background(.bar)
             }
         }
         .accessibilityIdentifier("matters.valores")
@@ -219,7 +223,7 @@ struct MatterValuesContent: View {
 
     private func demandRow(_ d: MatterDemand) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(d.subject).font(.body.weight(.semibold))
+            Text(d.subject).font(.body.weight(.semibold)).lineLimit(2)
             if isIndexMissing(d) { Text("Índice indisponível").font(.caption).foregroundStyle(Color.statusDanger) }
             Text([
                 "Data base \(BR.date(d.baseDate))",
@@ -248,7 +252,6 @@ struct MatterValuesContent: View {
                 }
             }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
@@ -412,6 +415,7 @@ struct MatterDemandFormView: View {
             }
             .navigationTitle(demand == nil ? "Adicionar valor" : "Editar valor")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
@@ -484,55 +488,49 @@ struct MatterBillingRecords: View {
                     Text("Despesas").tag("expenses")
                 }
                 .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
                 .accessibilityIdentifier("matters.lancamentos.tipo")
             }
             Section {
                 if loading && honoraries.isEmpty && expenses.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
-                } else if let error {
+                } else if let error, (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
                     ErrorStateView(error: error) { await load() }
-                }
-                if kind == "honoraries" {
-                    if honoraries.isEmpty && !loading { Text("Nenhum lançamento encontrado").foregroundStyle(.secondary) }
+                        .listRowBackground(Color.clear)
+                } else if kind == "honoraries" {
+                    if honoraries.isEmpty && !loading { Text("Nenhum honorário lançado").foregroundStyle(.secondary) }
                     ForEach(honoraries) { h in
-                        Button {
-                            if canAdd, h.isEditable { open(.honorary(h)) }
-                        } label: {
-                            billingRow(title: h.description ?? "Honorário",
-                                       subtitle: [MatterBillingLabels.honoraryStatus(h.status), h.dueDate.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
-                                       value: h.kind == "SUCCESS_PERCENTAGE" ? (h.successPct.map { MatterPercent.format($0) + " no êxito" } ?? "—") : (h.value.map { BR.money($0) } ?? "—"),
-                                       editable: canAdd && h.isEditable)
-                        }
-                        .foregroundStyle(.primary)
-                        .swipeActions {
-                            if canAdd, h.isEditable {
-                                Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: "trash") }
+                        let editable = canAdd && h.isEditable
+                        billingRow(title: h.description ?? "Honorário",
+                                   subtitle: [MatterBillingLabels.honoraryStatus(h.status), h.dueDate.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
+                                   value: h.kind == "SUCCESS_PERCENTAGE" ? (h.successPct.map { MatterPercent.format($0) + " no êxito" } ?? "—") : (h.value.map { BR.money($0) } ?? "—"),
+                                   editable: editable) { open(.honorary(h)) }
+                            .swipeActions {
+                                if editable {
+                                    Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: "trash") }
+                                }
                             }
-                        }
                     }
                 } else {
-                    if expenses.isEmpty && !loading { Text("Nenhum lançamento encontrado").foregroundStyle(.secondary) }
+                    if expenses.isEmpty && !loading { Text("Nenhuma despesa lançada").foregroundStyle(.secondary) }
                     ForEach(expenses) { e in
-                        Button {
-                            if canAdd, e.isEditable { open(.expense(e)) }
-                        } label: {
-                            billingRow(title: e.description,
-                                       subtitle: [MatterBillingLabels.expenseStatus(e.status), e.date.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
-                                       value: BR.money(e.value), editable: canAdd && e.isEditable)
-                        }
-                        .foregroundStyle(.primary)
-                        .swipeActions {
-                            if canAdd, e.isEditable {
-                                Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: "trash") }
+                        let editable = canAdd && e.isEditable
+                        billingRow(title: e.description,
+                                   subtitle: [MatterBillingLabels.expenseStatus(e.status), e.date.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
+                                   value: BR.money(e.value), editable: editable) { open(.expense(e)) }
+                            .swipeActions {
+                                if editable {
+                                    Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: "trash") }
+                                }
                             }
-                        }
                     }
                 }
             } header: {
                 MatterSectionHeader(title: "Lançamentos do escritório") {
                     if canAdd {
                         Button { open(kind == "honoraries" ? .honorary(nil) : .expense(nil)) } label: {
-                            Image(systemName: "plus").frame(minWidth: 32, minHeight: 32)
+                            MatterHeaderIcon("plus")
                         }
                         .accessibilityLabel(kind == "honoraries" ? "Adicionar honorário" : "Adicionar despesa")
                         .accessibilityIdentifier("matters.lancamentos.adicionar")
@@ -552,15 +550,23 @@ struct MatterBillingRecords: View {
         .accessibilityIdentifier("matters.lancamentos")
     }
 
-    private func billingRow(title: String, subtitle: String, value: String, editable: Bool) -> some View {
-        HStack {
+    /// Lançamento editável abre o formulário ao toque (linha-botão); os demais são só leitura, sem realce de toque.
+    @ViewBuilder
+    private func billingRow(title: String, subtitle: String, value: String, editable: Bool, edit: @escaping () -> Void) -> some View {
+        let content = HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.body.weight(.semibold)).lineLimit(2)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(title).lineLimit(2).multilineTextAlignment(.leading)
+                if !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
             }
-            Spacer()
+            Spacer(minLength: 8)
             Text(value).monospacedDigit()
-            if editable { Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Editar lançamento") }
+        }
+        if editable {
+            Button(action: edit) { content }
+                .foregroundStyle(.primary)
+                .accessibilityHint("Toque para editar")
+        } else {
+            content
         }
     }
 
@@ -680,6 +686,7 @@ struct MatterHonoraryFormView: View {
             }
             .navigationTitle(honorary == nil ? "Adicionar honorário" : "Editar honorário")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
@@ -775,6 +782,7 @@ struct MatterExpenseFormView: View {
             }
             .navigationTitle(expense == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
+            .scrollDismissesKeyboard(.interactively)
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {

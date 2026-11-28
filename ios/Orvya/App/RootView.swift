@@ -14,12 +14,13 @@ struct RootView: View {
             case .signedOut:
                 AuthFlowView()
             case let .failed(message):
-                VStack(spacing: 16) {
-                    OrvyaLogo(height: 36)
-                    ContentUnavailableView("Não foi possível abrir o Orvya", systemImage: "exclamationmark.triangle", description: Text(message))
+                ContentUnavailableView {
+                    Label("Não foi possível abrir o Orvya", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(message)
+                } actions: {
                     Button("Tentar novamente") { Task { await session.refresh() } }
-                        .buttonStyle(.orvyaPrimary)
-                        .padding(.horizontal, 32)
+                        .buttonStyle(.borderedProminent)
                     Button("Sair") { Task { await session.logout() } }
                 }
             case let .signedIn(me):

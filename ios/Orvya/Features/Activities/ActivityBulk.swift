@@ -275,7 +275,7 @@ private struct ActivityBulkSheet: View {
                     }
                 case .reschedule:
                     Section {
-                        DatePicker(onlyTimed ? "Nova data" : "Nova data", selection: $date, displayedComponents: [.date]).disabled(clearDate)
+                        DatePicker("Nova data", selection: $date, displayedComponents: [.date]).disabled(clearDate)
                         if onlyTimed {
                             Toggle("Definir hora de início", isOn: $useTime)
                             if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
@@ -299,6 +299,7 @@ private struct ActivityBulkSheet: View {
             }
             .task { await directory.ensure(session) }
         }
+        .presentationDetents([.medium, .large])
     }
 
     private func submit(tz: TimeZone, onlyTimed: Bool) {

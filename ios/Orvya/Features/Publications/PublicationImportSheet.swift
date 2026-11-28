@@ -85,6 +85,7 @@ struct PublicationImportSheet: View {
                     .accessibilityIdentifier("publications.importar.erros")
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Importar publicações")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

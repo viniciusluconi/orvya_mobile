@@ -46,6 +46,7 @@ struct ForgotPasswordView: View {
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Recuperar senha")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: challenge?.token) {

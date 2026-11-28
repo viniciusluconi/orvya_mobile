@@ -17,17 +17,10 @@ struct ActivityTrashView: View {
         let readOnly = session.activityReadOnly
         List(selection: $selection) {
             Section {
-                if let error, items.isEmpty {
-                    ErrorStateView(error: error) { await load() }
-                } else if !loaded {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if items.isEmpty {
-                    Text("A lixeira está vazia.").foregroundStyle(.secondary).selectionDisabled()
-                }
                 ForEach(items) { a in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(a.title)
-                        Text("\(a.type.label) · Excluída — remoção definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
+                        Text(a.title).lineLimit(2)
+                        Text("\(a.type.label) · Exclusão definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
                             .font(.footnote).foregroundStyle(.secondary)
                     }
                     .swipeActions {
@@ -43,12 +36,25 @@ struct ActivityTrashView: View {
                     }
                 }
             } footer: {
-                Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
+                if !items.isEmpty {
+                    Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
+                }
+            }
+        }
+        .overlay {
+            if let error, items.isEmpty {
+                ErrorStateView(error: error) { await load() }
+            } else if !loaded {
+                LoadingStateView()
+            } else if items.isEmpty {
+                EmptyStateView(title: "Lixeira vazia", message: "As atividades excluídas ficam aqui por 30 dias.", systemImage: "trash")
             }
         }
         .environment(\.editMode, $editMode)
         .disabled(busy)
         .navigationTitle("Lixeira")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(editMode.isEditing)
         .hidesTabBar(editMode.isEditing)
         .toolbar {
             if !readOnly && !items.isEmpty {
@@ -65,7 +71,7 @@ struct ActivityTrashView: View {
                         selection = selection.count == items.count ? [] : Set(items.map(\.id))
                     }
                     Spacer()
-                    Button("Restaurar atividades (\(selection.count))") { Task { await restore(items.filter { selection.contains($0.id) }) } }
+                    Button(selection.isEmpty ? "Restaurar" : "Restaurar (\(selection.count))") { Task { await restore(items.filter { selection.contains($0.id) }) } }
                         .disabled(selection.isEmpty)
                         .accessibilityIdentifier("activities.lixeira.restaurar")
                 }

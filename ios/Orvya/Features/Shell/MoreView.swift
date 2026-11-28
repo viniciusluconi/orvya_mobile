@@ -13,11 +13,13 @@ struct MoreView: View {
                 NavigationLink(value: AppRoute.module("profile")) {
                     HStack(spacing: 12) {
                         AvatarView(name: me?.user.name ?? "", size: 44)
-                        VStack(alignment: .leading) {
-                            Text(me?.user.name ?? "").font(.headline)
-                            Text(me?.tenant?.name ?? "").font(.subheadline).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(me?.user.name ?? "").font(.headline).lineLimit(1)
+                            Text(me?.tenant?.name ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint("Meu perfil")
                 }
                 .accessibilityIdentifier("more.profile")
                 if (me?.memberships.count ?? 0) > 1 {

@@ -192,10 +192,11 @@ enum ActivityText {
         return ""
     }
 
-    /// Hora de início para a agenda do dia ("14:30" ou "Dia todo").
+    /// Horário para as linhas já agrupadas por dia ("14:30" ou "14:30 – 15:30").
     static func timeOnly(_ a: Activity, _ tz: TimeZone) -> String? {
         guard a.hasScheduledTime, let start = a.startAt else { return nil }
-        return BR.time(start, timeZone: tz)
+        let end = a.endAt.map { " – " + BR.time($0, timeZone: tz) } ?? ""
+        return BR.time(start, timeZone: tz) + end
     }
 
     static func statusLabel(_ a: Activity) -> String { a.isLate ? "Atrasada" : ActivityStatus.label(a.status) }
@@ -358,6 +359,24 @@ struct PriorityMark: View {
     }
 }
 
+/// Erro compacto dentro de uma seção de lista (o estado de tela inteira fica grande demais numa linha).
+struct InlineRetryRow: View {
+    let error: Error
+    let retry: () async -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Label((error as? APIError)?.userMessage ?? APIError.genericMessage, systemImage: "exclamationmark.triangle")
+                .font(.footnote)
+                .foregroundStyle(Color.statusDanger)
+            Spacer(minLength: 8)
+            Button("Tentar novamente") { Task { await retry() } }
+                .font(.footnote)
+                .buttonStyle(.borderless)
+        }
+    }
+}
+
 /// Barra "Desfazer" depois de uma exclusão em lote (o toast do app não tem ação).
 struct UndoBar: View {
     let message: String
@@ -369,8 +388,13 @@ struct UndoBar: View {
             Text(message).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
             Button("Desfazer", action: undo).font(.subheadline.weight(.semibold))
                 .accessibilityIdentifier("activities.desfazer")
-            Button(action: dismiss) { Image(systemName: "xmark") }
-                .accessibilityLabel("Fechar")
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .padding(.vertical, -12)
+            .accessibilityLabel("Fechar")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)

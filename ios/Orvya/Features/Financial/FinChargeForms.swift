@@ -178,6 +178,7 @@ struct FinChargeFormView: View {
                     Section { Text("O cliente recebe a cobrança atualizada.").font(.footnote).foregroundStyle(.secondary) }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Editar cobrança" : "Adicionar cobrança")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -185,7 +186,7 @@ struct FinChargeFormView: View {
                     Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(isEditing ? "Salvar alterações" : "Adicionar cobrança") { Task { await save() } }
+                    Button(isEditing ? "Salvar" : "Adicionar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("financial.salvar")
                 }
@@ -313,13 +314,14 @@ struct FinChargeInvoiceSheet: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(view.value?.canIssue == true ? "Emitir nota fiscal" : "Nota fiscal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(reviewLabel != nil ? "Pular cobrança" : "Fechar") { dismiss() }.disabled(runner.isRunning) }
                 if view.value?.canIssue == true {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Emitir nota fiscal") { Task { await issue() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
+                        Button("Emitir") { Task { await issue() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
                     }
                 }
             }
@@ -594,7 +596,7 @@ struct FinLinkContactSheet: View {
                     HStack { ProgressView(); Text("Procurando contatos com o mesmo CPF/CNPJ…").foregroundStyle(.secondary) }
                 }
             }
-            .navigationTitle("Vincular ao cadastro de contatos")
+            .navigationTitle("Vincular contato")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
             .toolbar {
@@ -689,9 +691,9 @@ enum FinChargeBulkAction: String, Identifiable {
     var title: String {
         switch self {
         case .dueDate: "Alterar vencimentos"
-        case .email: "Enviar cobranças por e-mail"
+        case .email: "Enviar por e-mail"
         case .note: "Adicionar anotação"
-        case .settle: "Marcar cobranças como pagas"
+        case .settle: "Marcar como pagas"
         case .share: "Compartilhar cobranças"
         }
     }
@@ -734,7 +736,7 @@ struct FinChargeActionSheet: View {
                     } footer: { Text("Posterior a hoje. Carnês são alterados por parcela.") }
                 case .email:
                     Section {
-                        TextField("E-mail de destino", text: $email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("E-mail de destino", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                     } footer: { if rows.count > 1 { Text("Em branco, usa o e-mail do cliente de cada cobrança.") } }
                 case .note:
                     Section {
@@ -762,6 +764,7 @@ struct FinChargeActionSheet: View {
                 }
                 if running && !progress.isEmpty { Section { HStack { ProgressView(); Text(progress) } } }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

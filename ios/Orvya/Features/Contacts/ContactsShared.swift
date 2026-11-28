@@ -128,6 +128,7 @@ struct ContactsTextField: View {
     var keyboard: UIKeyboardType = .default
     var capitalization: TextInputAutocapitalization = .sentences
     var identifier: String?
+    var contentType: UITextContentType?
 
     var body: some View {
         TextField(title, text: Binding(get: { text ?? "" }, set: { value in
@@ -135,6 +136,7 @@ struct ContactsTextField: View {
             text = masked.isEmpty ? nil : masked
         }), prompt: prompt.map { Text($0) })
         .keyboardType(keyboard)
+        .textContentType(contentType)
         .textInputAutocapitalization(capitalization)
         .accessibilityIdentifier(identifier ?? title)
     }

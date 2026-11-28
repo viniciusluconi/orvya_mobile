@@ -86,7 +86,7 @@ struct PublicationDetailView: View {
         }
         .sheet(isPresented: $showAssign) {
             if let p = publication {
-                PublicationAssignSheet(publication: p, title: "Criar atividades e concluir") { _ in
+                PublicationAssignSheet(publication: p, title: "Criar atividades") { _ in
                     treated = .complete
                     Task { await refreshQuietly() }
                 }
@@ -144,23 +144,8 @@ struct PublicationDetailView: View {
                     if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
                 }
                 if let number = p.processNumber {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(number).font(.body.monospacedDigit()).textSelection(.enabled)
-                        Spacer()
-                        Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
-                            Image(systemName: "doc.on.doc")
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Copiar número do processo")
-                    }
+                    Text(number).font(.body.monospacedDigit()).textSelection(.enabled)
                 }
-            }
-            if let m = p.matter {
-                NavigationLink(value: AppRoute.matter(id: m.id)) {
-                    Label(m.fullTitle(processNumber: p.processNumber), systemImage: "briefcase")
-                        .foregroundStyle(Color.brandPrimary)
-                }
-                .accessibilityIdentifier("publications.detalhe.processo")
             }
         } footer: {
             if let n = neighbors, let position = n.position, n.total > 0 {
@@ -172,7 +157,8 @@ struct PublicationDetailView: View {
     @ViewBuilder private func treatedSection(_ action: PublicationBulkAction) -> some View {
         Section {
             BannerView(text: treatedText(action), tone: .success, systemImage: "checkmark")
-                .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
             if let next = neighbors?.nextId {
                 Button("Ir para a próxima") { go(next) }
                     .accessibilityIdentifier("publications.detalhe.proxima")
@@ -203,6 +189,7 @@ struct PublicationDetailView: View {
                 NavigationLink(value: AppRoute.matter(id: m.id)) {
                     Text(m.fullTitle(processNumber: p.processNumber)).foregroundStyle(Color.brandPrimary)
                 }
+                .accessibilityIdentifier("publications.detalhe.processo")
                 if p.statusValue == .received {
                     Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.footnote).foregroundStyle(.secondary)
                 } else if p.statusValue == .assigned {
@@ -291,10 +278,9 @@ struct PublicationDetailView: View {
                         showAssign = true
                     } label: {
                         let n = suggestions?.count ?? 0
-                        Text(n == 0 ? "Criar atividades" : n == 1 ? "Revisar e criar a atividade" : "Revisar e criar as \(n) atividades")
-                            .frame(maxWidth: .infinity)
+                        Text(n == 0 ? "Criar atividades e concluir" : n == 1 ? "Revisar e criar a atividade" : "Revisar e criar as \(n) atividades")
+                            .fontWeight(.semibold)
                     }
-                    .buttonStyle(.borderedProminent)
                     .disabled(suggestionsLoading)
                     .accessibilityIdentifier("publications.criarAtividades")
                 }
@@ -322,22 +308,19 @@ struct PublicationDetailView: View {
                 Text(hidden == 1 ? "Mais 1 atividade que você não tem acesso para ver." : "Mais \(hidden) atividades que você não tem acesso para ver.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-        } header: {
-            HStack {
-                Text(received && !(suggestions ?? []).isEmpty ? "Sugestões a partir do texto" : "Atividades")
-                Spacer()
-                if !types.isEmpty {
-                    Menu {
-                        ForEach(types, id: \.self) { t in
-                            Button(t.label) { addType = PubActivityTypeItem(type: t) }
-                        }
-                    } label: {
-                        Image(systemName: "plus").imageScale(.large)
+            if !types.isEmpty {
+                Menu {
+                    ForEach(types, id: \.self) { t in
+                        Button(t.label) { addType = PubActivityTypeItem(type: t) }
                     }
-                    .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
-                    .accessibilityIdentifier("publications.adicionarAtividade")
+                } label: {
+                    Label(received ? "Adicionar sem concluir" : "Adicionar atividade", systemImage: "plus")
                 }
+                .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
+                .accessibilityIdentifier("publications.adicionarAtividade")
             }
+        } header: {
+            Text(received && !(suggestions ?? []).isEmpty ? "Sugestões a partir do texto" : "Atividades")
         } footer: {
             if received, !visible.isEmpty { Text("As atividades já criadas aparecem acima; concluir registra a publicação no processo.") }
         }
@@ -370,20 +353,10 @@ struct PublicationDetailView: View {
                     .font(.body)
                     .lineSpacing(4)
                     .textSelection(.enabled)
-                    .padding(.vertical, 4)
                     .accessibilityIdentifier("publications.texto")
             }
         } header: {
-            HStack {
-                Text("Texto da publicação")
-                Spacer()
-                if !text.isEmpty {
-                    Button { pubCopy(text, message: "Texto da publicação copiado.", toasts: toasts) } label: { Image(systemName: "doc.on.doc") }
-                        .accessibilityLabel("Copiar texto")
-                    ShareLink(item: text) { Image(systemName: "square.and.arrow.up") }
-                        .accessibilityLabel("Compartilhar texto")
-                }
-            }
+            Text("Texto da publicação")
         }
     }
 
@@ -430,7 +403,7 @@ struct PublicationDetailView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        if publication != nil {
+        if let p = publication {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { if let prev = neighbors?.previousId { go(prev) } } label: { Image(systemName: "chevron.up") }
                     .disabled(neighbors?.previousId == nil)
@@ -440,7 +413,31 @@ struct PublicationDetailView: View {
                     .disabled(neighbors?.nextId == nil)
                     .accessibilityLabel("Próxima publicação")
                     .accessibilityIdentifier("publications.proxima")
+                shareMenu(p)
             }
+        }
+    }
+
+    /// Copiar e compartilhar (antes eram ícones pequenos nos cabeçalhos das seções).
+    @ViewBuilder private func shareMenu(_ p: Publication) -> some View {
+        let text = PubText.plain(p.content)
+        if p.processNumber != nil || !text.isEmpty {
+            Menu {
+                if let number = p.processNumber {
+                    Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
+                        Label("Copiar número do processo", systemImage: "doc.on.doc")
+                    }
+                }
+                if !text.isEmpty {
+                    Button { pubCopy(text, message: "Texto da publicação copiado.", toasts: toasts) } label: {
+                        Label("Copiar texto", systemImage: "doc.on.doc")
+                    }
+                    ShareLink(item: text) { Label("Compartilhar texto", systemImage: "square.and.arrow.up") }
+                }
+            } label: {
+                Label("Mais ações", systemImage: "ellipsis")
+            }
+            .accessibilityIdentifier("publications.detalhe.mais")
         }
     }
 

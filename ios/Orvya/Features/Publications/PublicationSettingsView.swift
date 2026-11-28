@@ -31,6 +31,7 @@ struct PublicationSettingsView: View {
             }
         }
         .navigationTitle("Configurar publicações")
+        .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar(editMode.isEditing)
         .toolbar {
             if let data, !data.items.isEmpty {
@@ -76,24 +77,30 @@ struct PublicationSettingsView: View {
     @ViewBuilder private func content(_ data: PublicationSearchList) -> some View {
         List(selection: readOnly ? nil : $selection) {
             Section {
-                Text("\(data.used) de \(data.limitCount) nomes do plano em uso.")
-                    .font(.subheadline)
+                LabeledContent("Nomes do plano em uso") {
+                    Text("\(data.used) de \(data.limitCount)").monospacedDigit()
+                }
                 if data.limitCount == 0 {
-                    BannerView(text: "Seu plano não inclui nomes para pesquisa de publicações.", tone: .warning)
+                    Label("Seu plano não inclui nomes para pesquisa de publicações.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(StatusTone.warning.color)
                 }
                 if !data.provider.automatic {
-                    BannerView(text: "A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", tone: .neutral, systemImage: "info")
+                    Label("A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                 }
                 if data.captureFailures > 0 {
-                    BannerView(text: (data.captureFailures == 1 ? "A última captura de publicações falhou para 1 nome. " : "A última captura de publicações falhou para \(data.captureFailures) nomes. ")
-                               + "O diário oficial não respondeu. A próxima captura relê o período, sem perder publicações.", tone: .warning)
+                    Label((data.captureFailures == 1 ? "A última captura falhou para 1 nome. " : "A última captura falhou para \(data.captureFailures) nomes. ")
+                          + "O diário oficial não respondeu; a próxima captura relê o período, sem perder publicações.", systemImage: "exclamationmark.triangle")
+                        .font(.footnote)
+                        .foregroundStyle(StatusTone.warning.color)
                 }
             }
-            .listRowSeparator(.hidden)
             if data.items.isEmpty {
                 Section {
                     ContentUnavailableView {
-                        Label("Você ainda não cadastrou nomes para receber publicações", systemImage: "newspaper")
+                        Label("Nenhum nome cadastrado", systemImage: "newspaper")
                     } description: {
                         Text("Cadastre o nome e a OAB a acompanhar nos diários oficiais.")
                     } actions: {
@@ -154,7 +161,6 @@ struct PublicationSettingsView: View {
                 Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
     }
 
@@ -269,7 +275,8 @@ struct PublicationSearchFormSheet: View {
                     }
                     .pickerStyle(.segmented)
                     TextField("Nome completo", text: $name)
-                        .textContentType(.name)
+                        .textContentType(personKind == "PF" ? UITextContentType.name : UITextContentType.organizationName)
+                        .textInputAutocapitalization(.words)
                         .accessibilityIdentifier("publications.pesquisa.nome")
                     FieldErrorText(message: error("name"))
                     Picker("O nome tem homônimos?", selection: $homonym) {
@@ -355,6 +362,7 @@ struct PublicationSearchFormSheet: View {
                     FieldErrorText(message: error("recipientIds"))
                 }
             }
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(initial == nil ? "Adicionar pesquisa" : "Editar pesquisa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

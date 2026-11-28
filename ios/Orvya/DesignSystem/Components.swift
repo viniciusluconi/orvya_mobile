@@ -13,14 +13,14 @@ struct OrvyaLogo: View {
     }
 }
 
-/// Selo de status (contorno no tom, como os badges do app web).
+/// Selo de status (contorno no tom, como os badges do app web), em caixa de frase como no iOS.
 struct StatusBadge: View {
     let text: String
     var tone: StatusTone = .neutral
     var filled = false
 
     var body: some View {
-        Text(text.uppercased())
+        Text(text)
             .font(.caption2.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 6)
