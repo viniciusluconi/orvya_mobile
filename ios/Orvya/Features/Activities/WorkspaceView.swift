@@ -166,7 +166,7 @@ struct WorkspaceView: View {
                         }
                     } else {
                         Text("Nenhuma atividade para hoje nem atrasada.").foregroundStyle(.secondary)
-                        Button("Ver a agenda da semana") { router.push(ActivitiesRoute.agenda(AgendaPreset(mode: .week, date: todayDate))) }
+                        Button("Ver a agenda da semana") { router.push(ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias"))) }
                     }
                 }
                 ForEach(open) { a in

@@ -122,7 +122,6 @@ struct AdminMembersList: View {
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
-        .searchable(text: $query, prompt: "Buscar usuário")
         .task(id: "\(query)|\(activeOnly)") {
             if state.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
             guard !Task.isCancelled else { return }
@@ -460,7 +459,6 @@ struct AdminPortalClientsList: View {
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
-        .searchable(text: $query, prompt: "Buscar cliente")
         .task(id: query) {
             if state.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
             guard !Task.isCancelled else { return }

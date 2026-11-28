@@ -37,6 +37,17 @@ enum E2E {
         app.tabBars.firstMatch.waitForExistence(timeout: timeout)
     }
 
+    /// Rola a lista até o elemento aparecer (as listas não têm mais barra de pesquisa; a pesquisa é a global).
+    @discardableResult
+    static func scrollTo(_ app: XCUIApplication, _ element: XCUIElement, maxSwipes: Int = 12, timeout: TimeInterval = 20) -> Bool {
+        if element.waitForExistence(timeout: timeout), element.isHittable { return true }
+        for _ in 0..<maxSwipes {
+            if element.exists && element.isHittable { return true }
+            app.swipeUp()
+        }
+        return element.exists
+    }
+
     @MainActor
     static func attach(_ test: XCTestCase, _ app: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())

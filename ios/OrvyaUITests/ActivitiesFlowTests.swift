@@ -34,13 +34,9 @@ final class ActivitiesFlowTests: XCTestCase {
         save.tap()
         XCTAssertTrue(ActivitiesUI.waitGone(save, timeout: 20), "o formulário fecha depois de salvar")
 
-        // A tarefa do dia aparece na agenda; a busca encontra pelo título.
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        search.typeText(name)
+        // A tarefa do dia aparece na lista da agenda.
         let row = app.staticTexts[name].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "a nova tarefa aparece na lista")
+        XCTAssertTrue(E2E.scrollTo(app, row), "a nova tarefa aparece na lista")
         row.tap()
 
         XCTAssertTrue(app.staticTexts["activities.detalhe.titulo"].waitForExistence(timeout: 15), "detalhe da atividade")
@@ -88,7 +84,8 @@ final class ActivitiesFlowTests: XCTestCase {
         app.tabBars.buttons["Agenda"].tap()
         let modes = app.segmentedControls["activities.agenda.modo"]
         XCTAssertTrue(modes.waitForExistence(timeout: 20))
-        for label in ["Mês", "Semana", "Dia", "Lista"] {
+        XCTAssertFalse(modes.buttons["Semana"].exists, "a agenda tem só Lista e Mês")
+        for label in ["Mês", "Lista"] {
             modes.buttons[label].tap()
             XCTAssertTrue(app.collectionViews["activities.lista"].waitForExistence(timeout: 20), "conteúdo da visão \(label)")
         }

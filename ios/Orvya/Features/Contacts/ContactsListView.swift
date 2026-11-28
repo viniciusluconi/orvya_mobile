@@ -52,7 +52,6 @@ struct ContactsListView: View {
     var body: some View {
         content
             .navigationTitle("Contatos")
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar contatos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }

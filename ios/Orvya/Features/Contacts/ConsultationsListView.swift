@@ -46,7 +46,6 @@ struct ConsultationsListView: View {
     var body: some View {
         content
             .navigationTitle("Atendimentos")
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar atendimentos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }

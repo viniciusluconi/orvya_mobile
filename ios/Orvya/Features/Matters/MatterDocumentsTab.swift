@@ -33,9 +33,6 @@ struct MatterDocumentsTab: View {
     var body: some View {
         List(selection: $selection) {
             Section {
-                TextField("Pesquisar documentos do processo", text: $term)
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("matters.documentos.busca")
                 Picker("Tipo de documento", selection: $kind) {
                     Text("Todos os tipos").tag(String?.none)
                     ForEach(MatterDocumentLabels.kinds, id: \.value) { k in Text(k.label).tag(String?.some(k.value)) }

@@ -152,9 +152,6 @@ struct LawsuitSearchView: View {
         }
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: group == .links ? "Número CNJ" : "Número CNJ ou OAB")
-        .onSubmit(of: .search) { query = String(searchText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)) }
         .refreshable { await loader?.reload() }
         .accessibilityIdentifier("lawsuit.lista")
         .overlay {

@@ -140,12 +140,8 @@ final class ContactsFlowTests: XCTestCase {
         ContactsUITest.element(app, "contacts.filtros").tap()
         XCTAssertTrue(app.navigationBars["Filtros dos contatos"].waitForExistence(timeout: 5))
         ContactsUITest.element(app, "contacts.filtros.aplicar").tap()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
-        search.tap()
-        search.typeText("zzzz-nenhum-contato")
-        XCTAssertTrue(ContactsUITest.containing(app, "Nenhum contato encontrado").waitForExistence(timeout: 15))
-        ContactsUITest.attach(self, app, "contatos-busca-vazia")
+        XCTAssertTrue(ContactsUITest.element(app, "contacts.lista").waitForExistence(timeout: 15))
+        ContactsUITest.attach(self, app, "contatos-filtros-aplicados")
     }
 
     /// Documento link: criar pelo módulo Documentos, abrir o detalhe e excluir.

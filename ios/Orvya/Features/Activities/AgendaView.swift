@@ -12,15 +12,13 @@ struct AgendaView: View {
 }
 
 enum AgendaMode: String, CaseIterable, Identifiable {
-    case list, month, week, day
+    case list, month
     var id: String { rawValue }
 
     var label: String {
         switch self {
         case .list: "Lista"
         case .month: "Mês"
-        case .week: "Semana"
-        case .day: "Dia"
         }
     }
 }
@@ -66,8 +64,6 @@ struct AgendaScreen: View {
     @State private var range: ClosedRange<LocalDate>?
     @State private var overdue = false
     @State private var filters = AgendaFilters()
-    @State private var search = ""
-    @State private var debouncedSearch = ""
     @State private var page: ActivityCalendarPage?
     @State private var error: Error?
     @State private var loading = false
@@ -92,10 +88,6 @@ struct AgendaScreen: View {
         case .month:
             let first = ActivityClock.startOfWeek(ActivityClock.startOfMonth(anchor))
             return first...ActivityClock.startOfWeek(ActivityClock.endOfMonth(anchor)).adding(days: 6)
-        case .week:
-            let first = ActivityClock.startOfWeek(anchor)
-            return first...first.adding(days: 6)
-        case .day: return anchor...anchor
         }
     }
 
@@ -115,7 +107,6 @@ struct AgendaScreen: View {
             q.people = filters.people
             if filters.roles.count < 3 { q.roles = ["RESPONSIBLE", "PARTICIPANT", "CREATOR"].filter { filters.roles.contains($0) } }
         }
-        q.q = debouncedSearch.nilIfBlank
         return q
     }
 
@@ -141,7 +132,6 @@ struct AgendaScreen: View {
             }
         }
         .navigationTitle(title ?? "Agenda")
-        .searchable(text: $search, prompt: "Pesquisar atividade")
         .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
@@ -167,11 +157,6 @@ struct AgendaScreen: View {
                 overdue = initialOverdue
                 await checkEmpty()
             }
-        }
-        .task(id: search) {
-            try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            debouncedSearch = search
         }
         .task(id: LoadKey(query: query, revision: events.revision, configured: configured)) {
             guard configured else { return }
@@ -251,11 +236,7 @@ struct AgendaScreen: View {
             if p.lowerBound == p.upperBound { return p.lowerBound == today ? "Hoje, \(BR.longDate(p.lowerBound))" : BR.longDate(p.lowerBound) }
             return "\(shortDate(p.lowerBound)) – \(shortDate(p.upperBound))/\(p.upperBound.year)"
         }
-        switch mode {
-        case .list, .month: return BR.monthYear(anchor)
-        case .week: return "\(shortDate(p.lowerBound)) – \(shortDate(p.upperBound))/\(p.upperBound.year)"
-        case .day: return anchor == today ? "Hoje, \(BR.longDate(anchor))" : BR.weekdayShort(anchor).capitalizedFirst
-        }
+        return BR.monthYear(anchor)
     }
 
     private func shortDate(_ d: LocalDate) -> String { String(format: "%02d/%02d", d.day, d.month) }
@@ -263,11 +244,7 @@ struct AgendaScreen: View {
     private func move(_ dir: Int) {
         range = nil
         selection = []
-        switch mode {
-        case .list, .month: anchor = ActivityClock.addingMonths(anchor, dir)
-        case .week: anchor = anchor.adding(days: 7 * dir)
-        case .day: anchor = anchor.adding(days: dir)
-        }
+        anchor = ActivityClock.addingMonths(anchor, dir)
     }
 
     // MARK: Conteúdo
@@ -284,8 +261,6 @@ struct AgendaScreen: View {
                 switch mode {
                 case .list: listSections
                 case .month: monthSections
-                case .week: weekSections
-                case .day: daySections
                 }
             }
             .listStyle(.insetGrouped)
@@ -316,46 +291,13 @@ struct AgendaScreen: View {
                             colors: { Array(Set((byDay[$0.iso] ?? []).map(\.type))).sorted { $0.rawValue < $1.rawValue }.map(\.tint) }) { day in
                 anchor = day
             }
-            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+            .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 8, trailing: 4))
+            .selectionDisabled()
         }
         let dayItems = byDay[anchor.iso] ?? []
         Section(BR.weekdayShort(anchor).capitalizedFirst) {
             if dayItems.isEmpty { emptyRow("Nenhuma atividade neste dia.") }
             ForEach(dayItems) { a in row(a) }
-            Button("Ver a semana") { mode = .week }
-        }
-    }
-
-    @ViewBuilder private var weekSections: some View {
-        let byDay = Dictionary(grouping: items) { $0.scheduleDay(timeZone: tz)?.iso ?? "" }
-        let start = period.lowerBound
-        ForEach(0..<7, id: \.self) { i in
-            let day = start.adding(days: i)
-            let list = byDay[day.iso] ?? []
-            Section {
-                if list.isEmpty { emptyRow("Sem atividades") }
-                ForEach(list) { a in row(a, showsDate: false) }
-            } header: {
-                HStack {
-                    Text(ActivityDayGroup(day: day, items: []).title(today: today))
-                    Spacer()
-                    Button("Dia") { anchor = day; mode = .day }.font(.caption).buttonStyle(.borderless)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var daySections: some View {
-        let list = items.filter { $0.scheduleDay(timeZone: tz) == anchor }
-        let allDay = list.filter { ActivityText.timeOnly($0, tz) == nil }
-        let timed = list.filter { ActivityText.timeOnly($0, tz) != nil }.sorted { ($0.startAt ?? .distantPast) < ($1.startAt ?? .distantPast) }
-        Section("Dia todo") {
-            if allDay.isEmpty { emptyRow("Nenhuma atividade sem horário.") }
-            ForEach(allDay) { a in row(a, showsDate: false) }
-        }
-        Section("Horários") {
-            if timed.isEmpty { emptyRow("Nenhum compromisso com horário.") }
-            ForEach(timed) { a in row(a, showsDate: false) }
         }
     }
 
@@ -459,7 +401,8 @@ struct AgendaScreen: View {
 
 // MARK: - Mês
 
-/// Grade do mês (domingo a sábado) com o número de atividades e as cores dos tipos de cada dia.
+/// Grade do mês (domingo a sábado): linhas e colunas fixas (uma grade preguiçosa dentro da linha da lista calcula mal a
+/// altura e distorce as células), com o número de atividades e as cores dos tipos de cada dia.
 struct AgendaMonthGrid: View {
     let month: LocalDate
     let selected: LocalDate?
@@ -468,48 +411,72 @@ struct AgendaMonthGrid: View {
     var colors: (LocalDate) -> [Color] = { _ in [] }
     let onSelect: (LocalDate) -> Void
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 2), count: 7)
+    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 34
 
-    var body: some View {
+    private var weeks: [[LocalDate]] {
         let first = ActivityClock.startOfWeek(ActivityClock.startOfMonth(month))
         let last = ActivityClock.startOfWeek(ActivityClock.endOfMonth(month)).adding(days: 6)
-        let days = stride(from: 0, through: Calendar.utc.dateComponents([.day], from: first.utcDate, to: last.utcDate).day ?? 34, by: 1).map { first.adding(days: $0) }
-        LazyVGrid(columns: columns, spacing: 4) {
-            ForEach(ActivityClock.weekdaySymbols, id: \.self) { s in
-                Text(s).font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity)
-                    .accessibilityHidden(true)
-            }
-            ForEach(days, id: \.self) { day in
-                let n = count(day)
-                let inMonth = day.month == month.month
-                Button { onSelect(day) } label: {
-                    VStack(spacing: 2) {
-                        Text("\(day.day)")
-                            .font(.callout.weight(day == today ? .bold : .regular))
-                            .foregroundStyle(day == selected ? Color.white : inMonth ? Color.primary : Color.secondary)
-                            .frame(width: 32, height: 32)
-                            .background {
-                                if day == selected { Circle().fill(Color.buttonPrimary) }
-                                else if day == today { Circle().strokeBorder(Color.brandPrimary, lineWidth: 1) }
-                            }
-                        HStack(spacing: 2) {
-                            ForEach(Array(colors(day).prefix(3).enumerated()), id: \.offset) { _, c in
-                                Circle().fill(c).frame(width: 5, height: 5)
-                            }
-                            if colors(day).isEmpty, n > 0 {
-                                Circle().fill(Color.brandPrimary).frame(width: 5, height: 5)
-                            }
-                        }
-                        .frame(height: 6)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(Rectangle())
+        let total = (Calendar.utc.dateComponents([.day], from: first.utcDate, to: last.utcDate).day ?? 34) + 1
+        let days = (0..<total).map { first.adding(days: $0) }
+        return stride(from: 0, to: days.count, by: 7).map { Array(days[$0..<min($0 + 7, days.count)]) }
+    }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(ActivityClock.weekdaySymbols[i])
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(BR.longDate(day)), \(n == 0 ? "sem atividades" : n == 1 ? "1 atividade" : "\(n) atividades")")
-                .accessibilityAddTraits(day == selected ? .isSelected : [])
+            }
+            .accessibilityHidden(true)
+            ForEach(weeks, id: \.first) { week in
+                HStack(spacing: 0) {
+                    ForEach(week, id: \.self) { day in cell(day) }
+                }
             }
         }
+    }
+
+    private func cell(_ day: LocalDate) -> some View {
+        let n = count(day)
+        let inMonth = day.month == month.month
+        let dots = colors(day)
+        return Button { onSelect(day) } label: {
+            VStack(spacing: 3) {
+                Text("\(day.day)")
+                    .font(.body.weight(day == today ? .semibold : .regular))
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .foregroundStyle(day == selected ? Color.white : inMonth ? Color.primary : Color.secondary)
+                    .frame(width: circle, height: circle)
+                    .background {
+                        if day == selected { Circle().fill(Color.buttonPrimary) }
+                        else if day == today { Circle().strokeBorder(Color.brandPrimary, lineWidth: 1.5) }
+                    }
+                HStack(spacing: 2) {
+                    if dots.isEmpty {
+                        if n > 0 { Circle().fill(Color.brandPrimary).frame(width: 5, height: 5) }
+                    } else {
+                        ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, c in
+                            Circle().fill(c).frame(width: 5, height: 5)
+                        }
+                    }
+                }
+                .frame(height: 5)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(BR.longDate(day)), \(n == 0 ? "sem atividades" : n == 1 ? "1 atividade" : "\(n) atividades")")
+        .accessibilityAddTraits(day == selected ? .isSelected : [])
     }
 }
 

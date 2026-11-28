@@ -206,7 +206,6 @@ struct ChargesListView: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.cobrancas.lista")
         .environment(\.editMode, $editMode)
-        .searchable(text: $q, prompt: "Buscar cobranças")
         .refreshable {
             fresh = true
             await reloadAll()

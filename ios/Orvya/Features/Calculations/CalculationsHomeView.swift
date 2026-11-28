@@ -135,7 +135,6 @@ struct DebtCalculationsListView: View {
     var body: some View {
         content
             .navigationTitle("Cálculos")
-            .searchable(text: $model.query, prompt: "Pesquisar cálculos")
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)

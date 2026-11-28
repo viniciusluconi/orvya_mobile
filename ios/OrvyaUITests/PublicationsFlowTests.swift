@@ -59,14 +59,9 @@ final class PublicationsFlowTests: XCTestCase {
         UI.element(app, "publications.importar.enviar").tap()
         XCTAssertTrue(UI.element(app, "publications.lista").waitForExistence(timeout: 20), "a folha fecha depois de importar")
 
-        // Encontrar pela busca e abrir.
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        search.typeText(suffix)
-        // Espera a linha da própria importada (as do seed continuam na tela até a busca responder).
+        // Encontrar na lista (rolando) e abrir.
         let item = UI.containing(app, suffix)
-        XCTAssertTrue(item.waitForExistence(timeout: 30), "a importada aparece em Recebidas")
+        XCTAssertTrue(E2E.scrollTo(app, item, timeout: 30), "a importada aparece em Recebidas")
         item.tap()
         XCTAssertTrue(UI.element(app, "publications.detalhe").waitForExistence(timeout: 20))
         XCTAssertTrue(UI.containing(app, suffix).waitForExistence(timeout: 10), "a página aberta é a da importada")
