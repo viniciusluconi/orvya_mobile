@@ -168,6 +168,22 @@ jobs:
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
             -skip-testing:OrvyaUITests/LaunchTests -resultBundlePath build/E2E.xcresult \
             CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error|\*\*"
+      - name: Capturas da App Store (iPhone 17 Pro Max, dados sintéticos)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: ios
+        env:
+          TEST_RUNNER_ORVYA_UI_BASE_URL: ${{ env.ORVYA_E2E_URL }}
+          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ env.ORVYA_E2E_PASSWORD }}
+          TEST_RUNNER_ORVYA_SCREENSHOTS: '1'
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,name=iPhone 17 Pro Max" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/AppStoreScreenshots -resultBundlePath build/Screenshots.xcresult \
+            CODE_SIGNING_ALLOWED=NO | grep -E "Test Case|error|\*\*"
+          mkdir -p build/screenshots
+          xcrun xcresulttool export attachments --path build/Screenshots.xcresult --output-path build/screenshots
+          ls -la build/screenshots
       - name: Release para aparelho (iphoneos, sem assinatura)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
@@ -186,3 +202,4 @@ jobs:
             xcode-version.txt
             ios/build/*.xcresult
             ios/build/build.log
+            ios/build/screenshots/
