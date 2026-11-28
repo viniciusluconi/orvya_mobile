@@ -146,11 +146,11 @@ struct ActivityDetailView: View {
         let a = d.activity
         Section {
             VStack(alignment: .leading, spacing: 8) {
-                Label(a.type.label, systemImage: a.type.systemImage).font(.subheadline).foregroundStyle(a.type.tint)
                 Text(a.title)
                     .font(.title3.weight(.semibold))
                     .strikethrough(a.isDone)
                     .textSelection(.enabled)
+                    .accessibilityValue(a.type.label)
                     .accessibilityIdentifier("activities.detalhe.titulo")
                 HStack(spacing: 6) {
                     if a.isDone { StatusBadge(text: "Concluída", tone: .success, filled: true) }

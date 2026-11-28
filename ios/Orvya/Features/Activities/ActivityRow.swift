@@ -24,12 +24,9 @@ struct ActivityRow: View {
                             .strikethrough(!a.isOpen)
                             .foregroundStyle(a.isOpen ? .primary : .secondary)
                             .lineLimit(2)
+                            .accessibilityValue(a.type.label)
                     }
                     HStack(spacing: 6) {
-                        Label(a.type.label, systemImage: a.type.systemImage)
-                            .labelStyle(.titleAndIcon)
-                            .font(.caption)
-                            .foregroundStyle(a.type.tint)
                         if a.isDone { StatusBadge(text: "Concluída", tone: .success, filled: true) }
                         if a.isCanceled { StatusBadge(text: "Cancelada", tone: .danger, filled: true) }
                         if a.isLate { StatusBadge(text: "Atrasada", tone: .danger) }
