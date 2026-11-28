@@ -50,7 +50,7 @@ struct LoginView: View {
                     BannerView(text: notice, tone: .info, systemImage: "info.circle")
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("E-mail").font(.subheadline).foregroundStyle(.secondary)
+                    Text("E-mail").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                     TextField("nome@escritorio.com.br", text: $email)
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
@@ -65,7 +65,7 @@ struct LoginView: View {
                     FieldErrorText(message: runner.message(for: "email"))
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Senha").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Senha").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                     SecureField("Sua senha", text: $password)
                         .textContentType(.password)
                         .submitLabel(.go)

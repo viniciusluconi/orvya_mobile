@@ -14,7 +14,7 @@ struct LabeledField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(label).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
             Group {
                 if secure {
                     SecureField(placeholder, text: $text)
