@@ -11,7 +11,7 @@ struct PublicationActivitySheet: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
 
-    @State private var title = ""
+    @State private var titleItem: ActivityTitleCatalogItem?
     @State private var date = Date()
     @State private var hasDueDate = true
     @State private var endDate = Date()
@@ -37,10 +37,18 @@ struct PublicationActivitySheet: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Título", text: $title, axis: .vertical)
-                        .lineLimit(1...3)
-                        .accessibilityIdentifier("publications.atividade.titulo")
-                    FieldErrorText(message: runner.message(for: "title"))
+                    // O escritório usa títulos tabelados por tipo (como o formulário do web): escolha ou cadastre um item.
+                    NavigationLink {
+                        ActivityTitlePicker(type: type, selection: $titleItem, legacyTitle: nil) { _ in }
+                    } label: {
+                        LabeledContent("Título") {
+                            Text(titleItem?.name ?? "Selecione um título")
+                                .foregroundStyle(titleItem == nil ? .secondary : .primary)
+                                .lineLimit(2)
+                        }
+                    }
+                    .accessibilityIdentifier("publications.atividade.titulo")
+                    FieldErrorText(message: runner.message(for: "titleItemId") ?? runner.message(for: "title"))
                     if type == .task {
                         Toggle("Com vencimento", isOn: $hasDueDate)
                     }
@@ -87,7 +95,7 @@ struct PublicationActivitySheet: View {
                         ProgressView()
                     } else {
                         Button("Salvar") { Task { await save() } }
-                            .disabled(!prepared || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || responsibleId.isEmpty || (type == .hearing && matter == nil))
+                            .disabled(!prepared || titleItem == nil || responsibleId.isEmpty || (type == .hearing && matter == nil))
                             .accessibilityIdentifier("publications.atividade.salvar")
                     }
                 }
@@ -115,11 +123,21 @@ struct PublicationActivitySheet: View {
     }
 
     private func save() async {
+        guard let titleItem else {
+            toasts.error("Selecione um título cadastrado.")
+            return
+        }
         let svc = PublicationsService(client: session.client)
+        let base = "Criada a partir da publicação de \(BR.date(publication.publishedAt, timeZone: tz))\(publication.journal.map { " (\($0))" } ?? "")."
+        // A observação padrão do título entra junto com a origem, quando o texto ainda é o gerado.
+        let description = descriptionText == base
+            ? [titleItem.defaultDescription?.nilIfBlank, base].compactMap { $0 }.joined(separator: "\n\n")
+            : descriptionText
         let input = PublicationStandaloneActivityInput(
             type: type,
-            title: title.trimmingCharacters(in: .whitespacesAndNewlines),
-            description: descriptionText.nilIfBlank,
+            title: titleItem.name,
+            titleItemId: titleItem.id,
+            description: description.nilIfBlank,
             dueDate: timed || (type == .task && !hasDueDate) ? nil : PubDates.local(from: date, in: tz),
             startAt: timed ? date : nil,
             endAt: type == .event ? endDate : (type == .hearing ? date.addingTimeInterval(3600) : nil),

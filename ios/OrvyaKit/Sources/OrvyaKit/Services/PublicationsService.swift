@@ -133,6 +133,11 @@ public struct PublicationsService: Sendable {
         try await client.send(.get("/task-lists"))
     }
 
+    /// `GET /activity-title-items/{type}`: títulos tabelados do tipo (a atividade avulsa exige um deles).
+    public func titleItems(type: ActivityType) async throws -> [ActivityTitleCatalogItem] {
+        try await client.send(.get("/activity-title-items/" + type.rawValue))
+    }
+
     /// `POST /activities` com `sourcePublicationId`: a atividade fica ligada à publicação sem concluí-la.
     public func createActivity(_ input: PublicationStandaloneActivityInput) async throws -> PublicationStandaloneActivity {
         try await client.send(.post("/activities", input))
