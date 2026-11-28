@@ -73,6 +73,9 @@ final class AppRouter {
         let items = URLComponents(string: "x:/?\(query ?? "")")?.queryItems ?? []
         func q(_ name: String) -> String? { items.first { $0.name == name }?.value }
         guard let first = rest.first else { return nil }
+        // Fora do app do iPhone: listas de tarefas, workflows e integrações (decisão do dono do produto, 28/11/2026).
+        if ["workflows", "integrations"].contains(first) { return nil }
+        if first == "workspace", (q("activityId") ?? q("activity")) == nil { return nil }
         let id = rest.count > 1 ? rest[1] : nil
         switch first {
         case "matters":

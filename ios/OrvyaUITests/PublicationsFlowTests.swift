@@ -110,37 +110,4 @@ final class PublicationsFlowTests: XCTestCase {
         XCTAssertTrue(quota.exists, "vagas de monitoramento")
     }
 
-    @MainActor
-    func testWorkflowIsCreatedWithAStepAndDeleted() throws {
-        continueAfterFailure = false
-        let app = try UI.launchSignedIn()
-        UI.openMore(app, module: "workflows")
-        let create = UI.element(app, "workflows.novo")
-        let createEmpty = UI.element(app, "workflows.novo.vazio")
-        XCTAssertTrue(create.waitForExistence(timeout: 20) || createEmpty.exists, "a coordenadora cria workflows")
-        (create.exists ? create : createEmpty).tap()
-
-        let title = "Workflow \(UI.suffix())"
-        let titleField = UI.element(app, "workflows.titulo")
-        XCTAssertTrue(titleField.waitForExistence(timeout: 20))
-        titleField.tap()
-        titleField.typeText(title)
-        UI.element(app, "workflows.adicionarEtapa").tap()
-        let stepTitle = UI.element(app, "workflows.etapa.titulo")
-        XCTAssertTrue(stepTitle.waitForExistence(timeout: 10))
-        stepTitle.tap()
-        stepTitle.typeText("Minutar peça")
-        UI.element(app, "workflows.etapa.salvar").tap()
-        XCTAssertTrue(UI.element(app, "workflows.etapa").waitForExistence(timeout: 10), "a etapa entra na lista")
-        UI.element(app, "workflows.salvar").tap()
-
-        let row = UI.containing(app, title)
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "o workflow aparece na lista")
-        row.swipeLeft()
-        app.buttons["Excluir"].firstMatch.tap()
-        UI.confirm(app, "Excluir mesmo assim")
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: row)
-        waitForExpectations(timeout: 20)
-    }
 }

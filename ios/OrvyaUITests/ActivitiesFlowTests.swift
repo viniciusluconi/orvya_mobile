@@ -65,8 +65,8 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(ActivitiesUI.waitGone(app.staticTexts["activities.detalhe.titulo"], timeout: 20), "o detalhe fecha depois de excluir")
     }
 
-    /// O Início abre com o emblema e os compromissos; as listas e a lixeira ficam no menu Mais.
-    func testWorkspaceShowsSummaryListsAndTrash() throws {
+    /// O Início abre com o emblema e os compromissos, sem listas de tarefas no app.
+    func testWorkspaceShowsSummary() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
         app.tabBars.buttons["Início"].tap()
@@ -75,12 +75,10 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["workspace.metrica"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Calendário"].exists)
         app.tabBars.buttons["Mais"].tap()
-        let lists = app.buttons["more.workspace"]
-        XCTAssertTrue(lists.waitForExistence(timeout: 10))
-        lists.tap()
-        XCTAssertTrue(app.buttons["workspace.lista"].firstMatch.waitForExistence(timeout: 20), "a lista padrão sempre existe")
-        app.buttons["workspace.lixeira"].tap()
-        XCTAssertTrue(app.navigationBars["Lixeira"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.buttons["more.contacts"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["more.workspace"].exists)
+        XCTAssertFalse(app.buttons["more.workflows"].exists)
+        XCTAssertFalse(app.buttons["more.integrations"].exists)
     }
 
     /// A agenda alterna entre lista, mês, semana e dia e abre os filtros.

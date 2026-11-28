@@ -244,12 +244,8 @@ struct MatterActivityFormView: View {
                     Picker("Prioridade", selection: $priority) {
                         ForEach(MatterActivityLabels.priorities, id: \.value) { Text($0.label).tag($0.value) }
                     }
-                    if type == "TASK" {
-                        Picker("Lista de tarefas", selection: $taskListId) {
-                            ForEach(taskLists) { l in Text(l.name).tag(l.id) }
-                        }
-                        FieldErrorText(message: runner.message(for: "taskListId"))
-                    }
+                    // Tarefa vai para a lista padrão (obrigatória no backend), sem escolha na tela.
+                    if type == "TASK" { FieldErrorText(message: runner.message(for: "taskListId")) }
                 }
                 Section("Descrição") {
                     TextField("Observações", text: $description, axis: .vertical)

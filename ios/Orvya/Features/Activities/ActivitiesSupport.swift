@@ -383,9 +383,6 @@ struct UndoBar: View {
 /// Telas internas do grupo, empilhadas por valor (como o `AppRoute`), para não misturar links por destino com o caminho da aba.
 enum ActivitiesRoute: Hashable {
     case agenda(AgendaPreset)
-    case lists
-    case taskList(ActivityTaskList)
-    case manageLists
     case trash
     case comments
 }
@@ -396,9 +393,6 @@ extension View {
         navigationDestination(for: ActivitiesRoute.self) { route in
             switch route {
             case let .agenda(p): AgendaScreen(initialMode: p.mode, initialDate: p.date, initialRange: p.range, initialOverdue: p.overdue, title: p.title)
-            case .lists: WorkspaceListsView()
-            case let .taskList(l): TaskListTasksView(list: l)
-            case .manageLists: TaskListsManageView()
             case .trash: ActivityTrashView()
             case .comments: RecentCommentsView()
             }

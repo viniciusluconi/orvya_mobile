@@ -26,3 +26,6 @@
 | Acessibilidade (VoiceOver, Dynamic Type, contraste, toque) | — | todas as telas | — | componentes com rótulos e fontes do sistema | `LaunchTests.testAccessibilityAuditOnLogin` | CI | implementado |
 | Compra/contratação de plano, checkout, cartão, Pix da assinatura | administrador | Plano de uso só consulta | `/subscription/*`, `/plan/checkout` | — | — | — | adaptado: diretriz 3.1.1 (ver `docs/ios/distribuicao/APP-STORE.md`) |
 | Compra de créditos da IA | administrador | saldo só consulta | `POST /office/ai-credits/purchase` | — | — | — | adaptado: diretriz 3.1.1 |
+| Listas de tarefas (listas, tarefas por lista, gerenciar listas, filtro por lista nos relatórios) | todos | — | `/task-lists` | removido do iPhone | — | — | fora do iOS: decisão do dono do produto (28/11/2026); a tarefa vai para a lista padrão, exigida pelo backend |
+| Fluxos de trabalho (workflows) e "aplicar workflow" ao concluir publicação | plano `workflows` | — | `/workflows` | removido do iPhone | — | — | fora do iOS: decisão do dono do produto (28/11/2026) |
+| Integrações (Configurações › Integrações) | administrador | — | `/office/odsign`, `/financial/charge-provider` | removido do iPhone | — | — | fora do iOS: decisão do dono do produto (28/11/2026) |

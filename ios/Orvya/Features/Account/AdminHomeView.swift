@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 
 /// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Equipe, Acesso, Tabelas, Feriados,
-/// Segurança e os atalhos para Plano de uso, Integrações e Workflows.
+/// Segurança e os atalhos para Plano de uso, Modelos de documento e Publicações.
 struct AdminHomeView: View {
     @Environment(SessionStore.self) private var session
 
@@ -41,11 +41,7 @@ struct AdminHomeView: View {
                     if me?.membership?.can(.planManage) == true {
                         NavigationLink(value: AppRoute.module("plan")) { Label("Plano de uso", systemImage: "gauge.with.dots.needle.33percent") }
                     }
-                    NavigationLink(value: AppRoute.module("integrations")) { Label("Integrações", systemImage: "puzzlepiece.extension") }
                     NavigationLink(value: AppRoute.module("documents")) { Label("Modelos de documento", systemImage: "doc.richtext") }
-                    if me?.feature("workflows") == true {
-                        NavigationLink(value: AppRoute.module("workflows")) { Label("Workflows", systemImage: "arrow.triangle.branch") }
-                    }
                     if me?.feature("publications") == true {
                         NavigationLink(value: AppRoute.module("publications")) { Label("Publicações", systemImage: "newspaper") }
                     }

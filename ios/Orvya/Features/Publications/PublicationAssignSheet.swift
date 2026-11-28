@@ -20,7 +20,7 @@ struct PubAssignRow: Identifiable, Equatable {
 }
 
 /// "Criar atividades e concluir": no processo vinculado (pelo CNJ ou escolhido aqui), cria as atividades sugeridas pelo
-/// texto (revisáveis) e, opcionalmente, aplica um workflow; ao salvar, a publicação fica concluída.
+/// texto (revisáveis) ; ao salvar, a publicação fica concluída.
 struct PublicationAssignSheet: View {
     let publication: Publication
     var title = "Adicionar atividade"
@@ -37,9 +37,6 @@ struct PublicationAssignSheet: View {
     @State private var loaded = false
     @State private var suggestionsFailed = false
     @State private var members: [MemberLookup] = []
-    @State private var workflows: [Workflow] = []
-    @State private var workflowsError: Error?
-    @State private var workflowId = ""
     @State private var matterError: String?
     @State private var saving = false
     @State private var showContent = false
@@ -58,10 +55,9 @@ struct PublicationAssignSheet: View {
     private var tz: TimeZone { session.me?.timeZone ?? .saoPaulo }
     private var myId: String { session.me?.user.id ?? "" }
     private var activeMembers: [MemberLookup] { members.filter { $0.status == nil || $0.status == "ACTIVE" } }
-    private var workflowsEnabled: Bool { session.me?.feature("workflows") != false }
     private var dirty: Bool { initialSnapshot != nil && snapshot != initialSnapshot }
     private var snapshot: String {
-        "\(matter?.id ?? "")|\(workflowId)|" + rows.map { "\($0.checked)\($0.type.rawValue)\($0.title)\($0.date?.timeIntervalSince1970 ?? 0)\($0.responsibleId)" }.joined(separator: ";")
+        "\(matter?.id ?? "")|" + rows.map { "\($0.checked)\($0.type.rawValue)\($0.title)\($0.date?.timeIntervalSince1970 ?? 0)\($0.responsibleId)" }.joined(separator: ";")
     }
 
     var body: some View {
@@ -80,22 +76,6 @@ struct PublicationAssignSheet: View {
                     Text("Processo")
                 }
                 activitySections
-                if workflowsEnabled {
-                    Section {
-                        if let workflowsError {
-                            Text((workflowsError as? LocalizedError)?.errorDescription ?? APIError.genericMessage).font(.footnote).foregroundStyle(Color.statusDanger)
-                        }
-                        Picker("Aplicar workflow", selection: $workflowId) {
-                            Text("Nenhum").tag("")
-                            ForEach(workflows) { w in
-                                Text("\(w.title) (\(w.activityCount) atividades)").tag(w.id)
-                            }
-                        }
-                        .accessibilityIdentifier("publications.atribuir.workflow")
-                    } footer: {
-                        Text("As datas partem da primeira atividade (ou da publicação).")
-                    }
-                }
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -211,14 +191,6 @@ struct PublicationAssignSheet: View {
         }
         loaded = true
         initialSnapshot = snapshot
-        if workflowsEnabled {
-            do {
-                workflows = try await WorkflowsService(client: client).list()
-                workflowsError = nil
-            } catch {
-                workflowsError = error
-            }
-        }
     }
 
     private func save() async {
@@ -241,7 +213,7 @@ struct PublicationAssignSheet: View {
         defer { saving = false }
         do {
             let result = try await PublicationsService(client: session.client).assign(
-                id: publication.id, PublicationAssignInput(matterId: matter.id, createActivities: activities, workflowId: workflowId.isEmpty ? nil : workflowId))
+                id: publication.id, PublicationAssignInput(matterId: matter.id, createActivities: activities, workflowId: nil))
             let n = result.createdActivities.count
             toasts.success(n > 0 ? "\(n) atividade(s) criada(s) e publicação concluída." : "Publicação concluída no processo.")
             onDone(result)

@@ -29,7 +29,7 @@ struct ModuleView: View {
         switch name {
         case "profile": ProfileView()
         case "switchTenant": SwitchTenantView()
-        case "workspace", "activities": WorkspaceListsView()
+        case "activities": AgendaView()
         case "matters": MattersListView()
         case "agenda", "calendar": AgendaView()
         case "alerts": AlertsView()
@@ -47,9 +47,7 @@ struct ModuleView: View {
         case "aiAnalysis": AIAnalysisListView()
         case "reports": ReportsView()
         case "dashboards": DashboardsView()
-        case "workflows": WorkflowsListView()
         case "admin": AdminHomeView()
-        case "integrations": IntegrationsView()
         case "plan": PlanUsageView()
         case "superadmin": SuperAdminHomeView()
         case "support": SupportView()

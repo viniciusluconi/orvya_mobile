@@ -85,8 +85,6 @@ private struct ActivityFormContent: View {
     @State private var pendingFiles: [PickedFile] = []
 
     @State private var lists: [ActivityTaskList] = []
-    @State private var newListName = ""
-    @State private var showNewList = false
     @State private var showRecurrence = false
     @State private var askScope = false
     @State private var localErrors: [String: String] = [:]
@@ -137,14 +135,8 @@ private struct ActivityFormContent: View {
             if timed { placeSection }
 
             Section {
-                if type == .task {
-                    Picker("Lista de tarefas", selection: $taskListId) {
-                        ForEach(lists) { l in Text(l.name).tag(l.id) }
-                    }
-                    .accessibilityIdentifier("activities.lista.tarefas")
-                    Button("Criar nova lista") { newListName = ""; showNewList = true }
-                    FieldErrorText(message: error("taskListId"))
-                }
+                // Tarefa vai sempre para a lista padrão da pessoa (o backend exige uma lista; o app não mostra listas).
+                if type == .task { FieldErrorText(message: error("taskListId")) }
                 EntityPicker(title: matterLabel, type: type == .task || type == .event ? .matterOrConsultation : .matter, selection: $matter)
                 FieldErrorText(message: error("matterId") ?? error("consultationId"))
                 NavigationLink {
@@ -229,11 +221,6 @@ private struct ActivityFormContent: View {
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text("Aplicar as alterações só a esta ocorrência ou também às próximas?")
-        }
-        .alert("Nova lista de tarefas", isPresented: $showNewList) {
-            TextField("Nome da lista", text: $newListName)
-            Button("Criar") { Task { await createList() } }
-            Button("Cancelar", role: .cancel) {}
         }
         .sheet(isPresented: $showRecurrence) {
             RecurrenceSheet(rule: recurrenceRule, until: recurrenceUntil) { rule, until in
@@ -477,18 +464,6 @@ private struct ActivityFormContent: View {
                     if existing == nil { seededPayload?.taskListId = taskListId.nilIfBlank }
                 }
             }
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private func createList() async {
-        guard let name = newListName.nilIfBlank else { return }
-        do {
-            let l = try await ActivitiesService(client: session.client).createTaskList(name: String(name.prefix(60)))
-            lists = try await ActivitiesService(client: session.client).taskLists()
-            taskListId = l.id
-            ActivityEvents.shared.changed()
         } catch {
             toasts.error(error)
         }

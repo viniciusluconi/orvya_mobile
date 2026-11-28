@@ -267,7 +267,6 @@ struct ReportDetailView: View {
                     CalcMultiSelect(title: "Atribuições das pessoas", options: options(ReportCatalog.activityRoles), selection: strings("roles"))
                     lookup("matterId", "Processo ou caso", .matter)
                     lookup("consultationId", "Atendimento", .consultation)
-                    picker("taskListId", "Lista de tarefas", taskLists.map { ($0.id, $0.name) })
                     picker("priority", "Prioridade", ReportCatalog.activityPriority)
                     picker("sort", "Ordenação", ReportCatalog.activitySort, allowAll: false)
                     Toggle("Incluir atrasadas anteriores ao período", isOn: Binding(get: { draft.bool("includeOverdue") }, set: { draft.set("includeOverdue", bool: $0 ? true : nil) }))

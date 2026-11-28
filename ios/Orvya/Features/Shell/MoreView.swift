@@ -25,7 +25,6 @@ struct MoreView: View {
                 }
             }
             Section("Escritório") {
-                item("Área de trabalho e listas", "tray.full", "workspace")
                 item("Contatos", "person.2", "contacts")
                 item("Atendimentos", "bubble.left.and.text.bubble.right", "consultations")
                 item("Documentos", "doc.on.doc", "documents")
@@ -45,16 +44,17 @@ struct MoreView: View {
                 }
             }
             Section("Ferramentas") {
-                if me?.feature("calculations") == true { item("Cálculos", "function", "calculations") }
+                if me?.feature("calculations") == true {
+                    NavigationLink(value: AppRoute.module("calculations")) { Label("Cálculos", image: "IconCalculator") }
+                        .accessibilityIdentifier("more.calculations")
+                }
                 if me?.feature("aiAnalysis") == true { item("Análise com IA", "sparkles", "aiAnalysis") }
                 if me?.feature("reports") == true { item("Relatórios", "chart.bar.doc.horizontal", "reports") }
                 item("Painéis", "chart.pie", "dashboards")
-                if me?.feature("workflows") == true { item("Fluxos de trabalho", "arrow.triangle.branch", "workflows") }
             }
             if member?.can(.adminAccess) == true {
                 Section("Administração") {
                     item("Configurações", "gearshape", "admin")
-                    item("Integrações", "puzzlepiece.extension", "integrations")
                 }
             }
             if member?.can(.planManage) == true {
