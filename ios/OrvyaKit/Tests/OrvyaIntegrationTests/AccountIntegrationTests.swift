@@ -19,9 +19,10 @@ final class AccountProfileIntegrationTests: XCTestCase {
         XCTAssertEqual(before.email, IT.Account.supervised.rawValue)
         let nick = "Apelido \(IT.uniqueSuffix())".prefix(60)
         let saved = try await svc.updateProfile(name: before.name, nickname: String(nick))
-        XCTAssertEqual(saved.nickname, String(nick))
+        // O backend padroniza a capitalização de nomes próprios ("ios-it" vira "Ios-it").
+        XCTAssertEqual(saved.nickname?.lowercased(), String(nick).lowercased())
         let me = try await AuthService(client: s.client).me()
-        XCTAssertEqual(me.user.nickname, String(nick))
+        XCTAssertEqual(me.user.nickname, saved.nickname)
         let restored = try await svc.updateProfile(name: before.name, nickname: before.nickname)
         XCTAssertEqual(restored.nickname, before.nickname)
         // Validação do servidor: nome curto demais.
@@ -465,7 +466,7 @@ final class AccountSupportSearchIntegrationTests: XCTestCase {
 
     func testGlobalSearchFindsMatterAndIsolatesOffices() async throws {
         let silva = try await IT.login(.coordinator)
-        let page: Page<JSONValue> = try await silva.client.send(.get("/matters"))
+        let page: Page<JSONValue> = try await silva.client.send(.post("/matters/search", ["status": "ALL"]))
         let matter = try XCTUnwrap(page.items.first { ($0["title"]?.stringValue?.count ?? 0) >= 3 })
         let id = try XCTUnwrap(matter["id"]?.stringValue)
         let title = try XCTUnwrap(matter["title"]?.stringValue)

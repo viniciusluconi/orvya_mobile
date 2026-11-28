@@ -10,7 +10,7 @@ import FoundationNetworking
 /// créditos (nenhum pedido novo é feito quando a análise está ligada).
 final class AIAnalysisIntegrationTests: XCTestCase {
     private func firstMatterId(_ client: APIClient) async throws -> String {
-        let page: Page<JSONValue> = try await client.send(.get("/matters"))
+        let page: Page<JSONValue> = try await client.send(.post("/matters/search", ["status": "ALL"]))
         guard let id = page.items.first?["id"]?.stringValue else { throw XCTSkip("seed sem processos") }
         return id
     }

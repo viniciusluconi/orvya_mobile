@@ -139,7 +139,8 @@ final class MattersIntegrationTests: XCTestCase {
 
         // Partes avulsas: incluir e remover um envolvido.
         let withParty = try await svc.addParty(m.id, MatterPartyInput(contactName: "Envolvido \(tag)", pole: "THIRD"))
-        let added = try XCTUnwrap(withParty.first { $0.contactName == "Envolvido \(tag)" })
+        // O backend padroniza a capitalização de nomes próprios.
+        let added = try XCTUnwrap(withParty.first { $0.contactName.lowercased() == "envolvido \(tag)".lowercased() })
         let without = try await svc.removeParty(m.id, partyId: added.id)
         XCTAssertFalse(without.contains { $0.id == added.id })
         let createdContact = added.contactId

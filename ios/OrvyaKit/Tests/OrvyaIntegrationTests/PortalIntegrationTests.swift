@@ -73,7 +73,7 @@ final class PortalIntegrationTests: XCTestCase {
 
     func testOtherOfficeMatterAndUnknownDocumentAreNotFound() async throws {
         let oliveira = try await IT.login(.otherOffice)
-        let theirs: Page<JSONValue> = try await oliveira.client.send(.get("/matters"))
+        let theirs: Page<JSONValue> = try await oliveira.client.send(.post("/matters/search", ["status": "ALL"]))
         let foreignId = try XCTUnwrap(theirs.items.first?["id"]?.stringValue, "o escritório Oliveira tem processos no seed")
         let portal = try await IT.login(.portalClient)
         let service = PortalService(client: portal.client)
@@ -81,7 +81,7 @@ final class PortalIntegrationTests: XCTestCase {
         await XCTAssertAPIError(try await service.download(documentId: "doc-inexistente-\(IT.uniqueSuffix())"), status: 404)
         // Processo do próprio escritório em que o contato não é cliente também é 404.
         let silva = try await IT.login(.coordinator)
-        let ours: Page<JSONValue> = try await silva.client.send(.get("/matters"))
+        let ours: Page<JSONValue> = try await silva.client.send(.post("/matters/search", ["status": "ALL"]))
         let mine = try await Set(service.matters().map(\.id))
         if let notMine = ours.items.compactMap({ $0["id"]?.stringValue }).first(where: { !mine.contains($0) }) {
             await XCTAssertAPIError(try await service.matter(id: notMine), status: 404)

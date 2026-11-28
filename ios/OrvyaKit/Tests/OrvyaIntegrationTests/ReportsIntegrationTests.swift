@@ -7,7 +7,7 @@ import FoundationNetworking
 
 final class ReportsIntegrationTests: XCTestCase {
     private func firstMatterId(_ client: APIClient) async throws -> String {
-        let page: Page<JSONValue> = try await client.send(.get("/matters"))
+        let page: Page<JSONValue> = try await client.send(.post("/matters/search", ["status": "ALL"]))
         guard let id = page.items.first?["id"]?.stringValue else { throw XCTSkip("seed sem processos") }
         return id
     }
