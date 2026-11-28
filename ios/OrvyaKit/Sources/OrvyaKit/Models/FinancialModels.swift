@@ -38,7 +38,7 @@ public struct FinFlex: Codable, Sendable, Hashable, CustomStringConvertible {
 
 public extension Decimal {
     /// Decimal a partir da string da API ("1234.5"); vazio ou inválido vira 0.
-    init(api value: String?) {
+    init(finAPI value: String?) {
         self = Decimal(string: value ?? "0", locale: Locale(identifier: "en_US_POSIX")) ?? 0
     }
 }

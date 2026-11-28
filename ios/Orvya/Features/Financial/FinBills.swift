@@ -122,8 +122,8 @@ struct FinToBillClientView: View {
     }
 
     private func content(_ d: FinToBillClient) -> some View {
-        let honorarySum: Decimal = d.honoraries.filter { honoraries.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(api: $1.value) }
-        let expenseSum: Decimal = d.expenses.filter { expenses.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(api: $1.value) }
+        let honorarySum: Decimal = d.honoraries.filter { honoraries.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.value) }
+        let expenseSum: Decimal = d.expenses.filter { expenses.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.value) }
         let sum = honorarySum + expenseSum
         let count = honoraries.count + expenses.count
         let canWrite = session.finAccess.canWrite
@@ -239,7 +239,7 @@ struct FinGenerateBillSheet: View {
             Form {
                 FinFormError(runner: runner)
                 Section {
-                    DatePicker("Vencimento", selection: $dueDate.date, displayedComponents: .date)
+                    DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                     TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
                         .lineLimit(2...5)
                 } header: {
@@ -544,20 +544,26 @@ struct FinIssuedBills: View {
 struct FinBillRow: View {
     let bill: FinBill
 
+    private var dates: String {
+        var s = "Vencimento " + BR.date(bill.dueDate)
+        if let paid = bill.paidAt { s += " · pago em " + BR.date(paid) }
+        return s
+    }
+
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Nº \(bill.number) · \(bill.client?.name ?? "")").font(.body.weight(.medium)).lineLimit(2)
-                Text("Vencimento \(BR.date(bill.dueDate))\(bill.paidAt.map { " · pago em \(BR.date($0))" } ?? "")").font(.caption).foregroundStyle(.secondary)
+                Text(dates).font(.caption).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
-                    StatusBadge(text: bill.label, tone: .bill(bill.status))
+                    StatusBadge(text: bill.label, tone: .finBill(bill.status))
                     if let cs = bill.chargeStatus { StatusBadge(text: "Cobrança: \(FinChargeLabels.status(cs))", tone: .info) }
                 }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 Text(BR.money(bill.netValue)).font(.body.monospacedDigit().weight(.semibold))
-                if Decimal(api: bill.netValue) != Decimal(api: bill.grossValue) {
+                if Decimal(finAPI: bill.netValue) != Decimal(finAPI: bill.grossValue) {
                     Text("bruto \(BR.money(bill.grossValue))").font(.caption2).foregroundStyle(.secondary)
                 }
             }
@@ -629,7 +635,7 @@ struct FinBillDetailView: View {
         let canWrite = session.finAccess.canWrite
         return List {
             Section {
-                LabeledContent("Situação") { StatusBadge(text: b.label, tone: .bill(b.status)) }
+                LabeledContent("Situação") { StatusBadge(text: b.label, tone: .finBill(b.status)) }
                 InfoRow(label: "Cliente", value: b.client?.name)
                 InfoRow(label: "Emissão", value: BR.date(b.issueDate))
                 InfoRow(label: "Vencimento", value: BR.date(b.dueDate))

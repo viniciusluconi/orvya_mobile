@@ -203,7 +203,7 @@ enum FinFormat {
         f.numberStyle = .decimal
         f.minimumFractionDigits = 2
         f.maximumFractionDigits = 2
-        return f.string(from: Decimal(api: value) as NSDecimalNumber) ?? value
+        return f.string(from: Decimal(finAPI: value) as NSDecimalNumber) ?? value
     }
 
     /// "1.234,56" → "1234.56"; vazio → nil.
@@ -232,7 +232,7 @@ enum FinFormat {
         BR.monthYear(LocalDate(year: year, month: month, day: 1))
     }
 
-    static func isNegative(_ value: String?) -> Bool { Decimal(api: value) < 0 }
+    static func isNegative(_ value: String?) -> Bool { Decimal(finAPI: value) < 0 }
 
     /// Data do provedor ("2026-10-28 15:16:52") em "28/10/2026 15:16".
     static func providerDateTime(_ s: String?) -> String {
@@ -244,7 +244,7 @@ enum FinFormat {
 
 extension Binding where Value == LocalDate {
     /// Seletor de data (`DatePicker`) sobre uma data civil.
-    var date: Binding<Date> {
+    var finDate: Binding<Date> {
         Binding<Date>(get: { wrappedValue.localDate }, set: { wrappedValue = LocalDate($0) })
     }
 }
@@ -385,7 +385,7 @@ struct FinMonthNav: View {
 }
 
 extension StatusTone {
-    static func entry(_ status: String) -> StatusTone {
+    static func finEntry(_ status: String) -> StatusTone {
         switch status {
         case "settled": .success
         case "overdue": .danger
@@ -393,7 +393,7 @@ extension StatusTone {
         }
     }
 
-    static func bill(_ status: String) -> StatusTone {
+    static func finBill(_ status: String) -> StatusTone {
         switch status {
         case "PAID": .success
         case "OVERDUE": .danger
@@ -402,7 +402,7 @@ extension StatusTone {
         }
     }
 
-    static func billing(_ status: String) -> StatusTone {
+    static func finBilling(_ status: String) -> StatusTone {
         switch status {
         case "TO_BILL", "TO_REIMBURSE": .warning
         case "BILLED": .info
@@ -412,7 +412,7 @@ extension StatusTone {
         }
     }
 
-    static func chargeGroup(_ group: String?) -> StatusTone {
+    static func finChargeGroup(_ group: String?) -> StatusTone {
         switch group {
         case "RECEIVED", "CONFIRMED": .success
         case "PENDING": .info
@@ -421,7 +421,7 @@ extension StatusTone {
         }
     }
 
-    static func carnet(_ status: String) -> StatusTone {
+    static func finCarnet(_ status: String) -> StatusTone {
         switch status {
         case "UP_TO_DATE": .info
         case "OVERDUE": .danger
@@ -631,7 +631,7 @@ struct FinMemberPicker: View {
 
 /// Upload de arquivos escolhidos (PickedFile) para o OrvyaKit.
 extension PickedFile {
-    var upload: FinUpload { FinUpload(name: name, data: data, mimeType: mimeType) }
+    var finUpload: FinUpload { FinUpload(name: name, data: data, mimeType: mimeType) }
 }
 
 /// Estado vazio para quem não tem acesso (como os empty states de bloqueio do web).

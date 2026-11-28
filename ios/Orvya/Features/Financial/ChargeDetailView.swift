@@ -168,7 +168,7 @@ struct ChargeDetailView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(r.customerName).font(.headline)
                     Text(BR.money(r.value)).font(.largeTitle.monospacedDigit().weight(.semibold))
-                    StatusBadge(text: r.stateLabel, tone: .chargeGroup(r.group))
+                    StatusBadge(text: r.stateLabel, tone: .finChargeGroup(r.group))
                 }
                 .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
@@ -315,7 +315,7 @@ struct ChargeDetailView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(c.customer?.name ?? row?.customerName ?? "").font(.headline)
                     Text(BR.money(c.value)).font(.largeTitle.monospacedDigit().weight(.semibold))
-                    StatusBadge(text: c.statusLabel, tone: .carnet(c.status))
+                    StatusBadge(text: c.statusLabel, tone: .finCarnet(c.status))
                 }
                 .accessibilityElement(children: .combine)
                 InfoRow(label: "Carnê", value: "Nº \(c.id.raw)")
@@ -357,7 +357,7 @@ struct ChargeDetailView: View {
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
                                 Text(BR.money(p.value)).font(.body.monospacedDigit())
-                                StatusBadge(text: p.stateLabel, tone: p.canceled == true ? .neutral : .chargeGroup(p.group))
+                                StatusBadge(text: p.stateLabel, tone: p.canceled == true ? .neutral : .finChargeGroup(p.group))
                             }
                         }
                     }

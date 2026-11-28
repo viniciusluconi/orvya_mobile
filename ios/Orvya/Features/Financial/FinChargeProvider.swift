@@ -251,7 +251,7 @@ struct FinChargeProviderView: View {
     }
 
     private func currentSettings() -> FinChargeSettings {
-        let discount = hasDiscount ? FinChargeDiscount(value: FinFlex(discountType == "FIXED" ? Decimal(api: FinFormat.api(discountValue) ?? "0").finDouble : FinFormat.number(discountValue)),
+        let discount = hasDiscount ? FinChargeDiscount(value: FinFlex(discountType == "FIXED" ? Decimal(finAPI: FinFormat.api(discountValue) ?? "0").finDouble : FinFormat.number(discountValue)),
                                                        type: discountType, dueDateLimitDays: Int(discountDays) ?? 0) : nil
         return FinChargeSettings(finePct: FinFlex(FinFormat.number(fine)), interestPct: FinFlex(FinFormat.number(interest)), discount: discount,
                                  instructions: instructions.nilIfBlank, notifyPayer: notifyPayer, registerFees: registerFees,

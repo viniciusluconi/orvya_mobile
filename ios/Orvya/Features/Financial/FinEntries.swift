@@ -199,8 +199,8 @@ struct FinEntriesSection: View {
 
     private var kpis: some View {
         let accounts = lookups.activeAccounts.filter { filters.accountId.isEmpty || $0.id == filters.accountId }
-        let balance = accounts.reduce(Decimal(0)) { $0 + Decimal(api: $1.balance) }
-        let forecast = accounts.reduce(Decimal(0)) { $0 + Decimal(api: $1.forecastBalance) }
+        let balance = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.balance) }
+        let forecast = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.forecastBalance) }
         let t = list.meta
         return FinKpiGrid {
             FinKpi(label: "Saldo", value: BR.money(balance), hint: "\(BR.money(forecast)) previsto", tone: balance < 0 ? .danger : .info)
@@ -446,7 +446,7 @@ struct FinEntryRow: View {
                 }
                 Text(meta).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 HStack(spacing: 6) {
-                    StatusBadge(text: entry.statusLabel, tone: .entry(entry.status))
+                    StatusBadge(text: entry.statusLabel, tone: .finEntry(entry.status))
                     if let cs = entry.chargeStatus { StatusBadge(text: "Boleto: \(FinChargeLabels.status(cs))", tone: .info) }
                 }
             }
@@ -553,7 +553,7 @@ struct FinSettleSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker("Data", selection: $date.date, displayedComponents: .date)
+                DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
                     .accessibilityIdentifier("financial.baixa.data")
                 Picker("Conta", selection: $accountId) {
                     Text("Manter a conta do lançamento").tag("")

@@ -90,10 +90,10 @@ struct FinEntryFormView: View {
                 Text(isIn ? "Recebida" : "Paga").tag(true)
             }
             .pickerStyle(.segmented)
-            DatePicker(isIn ? "A receber em" : "Vencimento", selection: $dueDate.date, displayedComponents: .date)
+            DatePicker(isIn ? "A receber em" : "Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
             FieldErrorText(message: runner.message(for: "dueDate"))
             if settled {
-                DatePicker(isIn ? "Recebida em" : "Paga em", selection: $settledAt.date, displayedComponents: .date)
+                DatePicker(isIn ? "Recebida em" : "Paga em", selection: $settledAt.finDate, displayedComponents: .date)
             }
             Picker("Tipo", selection: $kind) {
                 ForEach(kinds) { Text($0.label).tag($0.value) }
@@ -273,7 +273,7 @@ struct FinTransferFormView: View {
                     FieldErrorText(message: runner.message(for: "toAccountId"))
                 }
                 Section {
-                    DatePicker("Data", selection: $date.date, displayedComponents: .date)
+                    DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
                     FinMoneyField(title: "Valor", text: $value, error: runner.message(for: "value"))
                     TextField("Descrição", text: $descriptionText, prompt: Text("Ex.: Reforço de caixa"))
                         .accessibilityIdentifier("financial.descricao")

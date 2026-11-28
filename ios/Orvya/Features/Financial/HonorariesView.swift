@@ -244,12 +244,12 @@ struct FinHonoraryRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(honorary.description).font(.body.weight(.medium)).lineLimit(2)
                 if honorary.isSuccess, let pct = honorary.successPct {
-                    Text("\(FinFormat.numberInput(Decimal(api: pct).finDouble))% no êxito").font(.caption).foregroundStyle(.secondary)
+                    Text("\(FinFormat.numberInput(Decimal(finAPI: pct).finDouble))% no êxito").font(.caption).foregroundStyle(.secondary)
                 }
                 Text([honorary.matter?.label ?? honorary.consultation?.label, honorary.client?.label, responsible.isEmpty ? nil : responsible]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                StatusBadge(text: honorary.statusLabel, tone: .billing(honorary.status))
+                StatusBadge(text: honorary.statusLabel, tone: .finBilling(honorary.status))
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -397,7 +397,7 @@ struct FinExpenseRow: View {
                 Text([expense.matter?.label ?? expense.consultation?.label, expense.client?.label, responsible.isEmpty ? nil : responsible]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                StatusBadge(text: expense.statusLabel, tone: .billing(expense.status))
+                StatusBadge(text: expense.statusLabel, tone: .finBilling(expense.status))
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -499,7 +499,7 @@ struct FinHonoraryFormView: View {
                     ForEach($rows) { $row in
                         let i = rows.firstIndex { $0.id == row.id } ?? 0
                         Section {
-                            DatePicker("Vencimento", selection: $row.dueDate.date, displayedComponents: .date)
+                            DatePicker("Vencimento", selection: $row.dueDate.finDate, displayedComponents: .date)
                             FieldErrorText(message: err(i, "dueDate"))
                             FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
                             TextField("Descrição", text: $row.description, prompt: Text("Ex.: Honorários iniciais"))
@@ -569,7 +569,7 @@ struct FinHonoraryFormView: View {
         client = h.client.map { SuggestOption(id: $0.id, label: $0.label) } ?? SuggestOption(id: h.clientId, label: "Cliente")
         responsibleId = h.responsibleId
         if success {
-            pct = h.successPct.map { FinFormat.numberInput(Decimal(api: $0).finDouble) } ?? ""
+            pct = h.successPct.map { FinFormat.numberInput(Decimal(finAPI: $0).finDouble) } ?? ""
             alertOnClose = h.alertOnClose ?? false
             successDescription = h.description
         } else {
@@ -659,7 +659,7 @@ struct FinExpenseFormView: View {
                 ForEach($rows) { $row in
                     let i = rows.firstIndex { $0.id == row.id } ?? 0
                     Section {
-                        DatePicker("Data", selection: $row.date.date, displayedComponents: .date)
+                        DatePicker("Data", selection: $row.date.finDate, displayedComponents: .date)
                         FieldErrorText(message: err(i, "date"))
                         FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
                         TextField("Descrição", text: $row.description, prompt: Text(kind == "ADVANCE" ? "Ex.: Adiantamento para custas" : "Ex.: Custas iniciais"))
@@ -757,7 +757,7 @@ struct FinExpenseFormView: View {
                 }
                 if !r.files.isEmpty {
                     do {
-                        _ = try await svc.addExpenseAttachments(e.id, files: r.files.map(\.upload))
+                        _ = try await svc.addExpenseAttachments(e.id, files: r.files.map(\.finUpload))
                     } catch {
                         uploadFailed = true
                         throw error
@@ -766,7 +766,7 @@ struct FinExpenseFormView: View {
             } else {
                 let items = currentRows.map { FinExpenseRowInput(date: $0.date, value: FinFormat.api($0.value) ?? "", description: $0.description) }
                 var byRow: [Int: [FinUpload]] = [:]
-                for (i, r) in currentRows.enumerated() where !r.files.isEmpty { byRow[i] = r.files.map(\.upload) }
+                for (i, r) in currentRows.enumerated() where !r.files.isEmpty { byRow[i] = r.files.map(\.finUpload) }
                 _ = try await svc.createExpenses(FinExpenseCreateInput(kind: kind, items: items, links: links), filesByRow: byRow)
             }
         }

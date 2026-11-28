@@ -223,7 +223,7 @@ struct ChargesListView: View {
                 let share = s?.share.map { Int(($0 * 100).rounded()) }
                 let hint = (count == 1 ? "1 cobrança" : "\(count) cobranças") + (share.map { " · \($0)%" } ?? "")
                 FinKpi(label: FinChargeLabels.groupLabels[g] ?? g, value: summary.value == nil ? "…" : BR.money(s?.value), hint: hint,
-                       tone: .chargeGroup(g)) {
+                       tone: .finChargeGroup(g)) {
                     filters = FinChargeListFilters(status: g, period: summaryPeriod)
                 }
                 .disabled(count == 0)
@@ -598,7 +598,7 @@ struct FinChargeRowView: View {
                 if let d = row.description, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
                 Text(meta).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 HStack(spacing: 6) {
-                    StatusBadge(text: row.stateLabel, tone: row.isCarnet ? .carnet(row.status ?? "") : .chargeGroup(row.group))
+                    StatusBadge(text: row.stateLabel, tone: row.isCarnet ? .finCarnet(row.status ?? "") : .finChargeGroup(row.group))
                     if let inv = row.invoice { StatusBadge(text: "NFS-e: \(FinChargeLabels.invoiceStatuses[inv.status] ?? inv.status)", tone: .info) }
                 }
             }

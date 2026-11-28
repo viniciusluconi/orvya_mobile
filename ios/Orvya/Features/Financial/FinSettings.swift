@@ -185,7 +185,7 @@ struct FinAccountForm: View {
                 }
                 Section {
                     Toggle("Informar início", isOn: $hasStart)
-                    if hasStart { DatePicker("Início", selection: $startDate.date, displayedComponents: .date) }
+                    if hasStart { DatePicker("Início", selection: $startDate.finDate, displayedComponents: .date) }
                     FinMoneyField(title: "Saldo inicial", text: $opening, error: runner.message(for: "openingBalance"), allowsNegative: true)
                 } footer: {
                     Text("Para saldo negativo, digite “-” antes do valor.")
@@ -634,7 +634,7 @@ struct FinBillingSettingsForm: View {
 
     private func save() async {
         let svc = session.finService
-        let rules = taxes.map { FinBillingTaxRule(name: $0.name, pct: FinFlex(FinFormat.number($0.pct)), minRetention: FinFlex(Decimal(api: FinFormat.api($0.min) ?? "0").finDouble)) }
+        let rules = taxes.map { FinBillingTaxRule(name: $0.name, pct: FinFlex(FinFormat.number($0.pct)), minRetention: FinFlex(Decimal(finAPI: FinFormat.api($0.min) ?? "0").finDouble)) }
         let number = Int(next.trimmingCharacters(in: .whitespaces)) ?? 0
         var saved: FinBillingSettings?
         let ok = await runner.run { _ in saved = try await svc.updateBillingSettings(nextInvoiceNumber: number, taxes: rules, simplesNacional: simples) }

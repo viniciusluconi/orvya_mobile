@@ -81,7 +81,7 @@ struct FinEntryDetailView: View {
                     Text(BR.money(e.value)).font(.title3.monospacedDigit().weight(.semibold))
                         .foregroundStyle(e.isIn ? Color.statusSuccess : Color.statusDanger)
                 }
-                LabeledContent("Situação") { StatusBadge(text: e.statusLabel, tone: .entry(e.status)) }
+                LabeledContent("Situação") { StatusBadge(text: e.statusLabel, tone: .finEntry(e.status)) }
                 InfoRow(label: "Vencimento", value: BR.date(e.dueDate))
                 if let s = e.settledAt { InfoRow(label: e.isIn ? "Recebida em" : "Paga em", value: BR.date(s)) }
                 InfoRow(label: e.isIn ? "Recebida de" : "Paga para", value: e.counterpart?.name ?? "—")
@@ -202,7 +202,7 @@ struct FinEntryDetailView: View {
         uploading = true
         defer { uploading = false; files = [] }
         do {
-            state.set(try await session.finService.addEntryAttachments(entryId, files: picked.map(\.upload)))
+            state.set(try await session.finService.addEntryAttachments(entryId, files: picked.map(\.finUpload)))
             toasts.success("Arquivo(s) anexado(s).")
         } catch {
             toasts.error(error)

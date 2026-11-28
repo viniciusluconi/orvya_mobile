@@ -85,7 +85,7 @@ final class FinancialDecodingTests: XCTestCase {
         """#)
         XCTAssertEqual(accounts[0].kindLabel, "Outros")
         XCTAssertFalse(accounts[0].isChargeAccount)
-        XCTAssertEqual(Decimal(api: accounts[0].balance), Decimal(string: "-120.5"))
+        XCTAssertEqual(Decimal(finAPI: accounts[0].balance), Decimal(string: "-120.5"))
         XCTAssertEqual(accounts[1].startDate?.iso, "2026-04-01")
         XCTAssertTrue(accounts[1].isChargeAccount)
         XCTAssertEqual(accounts[1].manager?.name, "Gerente BB")

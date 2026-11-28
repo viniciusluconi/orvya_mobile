@@ -43,7 +43,7 @@ final class FinancialIntegrationTests: XCTestCase {
         let created = try await f.fin.createEntry(entryInput(f, description: name, value: "123.45"))
         do {
             XCTAssertEqual(created.description, name)
-            XCTAssertEqual(Decimal(api: created.value), Decimal(string: "123.45"))
+            XCTAssertEqual(Decimal(finAPI: created.value), Decimal(string: "123.45"))
             XCTAssertEqual(created.status, "pending")
             XCTAssertEqual(created.dueDate, LocalDate.today)
 
@@ -129,7 +129,7 @@ final class FinancialIntegrationTests: XCTestCase {
         let suffix = IT.uniqueSuffix()
 
         let acc = try await f.fin.createAccount(FinAccountInput(name: "Conta \(suffix)", kind: "CHECKING", startDate: .today, openingBalance: "-10.5", bankCode: "001", agency: "1234", accountNumber: "5678-9"))
-        XCTAssertEqual(Decimal(api: acc.openingBalance), Decimal(string: "-10.5"))
+        XCTAssertEqual(Decimal(finAPI: acc.openingBalance), Decimal(string: "-10.5"))
         XCTAssertEqual(acc.bankCode, "001")
         let accEdited = try await f.fin.updateAccount(acc.id, FinAccountInput(name: "Conta \(suffix) editada", kind: "OTHER", isActive: false, openingBalance: "0", bankCode: "001"))
         XCTAssertEqual(accEdited.kind, "OTHER")
@@ -203,7 +203,7 @@ final class FinancialIntegrationTests: XCTestCase {
         let toBill = try await f.fin.toBillClient(f.contact.id)
         XCTAssertTrue(toBill.honoraries.contains { $0.id == h.id })
         let preview = try await f.fin.previewBill(clientId: f.contact.id, honoraryIds: [h.id], expenseIds: [])
-        XCTAssertEqual(Decimal(api: preview.gross), 1000)
+        XCTAssertEqual(Decimal(finAPI: preview.gross), 1000)
 
         let bill = try await f.fin.createBill(clientId: f.contact.id, honoraryIds: [h.id], expenseIds: [], dueDate: LocalDate.today.adding(days: 10), notes: "Fatura de teste do iOS")
         do {
@@ -251,7 +251,7 @@ final class FinancialIntegrationTests: XCTestCase {
         let s = try XCTUnwrap(success.first)
         XCTAssertEqual(s.status, "PENDING_SUCCESS")
         let sEdited = try await billing.updateHonorary(s.id, FinHonoraryUpdateInput(description: "Êxito \(suffix) editado", successPct: 25, alertOnClose: false, links: links))
-        XCTAssertEqual(Decimal(api: sEdited.successPct), 25)
+        XCTAssertEqual(Decimal(finAPI: sEdited.successPct), 25)
         let found = try await billing.honoraries(FinBillingFilters(q: suffix, status: ["PENDING_SUCCESS"]))
         XCTAssertTrue(found.items.contains { $0.id == s.id })
         try await billing.deleteHonorary(s.id)
@@ -319,14 +319,14 @@ final class FinancialIntegrationTests: XCTestCase {
             let row = try await charges.create(FinChargeInput(accountId: account.id, contactId: f.contact.id, billingType: "BOLETO", value: "50.00", dueDate: due,
                                                              interestPct: 1, fine: FinChargeAdjustInput(value: 2), discount: FinChargeAdjustInput(value: 0, dueDateLimitDays: 0),
                                                              description: "Cobrança \(suffix)", postalService: false, installmentCount: 1))
-            XCTAssertEqual(Decimal(api: row.value), 50)
+            XCTAssertEqual(Decimal(finAPI: row.value), 50)
             XCTAssertEqual(row.due, due)
             let list = try await charges.list(accountId: account.id, filters: FinChargeFilters(q: suffix))
             XCTAssertTrue(list.items.contains { $0.id == row.id })
             let updated = try await charges.update(row.id, FinChargeInput(accountId: account.id, contactId: nil, billingType: "BOLETO", value: "60.00", dueDate: due.adding(days: 1),
                                                                           interestPct: 1, fine: FinChargeAdjustInput(value: 2), discount: FinChargeAdjustInput(value: 0, dueDateLimitDays: 0),
                                                                           description: "Cobrança \(suffix) editada", postalService: false, installmentCount: nil))
-            XCTAssertEqual(Decimal(api: updated.value), 60)
+            XCTAssertEqual(Decimal(finAPI: updated.value), 60)
             let csv = try await charges.exportCSV(accountId: account.id)
             XCTAssertFalse(csv.data.isEmpty)
             try await charges.remove(row.id, accountId: account.id)

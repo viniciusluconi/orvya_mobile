@@ -65,7 +65,7 @@ struct FinChargeFormView: View {
     private var carnet: Bool { billingType == "CARNET" }
     private var parcelable: Bool { caps.parcelable(billingType) }
     private var printable: Bool { ["BOLETO", "UNDEFINED", "CARNET"].contains(billingType) }
-    private var amount: Decimal { Decimal(api: FinFormat.api(value) ?? "0") }
+    private var amount: Decimal { Decimal(finAPI: FinFormat.api(value) ?? "0") }
     private static let discountDayOptions = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30]
 
     var body: some View {
@@ -112,7 +112,7 @@ struct FinChargeFormView: View {
                         .disabled(amount <= 0)
                         FieldErrorText(message: runner.message(for: "installmentCount"))
                     }
-                    DatePicker(installments > 1 ? "Vencimento da 1ª parcela" : "Vencimento", selection: $dueDate.date, displayedComponents: .date)
+                    DatePicker(installments > 1 ? "Vencimento da 1ª parcela" : "Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                     FieldErrorText(message: runner.message(for: "dueDate") ?? (dueDate < session.finAccess.today && (!isEditing || dueDate != editing?.due) ? "A data de vencimento deve ser hoje ou futura." : nil))
                 } header: { Text("Dados da cobrança") }
 
@@ -245,7 +245,7 @@ struct FinChargeFormView: View {
     }
 
     private func adjustValue(_ type: String, _ text: String) -> Double {
-        type == "FIXED" ? Decimal(api: FinFormat.api(text) ?? "0").finDouble : FinFormat.number(text)
+        type == "FIXED" ? Decimal(finAPI: FinFormat.api(text) ?? "0").finDouble : FinFormat.number(text)
     }
 
     private func save() async {
@@ -275,7 +275,7 @@ struct FinChargeInvoiceSheet: View {
     let charge: FinChargeRow
     var reviewLabel: String?
     var onStopReview: (() -> Void)?
-    var onSaved: () -> Void = {}
+    var onSaved: () -> Void
 
     static let taxKeys = ["iss", "pis", "cofins", "csll", "inss", "ir"]
     static let taxLabels = ["iss": "ISS", "pis": "PIS", "cofins": "COFINS", "csll": "CSLL", "inss": "INSS", "ir": "IR"]
@@ -367,7 +367,7 @@ struct FinChargeInvoiceSheet: View {
             FieldErrorText(message: runner.message(for: "serviceDescription"))
             FinMoneyField(title: "Valor da nota", text: $value, error: runner.message(for: "value"))
             FinMoneyField(title: "Deduções", text: $deductions, error: runner.message(for: "deductions"), identifier: "financial.deducoes")
-            DatePicker("Data de emissão", selection: $effectiveDate.date, displayedComponents: .date)
+            DatePicker("Data de emissão", selection: $effectiveDate.finDate, displayedComponents: .date)
             FieldErrorText(message: runner.message(for: "effectiveDate"))
         } footer: {
             Text("Deduções alteram apenas a base de cálculo do ISS. Com data futura, a nota fica agendada.")
@@ -474,7 +474,7 @@ struct FinLinkEntrySheet: View {
     let charge: FinChargeRow
     var reviewLabel: String?
     var onStopReview: (() -> Void)?
-    var onSaved: () -> Void = {}
+    var onSaved: () -> Void
 
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
@@ -547,7 +547,7 @@ struct FinLinkEntrySheet: View {
 
     private func compatible(_ e: FinEntry) -> Bool {
         let inactive = ["CANCELED", "DELETED", "REFUNDED"]
-        return !e.settled && e.billId == nil && (e.chargeExternalId == nil || inactive.contains(e.chargeStatus ?? "")) && Decimal(api: e.value) == Decimal(api: charge.value)
+        return !e.settled && e.billId == nil && (e.chargeExternalId == nil || inactive.contains(e.chargeStatus ?? "")) && Decimal(finAPI: e.value) == Decimal(finAPI: charge.value)
     }
 
     private func load() async {
@@ -729,7 +729,7 @@ struct FinChargeActionSheet: View {
                 switch action {
                 case .dueDate:
                     Section {
-                        DatePicker("Novo vencimento", selection: $dueDate.date, displayedComponents: .date)
+                        DatePicker("Novo vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                         if rows.count == 1, let d = rows[0].due { Text("Vencimento atual: \(BR.date(d)).").font(.footnote).foregroundStyle(.secondary) }
                     } footer: { Text("Posterior a hoje. Carnês são alterados por parcela.") }
                 case .email:
