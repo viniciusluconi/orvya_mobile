@@ -59,8 +59,9 @@ jobs:
           xcodebuild build-for-testing -project Orvya.xcodeproj -scheme Orvya -configuration Debug \
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
             > build/build.log 2>&1 && code=0 || code=$?
-          grep -E "error:|warning: .*/ios/Orvya/|\*\* BUILD" build/build.log | sort -u | head -300 || true
+          grep -E "error:|warning: .*/ios/Orvya/|\*\* BUILD" build/build.log | sort -u | head -600 || true
           exit $code
       - name: Testes de interface (simulador, sem servidor)
         working-directory: ios

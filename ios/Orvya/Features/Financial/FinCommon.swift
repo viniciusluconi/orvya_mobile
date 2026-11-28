@@ -76,7 +76,7 @@ final class FinState<Value: Sendable> {
 /// Lista paginada por cursor com um dado extra da primeira página (totais).
 @MainActor
 @Observable
-final class FinCursorList<Item: Identifiable & Sendable, Meta: Sendable> where Item.ID == String {
+final class FinCursorList<Item: Decodable & Identifiable & Sendable, Meta: Sendable> where Item.ID == String {
     typealias Fetch = (_ cursor: String?) async throws -> (page: Page<Item>, meta: Meta?)
 
     private(set) var items: [Item] = []
