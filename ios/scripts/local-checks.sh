@@ -21,7 +21,7 @@ backend() {
   tar=$(mktemp)
   git ls-files -z --cached --others --exclude-standard | tar --null -T - -cf "$tar"
   for spec in "backend-style|" "backend-static|" "backend-tests|$filter"; do
-    id=$(tr -dc 'a-z0-9' < /dev/urandom | head -c 26)
+    id=$(openssl rand -hex 13)
     cp "$tar" "$CHECKS_DIR/$id.tar"
     printf '{"check":"%s","filter":"%s"}' "${spec%%|*}" "${spec#*|}" > "$CHECKS_DIR/$id.req"
     ids+=("$id:${spec%%|*}")
