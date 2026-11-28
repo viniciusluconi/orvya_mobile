@@ -554,6 +554,36 @@ public struct ActivityInput: Encodable, Sendable, Equatable {
         self.title = title
     }
 
+    /// O formulário de edição preenchido com o registro atual (o PUT leva todos os campos).
+    public init(editing a: Activity) {
+        type = nil
+        title = a.title
+        titleItemId = a.titleItemId
+        description = a.description
+        priority = a.priority
+        startAt = a.startAt
+        endAt = a.endAt
+        allDay = a.allDay
+        dueDate = a.dueDate
+        location = a.location
+        modality = a.modality
+        courthouse = a.courthouse
+        courtRoom = a.courtRoom
+        meetingUrl = a.meetingUrl
+        alertAmount = a.alertAmount
+        alertUnit = a.alertUnit
+        externalEmails = a.externalEmails
+        responsibleId = a.responsibleId
+        responsibleTeamId = a.responsibleTeamId
+        participantIds = a.participantIds
+        taskListId = a.taskListId
+        matterId = a.matterId
+        consultationId = a.consultationId
+        parentActivityId = a.parentActivityId
+        recurrenceRule = a.recurrenceRule
+        recurrenceUntil = a.recurrenceUntil
+    }
+
     enum CodingKeys: String, CodingKey {
         case type, title, titleItemId, description, priority, startAt, endAt, allDay, dueDate, location, modality, courthouse
         case courtRoom, meetingUrl, alertAmount, alertUnit, externalEmails, responsibleId, responsibleTeamId, participantIds
