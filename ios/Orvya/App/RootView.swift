@@ -3,6 +3,8 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lock = AppLock.shared
 
     var body: some View {
         ZStack {
@@ -35,6 +37,15 @@ struct RootView: View {
                 }
             }
             ToastOverlay()
+            if case .signedIn = session.state { AppLockOverlay(lock: lock) }
+        }
+        .onAppear { lock.lockOnLaunch() }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: lock.didEnterBackground()
+            case .active: lock.willEnterForeground()
+            default: break
+            }
         }
     }
 }

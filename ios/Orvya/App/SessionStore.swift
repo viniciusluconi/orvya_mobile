@@ -96,6 +96,7 @@ final class SessionStore {
 
     func logout() async {
         TemporaryFiles.purge()
+        AppLock.shared.reset()
         onSignedOut?()
         await auth.logout()
         contextVersion += 1
