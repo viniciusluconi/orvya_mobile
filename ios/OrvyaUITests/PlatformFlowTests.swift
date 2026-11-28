@@ -33,7 +33,7 @@ final class PlatformFlowTests: XCTestCase {
 
         app.buttons["superadmin.contas"].tap()
         XCTAssertTrue(app.navigationBars["Contas e usuários"].waitForExistence(timeout: 15))
-        let silva = app.buttons["superadmin.escritorio.silva"]
+        let silva = app.buttons["superadmin.escritorio.silva-associados"]
         var attempts = 0
         while !silva.exists && attempts < 8 {
             app.swipeUp()
