@@ -1,7 +1,8 @@
 import OrvyaKit
 import SwiftUI
 
-/// Atividades do processo (inclui os registros), com busca, situação, tipo, prioridade, período e ordenação.
+/// Atividades do processo (inclui os registros): sempre todas, sem filtros nem delimitações (decisão do dono do produto,
+/// 28/11/2026), na ordem padrão do servidor e com rolagem contínua.
 struct MatterActivitiesTab: View {
     let matter: MatterDetail
     let refreshToken: Int
@@ -9,7 +10,6 @@ struct MatterActivitiesTab: View {
 
     @Environment(SessionStore.self) var session
     @State var query: MatterActivityQuery
-    @State var term = ""
     @State var items: [MatterActivityRow] = []
     @State var total: Int? = nil
     @State var cursor: String? = nil
@@ -17,16 +17,14 @@ struct MatterActivitiesTab: View {
     @State var loadingMore = false
     @State var error: Error? = nil
     @State var members: [MemberLookup] = []
-    @State var usePeriod = false
-    @State var from = Date()
-    @State var to = Date()
 
     init(matter: MatterDetail, initialStatus: String?, refreshToken: Int, open: @escaping (MatterSheet) -> Void) {
         self.matter = matter
         self.refreshToken = refreshToken
         self.open = open
+        // Sempre todas as atividades: o filtro inicial (ex.: "atrasadas" vindo da visão geral) não se aplica.
         var q = MatterActivityQuery()
-        q.status = initialStatus ?? "ALL"
+        q.status = "ALL"
         _query = State(initialValue: q)
     }
 
@@ -43,37 +41,12 @@ struct MatterActivitiesTab: View {
     var body: some View {
         List {
             Section {
-                TextField("Pesquisar atividades do processo", text: $term)
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("matters.atividades.busca")
-                Picker("Situação", selection: $query.status) {
-                    ForEach(MatterActivityLabels.statuses, id: \.value) { Text($0.label).tag($0.value) }
-                }
-                Picker("Tipo", selection: $query.type) {
-                    Text("Todos os tipos").tag(String?.none)
-                    ForEach(["TASK", "EVENT", "DEADLINE", "HEARING", "RECORD"], id: \.self) { t in Text(MatterActivityLabels.type(t)).tag(String?.some(t)) }
-                }
-                Picker("Prioridade", selection: $query.priority) {
-                    Text("Todas as prioridades").tag(Int?.none)
-                    ForEach(MatterActivityLabels.priorities, id: \.value) { p in Text(p.label).tag(Int?.some(p.value)) }
-                }
-                Toggle("Período", isOn: $usePeriod)
-                if usePeriod {
-                    DatePicker("A partir de", selection: $from, displayedComponents: .date)
-                    DatePicker("Até", selection: $to, in: from..., displayedComponents: .date)
-                }
-                Picker("Ordenar", selection: $query.sort) {
-                    ForEach(MatterActivityLabels.sorts, id: \.value) { Text($0.label).tag($0.value) }
-                }
-            }
-            Section {
                 if loading && items.isEmpty {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if let error, items.isEmpty {
                     ErrorStateView(error: error) { await reload() }
                 } else if items.isEmpty {
-                    EmptyStateView(title: "Nenhuma atividade encontrada", systemImage: "checklist")
+                    EmptyStateView(title: "Nenhuma atividade neste processo", systemImage: "checklist")
                 }
                 ForEach(items) { a in
                     NavigationLink(value: AppRoute.activity(id: a.id)) {
@@ -106,27 +79,13 @@ struct MatterActivitiesTab: View {
         .environment(\.locale, BR.locale)
         .refreshable { await reload() }
         .task(id: reloadKey) { await reload() }
-        .task(id: term) {
-            guard term != query.q else { return }
-            try? await Task.sleep(nanoseconds: 350_000_000)
-            guard !Task.isCancelled else { return }
-            query.q = term
-        }
         .task { if members.isEmpty { members = (try? await LookupService(client: session.client).members()) ?? [] } }
         .accessibilityIdentifier("matters.atividades")
     }
 
-    private var reloadKey: String {
-        let period = usePeriod ? "\(matterLocalDate(from).iso)-\(matterLocalDate(to).iso)" : ""
-        return "\(query.status)|\(query.type ?? "")|\(query.priority.map(String.init) ?? "")|\(query.sort)|\(query.q)|\(period)|\(refreshToken)"
-    }
+    private var reloadKey: String { "\(matter.id)|\(refreshToken)" }
 
-    private var effective: MatterActivityQuery {
-        var q = query
-        q.from = usePeriod ? matterLocalDate(from) : nil
-        q.to = usePeriod ? matterLocalDate(to) : nil
-        return q
-    }
+    private var effective: MatterActivityQuery { query }
 
     private func reload() async {
         loading = true
