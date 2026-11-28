@@ -9,22 +9,22 @@ struct MainTabView: View {
     var body: some View {
         @Bindable var router = router
         TabView(selection: $router.tab) {
-            Tab("Início", systemImage: "house", value: AppTab.home) {
+            Tab(value: AppTab.home) {
                 stack(.home) { WorkspaceView() }
-            }
-            Tab("Processos", systemImage: "briefcase", value: AppTab.matters) {
+            } label: { TabLabel(title: "Início", systemImage: "house") }
+            Tab(value: AppTab.matters) {
                 stack(.matters) { MattersListView() }
-            }
-            Tab("Agenda", systemImage: "calendar", value: AppTab.agenda) {
+            } label: { TabLabel(title: "Processos", systemImage: "briefcase") }
+            Tab(value: AppTab.agenda) {
                 stack(.agenda) { AgendaView() }
-            }
-            Tab("Avisos", systemImage: "bell", value: AppTab.alerts) {
+            } label: { TabLabel(title: "Agenda", systemImage: "calendar") }
+            Tab(value: AppTab.alerts) {
                 stack(.alerts) { AlertsView() }
-            }
+            } label: { TabLabel(title: "Avisos", systemImage: "bell") }
             .badge(AlertsBadge.shared.unread)
-            Tab("Mais", systemImage: "square.grid.2x2", value: AppTab.more) {
+            Tab(value: AppTab.more) {
                 stack(.more) { MoreView() }
-            }
+            } label: { TabLabel(title: "Mais", systemImage: "square.grid.2x2") }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
     }
@@ -55,5 +55,16 @@ struct SessionBanners: View {
                 }
             }
         }
+    }
+}
+
+/// Rótulo das abas com o ícone regular (contorno): o TabView do iOS aplica `.fill` aos SF Symbols por padrão.
+struct TabLabel: View {
+    let title: String
+    let systemImage: String
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .environment(\.symbolVariants, .none)
     }
 }
