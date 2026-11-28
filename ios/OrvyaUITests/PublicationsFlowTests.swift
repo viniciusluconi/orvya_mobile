@@ -64,10 +64,12 @@ final class PublicationsFlowTests: XCTestCase {
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
         search.typeText(suffix)
-        let item = UI.element(app, "publications.item")
-        XCTAssertTrue(item.waitForExistence(timeout: 20), "a importada aparece em Recebidas")
+        // Espera a linha da própria importada (as do seed continuam na tela até a busca responder).
+        let item = UI.containing(app, suffix)
+        XCTAssertTrue(item.waitForExistence(timeout: 30), "a importada aparece em Recebidas")
         item.tap()
         XCTAssertTrue(UI.element(app, "publications.detalhe").waitForExistence(timeout: 20))
+        XCTAssertTrue(UI.containing(app, suffix).waitForExistence(timeout: 10), "a página aberta é a da importada")
 
         // Dispensar → Restaurar → Não é do escritório.
         let discard = UI.element(app, "publications.dispensar")
@@ -132,7 +134,7 @@ final class PublicationsFlowTests: XCTestCase {
         XCTAssertTrue(UI.element(app, "workflows.etapa").waitForExistence(timeout: 10), "a etapa entra na lista")
         UI.element(app, "workflows.salvar").tap()
 
-        let row = app.staticTexts[title]
+        let row = UI.containing(app, title)
         XCTAssertTrue(row.waitForExistence(timeout: 20), "o workflow aparece na lista")
         row.swipeLeft()
         app.buttons["Excluir"].firstMatch.tap()

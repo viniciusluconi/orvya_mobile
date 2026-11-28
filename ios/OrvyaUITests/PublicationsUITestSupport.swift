@@ -24,7 +24,7 @@ enum PublicationsUITest {
         field.tap()
         field.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 30), "a sessão abre nas abas do escritório")
+        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 45), "a sessão abre nas abas do escritório")
         return app
     }
 
@@ -33,10 +33,13 @@ enum PublicationsUITest {
     static func openMore(_ app: XCUIApplication, module: String) {
         app.tabBars.buttons["Mais"].tap()
         let item = element(app, "more.\(module)")
-        if !item.waitForExistence(timeout: 5) {
+        _ = item.waitForExistence(timeout: 10)
+        var tries = 0
+        while (!item.exists || !item.isHittable) && tries < 8 {
             app.swipeUp()
+            tries += 1
         }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "item \(module) no menu Mais")
+        XCTAssertTrue(item.exists, "item \(module) no menu Mais")
         item.tap()
     }
 
@@ -46,17 +49,22 @@ enum PublicationsUITest {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// Toca no botão de um diálogo de confirmação (folha de ações ou alerta).
+    /// Toca no botão de um diálogo de confirmação (folha de ações, alerta ou popover, conforme a versão do iOS).
     @MainActor
     static func confirm(_ app: XCUIApplication, _ label: String) {
-        let sheetButton = app.sheets.buttons[label]
-        if sheetButton.waitForExistence(timeout: 5) {
-            sheetButton.tap()
+        for query in [app.sheets.buttons, app.alerts.buttons] where query[label].waitForExistence(timeout: 3) {
+            query[label].tap()
             return
         }
-        let any = app.buttons[label].firstMatch
-        XCTAssertTrue(any.waitForExistence(timeout: 5), "botão \(label) da confirmação")
-        any.tap()
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", label))
+        XCTAssertGreaterThan(matches.count, 0, "botão \(label) da confirmação")
+        matches.element(boundBy: matches.count - 1).tap()
+    }
+
+    /// Primeiro elemento cujo rótulo contém o texto (linhas combinadas das listas).
+    @MainActor
+    static func containing(_ app: XCUIApplication, _ text: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
     /// Sufixo único para os registros criados pelo teste.

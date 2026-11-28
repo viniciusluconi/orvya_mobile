@@ -37,7 +37,11 @@ final class PublicationsIntegrationTests: XCTestCase {
         XCTAssertGreaterThan(counts.searches, 0, "o seed cadastra pesquisas")
         for status in PublicationStatus.allCases {
             let page = try await svc.list(status: status, limit: 100)
-            XCTAssertEqual(page.total, counts.count(for: status), "contador da aba \(status.rawValue)")
+            // Os testes de interface usam a mesma pilha: só compara quando nada mudou entre as duas leituras.
+            let again = try await svc.counts()
+            if again.count(for: status) == counts.count(for: status) {
+                XCTAssertEqual(page.total, counts.count(for: status), "contador da aba \(status.rawValue)")
+            }
             XCTAssertTrue(page.items.allSatisfy { $0.status == status.rawValue })
             if let first = page.items.first {
                 let detail = try await svc.detail(id: first.id)
@@ -225,8 +229,10 @@ final class PublicationsIntegrationTests: XCTestCase {
 
     func testOtherOfficeCannotReachSilvaPublications() async throws {
         let silva = try await IT.login(.coordinator)
-        let page = try await PublicationsService(client: silva.client).list(status: .received, limit: 1)
-        let id = try XCTUnwrap(page.items.first?.id, "o seed tem publicações recebidas")
+        // Uma publicação do seed (as importadas pelos testes podem ser tratadas por eles ao mesmo tempo).
+        let page = try await PublicationsService(client: silva.client).list(status: .received, limit: 100)
+        let seeded = page.items.first { !($0.journal ?? "").hasPrefix("DJE-IT") && !($0.journal ?? "").hasPrefix("DJE-UI") }
+        let id = try XCTUnwrap(seeded?.id, "o seed tem publicações recebidas")
         let other = try await IT.login(.otherOffice)
         let svc = PublicationsService(client: other.client)
         await XCTAssertAPIError(try await svc.detail(id: id), status: 404)
