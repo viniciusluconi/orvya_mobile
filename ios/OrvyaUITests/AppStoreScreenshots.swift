@@ -17,33 +17,28 @@ final class AppStoreScreenshots: XCTestCase {
         E2E.attach(self, app, "01-inicio")
 
         app.tabBars.buttons["Processos"].tap()
-        sleep(3)
+        sleep(4)
         E2E.attach(self, app, "02-processos")
-        let firstMatter = app.collectionViews.cells.firstMatch
-        if firstMatter.waitForExistence(timeout: 10) {
-            firstMatter.tap()
-            sleep(3)
-            E2E.attach(self, app, "03-processo-detalhe")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-        }
 
         app.tabBars.buttons["Agenda"].tap()
-        sleep(3)
-        E2E.attach(self, app, "04-agenda")
+        sleep(4)
+        E2E.attach(self, app, "03-agenda")
 
         app.tabBars.buttons["Publicações"].tap()
-        sleep(3)
-        E2E.attach(self, app, "05-publicacoes")
+        sleep(4)
+        E2E.attach(self, app, "04-publicacoes")
 
-        app.tabBars.buttons["Mais"].tap()
-        sleep(2)
-        for (id, name) in [("more.financial", "06-financeiro"), ("more.contacts", "07-contatos")] {
-            let item = app.buttons[id]
-            guard item.waitForExistence(timeout: 5) else { continue }
+        // Itens do Mais pelo identificador em qualquer tipo de elemento (célula, botão ou link da lista).
+        for (id, name) in [("more.financial", "05-financeiro"), ("more.contacts", "06-contatos"), ("more.documents", "07-documentos")] {
+            app.tabBars.buttons["Mais"].tap()
+            sleep(2)
+            let item = app.descendants(matching: .any)[id].firstMatch
+            guard item.waitForExistence(timeout: 8) else { continue }
             item.tap()
-            sleep(3)
+            sleep(5)
             E2E.attach(self, app, name)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            let back = app.navigationBars.buttons.element(boundBy: 0)
+            if back.exists { back.tap() }
             sleep(1)
         }
     }
