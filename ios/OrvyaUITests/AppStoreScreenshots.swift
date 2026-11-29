@@ -1,7 +1,8 @@
 import XCTest
 
-/// Capturas para a App Store: telas reais contra o backend efêmero do CI (seed sintético), no tema claro.
-/// Roda no iPhone 17 Pro Max (6,9") pelo passo "Capturas da App Store" do workflow; os PNG saem do .xcresult.
+/// Capturas para a App Store: telas reais, no tema claro, contra o backend efêmero do CI (seed sintético) ou, no workflow
+/// "iOS – Capturas da App Store" do Codemagic, contra a produção com a conta do Escritório de Avaliação (dados fictícios).
+/// Roda no iPhone 17 Pro Max (6,9"); os PNG saem do .xcresult, na ordem do prefixo numérico.
 final class AppStoreScreenshots: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
@@ -36,8 +37,7 @@ final class AppStoreScreenshots: XCTestCase {
 
         app.tabBars.buttons["Mais"].tap()
         sleep(2)
-        E2E.attach(self, app, "06-mais")
-        for (id, name) in [("more.contacts", "08-contatos"), ("more.financial", "09-financeiro"), ("more.documents", "10-documentos")] {
+        for (id, name) in [("more.financial", "06-financeiro"), ("more.contacts", "07-contatos")] {
             let item = app.buttons[id]
             guard item.waitForExistence(timeout: 5) else { continue }
             item.tap()

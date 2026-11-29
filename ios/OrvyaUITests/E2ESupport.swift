@@ -20,7 +20,10 @@ enum E2E {
     }
 
     @MainActor
-    static func login(_ app: XCUIApplication, email: String = "coordenador@silva.demo") throws {
+    /// E-mail da conta: ORVYA_UI_EMAIL (a conta de revisão, nas capturas contra a produção) ou o coordenador do seed.
+    static var email: String { ProcessInfo.processInfo.environment["ORVYA_UI_EMAIL"].flatMap { $0.isEmpty ? nil : $0 } ?? "coordenador@silva.demo" }
+
+    static func login(_ app: XCUIApplication, email: String = E2E.email) throws {
         let (_, pw) = try requireServer()
         let field = app.textFields["login.email"]
         XCTAssertTrue(field.waitForExistence(timeout: 30), "tela de entrada")
