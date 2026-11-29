@@ -80,7 +80,7 @@ struct MatterOverviewTab: View {
             if overview.nextActivities.open > 0 {
                 Button("Ver todas (\(overview.nextActivities.open))") { select(.activities, nil) }
             }
-        } header: { Group {
+        } header: {
             MatterSectionHeader(title: "Próximas atividades") {
                 if !createTypes.isEmpty {
                     Menu {
@@ -93,7 +93,7 @@ struct MatterOverviewTab: View {
                     .accessibilityLabel("Adicionar atividade")
                 }
             }
-        }.orvyaSectionHeader() }
+        }
     }
 
     private func activityWhen(_ a: MatterNextActivity) -> String {
@@ -147,11 +147,11 @@ struct MatterOverviewTab: View {
                     LabeledContent("Atendimento de origem", value: origin.subject)
                 }
             }
-        } header: { Group {
+        } header: {
             MatterSectionHeader(title: "Dados processuais") {
                 if canChange { MatterEditButton(label: "Editar dados processuais") { open(.edit(.process)) } }
             }
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: - Partes
@@ -216,10 +216,10 @@ struct MatterOverviewTab: View {
                 || groups(pole: nil).contains(where: { $0.parties.count > 4 }) {
                 Button(showAllParties ? "Mostrar menos partes" : "Ver todas as partes (\(m.parties.count))") { showAllParties.toggle() }
             }
-        } header: { Group {
+        } header: {
             MatterSectionHeader(title: "Partes e envolvidos") {
                 if canChange { MatterEditButton(label: "Editar partes e envolvidos") { open(.edit(.parties)) } }
             }
-        }.orvyaSectionHeader() }
+        }
     }
 }

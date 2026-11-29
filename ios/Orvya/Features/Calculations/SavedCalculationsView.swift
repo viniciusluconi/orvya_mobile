@@ -39,7 +39,7 @@ struct SavedCalculationsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.query, prompt: "Pesquisar cálculos")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { Group {
                     Menu {
                         Picker("Calculadora", selection: $model.type) {
                             Text("Todas as calculadoras").tag(String?.none)
@@ -48,9 +48,9 @@ struct SavedCalculationsView: View {
                     } label: {
                         Label("Filtrar", systemImage: "line.3.horizontal.decrease")
                     }
-                }
+                }.orvyaHeaderTint() }
                 if session.me?.isReadOnly != true {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) { Group {
                         Menu {
                             Button { newKind = "DEBT" } label: { Label("Atualização judicial", systemImage: "doc.text.magnifyingglass") }
                             Button { newKind = "BENEFICIOS" } label: { Label("RGPS Benefícios", systemImage: "clock") }
@@ -59,7 +59,7 @@ struct SavedCalculationsView: View {
                             Label("Novo cálculo", systemImage: "plus")
                         }
                         .accessibilityIdentifier("calculations.meus.novo")
-                    }
+                    }.orvyaHeaderTint() }
                 }
             }
             .task {

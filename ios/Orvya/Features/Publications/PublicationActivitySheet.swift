@@ -43,7 +43,7 @@ struct PublicationActivitySheet: View {
                     } label: {
                         LabeledContent("Título") {
                             Text(titleItem?.name ?? "Selecione um título")
-                                .foregroundStyle(titleItem == nil ? .secondary : .primary)
+                                .foregroundStyle(titleItem == nil ? Color.secondary : Color.orvyaInk)
                                 .lineLimit(2)
                         }
                     }
@@ -74,25 +74,25 @@ struct PublicationActivitySheet: View {
                 Section {
                     EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: type == .hearing ? "Obrigatório" : "Opcional")
                     FieldErrorText(message: runner.message(for: "matterId"))
-                } footer: { Group {
+                } footer: {
                     if type == .hearing { Text("A audiência precisa de um processo.") }
-                }.orvyaSectionFooter() }
+                }
                 Section {
                     TextField("Descrição", text: $descriptionText, axis: .vertical)
                         .lineLimit(2...6)
-                } header: { Group {
+                } header: {
                     Text("Descrição")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar \(type.label.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -100,7 +100,7 @@ struct PublicationActivitySheet: View {
                             .disabled(!prepared || titleItem == nil || responsibleId.isEmpty || (type == .hearing && matter == nil))
                             .accessibilityIdentifier("publications.atividade.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await prepare() }
             .onChange(of: date) { _, newValue in

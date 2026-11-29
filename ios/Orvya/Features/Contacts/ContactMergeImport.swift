@@ -42,8 +42,8 @@ struct ContactMergeView: View {
         .navigationTitle("Mesclar contatos")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-            ToolbarItem(placement: .confirmationAction) {
+            ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+            ToolbarItem(placement: .confirmationAction) { Group {
                 if runner.isRunning {
                     ProgressView()
                 } else {
@@ -51,7 +51,7 @@ struct ContactMergeView: View {
                         .disabled((contacts.value?.count ?? 0) < 2 || keepId.isEmpty || session.contactsReadOnly)
                         .accessibilityIdentifier("contacts.mesclar.confirmar")
                 }
-            }
+            }.orvyaHeaderTint() }
         }
         .confirmationDialog("Mesclar contatos", isPresented: $confirm, titleVisibility: .visible) {
             Button("Mesclar", role: .destructive) { Task { await merge() } }
@@ -69,11 +69,11 @@ struct ContactMergeView: View {
                 ForEach(list) { c in
                     choiceRow(selected: keepId == c.id, title: c.name, subtitle: c.kindLabel) { keepId = c.id }
                 }
-            } header: { Group {
+            } header: {
                 Text("Contato mantido")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Processos, atendimentos, documentos, honorários e despesas passam para o contato mantido; os demais são excluídos.")
-            }.orvyaSectionFooter() }
+            }
             ForEach(ContactsOption.list(ContactLabels.mergeFields).filter { f in list.contains { !$0.mergeDisplay(f.value).isEmpty } }) { field in
                 Section(field.label) {
                     ForEach(list) { c in
@@ -93,11 +93,11 @@ struct ContactMergeView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-            } header: { Group {
+            } header: {
                 Text("Telefones e e-mails")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .disabled(runner.isRunning)
@@ -107,7 +107,7 @@ struct ContactMergeView: View {
         Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
+                    Text(title).foregroundStyle(Color.orvyaInk)
                     Text(subtitle).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -204,11 +204,11 @@ struct ContactImportView: View {
                             if let rejectedURL {
                                 ShareLink(item: rejectedURL) { Label("Baixar linhas rejeitadas", systemImage: "square.and.arrow.down") }
                             }
-                        } header: { Group {
+                        } header: {
                             Text("Corrigir linhas rejeitadas (CSV)")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             Text("Só estas linhas são reenviadas.")
-                        }.orvyaSectionFooter() }
+                        }
                     }
                 } else {
                     Section {
@@ -240,10 +240,10 @@ struct ContactImportView: View {
             .navigationTitle("Importar contatos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button(result == nil ? "Cancelar" : "Concluir") { dismiss() }.disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else if let result {
@@ -256,7 +256,7 @@ struct ContactImportView: View {
                             .disabled(file == nil || session.contactsReadOnly)
                             .accessibilityIdentifier("contacts.import.enviar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { picked in
                 switch picked {

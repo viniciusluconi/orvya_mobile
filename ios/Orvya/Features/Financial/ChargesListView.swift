@@ -203,9 +203,9 @@ struct ChargesListView: View {
                         .task { if r.id == rows.last?.id { await loadMore() } }
                     }
                     if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: { Group {
+                } header: {
                     Text("\(total) \(total == 1 ? "cobrança" : "cobranças") · \(BR.money(totalValue))")
-                }.orvyaSectionHeader() }
+                }
             }
         }
         .orvyaCanvas()
@@ -269,7 +269,7 @@ struct ChargesListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             Menu {
                 Button { showFilters = true } label: {
                     Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease")
@@ -308,7 +308,7 @@ struct ChargesListView: View {
                 Button { creating = true } label: { Label("Adicionar cobrança", systemImage: "plus") }
                     .accessibilityIdentifier("financial.novo")
             }
-        }
+        }.orvyaHeaderTint() }
     }
 
     private var bulkBar: some View {
@@ -665,8 +665,8 @@ struct FinChargeFiltersSheet: View {
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar") }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group { Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar") }.orvyaHeaderTint() }
             }
             .onAppear { draft = filters }
         }

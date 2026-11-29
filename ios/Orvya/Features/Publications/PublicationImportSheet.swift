@@ -79,9 +79,9 @@ struct PublicationImportSheet: View {
                         ForEach(errors, id: \.line) { e in
                             Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
                         }
-                    } header: { Group {
+                    } header: {
                         Text("Linhas não importadas")
-                    }.orvyaSectionHeader() }
+                    }
                     .accessibilityIdentifier("publications.importar.erros")
                 }
             }
@@ -90,21 +90,21 @@ struct PublicationImportSheet: View {
             .navigationTitle("Importar publicações")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button(errors.isEmpty ? "Cancelar" : "Fechar") {
                         if saved { onDone() }
                         dismiss()
                     }
                     .disabled(running)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if running {
                         ProgressView()
                     } else {
                         Button(saved ? "Reimportar rejeitadas" : "Importar") { Task { await run() } }
                             .accessibilityIdentifier("publications.importar.enviar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .json, .plainText, .text], allowsMultipleSelection: false) { result in
                 switch result {

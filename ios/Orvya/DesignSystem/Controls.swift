@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Controles do layout no padrão do Astrea, com a paleta e a fonte do Orvya: cartões de filtro, legendas de tipo,
+// Controles do layout no padrão do Astrea, com a paleta do Orvya e a SF Pro: cartões de filtro, legendas de tipo,
 // campos preenchidos com rótulo em cima, escolha segmentada, botão flutuante, linhas de detalhe e divisórias.
 
 /// Contador vermelho dos cartões de filtro e das abas (até 99+).

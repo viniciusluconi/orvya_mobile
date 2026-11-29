@@ -42,7 +42,7 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista de escritórios (o atual marcado) no menu do avatar, com mais de um vínculo | quem tem 2+ vínculos; bloqueado em impersonação | Menu › Trocar de escritório (e em Meu perfil) | `/auth/me` (`memberships`) | ProfileView.swift (`SwitchTenantView`) | testIdentityMatchesWebFormat (base) | | implementado |
+| Lista de escritórios (o atual marcado) no menu do avatar, com mais de um vínculo | quem tem 2+ vínculos; bloqueado em impersonação | Menu › Conta › Trocar de escritório | `/auth/me` (`memberships`) | ProfileView.swift (`SwitchTenantView`) | testIdentityMatchesWebFormat (base) | | implementado |
 | Trocar de escritório e recarregar a sessão | idem | toque no escritório → `session.switchTenant` | `POST /auth/switch-tenant` | `SwitchTenantView.choose` | testSwitchTenantToForeignOfficeIsNotFound | | implementado |
 
 ## Configurações do escritório (`admin.access`)

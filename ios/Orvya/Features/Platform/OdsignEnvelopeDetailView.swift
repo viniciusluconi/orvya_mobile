@@ -78,10 +78,10 @@ struct OdsignEnvelopeDetailView: View {
         .listStyle(.insetGrouped)
         .refreshable { await loader?.load() }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Menu { actions(d) } label: { Label("Mais ações", systemImage: "ellipsis") }
                     .accessibilityIdentifier("odsign.acoes")
-            }
+            }.orvyaHeaderTint() }
         }
         .sheet(item: $center.voiding) { v in
             PlatformReasonSheet(title: center.voidAndDelete ? "Anular e excluir envelope" : "Anular envelope",
@@ -423,9 +423,9 @@ struct OdsignLinkSheet: View {
                 Section {
                     EntityPicker(title: "Contato", type: .contact, selection: $contact)
                     EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: { Group {
+                } footer: {
                     if detail.summary.matterRestricted { Text("O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.") }
-                }.orvyaSectionFooter() }
+                }
                 Section {
                     Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: $autoArchive)
                 }
@@ -438,12 +438,12 @@ struct OdsignLinkSheet: View {
             .navigationTitle("Vincular no Orvya")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("platform.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 guard !loaded else { return }
@@ -520,11 +520,11 @@ struct OdsignSettingsView: View {
                                 .disabled(busy)
                             InfoRow(label: "Última sincronização", value: c.lastSyncAt.map { "\(BR.dateTime($0, timeZone: .saoPaulo)) (\(BR.relative($0)))" } ?? "Importando os envelopes da conta…")
                             Button { Task { await sync() } } label: { Label("Sincronizar agora", systemImage: "arrow.triangle.2.circlepath") }.disabled(!c.connected || busy)
-                        } header: { Group {
+                        } header: {
                             Text("Documentos assinados e sincronização")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             Text("Cada envelope pode mudar essa escolha.")
-                        }.orvyaSectionFooter() }
+                        }
                     }
                     if let plan = c.plan, c.status != nil {
                         Section("Plano no ODSign") {

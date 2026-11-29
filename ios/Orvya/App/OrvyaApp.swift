@@ -23,8 +23,6 @@ struct OrvyaApp: App {
                 .environment(push)
                 .environment(toasts)
                 .tint(Color.brandPrimary)
-                // A Commissioner, fonte do web, em todo texto sem fonte própria (os demais usam `.orvya(...)`).
-                .font(.orvya(.body))
                 .task {
                     push.configure(client: session.client, router: router)
                     session.onSignedIn = { me in

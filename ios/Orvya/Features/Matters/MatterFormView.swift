@@ -112,8 +112,8 @@ struct MatterFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -121,7 +121,7 @@ struct MatterFormView: View {
                             .disabled(lookingUp)
                             .accessibilityIdentifier("matters.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Alterar para extrajudicial?", isPresented: $askCase, titleVisibility: .visible) {
                 Button("Alterar tipo") { input.type = "CASE" }
@@ -187,9 +187,9 @@ struct MatterFormView: View {
                     FieldErrorText(message: err("convictionValue"))
                 }
             }
-        } header: { Group {
+        } header: {
             if !isEditing { Text("Dados do processo") }
-        }.orvyaSectionHeader() }
+        }
     }
 
     private var valuesSection: some View {
@@ -236,13 +236,13 @@ struct MatterFormView: View {
                         }
                         .accessibilityIdentifier("matters.form.parte.\(pole.lowercased())")
                     }
-                } header: { Group {
+                } header: {
                     Text(MatterLabels.poles.first { $0.value == pole }?.label ?? pole)
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     if pole == "PASSIVE", group == nil || group == .parties {
                         Text("O título do processo é formado pelas partes: \(previewTitle).")
                     }
-                }.orvyaSectionFooter() }
+                }
             }
         }
     }
@@ -255,9 +255,9 @@ struct MatterFormView: View {
             TextField("Observações", text: optionalText(\.notes), axis: .vertical)
                 .lineLimit(2...8)
                 .accessibilityIdentifier("matters.form.observacoes")
-        } header: { Group {
+        } header: {
             if group == nil { Text(isCase ? "Descrição e observações" : "Assunto e observações") }
-        }.orvyaSectionHeader() }
+        }
     }
 
     private var accessSection: some View {
@@ -275,9 +275,9 @@ struct MatterFormView: View {
             if input.judicialSecrecy, session.me?.feature("aiAnalysis") == true {
                 Text("A análise com IA fica desligada para este processo.").font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
-        } header: { Group {
+        } header: {
             if group == nil { Text("Responsável e acesso") }
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: - Partes

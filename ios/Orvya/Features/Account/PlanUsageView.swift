@@ -137,11 +137,11 @@ struct PlanUsageView: View {
                     Button("Cancelar assinatura", role: .destructive) { showCancel = true }
                         .accessibilityIdentifier("plan.cancel")
                 }
-            } header: { Group {
+            } header: {
                 Text("Sua assinatura")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Contratação, troca de plano e pagamento das faturas são feitos no Orvya pelo navegador.")
-            }.orvyaSectionFooter() }
+            }
         } else {
             Section("Sua assinatura") {
                 LabeledContent("Situação", value: o.tenant.status == "TRIAL" ? "Teste grátis" : o.tenant.status)
@@ -204,9 +204,9 @@ struct PlanUsageView: View {
                     .accessibilityIdentifier("plan.invoice.\(i.id)")
                 }
             }
-        } header: { Group {
+        } header: {
             Text("Faturas")
-        }.orvyaSectionHeader() }
+        }
     }
 
     static func tone(_ status: String) -> StatusTone {
@@ -262,21 +262,21 @@ struct PlanCancelSheet: View {
                     TextField("Detalhes", text: $detail, axis: .vertical)
                         .lineLimit(3...8)
                     FieldErrorText(message: runner.message(for: "detail"))
-                } footer: { Group {
+                } footer: {
                     Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Cancelar assinatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Voltar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { Button("Voltar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Cancelar assinatura", role: .destructive) { Task { await save() } }
                         .disabled(reason.isEmpty || detail.count > 1000 || runner.isRunning)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }

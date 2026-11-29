@@ -237,11 +237,11 @@ struct DebtCalculationsListView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).font(.orvya(.headline)).foregroundStyle(.primary).lineLimit(2)
+                    Text(item.title).font(.orvya(.headline)).foregroundStyle(Color.orvyaInk).lineLimit(2)
                     Spacer()
                     Text(item.grandTotalDisplay.map { BR.money($0) } ?? "—")
                         .font(.orvya(.subheadline).monospacedDigit())
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.orvyaInk)
                 }
                 if !item.links.isEmpty {
                     Text(item.links).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
@@ -282,15 +282,15 @@ struct DebtCalculationsListView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if editMode == .active {
-            ToolbarItem(placement: .confirmationAction) {
+            ToolbarItem(placement: .confirmationAction) { Group {
                 Button("OK") {
                     editMode = .inactive
                     selection = []
                 }
                 .accessibilityIdentifier("calculations.selecionar")
-            }
+            }.orvyaHeaderTint() }
         } else {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     Picker("Situação", selection: $model.status) {
                         Text("Todas as situações").tag(String?.none)
@@ -305,12 +305,12 @@ struct DebtCalculationsListView: View {
                     Label("Filtrar", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("calculations.filtro")
-            }
+            }.orvyaHeaderTint() }
             if !readOnly {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { Group {
                     Button { showNew = true } label: { Label("Novo cálculo", systemImage: "plus") }
                         .accessibilityIdentifier("calculations.novo")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         if editMode == .active {
@@ -405,11 +405,11 @@ struct CalcShareSheet: View {
             .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Group { Button("OK") { dismiss() } }.orvyaHeaderTint() }
                 if urls.count > 1 {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarLeading) { Group {
                         ShareLink(items: urls) { Label("Compartilhar todos", systemImage: "square.and.arrow.up") }
-                    }
+                    }.orvyaHeaderTint() }
                 }
             }
         }

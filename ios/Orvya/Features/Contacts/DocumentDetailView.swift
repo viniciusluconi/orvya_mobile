@@ -37,7 +37,7 @@ struct DocumentDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let d = state.value, !readOnly, d.canEdit {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { Group {
                     Menu {
                         Button { showEdit = true } label: { Label("Editar", systemImage: "pencil") }
                             .accessibilityIdentifier("documents.detail.editar")
@@ -51,7 +51,7 @@ struct DocumentDetailView: View {
                         Label("Mais ações", systemImage: "ellipsis")
                     }
                     .accessibilityIdentifier("documents.detail.mais")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .task { await load() }
@@ -94,9 +94,9 @@ struct DocumentDetailView: View {
                         Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "doc") }
                     }
                 }
-            } footer: { Group {
+            } footer: {
                 if !d.isLink { Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.") }
-            }.orvyaSectionFooter() }
+            }
             Section("Informações") {
                 if d.isLink {
                     InfoRow(label: "Link", value: d.url)
@@ -205,7 +205,7 @@ struct DocumentTemplatesView: View {
         .environment(\.editMode, $editMode)
         .toolbar {
             if isAdmin {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) { Group {
                     if (state.value?.count ?? 0) > 1 {
                         Button(editMode.isEditing ? "OK" : "Ordenar") { editMode = editMode.isEditing ? .inactive : .active }
                     }
@@ -216,7 +216,7 @@ struct DocumentTemplatesView: View {
                         Label("Adicionar modelo", systemImage: "plus")
                     }
                     .accessibilityIdentifier("templates.novo")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .task { await load() }
@@ -238,7 +238,7 @@ struct DocumentTemplatesView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text(t.title).font(.orvya(.body, weight: .semibold)).foregroundStyle(.primary).lineLimit(2)
+                            Text(t.title).font(.orvya(.body, weight: .semibold)).foregroundStyle(Color.orvyaInk).lineLimit(2)
                             StatusBadge(text: t.isDocx ? "Word" : "Texto", tone: .neutral)
                         }
                         Text([t.authorName, t.updatedAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
@@ -396,11 +396,11 @@ private struct DocxTemplateSheet: View {
                     .disabled(inspecting || runner.isRunning)
                     if inspecting { ProgressView("Conferindo o arquivo…") }
                     FieldErrorText(message: fileError ?? runner.message(for: "file"))
-                } header: { Group {
+                } header: {
                     Text("Arquivo Word (.docx)")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Até 10 MB. Para um campo próprio, escreva no Word, por exemplo, ${Valor_acordado}.")
-                }.orvyaSectionFooter() }
+                }
                 if !variables.isEmpty {
                     Section {
                         ForEach(variables.indices, id: \.self) { i in
@@ -408,11 +408,11 @@ private struct DocxTemplateSheet: View {
                                                                              set: { v in if i < variables.count { variables[i].label = String(v.prefix(80)) } }))
                             FieldErrorText(message: runner.message(for: "customVariables.\(i).label"))
                         }
-                    } header: { Group {
+                    } header: {
                         Text("Variáveis próprias")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("Dê um título a cada variável.")
-                    }.orvyaSectionFooter() }
+                    }
                 }
                 ForEach(groups) { g in
                     Section(g.title) {
@@ -423,7 +423,7 @@ private struct DocxTemplateSheet: View {
                             } label: {
                                 LabeledContent(v.label) { Text(v.token).font(.caption.monospaced()).foregroundStyle(.secondary) }
                             }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.orvyaInk)
                             .accessibilityHint("Copiar")
                         }
                     }
@@ -435,15 +435,15 @@ private struct DocxTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
                         Button("Salvar") { Task { await save() } }
                             .disabled(inspecting || fileError != nil || title.trimmingCharacters(in: .whitespaces).isEmpty || fileName.trimmingCharacters(in: .whitespaces).isEmpty)
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [Self.docxType]) { result in
                 switch result {
@@ -546,11 +546,11 @@ private struct HTMLTemplateSheet: View {
                 if keepsRichContent, let html = template?.contentHtml {
                     Section {
                         ContactsHTMLText(html: html)
-                    } header: { Group {
+                    } header: {
                         Text("Conteúdo")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("Este modelo tem formatação (negrito, listas, tabelas). O conteúdo é mantido; edite o texto no Orvya para computador.")
-                    }.orvyaSectionFooter() }
+                    }
                 } else {
                     Section {
                         TextField("Conteúdo", text: $text, prompt: Text("Escreva o modelo e insira as variáveis"), axis: .vertical)
@@ -567,11 +567,11 @@ private struct HTMLTemplateSheet: View {
                         } label: {
                             Label("Inserir variável", systemImage: "curlybraces")
                         }
-                    } header: { Group {
+                    } header: {
                         Text("Conteúdo")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("A variável entra no fim do texto; cada linha vira um parágrafo.")
-                    }.orvyaSectionFooter() }
+                    }
                 }
             }
             .orvyaCanvas()
@@ -580,15 +580,15 @@ private struct HTMLTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
                         Button("Salvar") { Task { await save() } }
                             .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || (!keepsRichContent && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 guard !didInit else { return }

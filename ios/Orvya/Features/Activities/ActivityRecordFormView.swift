@@ -42,13 +42,13 @@ struct ActivityRecordFormView: View {
                                 .lineLimit(5...20)
                                 .accessibilityIdentifier("activities.registro.texto")
                             FieldErrorText(message: errors["contentHtml"] ?? runner.message(for: "contentHtml"))
-                        } header: { Group {
+                        } header: {
                             Text("Registro")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             if ActivityText.hasRichFormatting(existing?.activity.description) {
                                 Text("Este registro tem formatação feita no computador; ao salvar no iPhone, ela vira texto simples.")
                             }
-                        }.orvyaSectionFooter() }
+                        }
                         Section {
                             Picker("Responsável", selection: $responsibleId) {
                                 ForEach(directory.members.filter { $0.status == nil || $0.status == "ACTIVE" || $0.userId == responsibleId }) { m in
@@ -76,14 +76,14 @@ struct ActivityRecordFormView: View {
             .navigationTitle(request.editId == nil ? "Adicionar registro" : "Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }
                             .disabled(request.editId != nil && existing == nil)
                             .accessibilityIdentifier("activities.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .interactiveDismissDisabled(runner.isRunning)
         }

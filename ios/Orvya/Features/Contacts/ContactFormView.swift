@@ -62,11 +62,11 @@ struct ContactFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 // Fechar só com o ícone, como nas folhas do Astrea; o "Salvar" fica fixo embaixo.
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Fechar") { if dirty { showDiscard = true } else { dismiss() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("contacts.cancelar")
-                }
+                }.orvyaHeaderTint() }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
             .confirmationDialog("Descartar alterações?", isPresented: $showDiscard, titleVisibility: .visible) {

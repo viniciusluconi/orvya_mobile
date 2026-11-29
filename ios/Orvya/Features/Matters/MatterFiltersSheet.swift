@@ -115,14 +115,14 @@ struct MatterFiltersSheet: View {
             .task { members = (try? await LookupService(client: session.client).members()) ?? [] }
             .toolbar {
                 // Como os formulários do Astrea: voltar em círculo no topo e "Aplicar" em largura total embaixo.
-                ToolbarItem(placement: .topBarLeading) {
+                ToolbarItem(placement: .topBarLeading) { Group {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.left")
                             .fontWeight(.semibold)
                     }
                     .accessibilityLabel("Voltar")
                     .accessibilityIdentifier("matters.filtro.voltar")
-                }
+                }.orvyaHeaderTint() }
             }
             .safeAreaInset(edge: .bottom) {
                 Button("Aplicar") { apply() }

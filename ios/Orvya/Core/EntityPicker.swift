@@ -17,11 +17,11 @@ struct EntityPicker: View {
         } label: {
             LabeledContent(title) {
                 Text(selection?.label ?? placeholder)
-                    .foregroundStyle(selection == nil ? .secondary : .primary)
+                    .foregroundStyle(selection == nil ? Color.secondary : Color.orvyaInk)
                     .lineLimit(1)
             }
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.orvyaInk)
         .sheet(isPresented: $presented) {
             NavigationStack {
                 SuggestSearchList(type: type, title: title) { option in
@@ -29,9 +29,9 @@ struct EntityPicker: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
                     if allowsClear, selection != nil {
-                        ToolbarItem(placement: .destructiveAction) { Button("Limpar") { selection = nil; presented = false } }
+                        ToolbarItem(placement: .destructiveAction) { Group { Button("Limpar") { selection = nil; presented = false } }.orvyaHeaderTint() }
                     }
                 }
             }
@@ -60,7 +60,7 @@ struct SuggestSearchList: View {
                     onSelect(option)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).foregroundStyle(.primary).lineLimit(2)
+                        Text(option.label).foregroundStyle(Color.orvyaInk).lineLimit(2)
                         if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }
@@ -124,7 +124,7 @@ struct MemberPicker: View {
                     HStack {
                         AvatarView(name: m.name, size: 28)
                         VStack(alignment: .leading) {
-                            Text(m.name).foregroundStyle(.primary).lineLimit(1)
+                            Text(m.name).foregroundStyle(Color.orvyaInk).lineLimit(1)
                             if let e = m.email { Text(e).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         Spacer()

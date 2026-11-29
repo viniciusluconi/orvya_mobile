@@ -43,9 +43,9 @@ Abreviações das colunas: **DT** = teste de decodificação/unidade; **IT** = t
 | Importando envelopes na primeira conexão | todos | faixa "Importando…" | `lastSyncAt == nil` | — | — | `OdsignHomeView.swift` | implementado |
 | Lista de envelopes (assunto, destinatários, contato, processo, excluído por, estado/progresso, quem está na vez, data) | todos | lista com rolagem infinita | `GET odsign/envelopes` | `OdsignEnvelopeRow` | DT `testEnvelopePageAndCounts`; IT | `OdsignHomeView.swift` | implementado |
 | Busca | todos | `.searchable` | `q` | — | IT | idem | implementado |
-| Filtro de situação com contadores (Em curso, Expiram, Concluídos, Rascunhos, Recusados…, Excluídos) | todos | menu Menu › Situação | `folder`, `GET odsign/envelopes/counts` | — | DT; IT | idem | implementado |
+| Filtro de situação com contadores (Em curso, Expiram, Concluídos, Rascunhos, Recusados…, Excluídos) | todos | menu Mais › Situação | `folder`, `GET odsign/envelopes/counts` | — | DT; IT | idem | implementado |
 | Filtro Enviados por mim e por processo; Limpar filtros | todos | menu Mais (processo pela busca de processos) | `sender`, `matterId` | — | IT | idem | implementado |
-| Ordenação por nome, estado e última alteração | todos | menu Menu › Ordenar | `sort`, `dir` | — | IT | idem | implementado |
+| Ordenação por nome, estado e última alteração | todos | menu Mais › Ordenar | `sort`, `dir` | — | IT | idem | implementado |
 | Atualizar (conferência com o ODSign) e "Atualizado há…" | todos (também leitura) | puxar para atualizar e menu "Atualizar com o ODSign" | `POST odsign/sync` | — | IT (409 sem conexão) | idem | implementado |
 | Exportar CSV | todos | menu › Exportar CSV (Quick Look/compartilhar) | `GET odsign/envelopes/export` | `OdsignService.exportCSV` | IT | idem | implementado |
 | Botão principal da linha (Enviar, Reenviar, Baixar, Copiar, Restaurar) | conforme situação e leitura | arrasto à esquerda | ações abaixo | `OdsignActionCenter.primary` | — | idem | implementado |
@@ -87,7 +87,7 @@ Abreviações das colunas: **DT** = teste de decodificação/unidade; **IT** = t
 
 ## Super Admin
 
-Entrada: `SuperAdminRootView` (só plataforma, com Sair) e `SuperAdminHomeView` (menu Menu › Super Admin). Áreas e papel por
+Entrada: `SuperAdminRootView` (só plataforma, com Sair) e `SuperAdminHomeView` (menu Mais › Super Admin). Áreas e papel por
 `SAAccess` (`Me.User.platformRole/platformAreas/isPrimarySuperAdmin`): SUPPORT só lê (e responde no Atendimento), escrita de
 cobrança pede BILLING. A allowlist de IP (`403 IP_NOT_ALLOWED`) e a Operação sem allowlist (`OPERATIONS_IP_ALLOWLIST_REQUIRED`)
 aparecem pelo `ErrorStateView` com a mensagem do servidor (DT `testIpAllowlistErrorKeepsServerMessage`).

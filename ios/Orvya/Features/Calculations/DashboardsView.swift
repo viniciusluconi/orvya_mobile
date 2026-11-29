@@ -39,10 +39,10 @@ struct DashboardsView: View {
         .navigationTitle("Business Intelligence")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 NavigationLink { DashboardActivitiesView() } label: { Label("Análise de atividades", systemImage: "chart.bar.xaxis") }
                     .accessibilityIdentifier("dashboards.atividades")
-            }
+            }.orvyaHeaderTint() }
         }
     }
 }
@@ -139,12 +139,12 @@ struct DashboardCard<Content: View>: View {
             } else {
                 content()
             }
-        } header: { Group {
+        } header: {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let description { Text(description).textCase(nil).font(.orvya(.caption)).foregroundStyle(.secondary) }
             }
-        }.orvyaSectionHeader() }
+        }
     }
 }
 
@@ -181,9 +181,9 @@ struct DashboardOverviewTab: View {
         List {
             Section {
                 EntityPicker(title: "Cliente", type: .client, selection: $client, placeholder: "Todos os clientes")
-            } footer: { Group {
+            } footer: {
                 if let u = DashboardStyle.updated(data?.updatedAt, session.me?.timeZone ?? .saoPaulo) { Text(u) }
-            }.orvyaSectionFooter() }
+            }
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
             } else if let d = data {

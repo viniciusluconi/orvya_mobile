@@ -481,13 +481,13 @@ struct RgpsOutputsSection: View {
                 ForEach(Array(d.messages.prefix(20).enumerated()), id: \.offset) { _, m in
                     Text(m).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
-            } header: { Group {
+            } header: {
                 Text("Demonstrativos")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if let at = d.computedAt {
                     Text("Calculado pela Fábrica de Cálculos em \(BR.dateTime(at, timeZone: .saoPaulo)). Ferramenta de apoio: o resultado não é oficial.")
                 }
-            }.orvyaSectionFooter() }
+            }
         }
     }
 
@@ -537,15 +537,15 @@ struct RgpsEditorChrome: ViewModifier {
             .disabled(model.runner.isRunning)
             .toolbar {
                 if model.dirty && model.editable(readOnly: readOnly) {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { confirmLeave = true } }
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { confirmLeave = true } }.orvyaHeaderTint() }
                 }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await model.saveDraft(toasts: toasts) } }
                         .disabled(!model.editable(readOnly: readOnly) || model.isRunning)
                         .accessibilityIdentifier("calculations.salvar")
-                }
+                }.orvyaHeaderTint() }
                 if model.id != nil {
-                    ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarTrailing) { Group {
                         Menu {
                             if !readOnly {
                                 Button {
@@ -559,7 +559,7 @@ struct RgpsEditorChrome: ViewModifier {
                         } label: {
                             Label("Mais ações", systemImage: "ellipsis")
                         }
-                    }
+                    }.orvyaHeaderTint() }
                 }
                 ToolbarItem(placement: .bottomBar) {
                     Button {

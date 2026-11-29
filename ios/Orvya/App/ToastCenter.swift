@@ -49,7 +49,7 @@ struct ToastOverlay: View {
                         .accessibilityHidden(true)
                     Text(toast.message)
                         .font(.orvya(.subheadline))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.orvyaInk)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }

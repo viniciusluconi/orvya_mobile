@@ -34,7 +34,7 @@ struct PlatformStatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
-            Text(value).font(.orvya(.title3, weight: .semibold)).foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+            Text(value).font(.orvya(.title3, weight: .semibold)).foregroundStyle(tone == .neutral ? Color.orvyaInk : tone.color)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -123,9 +123,9 @@ struct PlatformReasonSheet: View {
                         TextField("Descreva o motivo", text: $other, axis: .vertical)
                             .lineLimit(3...6)
                             .accessibilityIdentifier("platform.reason")
-                    } footer: { Group {
+                    } footer: {
                         Text("\(other.count)/\(maxLength)")
-                    }.orvyaSectionFooter() }
+                    }
                 }
                 if let error { Section { FieldErrorText(message: error) } }
             }
@@ -134,8 +134,8 @@ struct PlatformReasonSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button(confirmLabel, role: destructive ? .destructive : nil) {
                         if required && reason.isEmpty { error = "Descreva o motivo."; return }
                         if reason.count > maxLength { error = "Use até \(maxLength) caracteres."; return }
@@ -148,7 +148,7 @@ struct PlatformReasonSheet: View {
                     }
                     .disabled(running)
                     .accessibilityIdentifier("platform.confirmar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { if choice.isEmpty { choice = presets.first ?? "" } }
             .interactiveDismissDisabled(running)

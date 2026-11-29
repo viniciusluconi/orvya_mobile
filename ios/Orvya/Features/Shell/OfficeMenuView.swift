@@ -50,13 +50,13 @@ struct OfficeMenuView: View {
         .navigationTitle("Menu")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Button { router.present(.module("search")) } label: {
                     Image(systemName: "magnifyingglass")
                 }
                 .accessibilityLabel("Pesquisar")
                 .accessibilityIdentifier("menu.search")
-            }
+            }.orvyaHeaderTint() }
         }
         .accessibilityIdentifier("menu.lista")
     }

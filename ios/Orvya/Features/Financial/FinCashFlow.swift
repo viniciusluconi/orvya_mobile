@@ -57,10 +57,10 @@ struct FinCashFlowSection: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.fluxo")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Button { Task { await export() } } label: { Label("Exportar XLSX", systemImage: "square.and.arrow.down") }
                     .accessibilityIdentifier("financial.exportar")
-            }
+            }.orvyaHeaderTint() }
         }
         .task(id: key) { await load() }
         .refreshable { await load() }
@@ -80,7 +80,7 @@ struct FinCashFlowSection: View {
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
-                                .foregroundStyle(monthIndex == m.index ? Color.white : Color.primary)
+                                .foregroundStyle(monthIndex == m.index ? Color.white : Color.orvyaInk)
                                 .background(monthIndex == m.index ? Color.buttonPrimary : Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
@@ -159,7 +159,7 @@ struct FinCashFlowSection: View {
             Spacer()
             Text(BR.money(v))
                 .font(.orvya(.body, weight: bold ? .semibold : .regular).monospacedDigit())
-                .foregroundStyle(FinFormat.isNegative(v) ? Color.statusDanger : Color.primary)
+                .foregroundStyle(FinFormat.isNegative(v) ? Color.statusDanger : Color.orvyaInk)
         }
         .accessibilityElement(children: .combine)
     }

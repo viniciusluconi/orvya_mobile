@@ -11,10 +11,10 @@ struct AgendaPreset: Hashable, Identifiable {
     var id: String { "\(mode.rawValue)-\(date?.iso ?? "")-\(range.map { "\($0.lowerBound.iso)-\($0.upperBound.iso)" } ?? "")-\(overdue)" }
 }
 
-/// Raiz da aba Início, no padrão do Astrea: saudação com o emblema do Orvya, cartões de compromissos, processos e
-/// assinaturas (cinza névoa, número grande) e as atividades de hoje em lista branca com divisórias finas. Financeiro,
-/// calendário, lembretes, minhas atividades, números e processos recentes ficam fora do Início no iPhone (decisão do
-/// dono do produto em 28/11/2026); os mesmos dados estão nos módulos.
+/// Raiz da aba Início, no padrão do Astrea: saudação com o emblema do Orvya, os cartões de compromissos (cinza névoa,
+/// número grande) e as atividades da semana em lista branca com divisórias finas. Processos e assinaturas eletrônicas saem
+/// do Início (decisão do dono do produto em 29/11/2026), como já tinham saído financeiro, calendário, lembretes, minhas
+/// atividades, números e processos recentes (28/11/2026); os mesmos dados estão nos módulos.
 struct WorkspaceView: View {
     init() {}
 
@@ -24,14 +24,12 @@ struct WorkspaceView: View {
     @State private var center = ActivityActionCenter()
     @State private var events = ActivityEvents.shared
     @State private var summary: LoadState<WorkspaceSummary> = .idle
-    @State private var today: [Activity] = []
-    @State private var todayCursor: String?
-    @State private var todayState: LoadState<Bool> = .idle
+    @State private var week: [Activity] = []
+    @State private var weekCursor: String?
+    @State private var weekState: LoadState<Bool> = .idle
     @State private var anyActivity = true
     @State private var showDone = false
     @State private var showCanceled = false
-    @State private var envelopes: WorkspaceEnvelopeCounts?
-    @State private var completed: WorkspaceEnvelopeTotals?
 
     private var tz: TimeZone { session.activityTimeZone }
     private var todayDate: LocalDate { LocalDate(Date(), timeZone: tz) }
@@ -40,8 +38,6 @@ struct WorkspaceView: View {
         List {
             greetingRow
             commitmentsSection
-            mattersSection
-            if session.me?.feature("odsign") == true { odsignSection }
             activitiesSection
         }
         .listStyle(.plain)
@@ -50,9 +46,9 @@ struct WorkspaceView: View {
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 AddActivityMenu(center: center)
-            }
+            }.orvyaHeaderTint() }
         }
         .activitiesDestinations()
         .activityActions(center)
@@ -111,49 +107,22 @@ struct WorkspaceView: View {
         .workspaceRow()
     }
 
-    @ViewBuilder private var mattersSection: some View {
-        let s = summary.value
-        WorkspaceSectionTitle(title: "Processos")
-        HStack(spacing: 8) {
-            WorkspaceMetricCard(label: "Andamentos hoje", value: s?.matters.newMovementsToday, icon: "arrow.down.circle") {
-                router.present(.module("matters"))
-            }
-            WorkspaceMetricCard(label: "Parados há 30 dias", value: s?.matters.withoutMovements30dActive, icon: "pause.circle") {
-                router.present(.module("matters"))
-            }
-            WorkspaceMetricCard(label: "Parados há 60 dias", value: s?.matters.withoutMovements60dActive, icon: "pause.circle") {
-                router.present(.module("matters"))
-            }
-        }
-        .workspaceRow()
-    }
-
-    @ViewBuilder private var odsignSection: some View {
-        WorkspaceSectionTitle(title: "Assinaturas eletrônicas")
-        HStack(spacing: 8) {
-            WorkspaceMetricCard(label: "Em curso", value: envelopes?.progress, icon: "signature") { router.present(.module("odsign")) }
-            WorkspaceMetricCard(label: "Concluídos hoje", value: completed?.today, icon: "checkmark.seal") { router.present(.module("odsign")) }
-            WorkspaceMetricCard(label: "Concluídos na semana", value: completed?.week, icon: "checkmark.seal") { router.present(.module("odsign")) }
-        }
-        .workspaceRow()
-    }
-
     @ViewBuilder private var activitiesSection: some View {
-        let open = today.filter(\.isOpen)
-        let done = today.filter(\.isDone)
-        let canceled = today.filter(\.isCanceled)
-        WorkspaceSectionTitle(title: "Atividades de hoje")
+        let open = week.filter(\.isOpen)
+        let done = week.filter(\.isDone)
+        let canceled = week.filter(\.isCanceled)
+        WorkspaceSectionTitle(title: "Atividades da semana")
             .accessibilityIdentifier("workspace.atividades")
-        switch todayState {
-        case .idle, .loading where today.isEmpty:
+        switch weekState {
+        case .idle, .loading where week.isEmpty:
             ProgressView()
                 .frame(maxWidth: .infinity)
                 .workspaceRow()
-        case let .failed(error) where today.isEmpty:
-            InlineRetryRow(error: error) { await loadToday() }
+        case let .failed(error) where week.isEmpty:
+            InlineRetryRow(error: error) { await loadWeek() }
                 .workspaceRow()
         default:
-            if today.isEmpty {
+            if week.isEmpty {
                 if !anyActivity {
                     Text("Nenhuma atividade cadastrada ainda.")
                         .foregroundStyle(Color.graphite)
@@ -162,10 +131,9 @@ struct WorkspaceView: View {
                         .workspaceRow()
                     NavigationLink("Lixeira", value: ActivitiesRoute.trash)
                 } else {
-                    Text("Nenhuma atividade para hoje nem atrasada.")
+                    Text("Nenhuma atividade nesta semana nem atrasada.")
                         .foregroundStyle(Color.graphite)
                         .workspaceRow()
-                    NavigationLink("Agenda da semana", value: ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias")))
                 }
             }
             ForEach(open) { a in
@@ -181,8 +149,8 @@ struct WorkspaceView: View {
                     ForEach(canceled) { a in activityRow(a) }
                 }
             }
-            if todayCursor != nil {
-                Button("Carregar mais") { Task { await loadToday(more: true) } }
+            if weekCursor != nil {
+                Button("Carregar mais") { Task { await loadWeek(more: true) } }
             }
         }
     }
@@ -190,7 +158,7 @@ struct WorkspaceView: View {
     // MARK: Componentes
 
     private func activityRow(_ a: Activity) -> some View {
-        ActivityRow(activity: a, center: center)
+        ActivityRow(activity: a, center: center, showsResponsible: false)
             .activityRowActions(a, center: center)
             .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
             .listRowSeparatorTint(Color.orvyaLine)
@@ -209,12 +177,12 @@ struct WorkspaceView: View {
 
     private func refresh() async {
         // Em paralelo, cada card com o próprio estado.
-        let tasks = [Task { await loadSummary() }, Task { await loadToday() }, Task { await loadWidgets() }, Task { await loadAny() }]
+        let tasks = [Task { await loadSummary() }, Task { await loadWeek() }, Task { await loadAny() }]
         for t in tasks { await t.value }
     }
 
     private func refreshActivities() async {
-        let tasks = [Task { await loadSummary() }, Task { await loadToday() }]
+        let tasks = [Task { await loadSummary() }, Task { await loadWeek() }]
         for t in tasks { await t.value }
     }
 
@@ -227,29 +195,31 @@ struct WorkspaceView: View {
         }
     }
 
-    /// Atividades do dia (no fuso da pessoa) e as abertas atrasadas; os outros dias ficam na Agenda.
-    private func loadToday(more: Bool = false) async {
+    /// Atividades da semana (domingo a sábado, como a agenda do web, no fuso da pessoa) e as abertas atrasadas; as
+    /// demais semanas ficam na Agenda.
+    private func loadWeek(more: Bool = false) async {
+        let start = ActivityClock.startOfWeek(todayDate)
         var q = ActivityListQuery()
-        q.from = todayDate
-        q.to = todayDate
+        q.from = start
+        q.to = start.adding(days: 6)
         q.includeOverdue = true
         q.limit = 50
-        q.cursor = more ? todayCursor : nil
-        if today.isEmpty { todayState = .loading }
+        q.cursor = more ? weekCursor : nil
+        if week.isEmpty { weekState = .loading }
         do {
             let page = try await ActivitiesService(client: session.client).list(q)
             if more {
-                let known = Set(today.map(\.id))
-                today += page.items.filter { !known.contains($0.id) }
+                let known = Set(week.map(\.id))
+                week += page.items.filter { !known.contains($0.id) }
             } else {
-                today = page.items
+                week = page.items
             }
-            todayCursor = page.nextCursor
-            todayState = .loaded(true)
+            weekCursor = page.nextCursor
+            weekState = .loaded(true)
         } catch APIError.cancelled {
         } catch {
-            todayState = .failed(error)
-            if !today.isEmpty { toasts.error(error) }
+            weekState = .failed(error)
+            if !week.isEmpty { toasts.error(error) }
         }
     }
 
@@ -257,14 +227,6 @@ struct WorkspaceView: View {
         var q = ActivityListQuery()
         q.limit = 1
         if let p = try? await ActivitiesService(client: session.client).list(q) { anyActivity = (p.total ?? p.items.count) > 0 }
-    }
-
-    private func loadWidgets() async {
-        let ws = WorkspaceService(client: session.client)
-        if session.me?.feature("odsign") == true {
-            envelopes = try? await ws.envelopeCounts()
-            completed = try? await ws.completedEnvelopes(today: todayDate, timeZone: tz)
-        }
     }
 }
 

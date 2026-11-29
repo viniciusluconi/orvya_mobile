@@ -339,7 +339,7 @@ struct LawsuitSearchDetailView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if let s = search, !s.isLink {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     if s.canPauseSearch {
                         Button { Task { await operate(.pause) } } label: { Label("Pausar busca", systemImage: "pause") }
@@ -356,7 +356,7 @@ struct LawsuitSearchDetailView: View {
                 }
                 .disabled(operating != nil)
                 .accessibilityIdentifier("lawsuit.detalhe.acoes")
-            }
+            }.orvyaHeaderTint() }
         }
     }
 

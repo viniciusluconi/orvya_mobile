@@ -455,7 +455,7 @@ struct ActivityDetailView: View {
                             .foregroundStyle(Color.orvyaIcon)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(att.fileName).foregroundStyle(.primary).lineLimit(2)
+                            Text(att.fileName).foregroundStyle(Color.orvyaInk).lineLimit(2)
                             Text([att.sizeBytes.map(BR.fileSize), att.createdAt.map { BR.dateTime($0, timeZone: session.activityTimeZone) }].compactMap { $0 }.joined(separator: " · "))
                                 .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
@@ -476,9 +476,9 @@ struct ActivityDetailView: View {
                     AttachmentPicker(files: $newFiles, label: "Anexar documentos")
                 }
             }
-        } header: { Group {
+        } header: {
             Text("Documentos")
-        }.orvyaSectionHeader() }
+        }
     }
 
     private func upload(_ d: ActivityDetail, _ files: [PickedFile]) async {
@@ -528,9 +528,9 @@ struct ActivityDetailView: View {
                 else if let cs = a.consultation { c.matter = SuggestOption(id: cs.id, label: cs.subject, kind: "CONSULTATION") }
                 return c
             })
-        } header: { Group {
+        } header: {
             Text("Atividades")
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: - Barra e folha de ações
@@ -538,7 +538,7 @@ struct ActivityDetailView: View {
     @ToolbarContentBuilder private func toolbarItems(_ d: ActivityDetail) -> some ToolbarContent {
         let a = d.activity
         // Como a cápsula do Astrea: o compartilhar e o "…", que abre a folha com as demais ações.
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if !a.isRecord {
                 ShareLink(item: ActivityReminder.message(d, session.activityTimeZone)) {
                     Label("Compartilhar lembrete", systemImage: "square.and.arrow.up")
@@ -550,7 +550,7 @@ struct ActivityDetailView: View {
                 Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("activities.mais")
-        }
+        }.orvyaHeaderTint() }
     }
 
     /// Ações do "…", com as mesmas permissões de antes (e da linha das listas); as destrutivas por último, em vermelho.
@@ -774,7 +774,7 @@ struct ActivityChecklistsSection: View {
                             Image(systemName: item.done ? "checkmark.square.fill" : "square")
                                 .foregroundStyle(item.done ? Color.statusSuccess : .secondary)
                                 .accessibilityHidden(true)
-                            Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? .secondary : .primary)
+                            Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? Color.secondary : Color.orvyaInk)
                         }
                     }
                     .disabled(!canChange || busy)
@@ -794,7 +794,7 @@ struct ActivityChecklistsSection: View {
                     }
                     .buttonStyle(.borderless)
                 }
-            } header: { Group {
+            } header: {
                 HStack {
                     Text(c.title)
                     Spacer()
@@ -811,7 +811,7 @@ struct ActivityChecklistsSection: View {
                         .accessibilityLabel("Opções do checklist \(c.title)")
                     }
                 }
-            }.orvyaSectionHeader() }
+            }
         }
         if !detail.checklists.isEmpty, canChange {
             Section { addButton }
@@ -964,7 +964,7 @@ struct ActivityHistorySection: View {
                     Text(BR.dateTime(h.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
-        } header: { Group {
+        } header: {
             HStack {
                 Text("Histórico")
                 Spacer()
@@ -973,7 +973,7 @@ struct ActivityHistorySection: View {
                     .buttonStyle(.borderless)
                     .disabled(loading)
             }
-        }.orvyaSectionHeader() }
+        }
         .task(id: activityId) { await load() }
     }
 

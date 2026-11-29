@@ -250,7 +250,7 @@ struct AgendaScreen: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.orvya(.body, weight: .semibold))
-                .foregroundStyle(Color.orvyaInk)
+                .foregroundStyle(Color.brandPrimary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -490,7 +490,7 @@ struct AgendaScreen: View {
 
     /// Cartão da atividade à direita da coluna do dia (só o horário: a data já está na coluna).
     private func card(_ a: Activity) -> some View {
-        ActivityRow(activity: a, center: center, showsDate: false, bordered: true)
+        ActivityRow(activity: a, center: center, showsDate: false, bordered: true, showsResponsible: false)
             .activityRowActions(a, center: center)
             .agendaRow(EdgeInsets(top: 4, leading: 16 + dayColumn + 14, bottom: 6, trailing: 16))
     }
@@ -539,19 +539,19 @@ struct AgendaScreen: View {
         if !editMode.isEditing {
             // Como no Astrea: um botão à esquerda (as demais ações da agenda) e, à direita, filtros e adicionar juntos (no
             // iOS 26, a cápsula de vidro). Nos atalhos do Início, o botão da esquerda fica ao lado do voltar.
-            ToolbarItem(placement: .topBarLeading) { moreMenu }
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarLeading) { Group { moreMenu }.orvyaHeaderTint() }
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button { showFilters = true } label: {
                     Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("activities.filtros")
                 AddActivityMenu(center: center, context: { context(for: overdue ? today : anchor) })
-            }
+            }.orvyaHeaderTint() }
         }
         if editMode.isEditing {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Button("OK") { editMode = .inactive; selection = [] }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 Button(selection.count == items.count ? "Limpar seleção" : "Selecionar todas") {
                     selection = selection.count == items.count ? [] : Set(items.map(\.id))
@@ -874,11 +874,11 @@ struct AgendaFiltersSheet: View {
                     roleToggle("Responsáveis", "RESPONSIBLE")
                     roleToggle("Envolvidos", "PARTICIPANT")
                     roleToggle("Quem criou", "CREATOR")
-                } header: { Group {
+                } header: {
                     Text("Atribuição")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Vale para as pessoas escolhidas acima.")
-                }.orvyaSectionFooter() }
+                }
                 .disabled(draft.people.isEmpty)
                 Section("Exibir") {
                     ForEach(ActivityType.scheduled, id: \.self) { t in
@@ -897,8 +897,8 @@ struct AgendaFiltersSheet: View {
             .navigationTitle("Filtros da agenda")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
                         var next = draft
                         if next.roles.isEmpty { next.roles = AgendaFilters.allRoles }
@@ -907,7 +907,7 @@ struct AgendaFiltersSheet: View {
                         dismiss()
                     }
                     .accessibilityIdentifier("activities.filtros.aplicar")
-                }
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar filtros") { draft = AgendaFilters(); draft.status = "ALL" }
                 }
@@ -919,7 +919,7 @@ struct AgendaFiltersSheet: View {
     private func personRow(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(title).foregroundStyle(.primary)
+                Text(title).foregroundStyle(Color.orvyaInk)
                 Spacer()
                 if selected { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
             }
@@ -968,11 +968,11 @@ struct AgendaIcalSheet: View {
                             if let outlook = outlookURL(feed.url) {
                                 Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
                             }
-                        } header: { Group {
+                        } header: {
                             Text("Link da sua agenda")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             Text("Eventos, audiências e prazos em que você é responsável ou envolvido. Somente leitura; os calendários atualizam periodicamente.")
-                        }.orvyaSectionFooter() }
+                        }
                         Section("Google Calendar") {
                             Text("1. Copie o link acima.\n2. No computador, abra calendar.google.com.\n3. Ao lado de Outras agendas, clique em + e escolha Do URL.\n4. Cole o link e escolha Adicionar agenda.")
                                 .font(.orvya(.footnote))
@@ -982,9 +982,9 @@ struct AgendaIcalSheet: View {
                                 if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
                             }
                             .disabled(rotating)
-                        } footer: { Group {
+                        } footer: {
                             Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
-                        }.orvyaSectionFooter() }
+                        }
                     }
                     .orvyaCanvas()
                 } else {
@@ -993,7 +993,7 @@ struct AgendaIcalSheet: View {
             }
             .navigationTitle("Assinar no calendário")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() } }
             .confirmationDialog("Gerar novo link", isPresented: $confirmRotate, titleVisibility: .visible) {
                 Button("Gerar novo link", role: .destructive) { Task { await rotate() } }
                 Button("Cancelar", role: .cancel) {}

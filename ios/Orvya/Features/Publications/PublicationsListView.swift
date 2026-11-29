@@ -334,7 +334,7 @@ struct PublicationsListView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if canAccess, session.me?.feature("publications") != false {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 if selectable, counts?.isEmpty == false {
                     Button(editMode.isEditing ? "OK" : "Selecionar") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
@@ -356,7 +356,7 @@ struct PublicationsListView: View {
                     Label("Mais opções", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("publications.menu")
-            }
+            }.orvyaHeaderTint() }
             if editMode.isEditing, selectable {
                 ToolbarItemGroup(placement: .bottomBar) {
                     if status == .received {
@@ -539,7 +539,7 @@ struct PublicationRow: View {
             let excerpt = PubText.excerpt(p.content)
             Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
                 .font(.orvya(.subheadline))
-                .foregroundStyle(excerpt.isEmpty ? .secondary : .primary)
+                .foregroundStyle(excerpt.isEmpty ? Color.secondary : Color.orvyaInk)
                 .lineLimit(3)
             VStack(alignment: .leading, spacing: 2) {
                 if p.matter != nil {

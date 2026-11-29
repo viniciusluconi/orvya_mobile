@@ -270,7 +270,7 @@ struct ContactsListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if editMode.isEditing {
                 Button("OK") { editMode = .inactive; selection = [] }
                     .accessibilityIdentifier("contacts.selecaoFim")
@@ -303,7 +303,7 @@ struct ContactsListView: View {
                 .accessibilityLabel("Adicionar")
                 .accessibilityIdentifier("contacts.menu")
             }
-        }
+        }.orvyaHeaderTint() }
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button(selectingAll ? "Selecionando…" : "Todos os resultados") { Task { await selectAll() } }
@@ -523,8 +523,8 @@ private struct ContactsFiltersSheet: View {
             .navigationTitle("Filtros dos contatos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
                         // A busca e a letra do índice ficam na lista; a folha cuida só dos filtros que mostra.
                         var next = draft
@@ -534,7 +534,7 @@ private struct ContactsFiltersSheet: View {
                         dismiss()
                     }
                     .accessibilityIdentifier("contacts.filtros.aplicar")
-                }
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar") { draft = ContactFilters() }
                 }

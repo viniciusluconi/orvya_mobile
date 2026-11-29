@@ -139,7 +139,7 @@ struct FinToBillClientView: View {
                         selectableRow(selected: honoraries.contains(h.id), title: h.description, sub: [BR.date(h.dueDate), h.matter?.label ?? h.consultation?.label ?? ""],
                                       value: h.value) { honoraries = toggled(honoraries, h.id) }
                     }
-                } header: { Group {
+                } header: {
                     HStack {
                         Text("Honorários")
                         Spacer()
@@ -148,7 +148,7 @@ struct FinToBillClientView: View {
                         }
                         .font(.orvya(.caption))
                     }
-                }.orvyaSectionHeader() }
+                }
             }
             if !d.expenses.isEmpty {
                 Section {
@@ -156,7 +156,7 @@ struct FinToBillClientView: View {
                         selectableRow(selected: expenses.contains(e.id), title: e.description, sub: [BR.date(e.date), e.matter?.label ?? e.consultation?.label ?? ""],
                                       value: e.value) { expenses = toggled(expenses, e.id) }
                     }
-                } header: { Group {
+                } header: {
                     HStack {
                         Text("Despesas (reembolso)")
                         Spacer()
@@ -165,7 +165,7 @@ struct FinToBillClientView: View {
                         }
                         .font(.orvya(.caption))
                     }
-                }.orvyaSectionHeader() }
+                }
             }
         }
         .orvyaCanvas()
@@ -196,11 +196,11 @@ struct FinToBillClientView: View {
                     .imageScale(.large)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
+                    Text(title).foregroundStyle(Color.orvyaInk)
                     Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(BR.money(value)).font(.orvya(.body).monospacedDigit()).foregroundStyle(.primary)
+                Text(BR.money(value)).font(.orvya(.body).monospacedDigit()).foregroundStyle(Color.orvyaInk)
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -246,9 +246,9 @@ struct FinGenerateBillSheet: View {
                     DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                     TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
                         .lineLimit(2...5)
-                } header: { Group {
+                } header: {
                     Text("Cliente: \(clientName)")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     if let p = preview.value {
                         FinTotalRow(label: "Honorários", value: p.honoraries)
@@ -265,23 +265,23 @@ struct FinGenerateBillSheet: View {
                     } else {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
-                } header: { Group {
+                } header: {
                     Text("Resumo da fatura")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Gera um lançamento \"A receber\" na conta padrão.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Gerar fatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Gerar") { Task { await create() } }
                         .disabled(runner.isRunning || preview.value == nil)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 dueDate = session.finAccess.today.adding(days: 10)
@@ -394,7 +394,7 @@ struct FinIssuedBills: View {
         .environment(\.editMode, $editMode)
         .searchable(text: $q, prompt: "Buscar faturas")
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Menu {
                     Picker("Situação", selection: $status) {
                         Text("Todas as situações").tag("")
@@ -407,7 +407,7 @@ struct FinIssuedBills: View {
                     editMode = editMode.isEditing ? .inactive : .active
                     if !editMode.isEditing { selection = [] }
                 }
-            }
+            }.orvyaHeaderTint() }
         }
         .safeAreaInset(edge: .bottom) { if editMode.isEditing { bulkBar } }
         .task(id: key) { await load() }
@@ -611,14 +611,14 @@ struct FinBillDetailView: View {
         .refreshable { await load() }
         .filePreview(previewer)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     Button("Agrupada") { printPDF("grouped") }
                     Button("Separada") { printPDF("separated") }
                 } label: { Label("Imprimir", systemImage: "printer") }
                     .disabled(state.value == nil)
                     .accessibilityIdentifier("financial.imprimir")
-            }
+            }.orvyaHeaderTint() }
         }
         .sheet(isPresented: $paying) {
             if let b = state.value {

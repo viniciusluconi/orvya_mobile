@@ -60,14 +60,14 @@ struct FinHonorariesContent: View {
         .background(Color.orvyaCanvas)
         .toolbar {
             if session.finAccess.canWrite {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { Group {
                     Menu {
                         Button("Honorário") { adding = .honorary }
                         Button("Honorário com % no êxito") { adding = .honorarySuccess }
                         Button("Despesa") { adding = .billingExpense }
                     } label: { Label("Adicionar", systemImage: "plus") }
                         .accessibilityIdentifier("financial.honorarios.novo")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .task { await loadSummary() }
@@ -131,7 +131,7 @@ struct FinHonorariesList: View {
                 Section("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "honorário" : "honorários")") {
                     ForEach(list.items) { h in
                         Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.orvyaInk)
                             .tag(h.id)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && h.isEditable {
@@ -156,7 +156,7 @@ struct FinHonorariesList: View {
         .environment(\.editMode, $editMode)
         .searchable(text: $q, prompt: "Buscar honorários")
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Menu {
                     Picker("Status", selection: $status) {
                         Text("Todos os status").tag("")
@@ -169,7 +169,7 @@ struct FinHonorariesList: View {
                         }
                     }
                 } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
-            }
+            }.orvyaHeaderTint() }
         }
         .safeAreaInset(edge: .bottom) {
             if editMode.isEditing {
@@ -319,7 +319,7 @@ struct FinExpensesList: View {
                 Section("\(list.total ?? list.items.count) \(advance ? ((list.total ?? list.items.count) == 1 ? "adiantamento" : "adiantamentos") : ((list.total ?? list.items.count) == 1 ? "despesa" : "despesas"))") {
                     ForEach(list.items) { e in
                         Button { editing = e } label: { FinExpenseRow(expense: e, responsible: members.first { $0.userId == e.responsibleId }?.name ?? "") }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.orvyaInk)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && e.isEditable {
                                     Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: "trash") }
@@ -342,14 +342,14 @@ struct FinExpensesList: View {
         .accessibilityIdentifier("financial.despesas.lista")
         .searchable(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     Picker("Status", selection: $status) {
                         Text("Todos os status").tag("")
                         ForEach(advance ? ["ADVANCED"] : ["TO_REIMBURSE", "BILLED", "REIMBURSED"], id: \.self) { Text(FinExpense.statusLabels[$0] ?? $0).tag($0) }
                     }
                 } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
-            }
+            }.orvyaHeaderTint() }
         }
         .task(id: key) {
             if !q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -515,9 +515,9 @@ struct FinHonoraryFormView: View {
                             if rows.count > 1 {
                                 Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
                             }
-                        } header: { Group {
+                        } header: {
                             if rows.count > 1 { Text("Linha \(i + 1)") }
-                        }.orvyaSectionHeader() }
+                        }
                     }
                     if editing == nil {
                         Section {
@@ -525,9 +525,9 @@ struct FinHonoraryFormView: View {
                             Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
                                 .disabled(rows.count >= 60)
                             FieldErrorText(message: runner.message(for: "items"))
-                        } footer: { Group {
+                        } footer: {
                             if rows.contains(where: \.recurring) { Text("Linhas com \"Repetir mensalmente\" geram 12 parcelas mensais.") }
-                        }.orvyaSectionFooter() }
+                        }
                     }
                 }
             }
@@ -536,12 +536,12 @@ struct FinHonoraryFormView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || locked || session.finAccess.readOnly)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 hydrate()
@@ -690,9 +690,9 @@ struct FinExpenseFormView: View {
                         if rows.count > 1 {
                             Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
                         }
-                    } header: { Group {
+                    } header: {
                         if rows.count > 1 { Text("Linha \(i + 1)") }
-                    }.orvyaSectionHeader() }
+                    }
                 }
                 if editing == nil {
                     Section {
@@ -707,12 +707,12 @@ struct FinExpenseFormView: View {
             .navigationTitle(editing == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || locked || session.finAccess.readOnly)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .filePreview(previewer)
             .confirmationDialog("Remover anexo?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { a in

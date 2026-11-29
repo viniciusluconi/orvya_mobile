@@ -44,7 +44,7 @@ struct FinEntryFormView: View {
                     Section {
                         Text("O lançamento \(saved.description) foi salvo. Tentar de novo emite só a cobrança, sem duplicar o lançamento.")
                         Label(chargeError.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger)
-                    } header: { Group { Text("Lançamento salvo; cobrança pendente") }.orvyaSectionHeader() }
+                    } header: { Text("Lançamento salvo; cobrança pendente") }
                 } else {
                     fields
                 }
@@ -54,10 +54,10 @@ struct FinEntryFormView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button(saved != nil ? "Fechar" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if saved != nil {
                         Button("Tentar emitir") { Task { await emit() } }.disabled(runner.isRunning)
                     } else {
@@ -65,7 +65,7 @@ struct FinEntryFormView: View {
                             .disabled(runner.isRunning || editing?.transfer == true)
                             .accessibilityIdentifier("financial.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .onAppear(perform: hydrate)
@@ -136,9 +136,9 @@ struct FinEntryFormView: View {
         if editing == nil {
             Section {
                 Toggle("Repetir lançamento mensalmente", isOn: $recurring)
-            } footer: { Group {
+            } footer: {
                 if recurring { Text("Serão criadas 12 ocorrências mensais; as próximas são geradas automaticamente.") }
-            }.orvyaSectionFooter() }
+            }
         } else if editing?.recurrenceGroupId != nil {
             Section("Aplicar alteração a") {
                 Picker("Aplicar alteração a", selection: $scope) {
@@ -158,9 +158,9 @@ struct FinEntryFormView: View {
                 }
                 .disabled(runner.isRunning || account?.isChargeEnabled != true)
                 .accessibilityIdentifier("financial.salvarBoleto")
-            } footer: { Group {
+            } footer: {
                 if account?.isChargeEnabled != true { Text("Credencie esta conta para emitir boletos.") }
-            }.orvyaSectionFooter() }
+            }
         }
     }
 
@@ -293,12 +293,12 @@ struct FinTransferFormView: View {
             .navigationTitle("Adicionar transferência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save(another: false) } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 if responsibleId.isEmpty { responsibleId = session.finAccess.userId }

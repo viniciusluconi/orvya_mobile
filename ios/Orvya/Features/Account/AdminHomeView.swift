@@ -46,9 +46,9 @@ struct AdminHomeView: View {
                     if me?.feature("publications") == true {
                         NavigationLink(value: AppRoute.module("publications")) { Label("Publicações", systemImage: "newspaper") }
                     }
-                } header: { Group {
+                } header: {
                     Text("Outras configurações")
-                }.orvyaSectionHeader() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle("Configurações")
@@ -94,9 +94,9 @@ struct AdminOfficeView: View {
                     if let s = o.deadlineRecessSuspension {
                         InfoRow(label: "Prazos no fim do ano", value: s ? "Suspensos de 20/12 a 20/01" : "Correm normalmente")
                     }
-                } header: { Group {
+                } header: {
                     Text("Dados do escritório")
-                }.orvyaSectionHeader() }
+                }
                 if let hasLogo = o.hasLogo {
                     logoSection(hasLogo: hasLogo)
                 }
@@ -114,9 +114,9 @@ struct AdminOfficeView: View {
                 Section {
                     dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
                     dangerRow(detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
-                } header: { Group {
+                } header: {
                     Text("Zona de perigo")
-                }.orvyaSectionHeader() }
+                }
             }
             .orvyaCanvas()
             .refreshable { await load() }
@@ -142,11 +142,11 @@ struct AdminOfficeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if state.value != nil {
-                ToolbarItem(placement: .primaryAction) {
+                ToolbarItem(placement: .primaryAction) { Group {
                     Button("Editar") { editing = true }
                         .disabled(readOnly)
                         .accessibilityIdentifier("admin.office.edit")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .task {
@@ -187,11 +187,11 @@ struct AdminOfficeView: View {
                 Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: "trash") }
                     .disabled(readOnly || runner.isRunning)
             }
-        } header: { Group {
+        } header: {
             Text("Logotipo")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Entra no lugar de ${Logo_escritório} nos modelos em Word. PNG, JPG ou GIF de até 1 MB.")
-        }.orvyaSectionFooter() }
+        }
     }
 
     /// Ação destrutiva como linha simples da lista (texto vermelho), com a explicação logo abaixo.
@@ -289,12 +289,12 @@ struct AdminOfficeFormSheet: View {
             .navigationTitle("Editar escritório")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).count < 2)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear(perform: fill)
         }
@@ -378,11 +378,11 @@ struct AdminAiCreditsView: View {
                         LabeledContent("Saldo", value: OfficeAiCredits.credits(s.balance ?? 0))
                         LabeledContent("Franquia do plano", value: s.monthly.map { "\(OfficeAiCredits.credits($0)) por mês\(s.planName.map { " (\($0))" } ?? ""), renova em \(BR.date(s.renewsAt, timeZone: tz))" } ?? "Sem franquia mensal")
                         LabeledContent("Usados neste mês", value: OfficeAiCredits.credits(s.usedThisMonth ?? 0))
-                    } footer: { Group {
+                    } footer: {
                         if (s.balance ?? 0) == 0 {
                             Text("O escritório está sem créditos. A franquia do plano renova na data indicada.")
                         }
-                    }.orvyaSectionFooter() }
+                    }
                     if let buckets = s.buckets, !buckets.isEmpty {
                         Section {
                             ForEach(buckets) { b in
@@ -392,20 +392,20 @@ struct AdminAiCreditsView: View {
                                         .font(.orvya(.caption)).foregroundStyle(.secondary)
                                 }
                             }
-                        } header: { Group {
+                        } header: {
                             Text("De onde vêm os créditos")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
-                        }.orvyaSectionFooter() }
+                        }
                     }
                     if let costs = s.costs, !costs.isEmpty {
                         Section {
                             ForEach(costs) { c in LabeledContent(c.label, value: c.text) }
-                        } header: { Group {
+                        } header: {
                             Text("Quanto cada tarefa usa")
-                        }.orvyaSectionHeader() } footer: { Group {
+                        } footer: {
                             Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                        }.orvyaSectionFooter() }
+                        }
                     }
                     if let movements = s.movements, !movements.isEmpty {
                         Section("Extrato") {
@@ -460,9 +460,9 @@ struct AdminSecurityView: View {
                     }
                     .disabled(runner.isRunning)
                     .accessibilityIdentifier("admin.logoutAll")
-                } footer: { Group {
+                } footer: {
                     Text("Encerra as sessões de todos os usuários do escritório, menos a sua. Cada pessoa precisa entrar de novo.")
-                }.orvyaSectionFooter() }
+                }
                 Section("Sessões ativas (\(sessions.count))") {
                     if sessions.isEmpty {
                         Text("Nenhuma sessão ativa.").foregroundStyle(.secondary)

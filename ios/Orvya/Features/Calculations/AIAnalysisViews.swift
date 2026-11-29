@@ -56,22 +56,22 @@ struct AIAnalysisListView: View {
                             }), placeholder: "Escolher processo")
                             if matter != nil {
                                 Button { pickingSubject = true } label: {
-                                    LabeledContent("Andamento") { Text(subject?.title ?? "Escolher andamento").foregroundStyle(subject == nil ? .secondary : .primary) }
+                                    LabeledContent("Andamento") { Text(subject?.title ?? "Escolher andamento").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk) }
                                 }
-                                .foregroundStyle(.primary)
+                                .foregroundStyle(Color.orvyaInk)
                             }
                         case .document, .publication:
                             Button { pickingSubject = true } label: {
-                                LabeledContent(subjectKind.label) { Text(subject?.title ?? "Escolher").foregroundStyle(subject == nil ? .secondary : .primary).lineLimit(1) }
+                                LabeledContent(subjectKind.label) { Text(subject?.title ?? "Escolher").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk).lineLimit(1) }
                             }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.orvyaInk)
                             .accessibilityIdentifier("ai.item")
                         }
-                    } footer: { Group {
+                    } footer: {
                         if let settings, settings.offered {
                             Text("Ao pedir uma análise, os dados são enviados para \(settings.providerText). Confira o resultado antes de usá-lo.")
                         }
-                    }.orvyaSectionFooter() }
+                    }
                     if let subject {
                         Section("Tarefas") {
                             ForEach(subject.kind.kinds) { kind in
@@ -104,7 +104,7 @@ struct AIAnalysisListView: View {
                             subject = AISubjectRef(kind: item.kind, id: item.id, title: item.title)
                             pickingSubject = false
                         }
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingSubject = false } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { pickingSubject = false } }.orvyaHeaderTint() } }
                     }
                 }
             }
@@ -204,7 +204,7 @@ struct AISubjectSearchView: View {
                     onSelect(item)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).foregroundStyle(item.readable ? .primary : .secondary)
+                        Text(item.title).foregroundStyle(item.readable ? Color.orvyaInk : Color.secondary)
                         if let s = item.subtitle { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
                         if !item.readable { Text("A IA lê PDF, Word, texto e documentos do Orvya.").font(.orvya(.caption2)).foregroundStyle(.secondary) }
                     }
@@ -284,7 +284,7 @@ struct AITaskView: View {
 
     var body: some View {
         List {
-            Section { Text(subject.title).font(.orvya(.headline)) } header: { Group { Text(subject.kind.label) }.orvyaSectionHeader() }
+            Section { Text(subject.title).font(.orvya(.headline)) } header: { Text(subject.kind.label) }
             if let loadError, latest == nil {
                 ErrorStateView(error: loadError) { await load() }
             } else if latest == nil {
@@ -517,9 +517,9 @@ struct AIAnalysisContent: View {
                 } else if let onNew {
                     Button("Tentar de novo") { onNew() }
                 }
-            } header: { Group {
+            } header: {
                 Text("A análise não foi concluída")
-            }.orvyaSectionHeader() }
+            }
         case .done:
             if analysis.stale {
                 Section {
@@ -625,9 +625,9 @@ struct AIAnalysisContent: View {
             if !r.action.isEmpty { Text("**Providência:** \(r.action)") }
             if let d = r.deadlineText { InfoRow(label: "Prazo sugerido", value: d) }
             if let h = r.hearingText { InfoRow(label: "Audiência", value: h) }
-        } header: { Group {
+        } header: {
             Text(r.actLabel.isEmpty ? "Análise com IA" : r.actLabel)
-        }.orvyaSectionHeader() }
+        }
         if !r.suggestions.isEmpty {
             Section("Sugestões para a agenda") {
                 ForEach(Array(r.suggestions.enumerated()), id: \.offset) { _, s in
@@ -697,11 +697,11 @@ struct AIAnalysisContent: View {
                     Button("Tirar do portal", role: .destructive) { Task { await unpublish() } }
                 }
             }
-        } header: { Group {
+        } header: {
             Text("Explicação para o cliente")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text(analysis.canPublish ? "O cliente vê exatamente este texto. \(BR.integer(value.count)) de 3.000 caracteres." : "Só quem pode editar o processo publica a explicação no portal.")
-        }.orvyaSectionFooter() }
+        }
         .confirmationDialog("Publicar no Portal do Cliente?", isPresented: $confirmPublish, titleVisibility: .visible) {
             Button("Publicar") { Task { await saveClientText(value, publish: true) } }
             Button("Cancelar", role: .cancel) {}
@@ -794,11 +794,11 @@ struct AIAnalysisContent: View {
                         if let s = f.searchURL, let url = URL(string: s) { Link("Pesquisar no tribunal", destination: url).font(.orvya(.caption)) }
                     }
                 }
-            } header: { Group {
+            } header: {
                 Text("Citações a conferir")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("O formato certo não garante que o julgado exista ou diga o que o texto afirma: confira cada um no inteiro teor.")
-            }.orvyaSectionFooter() }
+            }
         }
     }
 
@@ -900,11 +900,11 @@ struct AIDraftForm: View {
                 Text("Nenhum").tag("")
                 ForEach(templates) { t in Text(t.title).tag(t.id) }
             }
-        } header: { Group {
+        } header: {
             Text("Minuta com IA")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Teses, pedidos, fatos a destacar, o que rebater. A IA não cita jurisprudência: deixa [inserir precedente] no lugar.")
-        }.orvyaSectionFooter() }
+        }
         Section {
             if let documents {
                 let readable = documents.filter(\.readable)
@@ -920,9 +920,9 @@ struct AIDraftForm: View {
             } else {
                 ProgressView()
             }
-        } header: { Group {
+        } header: {
             Text("Documentos do processo para a IA ler (até \(AIDraftTypes.maxDocuments))")
-        }.orvyaSectionHeader() }
+        }
         Section {
             if let costText { Text(costText).font(.orvya(.footnote)).foregroundStyle(.secondary) }
             Button {
@@ -985,11 +985,11 @@ struct AICaseLawForm: View {
             }
             .tint(Color.aiViolet)
             .disabled(running)
-        } header: { Group {
+        } header: {
             Text("Pesquisa de jurisprudência com IA")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Sem nomes nem dados do cliente. Ex.: prescrição intercorrente na execução fiscal no STJ. A busca roda só em sites oficiais, com a fonte de cada julgado.")
-        }.orvyaSectionFooter() }
+        }
         .task {
             guard !loaded else { return }
             loaded = true
@@ -1053,20 +1053,20 @@ struct AICreditsView: View {
                                 .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                } header: { Group {
+                } header: {
                     Text("De onde vêm os créditos")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
-                }.orvyaSectionFooter() }
+                }
             }
             if !s.costs.isEmpty {
                 Section {
                     ForEach(s.costs, id: \.kind) { c in LabeledContent(c.label, value: c.text) }
-                } header: { Group {
+                } header: {
                     Text("Quanto cada tarefa usa")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                }.orvyaSectionFooter() }
+                }
             }
             if !s.movements.isEmpty {
                 Section("Extrato") {
@@ -1080,7 +1080,7 @@ struct AICreditsView: View {
                             }
                             Spacer()
                             VStack(alignment: .trailing) {
-                                Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)").monospacedDigit().foregroundStyle(m.amount > 0 ? Color.statusSuccess : .primary)
+                                Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)").monospacedDigit().foregroundStyle(m.amount > 0 ? Color.statusSuccess : Color.orvyaInk)
                                 Text("saldo \(BR.integer(m.balanceAfter))").font(.orvya(.caption2)).foregroundStyle(.secondary)
                             }
                         }

@@ -149,11 +149,11 @@ struct PublicationDetailView: View {
                     Text(number).font(.orvya(.body).monospacedDigit()).textSelection(.enabled)
                 }
             }
-        } footer: { Group {
+        } footer: {
             if let n = neighbors, let position = n.position, n.total > 0 {
                 Text("\(position) de \(n.total) na lista de \(listStatus(p).tabLabel.lowercased())")
             }
-        }.orvyaSectionFooter() }
+        }
     }
 
     @ViewBuilder private func treatedSection(_ action: PublicationBulkAction) -> some View {
@@ -244,9 +244,9 @@ struct PublicationDetailView: View {
                     Text("Nenhum processo cadastrado com o número \(number).").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
-        } header: { Group {
+        } header: {
             Text("Processo")
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: Atividades
@@ -321,11 +321,11 @@ struct PublicationDetailView: View {
                 .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
                 .accessibilityIdentifier("publications.adicionarAtividade")
             }
-        } header: { Group {
+        } header: {
             Text(received && !(suggestions ?? []).isEmpty ? "Sugestões a partir do texto" : "Atividades")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             if received, !visible.isEmpty { Text("As atividades já criadas aparecem acima; concluir registra a publicação no processo.") }
-        }.orvyaSectionFooter() }
+        }
     }
 
     // MARK: Texto
@@ -357,9 +357,9 @@ struct PublicationDetailView: View {
                     .textSelection(.enabled)
                     .accessibilityIdentifier("publications.texto")
             }
-        } header: { Group {
+        } header: {
             Text("Texto da publicação")
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: Tratamento
@@ -406,7 +406,7 @@ struct PublicationDetailView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if let p = publication {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button { if let prev = neighbors?.previousId { go(prev) } } label: { Image(systemName: "chevron.up") }
                     .disabled(neighbors?.previousId == nil)
                     .accessibilityLabel("Publicação anterior")
@@ -416,7 +416,7 @@ struct PublicationDetailView: View {
                     .accessibilityLabel("Próxima publicação")
                     .accessibilityIdentifier("publications.proxima")
                 shareMenu(p)
-            }
+            }.orvyaHeaderTint() }
         }
     }
 

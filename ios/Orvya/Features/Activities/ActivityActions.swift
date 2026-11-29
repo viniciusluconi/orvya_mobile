@@ -270,16 +270,16 @@ struct ActivityCloseSheet: View {
                     TextField(canceling ? "Descreva o motivo do cancelamento" : "Descreva o resultado da atividade", text: $result, axis: .vertical)
                         .lineLimit(4...10)
                         .accessibilityIdentifier("activities.conclusao.resultado")
-                } header: { Group {
+                } header: {
                     Text(canceling ? "Motivo" : "Resultado")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     HStack {
                         Text("Opcional.")
                         Spacer()
                         Text("\(result.count) / \(Self.maxResult)")
                             .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : .secondary)
                     }
-                }.orvyaSectionFooter() }
+                }
                 Section("Documentos") {
                     PickedFilesList(files: $files)
                     AttachmentPicker(files: $files, label: "Adicionar documentos")
@@ -291,11 +291,11 @@ struct ActivityCloseSheet: View {
             .navigationTitle("\(canceling ? "Cancelar" : "Concluir") \(activity.type.noun)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button("Voltar") { if result.isEmpty && files.isEmpty { dismiss() } else { confirmDiscard = true } }
                         .disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -304,7 +304,7 @@ struct ActivityCloseSheet: View {
                             .disabled(result.count > Self.maxResult)
                             .accessibilityIdentifier("activities.conclusao.confirmar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar o que foi preenchido?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
@@ -375,12 +375,12 @@ struct ActivityRescheduleSheet: View {
             .navigationTitle("Reagendar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if saving { ProgressView() } else {
                         Button("Aplicar") { applyPicked() }.accessibilityIdentifier("activities.reagendar.aplicar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 let current = activity.scheduleDay(timeZone: tz) ?? LocalDate(Date(), timeZone: tz)
@@ -475,7 +475,7 @@ struct ResponsibleList: View {
             HStack {
                 AvatarView(name: title, size: 28)
                 VStack(alignment: .leading) {
-                    Text(title).foregroundStyle(.primary)
+                    Text(title).foregroundStyle(Color.orvyaInk)
                     if let subtitle { Text(subtitle).font(.orvya(.caption)).foregroundStyle(.secondary) }
                 }
                 Spacer()
@@ -512,7 +512,7 @@ struct ActivityResponsibleSheet: View {
             }
             .navigationTitle("Alterar responsável")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() } }
         }
     }
 }

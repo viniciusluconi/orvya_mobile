@@ -315,7 +315,7 @@ private struct MattersListContent: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if !readOnly {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarLeading) { Group {
                 if isSelecting {
                     Button("OK") {
                         editMode = .inactive
@@ -329,10 +329,10 @@ private struct MattersListContent: View {
                     .accessibilityLabel("Selecionar")
                     .accessibilityIdentifier("matters.selecionar")
                 }
-            }
+            }.orvyaHeaderTint() }
         }
         if !isSelecting {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button {
                     showFilters = true
                 } label: {
@@ -383,7 +383,7 @@ private struct MattersListContent: View {
                     .accessibilityLabel("Adicionar")
                     .accessibilityIdentifier("matters.novo")
                 }
-            }
+            }.orvyaHeaderTint() }
         }
     }
 
@@ -677,12 +677,12 @@ struct MattersBulkParamsSheet: View {
             .navigationTitle(kind == .client ? "Alterar clientes" : "Alterar responsáveis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") { onApply(client?.id, responsible) }
                         .disabled(kind == .client ? client == nil : responsible == nil)
                         .accessibilityIdentifier("matters.lote.aplicar")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium, .large])

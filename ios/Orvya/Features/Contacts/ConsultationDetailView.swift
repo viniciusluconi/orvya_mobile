@@ -113,9 +113,9 @@ struct ConsultationDetailView: View {
                     }
                     .disabled(busy)
                     .accessibilityIdentifier("consultations.note.add")
-                } header: { Group {
+                } header: {
                     Text("Novo registro")
-                }.orvyaSectionHeader() }
+                }
             }
             Section {
                 ForEach(c.notes) { n in
@@ -147,11 +147,11 @@ struct ConsultationDetailView: View {
                         }
                     }
                 }
-            } header: { Group {
+            } header: {
                 Text("Registros do atendimento")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if c.notes.count <= 1 { Text("O atendimento precisa manter ao menos um registro.") }
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -162,7 +162,7 @@ struct ConsultationDetailView: View {
 
     @ToolbarContentBuilder
     private func toolbar(_ c: Consultation) -> some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if !readOnly {
                 Menu {
                     Button { sheet = .document } label: { Label("Documento", systemImage: "doc.badge.plus") }
@@ -200,7 +200,7 @@ struct ConsultationDetailView: View {
                 Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("consultations.detail.mais")
-        }
+        }.orvyaHeaderTint() }
     }
 
     @ViewBuilder
@@ -305,17 +305,17 @@ private struct ConsultationNoteEditor: View {
                         .lineLimit(6...20)
                         .accessibilityIdentifier("consultations.note.edit")
                     FieldErrorText(message: runner.message(for: "contentHtml"))
-                } footer: { Group {
+                } footer: {
                     if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -323,7 +323,7 @@ private struct ConsultationNoteEditor: View {
                             .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("consultations.note.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { if text.isEmpty { text = note.plainText } }
         }
@@ -372,14 +372,14 @@ private struct ConsultationNotesBatchDelete: View {
             .navigationTitle("Excluir registros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if running {
                         ProgressView()
                     } else {
                         Button("Excluir") { confirm = true }.disabled(selected.isEmpty)
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Excluir registros?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Excluir", role: .destructive) { Task { await run() } }

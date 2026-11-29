@@ -135,11 +135,11 @@ struct MatterValuesContent: View {
                 Section {
                     LabeledContent("Valor da causa", value: registered.claimValue.map { BR.money($0) } ?? "Não informado")
                     LabeledContent("Valor da condenação", value: registered.convictionValue.map { BR.money($0) } ?? "Não informado")
-                } header: { Group {
+                } header: {
                     MatterSectionHeader(title: "Valores cadastrais") {
                         if let onEditRegistered { MatterEditButton(label: "Editar valores cadastrais", action: onEditRegistered) }
                     }
-                }.orvyaSectionHeader() }
+                }
             }
             Section {
                 if showMissing {
@@ -159,7 +159,7 @@ struct MatterValuesContent: View {
                     .disabled(data.items.isEmpty || recalculating)
                     .accessibilityIdentifier("matters.valores.atualizar")
                 }
-            } header: { Group {
+            } header: {
                 MatterSectionHeader(title: embedded ? "Valores do processo" : data.matter.title) {
                     HStack(spacing: 0) {
                         Menu {
@@ -180,9 +180,9 @@ struct MatterValuesContent: View {
                         }
                     }
                 }
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
-            }.orvyaSectionFooter() }
+            }
             Section("Matérias") {
                 if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(.secondary) }
                 ForEach(data.items) { d in
@@ -421,10 +421,10 @@ struct MatterDemandFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.valor.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }
@@ -528,7 +528,7 @@ struct MatterBillingRecords: View {
                             }
                     }
                 }
-            } header: { Group {
+            } header: {
                 MatterSectionHeader(title: "Lançamentos do escritório") {
                     if canAdd {
                         Button { open(kind == "honoraries" ? .honorary(nil) : .expense(nil)) } label: {
@@ -538,7 +538,7 @@ struct MatterBillingRecords: View {
                         .accessibilityIdentifier("matters.lancamentos.adicionar")
                     }
                 }
-            }.orvyaSectionHeader() }
+            }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -566,7 +566,7 @@ struct MatterBillingRecords: View {
         }
         if editable {
             Button(action: edit) { content }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.orvyaInk)
                 .accessibilityHint("Toque para editar")
         } else {
             content
@@ -694,10 +694,10 @@ struct MatterHonoraryFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.honorario.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -791,10 +791,10 @@ struct MatterExpenseFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.despesa.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }

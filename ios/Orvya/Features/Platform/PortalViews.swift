@@ -135,11 +135,11 @@ struct PortalMattersView: View {
                 if !data.documents.isEmpty {
                     Section {
                         ForEach(data.documents) { d in PortalDocumentRow(document: d, previewer: previewer) }
-                    } header: { Group {
+                    } header: {
                         Text("Outros documentos")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("Sem ligação com um processo.")
-                    }.orvyaSectionFooter() }
+                    }
                 }
             }
             .orvyaCanvas()
@@ -226,7 +226,7 @@ private struct PortalDocumentRow: View {
             HStack(spacing: 12) {
                 Image(systemName: document.isLink ? "link" : "arrow.down.doc").foregroundStyle(Color.brandPrimary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(document.description).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                    Text(document.description).foregroundStyle(Color.orvyaInk).multilineTextAlignment(.leading)
                     Text(BR.date(document.createdAt, timeZone: .saoPaulo)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
@@ -344,7 +344,7 @@ struct PortalPaymentsView: View {
             } else {
                 List(invoices) { inv in
                     Button { selected = inv } label: { PortalInvoiceRow(invoice: inv) }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.orvyaInk)
                         .disabled(inv.isPaid)
                         .accessibilityIdentifier("portal.fatura.\(inv.id)")
                         .accessibilityHint(inv.isPaid ? "" : "Ver opções de pagamento")
@@ -435,7 +435,7 @@ private struct PortalPaymentSheet: View {
             .orvyaCanvas()
             .navigationTitle("Fatura nº \(invoice.number.map(String.init) ?? "—")")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -635,16 +635,16 @@ private struct PortalProfileForm: View {
                         FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
                         field("País", $addresses[i].country, "addresses.\(i).country")
                         Button("Remover endereço", role: .destructive) { addresses.remove(at: i) }
-                    } header: { Group {
+                    } header: {
                         Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
-                    }.orvyaSectionHeader() }
+                    }
                 }
                 if addresses.count < PortalProfileUpdate.maxAddresses {
                     Section {
                         Button { addresses.append(PortalAddress()) } label: { Label("Adicionar endereço", systemImage: "plus") }
-                    } header: { Group {
+                    } header: {
                         if addresses.isEmpty { Text("Endereços") }
-                    }.orvyaSectionHeader() }
+                    }
                 }
             }
             .orvyaCanvas()
@@ -652,14 +652,14 @@ private struct PortalProfileForm: View {
             .navigationTitle("Meus dados")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("platform.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }

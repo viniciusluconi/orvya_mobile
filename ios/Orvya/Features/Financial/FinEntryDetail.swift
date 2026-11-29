@@ -125,11 +125,11 @@ struct FinEntryDetailView: View {
                         AttachmentPicker(files: $files, label: "Anexar documentos")
                     }
                 }
-            } header: { Group {
+            } header: {
                 Text("Anexos do lançamento")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if access.canWrite { Text("Os anexos são salvos na hora.") }
-            }.orvyaSectionFooter() }
+            }
 
             if access.canWrite {
                 Section {

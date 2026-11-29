@@ -239,7 +239,7 @@ private struct MatterDetailContent: View {
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(minHeight: 34)
-            .foregroundStyle(selected ? Color.white : Color.primary)
+            .foregroundStyle(selected ? Color.white : Color.orvyaInk)
             .background(selected ? Color.buttonPrimary : Color.orvyaSoft, in: Capsule())
             .contentShape(Capsule())
         }
@@ -276,7 +276,7 @@ private struct MatterDetailContent: View {
     private func toolbar(_ ov: MatterOverview) -> some ToolbarContent {
         let m = ov.matter
         let canChange = m.permissions.canEdit && !readOnly
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if !readOnly {
                 Menu {
                     let types = ["DEADLINE", "HEARING", "TASK", "EVENT"].filter { canCreate($0) }
@@ -306,7 +306,7 @@ private struct MatterDetailContent: View {
                 Label("Mais ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("matters.detalhe.mais")
-        }
+        }.orvyaHeaderTint() }
     }
 
     @ViewBuilder

@@ -60,7 +60,7 @@ struct LawsuitNewSearchView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if allowed, canCreate {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -68,7 +68,7 @@ struct LawsuitNewSearchView: View {
                             .disabled(submitDisabled)
                             .accessibilityIdentifier("lawsuit.nova.buscar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .task {
@@ -112,7 +112,7 @@ struct LawsuitNewSearchView: View {
                     localErrors["courtIds"] = nil
                     pickingCourt = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingCourt = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { pickingCourt = false } }.orvyaHeaderTint() } }
             }
         }
     }
@@ -142,11 +142,11 @@ struct LawsuitNewSearchView: View {
                     .font(.orvya(.footnote)).foregroundStyle(invalidCnj > 0 ? Color.statusDanger : Color.secondary)
             }
             FieldErrorText(message: error("cnjNumbers"))
-        } header: { Group {
+        } header: {
             Text("Número do processo CNJ")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Até \(LawsuitSearchLimits.maxCnjPerSearch) números, um por linha ou separados por vírgula.")
-        }.orvyaSectionFooter() }
+        }
     }
 
     // MARK: OAB
@@ -173,9 +173,9 @@ struct LawsuitNewSearchView: View {
             .onChange(of: oabUf) { _, _ in localErrors["oabUf"] = nil }
             .accessibilityIdentifier("lawsuit.nova.uf")
             FieldErrorText(message: error("oabUf"))
-        } header: { Group {
+        } header: {
             Text("Inscrição OAB")
-        }.orvyaSectionHeader() }
+        }
         Section {
             if courts.isEmpty {
                 Text("Todos os tribunais").foregroundStyle(.secondary)
@@ -194,11 +194,11 @@ struct LawsuitNewSearchView: View {
             }
             .disabled(courts.count >= LawsuitSearchLimits.maxCourtsPerOabSearch)
             FieldErrorText(message: error("courtIds"))
-        } header: { Group {
+        } header: {
             Text("Tribunais")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             if courts.count > 1 { Text("Uma busca por tribunal (até \(LawsuitSearchLimits.maxCourtsPerOabSearch)).") }
-        }.orvyaSectionFooter() }
+        }
     }
 
     // MARK: Fonte
@@ -248,9 +248,9 @@ struct LawsuitNewSearchView: View {
                     ForEach(m.fields) { field in
                         fieldView(field)
                     }
-                } header: { Group {
+                } header: {
                     Text("Dados da busca")
-                }.orvyaSectionHeader() }
+                }
             }
         }
     }
@@ -303,9 +303,9 @@ struct LawsuitNewSearchView: View {
             } else {
                 ProgressView()
             }
-        } header: { Group {
+        } header: {
             Text("Vagas de monitoramento")
-        }.orvyaSectionHeader() }
+        }
         .accessibilityIdentifier("lawsuit.vagas")
     }
 

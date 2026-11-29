@@ -211,7 +211,7 @@ struct DocumentsListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if editMode.isEditing {
                 Button("OK") { editMode = .inactive; selection = [] }
             } else {
@@ -245,7 +245,7 @@ struct DocumentsListView: View {
                 }
                 .accessibilityIdentifier("documents.novo")
             }
-        }
+        }.orvyaHeaderTint() }
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
                 Button(selectingAll ? "Selecionando…" : "Todos os resultados") { Task { await selectAll() } }
@@ -399,7 +399,7 @@ private struct DocumentsShareSheet: View {
             .orvyaCanvas()
             .navigationTitle("Arquivos baixados")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Group { Button("OK") { dismiss() } }.orvyaHeaderTint() } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -417,22 +417,22 @@ private struct DocumentsResponsibleSheet: View {
             Form {
                 Section {
                     ContactsMemberSelect(title: "Novo responsável", selection: $responsibleId, noneLabel: "Escolha o responsável")
-                } footer: { Group {
+                } footer: {
                     Text("\(ContactsPlural.documents(count)) \(count == 1 ? "selecionado" : "selecionados").")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle("Alterar responsável")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
                         if let responsibleId { onApply(responsibleId) }
                         dismiss()
                     }
                     .disabled(responsibleId == nil)
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium])
@@ -522,8 +522,8 @@ private struct DocumentsFiltersSheet: View {
             .navigationTitle("Filtros dos documentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
                         var next = draft
                         next.q = filters.q
@@ -537,7 +537,7 @@ private struct DocumentsFiltersSheet: View {
                         dismiss()
                     }
                     .disabled({ if let f = draft.from, let t = draft.to { return f > t } else { return false } }())
-                }
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar") {
                         draft = DocumentFilters()

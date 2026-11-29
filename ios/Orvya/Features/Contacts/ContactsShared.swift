@@ -155,7 +155,7 @@ struct ContactsOptionalDateField: View {
             } label: {
                 LabeledContent(title) { Text("Adicionar").foregroundStyle(Color.brandPrimary) }
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.orvyaInk)
         }
     }
 }
@@ -228,7 +228,7 @@ struct ContactsMultiContactPicker: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
                 }
             }
         }

@@ -134,7 +134,7 @@ struct OdsignHomeView: View {
                     matter = option
                     pickingMatter = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingMatter = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { pickingMatter = false } }.orvyaHeaderTint() } }
             }
         }
     }
@@ -166,7 +166,7 @@ struct OdsignHomeView: View {
                     }
                     ForEach(loader.items) { e in
                         Button { if editMode == .inactive { opened = e.id } } label: { OdsignEnvelopeRow(envelope: e) }
-                            .foregroundStyle(.primary)
+                            .foregroundStyle(Color.orvyaInk)
                             .tag(e.id)
                             .task { await loader.loadMoreIfNeeded(current: e) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -185,13 +185,13 @@ struct OdsignHomeView: View {
                     }
                     if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
                 }
-            } header: { Group {
+            } header: {
                 HStack {
                     Text("\(loader?.total ?? 0) \((loader?.total ?? 0) == 1 ? "envelope" : "envelopes")")
                     Spacer()
                     if let at = c.lastSyncAt { Text("Atualizado \(BR.relative(at))") }
                 }
-            }.orvyaSectionHeader() }
+            }
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -204,12 +204,12 @@ struct OdsignHomeView: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: "square.and.pencil") }
                     .disabled(!writable)
                     .accessibilityIdentifier("platform.novo")
-            }
-            ToolbarItem(placement: .topBarTrailing) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     filterMenu
                     Divider()
@@ -226,7 +226,7 @@ struct OdsignHomeView: View {
                     Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease" : "ellipsis")
                 }
                 .accessibilityIdentifier("odsign.menu")
-            }
+            }.orvyaHeaderTint() }
             if editMode == .active {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button("Concluir") { editMode = .inactive; selection = [] }
@@ -567,16 +567,16 @@ struct OdsignBulkLinkSheet: View {
                 Section {
                     EntityPicker(title: "Contato", type: .contact, selection: $contact)
                     EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: { Group {
+                } footer: {
                     Text("O campo em branco mantém o vínculo atual de cada envelope.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") {
                         saving = true
                         Task {
@@ -587,7 +587,7 @@ struct OdsignBulkLinkSheet: View {
                     }
                     .disabled(saving || (contact == nil && matter == nil))
                     .accessibilityIdentifier("platform.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }

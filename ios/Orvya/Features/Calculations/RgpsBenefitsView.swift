@@ -76,11 +76,11 @@ struct RgpsBenefitsView: View {
                 TextField("Nome do cálculo", text: model.text("processo.nomeCalculo", max: 200))
                 TextField("Número do processo", text: model.text("processo.numero", max: 30))
                 TextField("Parte autora", text: model.text("processo.autor", max: 200))
-            } header: { Group {
+            } header: {
                 Text("Identificação no demonstrativo")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Aparece só no PDF da Fábrica. Envie apenas o necessário.")
-            }.orvyaSectionFooter() }
+            }
             .disabled(!editable)
             RgpsBenefitsResultSections(detail: model.detail)
             RgpsOutputsSection(model: model, previewer: previewer)
@@ -200,19 +200,19 @@ struct RgpsBenefitsView: View {
                 } label: { Label("Incluir período", systemImage: "plus") }
                     .accessibilityIdentifier("calculations.rgps.periodo.incluir")
             }
-        } header: { Group {
+        } header: {
             Text("Períodos de contribuição")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             if !periods.isEmpty {
                 Text("\(periods.count) \(periods.count == 1 ? "período" : "períodos")\(salaries > 0 ? " · \(salaries) salários consolidados por ano civil" : "")")
             }
-        }.orvyaSectionFooter() }
+        }
     }
 
     private func periodRow(_ p: JSONValue, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text("\(index + 1). \(p["descricao"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? "Período")")
-                .foregroundStyle(p["excluido"]?.boolValue == true ? .secondary : .primary)
+                .foregroundStyle(p["excluido"]?.boolValue == true ? Color.secondary : Color.orvyaInk)
             Text([
                 "\(CalcMoney.date(p["dataInicial"]?.stringValue)) a \(CalcMoney.date(p["dataFinal"]?.stringValue))",
                 RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"]?.stringValue),
@@ -249,11 +249,11 @@ struct RgpsBenefitsView: View {
                     model.setArray("periodosPcd", rows + [.object(["dataInicial": .string(""), "dataFinal": .string(""), "grauDeficiencia": .string("LEVE")])])
                 } label: { Label("Incluir período de deficiência", systemImage: "plus") }
             }
-        } header: { Group {
+        } header: {
             Text("Períodos de deficiência")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Grau da deficiência em cada período (LC 142/2013).")
-        }.orvyaSectionFooter() }
+        }
         .disabled(!editable)
     }
 
@@ -337,11 +337,11 @@ struct RgpsPeriodEditor: View {
                             .lineLimit(8...20)
                             .font(.orvya(.body).monospacedDigit())
                             .keyboardType(.numbersAndPunctuation)
-                    } header: { Group {
+                    } header: {
                         Text("Uma competência por linha")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("Ex.: 01/2020 2.500,00. Cole a coluna de remunerações do CNIS ou de uma planilha.")
-                    }.orvyaSectionFooter() }
+                    }
                     if !salaryErrors.isEmpty {
                         Section { ForEach(salaryErrors.prefix(8), id: \.self) { Text($0).foregroundStyle(Color.statusDanger) } }
                     }
@@ -350,15 +350,15 @@ struct RgpsPeriodEditor: View {
                 .navigationTitle("Salários do período")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { editingSalaries = false } }
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { editingSalaries = false } }.orvyaHeaderTint() }
+                    ToolbarItem(placement: .confirmationAction) { Group {
                         Button("Aplicar") {
                             let parsed = RgpsSalaries.parse(salariesText)
                             if !parsed.errors.isEmpty { salaryErrors = parsed.errors; return }
                             model.setArray(p("salarios"), parsed.salaries)
                             editingSalaries = false
                         }
-                    }
+                    }.orvyaHeaderTint() }
                 }
             }
         }
@@ -421,7 +421,7 @@ struct RgpsTempoView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(CalcMoney.date(p["dataInicial"]?.stringValue)) a \(CalcMoney.date(p["dataFinal"]?.stringValue)) · \(p["descricao"]?.stringValue ?? "")")
                             .font(.orvya(.subheadline))
-                            .foregroundStyle(p["excluido"]?.boolValue == true ? .secondary : .primary)
+                            .foregroundStyle(p["excluido"]?.boolValue == true ? Color.secondary : Color.orvyaInk)
                         Text([
                             RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"]?.stringValue),
                             p["fatorConversao"]?.doubleValue.map { "fator \(CalcMoney.number($0))" },

@@ -89,7 +89,7 @@ struct FinancialHomeView: View {
                             .padding(.horizontal, 14)
                             .frame(minHeight: 32)
                             .contentShape(Capsule())
-                            .foregroundStyle(section == s ? Color.white : Color.primary)
+                            .foregroundStyle(section == s ? Color.white : Color.orvyaInk)
                             .background(section == s ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
                     }
                     .buttonStyle(.plain)

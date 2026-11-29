@@ -2,8 +2,8 @@ import OrvyaKit
 import SwiftUI
 
 /// Linha de atividade das listas (Início, agenda e subatividades), no padrão do Astrea: a legenda do tipo na cor dele, o
-/// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e o responsável, com os selos de situação e o
-/// resultado. Na lista por dia da agenda vira cartão com borda fina e o ícone do tipo à esquerda.
+/// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora do Início e da agenda, o responsável,
+/// com os selos de situação e o resultado. Na lista por dia da agenda vira cartão com borda fina.
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
@@ -11,6 +11,8 @@ struct ActivityRow: View {
     var showsDate = true
     /// Cartão com borda fina (lista por dia da agenda) no lugar da linha entre divisórias.
     var bordered = false
+    /// Responsável na linha da data (o Início e a agenda não mostram, por decisão do dono do produto em 29/11/2026).
+    var showsResponsible = true
 
     @Environment(SessionStore.self) private var session
     @Environment(\.editMode) private var editMode
@@ -33,21 +35,13 @@ struct ActivityRow: View {
 
     @ViewBuilder private var label: some View {
         if bordered {
-            HStack(alignment: .center, spacing: 14) {
-                Image(systemName: activity.type.systemImage)
-                    .font(.orvya(.title3))
-                    .fontWeight(.light)
-                    .foregroundStyle(Color.orvyaIcon)
-                    .frame(width: 26)
-                    .accessibilityHidden(true)
-                details
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay {
-                RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous)
-                    .strokeBorder(Color.orvyaLine, lineWidth: 1)
-            }
+            details
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .overlay {
+                    RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous)
+                        .strokeBorder(Color.orvyaLine, lineWidth: 1)
+                }
         } else {
             details
         }
@@ -96,17 +90,21 @@ struct ActivityRow: View {
                     .font(.orvya(.footnote))
                     .foregroundStyle(Color.graphite)
             }
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                if let when {
-                    Text(when)
-                        .foregroundStyle(showsDate && a.isLate ? Color.statusDanger : Color.graphite)
+            if when != nil || showsResponsible {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    if let when {
+                        Text(when)
+                            .foregroundStyle(showsDate && a.isLate ? Color.statusDanger : Color.graphite)
+                    }
+                    Spacer(minLength: 4)
+                    if showsResponsible {
+                        Text(directory.responsibleName(a))
+                            .foregroundStyle(Color.graphite)
+                            .lineLimit(1)
+                    }
                 }
-                Spacer(minLength: 4)
-                Text(directory.responsibleName(a))
-                    .foregroundStyle(Color.graphite)
-                    .lineLimit(1)
+                .font(.orvya(.subheadline))
             }
-            .font(.orvya(.subheadline))
             if !a.isOpen, let result = a.completionResult?.nilIfBlank {
                 Text("\(a.isCanceled ? "Motivo do cancelamento" : "Resultado"): \(result) \(ActivityText.signature(a, directory, tz))")
                     .font(.orvya(.footnote))

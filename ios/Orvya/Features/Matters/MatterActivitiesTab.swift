@@ -57,7 +57,7 @@ struct MatterActivitiesTab: View {
                     .task { await loadMore(a) }
                 }
                 if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: { Group {
+            } header: {
                 MatterSectionHeader(title: total.map { $0 == 1 ? "1 atividade" : "\(BR.integer($0)) atividades" } ?? "Atividades") {
                     if !createTypes.isEmpty {
                         Menu {
@@ -75,7 +75,7 @@ struct MatterActivitiesTab: View {
                         .accessibilityIdentifier("matters.atividades.adicionar")
                     }
                 }
-            }.orvyaSectionHeader() }
+            }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -265,12 +265,12 @@ struct MatterActivityFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atividade.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await prepare(force: false) }
             .onChange(of: titleItemId) { _, id in
@@ -454,10 +454,10 @@ struct MatterRecordFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.registro.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }

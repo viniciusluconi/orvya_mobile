@@ -247,7 +247,7 @@ struct LawsuitSearchView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if enabled {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 if !readOnly {
                     Button(editMode.isEditing ? "OK" : "Selecionar") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
@@ -255,10 +255,10 @@ struct LawsuitSearchView: View {
                     }
                     .accessibilityIdentifier("lawsuit.selecionar")
                 }
-                Button { showNew = true } label: { Label("Buscar processos", systemImage: "plus.magnifyingglass") }
+                Button { showNew = true } label: { Label("Buscar processos", systemImage: "plus") }
                     .disabled(!canCreate)
                     .accessibilityIdentifier("lawsuit.novo")
-            }
+            }.orvyaHeaderTint() }
             if editMode.isEditing {
                 ToolbarItemGroup(placement: .bottomBar) {
                     let rows = selectedRows

@@ -32,7 +32,7 @@ struct CalcDateField: View {
             } label: {
                 LabeledContent(title) { Text("Definir").foregroundStyle(Color.brandPrimary) }
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.orvyaInk)
             .accessibilityIdentifier(identifier ?? title)
         }
     }
@@ -176,7 +176,7 @@ struct CalcMultiSelect: View {
                         if let i = selection.firstIndex(of: o.value) { selection.remove(at: i) } else { selection.append(o.value) }
                     } label: {
                         HStack {
-                            Text(o.label).foregroundStyle(.primary)
+                            Text(o.label).foregroundStyle(Color.orvyaInk)
                             Spacer()
                             if selection.contains(o.value) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
                         }
@@ -189,12 +189,12 @@ struct CalcMultiSelect: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if !selection.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) { Button("Limpar") { selection = [] } }
+                    ToolbarItem(placement: .topBarTrailing) { Group { Button("Limpar") { selection = [] } }.orvyaHeaderTint() }
                 }
             }
         } label: {
             LabeledContent(title) {
-                Text(summary).foregroundStyle(selection.isEmpty ? .secondary : .primary).lineLimit(1)
+                Text(summary).foregroundStyle(selection.isEmpty ? Color.secondary : Color.orvyaInk).lineLimit(1)
             }
         }
     }
@@ -241,7 +241,7 @@ struct CalcMultiEntityPicker: View {
                     if !ids.contains(option.id) { ids.append(option.id) }
                     adding = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { adding = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { adding = false } }.orvyaHeaderTint() } }
             }
         }
     }

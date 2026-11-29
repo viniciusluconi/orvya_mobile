@@ -33,9 +33,9 @@ struct SupportView: View {
                         Label("Conversar com o suporte", systemImage: "bubble.left.and.bubble.right")
                     }
                     .accessibilityIdentifier("support.chat")
-                } footer: { Group {
+                } footer: {
                     Text("Atendimento pela equipe do Orvya, com o assistente virtual identificado como IA.")
-                }.orvyaSectionFooter() }
+                }
             }
             Section {
                 Button {
@@ -86,7 +86,7 @@ struct SupportView: View {
                                 .frame(width: 80, height: 45)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
                                 .accessibilityHidden(true)
-                                Text(v.title).foregroundStyle(.primary).lineLimit(2)
+                                Text(v.title).foregroundStyle(Color.orvyaInk).lineLimit(2)
                             }
                         }
                     }
@@ -471,7 +471,7 @@ struct SupportChatBubble: View {
                 Text(Self.attributed(text))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .foregroundStyle(mine ? Color.white : Color.primary)
+                    .foregroundStyle(mine ? Color.white : Color.orvyaInk)
                     .tint(mine ? Color.white : Color.brandPrimary)
                     .background(mine ? Color.buttonPrimary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                     .textSelection(.enabled)

@@ -171,7 +171,7 @@ struct ContactDetailView: View {
                         .font(.orvya(.subheadline, weight: tab == t ? .semibold : .regular))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
-                        .foregroundStyle(tab == t ? Color.white : Color.primary)
+                        .foregroundStyle(tab == t ? Color.white : Color.orvyaInk)
                         .background(tab == t ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
                         .frame(minHeight: 44)
                         .contentShape(Capsule())
@@ -188,7 +188,7 @@ struct ContactDetailView: View {
 
     @ToolbarContentBuilder
     private func toolbar(_ c: Contact) -> some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if !readOnly {
                 Menu {
                     Button { addSheet = .matter } label: { Label("Processo", systemImage: "briefcase") }
@@ -214,7 +214,7 @@ struct ContactDetailView: View {
                 }
                 .accessibilityIdentifier("contacts.detail.mais")
             }
-        }
+        }.orvyaHeaderTint() }
     }
 
     @ViewBuilder
@@ -329,7 +329,7 @@ private struct ContactsKpi: View {
 
     var body: some View {
         LabeledContent(label) {
-            Text(value).monospacedDigit().foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+            Text(value).monospacedDigit().foregroundStyle(tone == .neutral ? Color.orvyaInk : tone.color)
         }
     }
 }
@@ -400,7 +400,7 @@ private struct ContactDataSections: View {
                         Text(p.label + (p.carrier.map { " (\($0))" } ?? "")).multilineTextAlignment(.trailing)
                     }
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.orvyaInk)
                 .accessibilityHint("Ligar")
             }
             if c.emails.isEmpty { row("E-mail", nil) }
@@ -416,7 +416,7 @@ private struct ContactDataSections: View {
                         }
                     }
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.orvyaInk)
             }
             if c.websites.isEmpty { row("Site", nil) }
             ForEach(c.websites.indices, id: \.self) { i in
@@ -426,7 +426,7 @@ private struct ContactDataSections: View {
                 } label: {
                     LabeledContent("Site") { Text(w.url).foregroundStyle(Color.brandPrimary) }
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.orvyaInk)
             }
             if c.addresses.isEmpty { row("Endereço", nil) }
             ForEach(c.addresses.indices, id: \.self) { i in
@@ -438,7 +438,7 @@ private struct ContactDataSections: View {
                 } label: {
                     LabeledContent("Endereço") { Text(a.label).multilineTextAlignment(.trailing) }
                 }
-                .foregroundStyle(.primary)
+                .foregroundStyle(Color.orvyaInk)
                 .accessibilityHint("Abrir no Mapas")
             }
         }
@@ -654,9 +654,9 @@ private struct ContactExpensesTab: View {
                     .accessibilityElement(children: .combine)
                 }
             }
-        } header: { Group {
+        } header: {
             Text(advances ? "Adiantamentos" : "Despesas")
-        }.orvyaSectionHeader() }
+        }
     }
 }
 
@@ -766,9 +766,9 @@ private struct ContactNotificationsTab: View {
                     }
                 }
             }
-        } footer: { Group {
+        } footer: {
             Text("Andamentos dos processos, audiências agendadas e faturas emitidas são enviados por e-mail.")
-        }.orvyaSectionFooter() }
+        }
     }
 
     private func remove(_ n: ContactNotification) async {
@@ -821,8 +821,8 @@ private struct ContactNotificationSheet: View {
             .navigationTitle("Adicionar notificação")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -830,7 +830,7 @@ private struct ContactNotificationSheet: View {
                             .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
                             .accessibilityIdentifier("contacts.notifications.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { if email.isEmpty { email = contact.emails.first?.address ?? "" } }
         }

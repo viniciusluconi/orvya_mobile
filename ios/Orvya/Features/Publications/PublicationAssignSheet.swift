@@ -72,9 +72,9 @@ struct PublicationAssignSheet: View {
                     EntityPicker(title: "Processo", type: .matter, selection: $matter, allowsClear: false, placeholder: "Título ou número")
                         .onChange(of: matter) { _, _ in matterError = nil }
                     FieldErrorText(message: matterError)
-                } header: { Group {
+                } header: {
                     Text("Processo")
-                }.orvyaSectionHeader() }
+                }
                 activitySections
             }
             .orvyaCanvas()
@@ -82,11 +82,11 @@ struct PublicationAssignSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(saving)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if saving {
                         ProgressView()
                     } else {
@@ -94,7 +94,7 @@ struct PublicationAssignSheet: View {
                             .disabled(!loaded)
                             .accessibilityIdentifier("publications.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
@@ -110,7 +110,7 @@ struct PublicationAssignSheet: View {
             if suggestionsFailed {
                 Section { Text("A análise falhou; revise as atividades manualmente.").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
             } else if rows.isEmpty {
-                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.orvya(.footnote)).foregroundStyle(.secondary) } header: { Group { Text("Atividades sugeridas") }.orvyaSectionHeader() }
+                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.orvya(.footnote)).foregroundStyle(.secondary) } header: { Text("Atividades sugeridas") }
             }
             ForEach($rows) { $row in
                 Section {
@@ -149,11 +149,11 @@ struct PublicationAssignSheet: View {
                         let target = row.id
                         rows.removeAll { $0.id == target }
                     }
-                } header: { Group {
+                } header: {
                     Text(row.type.label)
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     if let r = row.reason, !r.isEmpty { Text(r) }
-                }.orvyaSectionFooter() }
+                }
             }
             Section {
                 Button {
@@ -167,7 +167,7 @@ struct PublicationAssignSheet: View {
         } else {
             Section {
                 HStack { ProgressView(); Text("Buscando prazos e datas no texto…").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-            } header: { Group { Text("Atividades sugeridas") }.orvyaSectionHeader() }
+            } header: { Text("Atividades sugeridas") }
         }
     }
 
@@ -259,9 +259,9 @@ struct PublicationBulkActivitiesFlow: View {
                     .navigationTitle("Publicação \(index + 1) de \(queue.ids.count)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
+                        ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
                         if error != nil {
-                            ToolbarItem(placement: .confirmationAction) { Button("Pular") { next() } }
+                            ToolbarItem(placement: .confirmationAction) { Group { Button("Pular") { next() } }.orvyaHeaderTint() }
                         }
                     }
                 }

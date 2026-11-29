@@ -59,7 +59,7 @@ struct MatterMovementsTab: View {
                     if loadingMore {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
-                } header: { Group {
+                } header: {
                     // Mesmo padrão das abas Atividades e Documentos: total no título e "+" à direita.
                     MatterSectionHeader(title: headerTitle) {
                         if !session.matterReadOnly {
@@ -72,7 +72,7 @@ struct MatterMovementsTab: View {
                             .accessibilityIdentifier("matters.andamentos.adicionar")
                         }
                     }
-                }.orvyaSectionHeader() }
+                }
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
@@ -202,7 +202,7 @@ struct MatterMovementRow: View {
                     Text(parsed.title).font(.orvya(.subheadline, weight: .semibold))
                 }
                 if !parsed.body.isEmpty {
-                    MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? .primary : .secondary, expanded: !query.isEmpty)
+                    MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? Color.orvyaInk : Color.secondary, expanded: !query.isEmpty)
                 }
             }
             meta

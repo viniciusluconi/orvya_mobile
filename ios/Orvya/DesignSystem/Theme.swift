@@ -27,7 +27,8 @@ extension Color {
     static let orvyaLine = Color(uiColor: .orvyaLine)
     /// Divisória grossa entre blocos (menu e formulários), no cinza 100 do web.
     static let orvyaDivider = Color(uiColor: .orvyaDivider)
-    /// Texto principal do design system (#212121).
+    /// Texto principal: o cinza escuro `ink` do web (#393939), um pouco mais claro que o preto, no lugar do preto do
+    /// sistema nos textos e títulos.
     static let orvyaInk = Color(uiColor: .orvyaInk)
     /// Ícones das linhas do menu e dos detalhes (o cinza 700 do web).
     static let orvyaIcon = Color(uiColor: .orvyaIcon)
@@ -44,7 +45,7 @@ extension UIColor {
     static var orvyaBlue100: UIColor { orvyaDynamic(light: 0xD9E9F8, dark: 0x1E2A37) }
     static var orvyaLine: UIColor { orvyaDynamic(light: 0xE1E1E1, dark: 0x38383A) }
     static var orvyaDivider: UIColor { orvyaDynamic(light: 0xF3F3F3, dark: 0x1C1C1E) }
-    static var orvyaInk: UIColor { orvyaDynamic(light: 0x212121, dark: 0xF3F3F3) }
+    static var orvyaInk: UIColor { orvyaDynamic(light: 0x393939, dark: 0xF3F3F3) }
     static var orvyaIcon: UIColor { orvyaDynamic(light: 0x565656, dark: 0xB4B4B4) }
     static var orvyaGold: UIColor { orvyaDynamic(light: 0xF5B000, dark: 0xFFC21A) }
 
@@ -104,6 +105,13 @@ extension View {
         .overlay { shape.stroke(Color.orvyaLine, lineWidth: 0.5) }
     }
 
+    /// Botões do cabeçalho (barra de navegação) no azul da marca. No iOS 26 a barra de vidro desenha os itens em preto,
+    /// sem o tom do app; o tom aplicado dentro de cada item (`ToolbarItem { ... }`) volta a valer. Nas versões
+    /// anteriores, é o mesmo azul do app.
+    func orvyaHeaderTint() -> some View {
+        tint(Color.brandPrimary)
+    }
+
     /// Campo preenchido do Astrea: fundo cinza névoa, sem borda, cantos de 10 pt e 52 pt de altura mínima.
     func orvyaFieldBackground(error: Bool = false) -> some View {
         padding(.horizontal, 16)
@@ -117,9 +125,9 @@ extension View {
     }
 }
 
-/// Aparência das barras do UIKit: opacas e brancas, sem a linha inferior, com a Commissioner nos títulos (centralizados
-/// e em negrito, como os do Astrea), nos botões de texto, nas abas e nos controles segmentados. No iOS 26, os botões
-/// da barra e a barra de abas ganham o vidro do sistema (os círculos e a cápsula flutuante do Astrea).
+/// Aparência das barras do UIKit: opacas e brancas, sem a linha inferior, com o título centralizado em negrito (como os
+/// do Astrea) na SF Pro e os botões do cabeçalho em azul; abas e controles segmentados ficam no padrão do iOS. No iOS 26,
+/// os botões da barra e a barra de abas ganham o vidro do sistema (os círculos e a cápsula flutuante do Astrea).
 @MainActor
 enum OrvyaChrome {
     static func configure() {
@@ -129,13 +137,10 @@ enum OrvyaChrome {
         nav.backgroundColor = .orvyaCanvas
         nav.shadowColor = .clear
         nav.titleTextAttributes = [.foregroundColor: ink, .font: OrvyaFont.uiFont(.headline, size: 18, weight: .bold)]
-        nav.largeTitleTextAttributes = [.foregroundColor: ink, .font: OrvyaFont.uiFont(.largeTitle, size: 32, weight: .bold)]
-        let plain = [NSAttributedString.Key.font: OrvyaFont.uiFont(.body, size: 17, weight: .regular)]
-        let strong = [NSAttributedString.Key.font: OrvyaFont.uiFont(.body, size: 17, weight: .semibold)]
-        nav.buttonAppearance.normal.titleTextAttributes = plain
-        nav.backButtonAppearance.normal.titleTextAttributes = plain
-        nav.doneButtonAppearance.normal.titleTextAttributes = strong
+        nav.largeTitleTextAttributes = [.foregroundColor: ink]
         let navigationBar = UINavigationBar.appearance()
+        // Voltar e demais botões do cabeçalho no azul da marca (no iOS 26 o padrão da barra de vidro é o preto).
+        navigationBar.tintColor = UIColor(named: "BrandPrimary") ?? .systemBlue
         navigationBar.standardAppearance = nav
         navigationBar.scrollEdgeAppearance = nav
         navigationBar.compactAppearance = nav
@@ -145,33 +150,21 @@ enum OrvyaChrome {
         tools.configureWithOpaqueBackground()
         tools.backgroundColor = .orvyaCanvas
         tools.shadowColor = .clear
-        tools.buttonAppearance.normal.titleTextAttributes = plain
-        tools.doneButtonAppearance.normal.titleTextAttributes = strong
         let toolbar = UIToolbar.appearance()
         toolbar.standardAppearance = tools
         toolbar.scrollEdgeAppearance = tools
         toolbar.compactAppearance = tools
         toolbar.compactScrollEdgeAppearance = tools
 
-        let tabTitle = [NSAttributedString.Key.font: OrvyaFont.uiFont(.caption2, size: 10, weight: .medium)]
-        UITabBarItem.appearance().setTitleTextAttributes(tabTitle, for: .normal)
         if #unavailable(iOS 26.0) {
             // Antes do vidro do iOS 26: barra de abas opaca e branca, com a linha fina do web por cima.
             let tabs = UITabBarAppearance()
             tabs.configureWithOpaqueBackground()
             tabs.backgroundColor = .orvyaCanvas
             tabs.shadowColor = .orvyaLine
-            for layout in [tabs.stackedLayoutAppearance, tabs.inlineLayoutAppearance, tabs.compactInlineLayoutAppearance] {
-                layout.normal.titleTextAttributes = tabTitle
-                layout.selected.titleTextAttributes = tabTitle
-            }
             UITabBar.appearance().standardAppearance = tabs
             UITabBar.appearance().scrollEdgeAppearance = tabs
         }
-
-        let segmented = UISegmentedControl.appearance()
-        segmented.setTitleTextAttributes([.font: OrvyaFont.uiFont(.footnote, size: 13, weight: .medium)], for: .normal)
-        segmented.setTitleTextAttributes([.font: OrvyaFont.uiFont(.footnote, size: 13, weight: .semibold)], for: .selected)
     }
 }
 

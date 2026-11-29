@@ -84,11 +84,11 @@ struct ProfileView: View {
                     DestructiveLabel("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark")
                 }
                 .accessibilityIdentifier("profile.deleteAccount")
-            } footer: { Group {
+            } footer: {
                 Text(Self.appVersion)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 12)
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .navigationTitle("Conta")
@@ -176,11 +176,11 @@ struct ProfileIdentificationView: View {
                     .submitLabel(.done)
                     .accessibilityIdentifier("profile.nickname")
                 FieldErrorText(message: errors["nickname"])
-            } header: { Group {
+            } header: {
                 Text("Dados pessoais")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("O apelido aparece no lugar do nome nas saudações.")
-            }.orvyaSectionFooter() }
+            }
             Section {
                 LabeledContent("E-mail", value: me?.user.email ?? "")
                 if me?.impersonation == nil {
@@ -191,7 +191,7 @@ struct ProfileIdentificationView: View {
                             Text(me?.user.phone?.nilIfBlank.map { BR.phone($0) } ?? "Informar")
                         }
                     }
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.orvyaInk)
                     .accessibilityLabel(me?.user.phone?.nilIfBlank == nil ? "Informar celular" : "Alterar celular")
                     .accessibilityIdentifier("profile.phone")
                 } else {
@@ -199,27 +199,27 @@ struct ProfileIdentificationView: View {
                 }
                 Button("Alterar senha") { showPassword = true }
                     .accessibilityIdentifier("profile.password")
-            } header: { Group {
+            } header: {
                 Text("Acesso")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Para alterar o e-mail, procure o suporte.")
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Identificação")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
+            ToolbarItem(placement: .cancellationAction) { Group {
                 if dirty {
                     SheetCloseButton("Cancelar") { reset() }
                 }
-            }
-            ToolbarItem(placement: .confirmationAction) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .confirmationAction) { Group {
                 Button("Salvar") { Task { await save() } }
                     .disabled(!dirty || runner.isRunning)
                     .accessibilityIdentifier("account.salvar")
-            }
+            }.orvyaHeaderTint() }
         }
         .onAppear { if !loaded { reset(); loaded = true } }
         .onChange(of: photoItem) { _, item in
@@ -299,22 +299,22 @@ struct ProfilePhoneSheet: View {
                         .textContentType(.telephoneNumber)
                         .accessibilityIdentifier("profile.phoneField")
                     FieldErrorText(message: error)
-                } header: { Group {
+                } header: {
                     Text(current == nil ? "Celular" : "Novo celular")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Com DDD.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(current == nil ? "Informar celular" : "Alterar celular")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { phone = current.map { BR.phone($0) } ?? "" }
         }
@@ -368,21 +368,21 @@ struct ProfilePasswordSheet: View {
                         .textContentType(.newPassword)
                         .accessibilityIdentifier("profile.confirmPassword")
                     FieldErrorText(message: errors["confirm"])
-                } footer: { Group {
+                } footer: {
                     Text("Mínimo de 6 caracteres. Ao alterar a senha, as demais sessões são encerradas.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle("Alterar senha")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(!current.isEmpty || !new.isEmpty)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }
@@ -424,13 +424,13 @@ struct ProfileNotificationsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if draft != original {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { draft = original } }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { draft = original } }.orvyaHeaderTint() }
             }
-            ToolbarItem(placement: .confirmationAction) {
+            ToolbarItem(placement: .confirmationAction) { Group {
                 Button("Salvar") { Task { await save() } }
                     .disabled(draft == original || runner.isRunning || state.value == nil)
                     .accessibilityIdentifier("account.salvar")
-            }
+            }.orvyaHeaderTint() }
         }
         .task { if state.value == nil { state = .loading; await load() } }
         .task { await refreshPush() }
@@ -440,11 +440,11 @@ struct ProfileNotificationsView: View {
         Form {
             Section {
                 pushRow
-            } header: { Group {
+            } header: {
                 Text("Celular")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("A coluna Celular envia o aviso como notificação neste iPhone. Ele só sai quando o aviso também vai para a área de notificações.")
-            }.orvyaSectionFooter() }
+            }
             ForEach(NotificationPreferences.rows(odsign: session.me?.flag("odsign") == true)) { row in
                 Section {
                     Picker(row.label, selection: Binding(get: { draft.value(of: row) }, set: { draft.set($0, for: row) })) {
@@ -466,15 +466,15 @@ struct ProfileNotificationsView: View {
                         .accessibilityLabel("\(row.label): receber no celular")
                         .accessibilityIdentifier("profile.push.\(row.id)")
                     }
-                } header: { Group {
+                } header: {
                     Text(row.label)
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     if row.id == "movements" {
                         Text("Além dos meus processos, incluir os marcados acima. \(row.hint ?? "")")
                     } else if let hint = row.hint {
                         Text(hint)
                     }
-                }.orvyaSectionFooter() }
+                }
             }
             ProfileWhatsAppSection()
         }
@@ -557,11 +557,11 @@ struct ProfileWhatsAppSection: View {
                         }
                     }
                     .disabled(!c.hasPhone || runner.isRunning)
-                } header: { Group {
+                } header: {
                     Text("WhatsApp do Orvya")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Avisos pelo WhatsApp oficial do Orvya\(c.phone.map { " no seu celular \($0)" } ?? ""). Para parar, desligue aqui ou responda PARAR na conversa.")
-                }.orvyaSectionFooter() }
+                }
             }
         }
         .task {
@@ -600,15 +600,15 @@ struct ProfileTimeZoneView: View {
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-            } footer: { Group {
+            } footer: {
                 Text("As datas e horas da agenda aparecem neste fuso.")
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .navigationTitle("Fuso horário")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .confirmationAction) {
+            ToolbarItem(placement: .confirmationAction) { Group {
                 Button("Salvar") {
                     Task {
                         let ok = await runner.perform(toasts, success: "Fuso horário atualizado.") { _ in
@@ -619,7 +619,7 @@ struct ProfileTimeZoneView: View {
                 }
                 .disabled(selected.isEmpty || selected == current || runner.isRunning)
                 .accessibilityIdentifier("account.salvar")
-            }
+            }.orvyaHeaderTint() }
         }
         .onAppear { if selected.isEmpty { selected = current } }
     }
@@ -649,11 +649,11 @@ struct ProfileSecurityView: View {
                 Button("Alterar senha") { showPassword = true }
                     .accessibilityIdentifier("profile.password")
                 AppLockToggle()
-            } header: { Group {
+            } header: {
                 Text("Acesso")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Ao alterar a senha, as demais sessões são encerradas.")
-            }.orvyaSectionFooter() }
+            }
             appleSection
             googleSection
             Section {
@@ -677,9 +677,9 @@ struct ProfileSecurityView: View {
                             .accessibilityIdentifier("profile.revokeOthers")
                     }
                 }
-            } header: { Group {
+            } header: {
                 Text("Sessões ativas")
-            }.orvyaSectionHeader() }
+            }
         }
         .orvyaCanvas()
         .navigationTitle("Segurança")
@@ -740,13 +740,13 @@ struct ProfileSecurityView: View {
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("profile.appleLink")
                 }
-            } header: { Group {
+            } header: {
                 Text("ID Apple")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if linked == nil {
                     Text("Depois de conectar, você entra no app com \"Iniciar sessão com a Apple\". As outras sessões são encerradas.")
                 }
-            }.orvyaSectionFooter() }
+            }
         }
     }
 
@@ -767,9 +767,9 @@ struct ProfileSecurityView: View {
                         .font(.orvya(.footnote))
                         .foregroundStyle(.secondary)
                 }
-            } header: { Group {
+            } header: {
                 Text("Conta Google")
-            }.orvyaSectionHeader() }
+            }
         }
     }
 
@@ -903,11 +903,11 @@ struct ProfilePrivacyView: View {
                     Toggle("Não usar meus dados na medição de anúncios", isOn: Binding(get: { p.adMeasurementOptOut }, set: { v in Task { await save(v) } }))
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("profile.adOptOut")
-                } footer: { Group {
+                } footer: {
                     if p.adMeasurementOptOut, let since = p.since {
                         Text("Escolha registrada em \(BR.dateTime(since, timeZone: session.me?.timeZone ?? .saoPaulo)). Vale para os envios a partir de agora.")
                     }
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
         }
@@ -948,7 +948,7 @@ struct SwitchTenantView: View {
                     } label: {
                         HStack {
                             VStack(alignment: .leading) {
-                                Text(m.tenantName).foregroundStyle(.primary)
+                                Text(m.tenantName).foregroundStyle(Color.orvyaInk)
                                 if m.tenantStatus != "ACTIVE" {
                                     Text(Self.statusLabel(m.tenantStatus)).font(.orvya(.caption)).foregroundStyle(.secondary)
                                 }
@@ -965,11 +965,11 @@ struct SwitchTenantView: View {
                     .accessibilityAddTraits(m.tenantId == me?.tenant?.id ? .isSelected : [])
                     .accessibilityIdentifier("switchTenant.\(m.tenantId)")
                 }
-            } footer: { Group {
+            } footer: {
                 if me?.impersonation != nil {
                     Text("Encerre a impersonação antes de trocar de escritório.")
                 }
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .navigationTitle("Trocar de escritório")

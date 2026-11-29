@@ -59,9 +59,9 @@ struct CalculationMemoryView: View {
                 Section {
                     if !sheet.description.isEmpty { Text(sheet.description).font(.orvya(.headline)) }
                     ForEach(sheet.headerLines, id: \.self) { line in Text(line).font(.orvya(.subheadline)) }
-                } header: { Group {
+                } header: {
                     Text(sheet.title)
-                }.orvyaSectionHeader() }
+                }
                 if !last.result.warnings.isEmpty {
                     Section("Atenção") {
                         ForEach(Array(last.result.warnings.enumerated()), id: \.offset) { _, w in
@@ -86,7 +86,7 @@ struct CalculationMemoryView: View {
                             HStack {
                                 Text(block.title).lineLimit(2)
                                 Spacer()
-                                Text(block.lines.last?.value ?? "").monospacedDigit().foregroundStyle(row?.isPayment == true ? Color.statusSuccess : .primary)
+                                Text(block.lines.last?.value ?? "").monospacedDigit().foregroundStyle(row?.isPayment == true ? Color.statusSuccess : Color.orvyaInk)
                             }
                         }
                     }
@@ -126,7 +126,7 @@ struct CalculationMemoryView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .topBarTrailing) { Group {
             Menu {
                 Button { showEditor = true } label: { Label("Editar cálculo", systemImage: "square.and.pencil") }
                 if loader?.value?.lastResult != nil {
@@ -141,7 +141,7 @@ struct CalculationMemoryView: View {
                 Label("Ações", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("calculations.memoria.acoes")
-        }
+        }.orvyaHeaderTint() }
     }
 
     private func saveToDocuments() async {

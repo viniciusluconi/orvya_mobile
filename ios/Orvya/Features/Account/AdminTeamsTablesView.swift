@@ -58,7 +58,7 @@ struct AdminTeamsView: View {
                             if editMode.isEditing || readOnly {
                                 row
                             } else {
-                                Button { form = .edit(t) } label: { row }.foregroundStyle(.primary)
+                                Button { form = .edit(t) } label: { row }.foregroundStyle(Color.orvyaInk)
                             }
                         }
                         .tag(t.id)
@@ -85,19 +85,19 @@ struct AdminTeamsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { form = .new } label: { Label("Adicionar equipe", systemImage: "plus") }
                     .disabled(readOnly)
                     .accessibilityIdentifier("account.novo")
-            }
-            ToolbarItem(placement: .topBarLeading) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly, !(state.value ?? []).isEmpty {
                     Button(editMode == .active ? "OK" : "Selecionar") {
                         editMode = editMode == .active ? .inactive : .active
                         selection = []
                     }
                 }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Button("Excluir equipes (\(selection.count))", role: .destructive) { confirmBulk = true }
@@ -164,9 +164,9 @@ struct AdminTeamFormSheet: View {
                     TextField("Ex.: Equipe Trabalhista", text: $name)
                         .accessibilityIdentifier("admin.team.name")
                     FieldErrorText(message: runner.message(for: "name"))
-                } header: { Group {
+                } header: {
                     Text("Nome")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     NavigationLink {
                         MemberPicker(title: "Envolvidos", selection: $memberIds)
@@ -184,12 +184,12 @@ struct AdminTeamFormSheet: View {
             .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || memberIds.isEmpty)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if !filled, let team {
@@ -291,7 +291,7 @@ struct AdminTitleItemsList: View {
                         if editMode.isEditing || readOnly {
                             row
                         } else {
-                            Button { form = .edit(item) } label: { row }.foregroundStyle(.primary)
+                            Button { form = .edit(item) } label: { row }.foregroundStyle(Color.orvyaInk)
                         }
                     }
                     .tag(item.id)
@@ -312,19 +312,19 @@ struct AdminTitleItemsList: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { form = .new } label: { Label("Cadastrar item", systemImage: "plus") }
                     .disabled(readOnly)
                     .accessibilityIdentifier("account.novo")
-            }
-            ToolbarItem(placement: .topBarLeading) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly, !(state.value ?? []).isEmpty {
                     Button(editMode == .active ? "OK" : "Selecionar") {
                         editMode = editMode == .active ? .inactive : .active
                         selection = []
                     }
                 }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Button("Excluir itens (\(selection.count))", role: .destructive) { confirmBulk = true }
@@ -390,31 +390,31 @@ struct AdminTitleItemSheet: View {
                     TextField("Título", text: $name)
                         .accessibilityIdentifier("admin.titleItem.name")
                     FieldErrorText(message: runner.message(for: "name"))
-                } header: { Group {
+                } header: {
                     Text("Título")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     if item != nil { Text("As atividades já salvas mantêm o título atual.") }
-                }.orvyaSectionFooter() }
+                }
                 Section {
                     TextField("Observação padrão", text: $description, axis: .vertical)
                         .lineLimit(3...10)
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: { Group {
+                } header: {
                     Text("Observação padrão")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Preenchida nas novas atividades deste título.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(item == nil ? "Novo item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || name.count > 500 || description.count > 10000)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 guard !filled else { return }
@@ -494,9 +494,9 @@ struct AdminHolidaysView: View {
                         }
                     }
                 }
-            } footer: { Group {
+            } footer: {
                 Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .navigationTitle("Feriados")
@@ -504,11 +504,11 @@ struct AdminHolidaysView: View {
         .refreshable { await load() }
         .task(id: year) { state = .loading; await load() }
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { adding = true } label: { Label("Adicionar feriado", systemImage: "plus") }
                     .disabled(readOnly)
                     .accessibilityIdentifier("account.novo")
-            }
+            }.orvyaHeaderTint() }
         }
         .sheet(isPresented: $adding) {
             AdminHolidaySheet(scope: place.scope, uf: place.uf, city: place.city, year: year) { scope, uf, city in
@@ -574,12 +574,12 @@ struct AdminHolidaySheet: View {
             .navigationTitle("Novo feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 if year != Calendar(identifier: .gregorian).component(.year, from: Date()),

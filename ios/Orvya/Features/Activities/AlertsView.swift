@@ -233,7 +233,7 @@ struct AlertsView: View {
     // MARK: Barra
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .topBarTrailing) { Group {
             Menu {
                 if unreadOnly {
                     Button { Task { await markAll(read: true) } } label: { Label("Marcar todas como lidas", systemImage: "checkmark") }
@@ -249,11 +249,11 @@ struct AlertsView: View {
             .accessibilityLabel("Mais")
             .disabled(busy)
             .accessibilityIdentifier("alerts.mais")
-        }
+        }.orvyaHeaderTint() }
         if editMode.isEditing {
-            ToolbarItem(placement: .topBarLeading) {
+            ToolbarItem(placement: .topBarLeading) { Group {
                 Button("OK") { editMode = .inactive; selection = [] }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 let items = loader?.items ?? []
                 Button(selection.count == items.count ? "Limpar seleção" : "Selecionar todas") {
@@ -605,15 +605,15 @@ struct HearingSuggestionReviewSheet: View {
             .navigationTitle("Sugestão de audiência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() }.disabled(saving) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() }.disabled(saving) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if saving { ProgressView() } else {
                         Button(s.action == "CANCEL" ? "Cancelar audiência" : "Continuar", role: s.action == "CANCEL" ? .destructive : nil) {
                             Task { await apply() }
                         }
                         .disabled(!canApply)
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { if candidates.count == 1 { activityId = candidates[0].id } }
         }

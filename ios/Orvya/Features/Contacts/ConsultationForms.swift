@@ -41,9 +41,9 @@ struct ConsultationFormSheet: View {
                         Section {
                             ContactsMultiContactPicker(title: "Clientes", selection: $clients)
                             FieldErrorText(message: err("clientIds"))
-                        } header: { Group {
+                        } header: {
                             Text("Clientes")
-                        }.orvyaSectionHeader() }
+                        }
                         Section {
                             TextField("Assunto", text: $subject, prompt: Text("Digite o assunto do atendimento"), axis: .vertical)
                                 .lineLimit(1...3)
@@ -59,9 +59,9 @@ struct ConsultationFormSheet: View {
                                     .lineLimit(4...12)
                                     .accessibilityIdentifier("consultations.form.note")
                                 FieldErrorText(message: err("noteHtml"))
-                            } header: { Group {
+                            } header: {
                                 Text("Primeiro registro")
-                            }.orvyaSectionHeader() }
+                            }
                         }
                     }
                     .orvyaCanvas()
@@ -72,8 +72,8 @@ struct ConsultationFormSheet: View {
             .navigationTitle(editId == nil ? "Adicionar atendimento" : "Editar atendimento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -81,7 +81,7 @@ struct ConsultationFormSheet: View {
                             .disabled(loading || loadError != nil || session.contactsReadOnly)
                             .accessibilityIdentifier("consultations.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await load() }
         }
@@ -182,8 +182,8 @@ struct ContactsMatterSheet: View {
             .navigationTitle("Adicionar processo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -191,7 +191,7 @@ struct ContactsMatterSheet: View {
                             .disabled(loading || loadError != nil || clients.isEmpty || session.contactsReadOnly)
                             .accessibilityIdentifier("matterFromClients.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
@@ -227,11 +227,11 @@ struct ContactsMatterSheet: View {
                     }
                 }
                 FieldErrorText(message: runner.message(for: "parties"))
-            } header: { Group {
+            } header: {
                 Text("Clientes")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Cada cliente precisa de uma qualificação (ex.: Autor, Requerente).")
-            }.orvyaSectionFooter() }
+            }
             Section {
                 ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
                 FieldErrorText(message: runner.message(for: "responsibleId"))

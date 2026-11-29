@@ -176,9 +176,9 @@ struct FinEntriesSection: View {
                         .task { await list.loadMore(after: e) }
                     }
                     if list.loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: { Group {
+                } header: {
                     Text("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "lançamento" : "lançamentos")")
-                }.orvyaSectionHeader() }
+                }
             }
         }
         .orvyaCanvas()
@@ -273,7 +273,7 @@ struct FinEntriesSection: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             Button { showFilters = true } label: {
                 Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease")
             }
@@ -287,7 +287,7 @@ struct FinEntriesSection: View {
                 } label: { Label("Mais", systemImage: "ellipsis") }
                 addMenu
             }
-        }
+        }.orvyaHeaderTint() }
     }
 
     private var addMenu: some View {
@@ -531,10 +531,10 @@ struct FinEntryFiltersSheet: View {
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { draft = filters }
         }
@@ -570,8 +570,8 @@ struct FinSettleSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button(confirmLabel) {
                         running = true
                         Task {
@@ -582,7 +582,7 @@ struct FinSettleSheet: View {
                     }
                     .disabled(running)
                     .accessibilityIdentifier("financial.baixa.confirmar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 date = session.finAccess.today

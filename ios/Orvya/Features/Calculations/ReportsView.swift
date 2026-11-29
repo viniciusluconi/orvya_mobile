@@ -159,9 +159,9 @@ struct ReportDetailView: View {
                 .disabled(disabled)
                 .accessibilityIdentifier("reports.exportar")
             }
-        } header: { Group {
+        } header: {
             Text("Resultado")
-        }.orvyaSectionHeader() }
+        }
     }
 
     // MARK: Filtros por relatório
@@ -387,9 +387,9 @@ struct ReportDetailView: View {
                     picker("direction", "Tipo de movimentação", ReportCatalog.statementDirection)
                 }
                 period(type == .charges ? "Período de vencimento" : "Período do extrato")
-            } header: { Group {
+            } header: {
                 Text("Filtros")
-            }.orvyaSectionHeader() }
+            }
             Section {
                 DisclosureGroup("Mais filtros", isExpanded: $showMore) {
                     searchField

@@ -241,11 +241,11 @@ struct RgpsArrearsView: View {
                     model.setArray("outroDebitos", items + [.object(["data": .string(""), "valor": .null, "descricao": .string("")])])
                 } label: { Label("Incluir débito", systemImage: "plus") }
             }
-        } header: { Group {
+        } header: {
             Text("Outros débitos")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("Custas, multas e outros valores corrigidos pelo critério das condenações em geral.")
-        }.orvyaSectionFooter() }
+        }
         .disabled(!editable)
     }
 }
@@ -326,11 +326,11 @@ struct RgpsBenefitListSection: View {
                     model.setArray(path, items + [RgpsArrearsView.newBenefit()])
                 } label: { Label(paid ? "Incluir benefício pago" : "Incluir benefício devido", systemImage: "plus") }
             }
-        } header: { Group {
+        } header: {
             Text(title)
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             if paid { Text("Administrativos ou por tutela, recebidos no período.") }
-        }.orvyaSectionFooter() }
+        }
     }
 }
 
@@ -452,14 +452,14 @@ struct RgpsArrearsResultSection: View {
                     Text("Benefícios devidos: \(devidos.map { RgpsLabels.especieLabel($0["beneficio"]?["especie"]?.intValue) }.joined(separator: "; ")).")
                         .font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
-            } header: { Group {
+            } header: {
                 Text("Resultado da liquidação")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text(["Atualizado até \(CalcMoney.ym(r["dataAtualizacao"]?.stringValue))",
                       r["marcoPrescricional"]?.stringValue.map { "marco prescricional \(CalcMoney.date($0))" },
                       r["inicioDiferencas"]?.stringValue.map { "diferenças de \(CalcMoney.date($0)) a \(CalcMoney.date(r["terminoDiferencas"]?.stringValue))" }]
                     .compactMap { $0 }.joined(separator: " · "))
-            }.orvyaSectionFooter() }
+            }
         }
     }
 
@@ -492,11 +492,11 @@ struct RgpsCauseResultSection: View {
                 } else if let motivo = r["motivoNaoApurada"]?.stringValue {
                     Text(motivo).foregroundStyle(.secondary)
                 }
-            } header: { Group {
+            } header: {
                 Text("Valor da causa")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("Vencidas até o ajuizamento, atualizadas, mais 12 vincendas (CPC, art. 292, §§ 1º e 2º).")
-            }.orvyaSectionFooter() }
+            }
             .accessibilityIdentifier("calculations.rgps.valorCausa")
         }
     }

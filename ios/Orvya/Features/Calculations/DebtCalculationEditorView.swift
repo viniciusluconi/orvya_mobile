@@ -208,9 +208,9 @@ struct DebtCalculationEditorView: View {
             CalcDecimalField("Valor do ajuste livre", value: Binding(
                 get: { input.freeField?.value },
                 set: { v in input.freeField = v.map { CalcFreeField(description: input.freeField?.description ?? "", value: $0) } }), allowNegative: true)
-        } header: { Group {
+        } header: {
             Text("Multas, honorários e ajustes")
-        }.orvyaSectionHeader() }
+        }
         .disabled(!editable)
     }
 
@@ -254,11 +254,11 @@ struct DebtCalculationEditorView: View {
                 Button("Gerar parcelas mensais") { input = input.generatingMonthlyItems(count: generateCount) }
                     .disabled(input.items.first?.date == nil)
             }
-        } header: { Group {
+        } header: {
             Text("Parcelas, pagamentos e custas")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             Text("\(input.items.count) de \(CalcCatalog.maxItems) parcelas. Pagamentos e abatimentos em valor negativo. Custas só têm correção monetária.")
-        }.orvyaSectionFooter() }
+        }
     }
 
     private func itemRow(_ item: CalcItemInput) -> some View {
@@ -266,7 +266,7 @@ struct DebtCalculationEditorView: View {
         return HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(n). \(item.description.isEmpty ? (item.kind == "COST" ? "Custas" : "Parcela") : item.description)")
-                    .foregroundStyle(.primary)
+                    .foregroundStyle(Color.orvyaInk)
                 Text([item.date.map { BR.date($0) } ?? "Sem data", item.kind == "COST" ? "Custas" : nil, item.interestFrom.map { "juros desde \(BR.date($0))" }].compactMap { $0 }.joined(separator: " · "))
                     .font(.orvya(.caption))
                     .foregroundStyle(item.date == nil ? Color.statusWarning : .secondary)
@@ -274,24 +274,24 @@ struct DebtCalculationEditorView: View {
             Spacer()
             Text(item.value.map { BR.money($0) } ?? "—")
                 .font(.orvya(.subheadline).monospacedDigit())
-                .foregroundStyle(CalcDecimal.isNegative(item.value ?? "0") ? Color.statusSuccess : .primary)
+                .foregroundStyle(CalcDecimal.isNegative(item.value ?? "0") ? Color.statusSuccess : Color.orvyaInk)
         }
     }
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         if dirty && editable {
-            ToolbarItem(placement: .cancellationAction) {
+            ToolbarItem(placement: .cancellationAction) { Group {
                 SheetCloseButton("Cancelar") { confirmLeave = true }
-            }
+            }.orvyaHeaderTint() }
         }
-        ToolbarItem(placement: .confirmationAction) {
+        ToolbarItem(placement: .confirmationAction) { Group {
             Button("Salvar") { Task { await saveDraft() } }
                 .disabled(!editable || runner.isRunning)
                 .accessibilityIdentifier("calculations.salvar")
-        }
+        }.orvyaHeaderTint() }
         if currentId != nil {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     if detail?.lastResult != nil {
                         Button { showMemory = true } label: { Label("Ver memória de cálculo", systemImage: "doc.text.magnifyingglass") }
@@ -306,7 +306,7 @@ struct DebtCalculationEditorView: View {
                     Label("Mais ações", systemImage: "ellipsis")
                 }
                 .accessibilityIdentifier("calculations.mais")
-            }
+            }.orvyaHeaderTint() }
         }
         if session.me?.feature("calculations") != false && (currentId == nil || detail != nil) {
             ToolbarItem(placement: .bottomBar) {
@@ -456,9 +456,9 @@ struct CalcItemEditorSheet: View {
                     Picker("Tipo", selection: $item.kind) {
                         ForEach(CalcCatalog.itemKinds, id: \.value) { k in Text(k.label).tag(k.value) }
                     }
-                } footer: { Group {
+                } footer: {
                     Text("Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa. Preencha “Juros a partir de” só se os juros começarem em data diferente da parcela. Custas recebem só correção monetária.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .disabled(!editable)
@@ -466,15 +466,15 @@ struct CalcItemEditorSheet: View {
             .navigationTitle("Parcela")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("OK") {
                         onSave(item)
                         dismiss()
                     }
                     .disabled(!editable)
                     .accessibilityIdentifier("calculations.parcela.ok")
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium, .large])

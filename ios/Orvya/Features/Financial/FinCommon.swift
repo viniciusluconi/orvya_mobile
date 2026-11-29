@@ -332,7 +332,7 @@ struct FinKpi: View {
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
-            Text(value).font(.orvya(.headline).monospacedDigit()).foregroundStyle(tone == .neutral ? Color.primary : tone.color).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.orvya(.headline).monospacedDigit()).foregroundStyle(tone == .neutral ? Color.orvyaInk : tone.color).lineLimit(1).minimumScaleFactor(0.7)
             if let hint { Text(hint).font(.orvya(.caption2)).foregroundStyle(.secondary).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -572,9 +572,9 @@ struct FinChargeResultSheet: View {
             .navigationTitle("Cobrança emitida")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Concluir") { dismiss() }.accessibilityIdentifier("financial.concluir")
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }
@@ -594,19 +594,19 @@ struct FinFilesSheet: View, Identifiable {
                     ForEach(urls, id: \.self) { url in
                         ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc") }
                     }
-                } footer: { Group {
+                } footer: {
                     Text("Toque num arquivo para compartilhar, imprimir ou salvar em Arquivos.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     ShareLink(items: urls) { Label("Compartilhar todos", systemImage: "square.and.arrow.up") }
                         .accessibilityLabel("Compartilhar todos")
-                }
+                }.orvyaHeaderTint() }
             }
         }
     }

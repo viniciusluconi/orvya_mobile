@@ -172,9 +172,9 @@ struct FinChargeProviderView: View {
                         .disabled(!(env == "SIMULATED" || (test?.ok == true && credentialsFilled)) || runner.isRunning)
                         .accessibilityIdentifier("financial.credenciar")
                     if replacing { Button("Cancelar troca", role: .cancel) { replacing = false; clearSecrets() } }
-                } footer: { Group {
+                } footer: {
                     if env != "SIMULATED" && test?.ok != true { Text("Teste a conexão antes de salvar.") }
-                }.orvyaSectionFooter() }
+                }
             }
             if !canEdit {
                 Section { BannerView(text: "Somente administradores com acesso ao financeiro podem alterar o credenciamento.", tone: .neutral, systemImage: "lock") }
@@ -214,11 +214,11 @@ struct FinChargeProviderView: View {
             if !wizard && canEdit {
                 Button("Salvar padrões") { Task { await saveSettings() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
             }
-        } header: { Group {
+        } header: {
             Text(wizard ? "3. Padrões de cobrança" : "Padrões de cobrança")
-        }.orvyaSectionHeader() } footer: { Group {
+        } footer: {
             if efi { Text("A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).") }
-        }.orvyaSectionFooter() }
+        }
         .disabled(!canEdit)
     }
 
@@ -370,8 +370,8 @@ struct FinWebhookManualSheet: View {
             .navigationTitle("Cadastrar webhook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Verificar") { dismiss(); onVerify() } }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group { Button("Verificar") { dismiss(); onVerify() } }.orvyaHeaderTint() }
             }
         }
     }
@@ -438,9 +438,9 @@ struct FinEfiCertificateSection: View {
             } else {
                 ProgressView()
             }
-        } header: { Group {
+        } header: {
             Text("Certificado da API Pix (extrato)")
-        }.orvyaSectionHeader() }
+        }
         .task { await load() }
         .fileImporter(isPresented: $importing, allowedContentTypes: Self.types) { result in
             switch result {
@@ -549,7 +549,7 @@ struct FinEfiStatementView: View {
                 } else {
                     ProgressView()
                 }
-            } header: { Group { Text("Saldo") }.orvyaSectionHeader() }
+            } header: { Text("Saldo") }
             Section {
                 Picker("Período", selection: $period) { ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) } }
                 Picker("Tipo", selection: $direction) {
@@ -577,7 +577,7 @@ struct FinEfiStatementView: View {
                     } label: {
                         HStack(alignment: .top) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(l.counterpartName ?? l.sourceLabel ?? "Movimentação").foregroundStyle(.primary)
+                                Text(l.counterpartName ?? l.sourceLabel ?? "Movimentação").foregroundStyle(Color.orvyaInk)
                                 Text([l.sourceLabel, l.date.flatMap { LocalDate(iso: $0) }.map { BR.date($0) }, l.statusLabel].compactMap { $0 }.joined(separator: " · "))
                                     .font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
@@ -600,12 +600,12 @@ struct FinEfiStatementView: View {
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $q, prompt: "Buscar no extrato")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
                     Button { Task { await sync() } } label: { Label("Sincronizar", systemImage: "arrow.clockwise") }
                     Button { Task { await export() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
                 } label: { Label("Mais", systemImage: "ellipsis") }
-            }
+            }.orvyaHeaderTint() }
         }
         .task { await balance.load { try await session.finCharges.efiBalance(accountId: accountId) } }
         .task(id: key) { await reload() }

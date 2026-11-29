@@ -281,9 +281,9 @@ private struct ActivityBulkSheet: View {
                             if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
                         }
                         if onlyTasks { Toggle("Remover a data", isOn: $clearDate) }
-                    } footer: { Group {
+                    } footer: {
                         Text(onlyTimed ? "Sem hora, cada atividade mantém o horário atual." : "Eventos e audiências mantêm o horário e a duração.")
-                    }.orvyaSectionFooter() }
+                    }
                 }
             }
             .orvyaCanvas()
@@ -291,12 +291,12 @@ private struct ActivityBulkSheet: View {
             .navigationTitle(pending.action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") { submit(tz: tz, onlyTimed: onlyTimed) }
                         .disabled(pending.action == .responsible && responsible == nil)
                         .accessibilityIdentifier("activities.lote.aplicar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await directory.ensure(session) }
         }

@@ -52,11 +52,11 @@ struct GlobalSearchView: View {
                                     Button("Excluir", role: .destructive) { forget(r) }
                                 }
                         }
-                    } header: { Group {
+                    } header: {
                         Text("Recentes")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         Text("Deslize para excluir um item recente.")
-                    }.orvyaSectionFooter() }
+                    }
                 } else {
                     Section {
                         EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
@@ -76,11 +76,11 @@ struct GlobalSearchView: View {
                                 .listRowBackground(Color.clear)
                         }
                         ForEach(results, id: \.key) { r in resultLink(r) }
-                    } header: { Group {
+                    } header: {
                         if !results.isEmpty {
                             Text("\(results.count) \(results.count == 1 ? "resultado" : "resultados") para “\(trimmed)”").textCase(nil)
                         }
-                    }.orvyaSectionHeader() }
+                    }
                 }
             }
         }
@@ -112,7 +112,7 @@ struct GlobalSearchView: View {
         let route = Self.route(for: r)
         let row = HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(r.title).foregroundStyle(.primary).lineLimit(2)
+                Text(r.title).foregroundStyle(Color.orvyaInk).lineLimit(2)
                 if let s = r.subtitle?.nilIfBlank { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()

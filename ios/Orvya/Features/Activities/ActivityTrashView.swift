@@ -35,11 +35,11 @@ struct ActivityTrashView: View {
                         }
                     }
                 }
-            } footer: { Group {
+            } footer: {
                 if !items.isEmpty {
                     Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
                 }
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .overlay {
@@ -59,12 +59,12 @@ struct ActivityTrashView: View {
         .hidesTabBar(editMode.isEditing)
         .toolbar {
             if !readOnly && !items.isEmpty {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { Group {
                     Button(editMode.isEditing ? "OK" : "Selecionar") {
                         editMode = editMode.isEditing ? .inactive : .active
                         selection = []
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             if editMode.isEditing {
                 ToolbarItemGroup(placement: .bottomBar) {

@@ -149,7 +149,7 @@ struct ConsultationsListView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
+        ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if editMode.isEditing {
                 Button("OK") { editMode = .inactive; selection = [] }
             } else {
@@ -170,7 +170,7 @@ struct ConsultationsListView: View {
                     .accessibilityIdentifier("consultations.menu")
                 }
             }
-        }
+        }.orvyaHeaderTint() }
         if editMode.isEditing {
             ToolbarItemGroup(placement: .bottomBar) {
                 Spacer()
@@ -298,8 +298,8 @@ private struct ConsultationsFiltersSheet: View {
             .navigationTitle("Filtros dos atendimentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
                         var next = draft
                         next.q = filters.q
@@ -309,7 +309,7 @@ private struct ConsultationsFiltersSheet: View {
                         dismiss()
                     }
                     .disabled({ if let f = draft.from, let t = draft.to { return f > t } else { return false } }())
-                }
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar") {
                         draft = ConsultationFilters()

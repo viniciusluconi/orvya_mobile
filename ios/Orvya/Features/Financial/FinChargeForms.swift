@@ -114,7 +114,7 @@ struct FinChargeFormView: View {
                     }
                     DatePicker(installments > 1 ? "Vencimento da 1ª parcela" : "Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                     FieldErrorText(message: runner.message(for: "dueDate") ?? (dueDate < session.finAccess.today && (!isEditing || dueDate != editing?.due) ? "A data de vencimento deve ser hoje ou futura." : nil))
-                } header: { Group { Text("Dados da cobrança") }.orvyaSectionHeader() }
+                } header: { Text("Dados da cobrança") }
 
                 Section("Juros e multa") {
                     FinPercentField(title: "Juros ao mês", text: $interest, error: runner.message(for: "interestPct")).disabled(locked)
@@ -147,11 +147,11 @@ struct FinChargeFormView: View {
                         }
                     }
                     .disabled(locked || carnet || FinFormat.number(discount) == 0)
-                } header: { Group {
+                } header: {
                     Text("Desconto")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     if carnet { Text("O carnê não aceita desconto para pagamento antecipado.") }
-                }.orvyaSectionFooter() }
+                }
 
                 Section {
                     TextField("Descrição", text: $descriptionText, axis: .vertical)
@@ -167,13 +167,13 @@ struct FinChargeFormView: View {
                     if caps.allowsPostalService {
                         Toggle("Enviar via Correios", isOn: $postal)
                     }
-                } footer: { Group {
+                } footer: {
                     if caps.allowsPostalService {
                         Text("Descrição impressa no boleto (até 500 caracteres). Pelos Correios, o \(providerName) imprime e envia o boleto ao endereço do cliente, mediante tarifa.")
                     } else {
                         Text("Descrição impressa no boleto (até 500 caracteres).")
                     }
-                }.orvyaSectionFooter() }
+                }
                 if isEditing {
                     Section { Text("O cliente recebe a cobrança atualizada.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 }
@@ -183,14 +183,14 @@ struct FinChargeFormView: View {
             .navigationTitle(isEditing ? "Editar cobrança" : "Adicionar cobrança")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button(isEditing ? "Salvar" : "Adicionar") { Task { await save() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .onAppear(perform: hydrate)
@@ -320,11 +320,11 @@ struct FinChargeInvoiceSheet: View {
             .navigationTitle(view.value?.canIssue == true ? "Emitir nota fiscal" : "Nota fiscal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(reviewLabel != nil ? "Pular cobrança" : "Fechar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { Group { Button(reviewLabel != nil ? "Pular cobrança" : "Fechar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
                 if view.value?.canIssue == true {
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .confirmationAction) { Group {
                         Button("Emitir") { Task { await issue() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                    }
+                    }.orvyaHeaderTint() }
                 }
             }
             .task { await load() }
@@ -362,10 +362,10 @@ struct FinChargeInvoiceSheet: View {
             Text("Cobrança de \(charge.customerName) — \(BR.money(charge.value))").font(.orvya(.footnote)).foregroundStyle(.secondary)
             Button { pickingService = true } label: {
                 LabeledContent("Serviço municipal") {
-                    Text(service?.description ?? "Busque pelo código ou nome").foregroundStyle(service == nil ? .secondary : .primary).lineLimit(2)
+                    Text(service?.description ?? "Busque pelo código ou nome").foregroundStyle(service == nil ? Color.secondary : Color.orvyaInk).lineLimit(2)
                 }
             }
-            .foregroundStyle(.primary)
+            .foregroundStyle(Color.orvyaInk)
             FieldErrorText(message: runner.message(for: "municipalServiceName"))
             TextField("Descrição dos serviços", text: $serviceDescription, axis: .vertical).lineLimit(2...5)
             FieldErrorText(message: runner.message(for: "serviceDescription"))
@@ -373,9 +373,9 @@ struct FinChargeInvoiceSheet: View {
             FinMoneyField(title: "Deduções", text: $deductions, error: runner.message(for: "deductions"), identifier: "financial.deducoes")
             DatePicker("Data de emissão", selection: $effectiveDate.finDate, displayedComponents: .date)
             FieldErrorText(message: runner.message(for: "effectiveDate"))
-        } footer: { Group {
+        } footer: {
             Text("Deduções alteram apenas a base de cálculo do ISS. Com data futura, a nota fica agendada.")
-        }.orvyaSectionFooter() }
+        }
         Section("Impostos") {
             Toggle("Reter ISS (o tomador recolhe o imposto)", isOn: $retainIss)
             ForEach(Self.taxKeys, id: \.self) { k in
@@ -437,7 +437,7 @@ struct FinMunicipalServicePicker: View {
                         dismiss()
                     } label: {
                         VStack(alignment: .leading) {
-                            Text(s.description).foregroundStyle(.primary)
+                            Text(s.description).foregroundStyle(Color.orvyaInk)
                             if let iss = s.issTax { Text("ISS \(FinFormat.numberInput(iss))%").font(.orvya(.caption)).foregroundStyle(.secondary) }
                         }
                     }
@@ -451,7 +451,7 @@ struct FinMunicipalServicePicker: View {
             .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Código ou nome do serviço")
             .navigationTitle("Serviço municipal")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() } }
             .task(id: q) {
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 guard !Task.isCancelled else { return }
@@ -503,9 +503,9 @@ struct FinLinkEntrySheet: View {
                         Text(charge.customerName)
                         Text("\(BR.money(charge.value)) · vencimento \(BR.date(charge.due)) · Nº \(charge.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
-                } footer: { Group {
+                } footer: {
                     Text("O lançamento vinculado recebe a baixa quando o pagamento for confirmado.")
-                }.orvyaSectionFooter() }
+                }
                 if let error = runner.error { Section { Text(error.userMessage).foregroundStyle(Color.statusDanger) } }
                 Section("Lançamentos em aberto") {
                     if let list = entries.value {
@@ -517,7 +517,7 @@ struct FinLinkEntrySheet: View {
                             Button { entryId = e.id } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.description).foregroundStyle(.primary)
+                                        Text(e.description).foregroundStyle(Color.orvyaInk)
                                         Text("\(e.counterpart?.name ?? "Sem cliente") · vence \(BR.date(e.dueDate)) · \(BR.money(e.value))").font(.orvya(.caption)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
@@ -538,10 +538,10 @@ struct FinLinkEntrySheet: View {
             .navigationTitle("Vincular a lançamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Vincular") { Task { await link() } }.disabled(entryId == nil || runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task(id: q) {
                 if !q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -605,12 +605,12 @@ struct FinLinkContactSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Vincular") { Task { await link() } }
                         .disabled(contactId.isEmpty || contactId == state.value?.linked?.id || runner.isRunning)
                         .accessibilityIdentifier("financial.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await load() }
         }
@@ -738,16 +738,16 @@ struct FinChargeActionSheet: View {
                     Section {
                         DatePicker("Novo vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                         if rows.count == 1, let d = rows[0].due { Text("Vencimento atual: \(BR.date(d)).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                    } footer: { Group { Text("Posterior a hoje. Carnês são alterados por parcela.") }.orvyaSectionFooter() }
+                    } footer: { Text("Posterior a hoje. Carnês são alterados por parcela.") }
                 case .email:
                     Section {
                         TextField("E-mail de destino", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    } footer: { Group { if rows.count > 1 { Text("Em branco, usa o e-mail do cliente de cada cobrança.") } }.orvyaSectionFooter() }
+                    } footer: { if rows.count > 1 { Text("Em branco, usa o e-mail do cliente de cada cobrança.") } }
                 case .note:
                     Section {
                         TextField("Anotação", text: $note, axis: .vertical).lineLimit(2...5)
                             .onChange(of: note) { _, v in if v.count > 255 { note = String(v.prefix(255)) } }
-                    } footer: { Group { Text("Fica registrada no histórico da cobrança na Efí.") }.orvyaSectionFooter() }
+                    } footer: { Text("Fica registrada no histórico da cobrança na Efí.") }
                 case .settle:
                     Section { Text("A baixa manual fica registrada na Efí, sem movimentar valores na conta. Carnês recebem a baixa por parcela.").font(.orvya(.footnote)) }
                 case .share:
@@ -759,7 +759,7 @@ struct FinChargeActionSheet: View {
                                 LabeledContent("\(r.customerName) · \(BR.money(r.value))") { Text("Link indisponível").foregroundStyle(.secondary) }
                             }
                         }
-                    } footer: { Group { Text("Abre o WhatsApp com a mensagem e o link de pagamento.") }.orvyaSectionFooter() }
+                    } footer: { Text("Abre o WhatsApp com a mensagem e o link de pagamento.") }
                     let all = rows.compactMap { r in r.paymentLink.map { "\(r.customerName) — \(BR.money(r.value)): \($0)" } }.joined(separator: "\n")
                     if !all.isEmpty {
                         Section {
@@ -774,11 +774,11 @@ struct FinChargeActionSheet: View {
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }
+                ToolbarItem(placement: .cancellationAction) { Group { Button(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
                 if action != .share {
-                    ToolbarItem(placement: .confirmationAction) {
+                    ToolbarItem(placement: .confirmationAction) { Group {
                         Button(action == .email ? "Enviar" : "Aplicar") { Task { await run() } }.disabled(invalid || running).accessibilityIdentifier("financial.salvar")
-                    }
+                    }.orvyaHeaderTint() }
                 }
             }
             .onAppear {

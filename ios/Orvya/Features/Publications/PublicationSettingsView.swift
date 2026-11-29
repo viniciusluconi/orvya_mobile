@@ -35,7 +35,7 @@ struct PublicationSettingsView: View {
         .hidesTabBar(editMode.isEditing)
         .toolbar {
             if let data, !data.items.isEmpty {
-                ToolbarItemGroup(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) { Group {
                     if !readOnly {
                         Button(editMode.isEditing ? "OK" : "Selecionar") {
                             withAnimation { editMode = editMode.isEditing ? .inactive : .active }
@@ -45,7 +45,7 @@ struct PublicationSettingsView: View {
                     Button { form = PubSearchFormItem(search: nil) } label: { Label("Cadastrar nome", systemImage: "plus") }
                         .disabled(readOnly || data.isFull)
                         .accessibilityIdentifier("publications.pesquisas.novo")
-                }
+                }.orvyaHeaderTint() }
             }
             if editMode.isEditing {
                 ToolbarItem(placement: .bottomBar) {
@@ -118,7 +118,7 @@ struct PublicationSettingsView: View {
                         } label: {
                             searchRow(s)
                         }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(Color.orvyaInk)
                         .swipeActions(edge: .trailing) {
                             if !readOnly {
                                 Button(role: .destructive) { toDelete = s } label: { Label("Excluir", systemImage: "trash") }
@@ -287,9 +287,9 @@ struct PublicationSearchFormSheet: View {
                     }
                     .accessibilityIdentifier("publications.pesquisa.homonimos")
                     FieldErrorText(message: error("homonymRisk"))
-                } header: { Group {
+                } header: {
                     Text("Nome para pesquisar")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     TextField(personKind == "PF" ? "OAB (número)" : "OAB (número, opcional)", text: $oabNumber)
                         .keyboardType(.numberPad)
@@ -305,9 +305,9 @@ struct PublicationSearchFormSheet: View {
                             .keyboardType(.numberPad)
                         FieldErrorText(message: error("cpf"))
                     }
-                } header: { Group {
+                } header: {
                     Text("Dados que separam o nome dos homônimos")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     Picker("Abrangência da busca", selection: $scope) {
                         ForEach(PublicationSearchScope.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -318,11 +318,11 @@ struct PublicationSearchFormSheet: View {
                         if newValue == .oneState, states.count > 1 { states = Array(states.prefix(1)) }
                         if newValue == .all { states = [] }
                     }
-                } header: { Group {
+                } header: {
                     Text("Abrangência da busca")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Inclui sempre os tribunais superiores.")
-                }.orvyaSectionFooter() }
+                }
                 if scope != .all {
                     Section {
                         ForEach(PublicationUF.all, id: \.self) { uf in
@@ -330,18 +330,18 @@ struct PublicationSearchFormSheet: View {
                                 toggleState(uf)
                             } label: {
                                 HStack {
-                                    Text(uf).foregroundStyle(.primary)
+                                    Text(uf).foregroundStyle(Color.orvyaInk)
                                     Spacer()
                                     if states.contains(uf) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
                                 }
                             }
                             .accessibilityAddTraits(states.contains(uf) ? .isSelected : [])
                         }
-                    } header: { Group {
+                    } header: {
                         Text(scope == .oneState ? "Estado" : "Estados")
-                    }.orvyaSectionHeader() } footer: { Group {
+                    } footer: {
                         FieldErrorText(message: error("states"))
-                    }.orvyaSectionFooter() }
+                    }
                 }
                 Section {
                     ForEach(active) { m in
@@ -350,33 +350,33 @@ struct PublicationSearchFormSheet: View {
                         } label: {
                             HStack {
                                 AvatarView(name: m.name, size: 28)
-                                Text(m.name).foregroundStyle(.primary)
+                                Text(m.name).foregroundStyle(Color.orvyaInk)
                                 Spacer()
                                 if recipients.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
                             }
                         }
                         .accessibilityAddTraits(recipients.contains(m.userId) ? .isSelected : [])
                     }
-                } header: { Group {
+                } header: {
                     Text("Quem recebe")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     FieldErrorText(message: error("recipientIds"))
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(initial == nil ? "Adicionar pesquisa" : "Editar pesquisa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
                         Button("Salvar") { Task { await save() } }
                             .accessibilityIdentifier("publications.pesquisa.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .task {

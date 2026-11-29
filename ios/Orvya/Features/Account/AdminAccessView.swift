@@ -109,7 +109,7 @@ struct AdminMembersList: View {
                                 row(m)
                             } else {
                                 Button { form = .edit(m) } label: { row(m) }
-                                    .foregroundStyle(.primary)
+                                    .foregroundStyle(Color.orvyaInk)
                             }
                         }
                             .tag(m.id)
@@ -140,19 +140,19 @@ struct AdminMembersList: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { form = .new } label: { Label("Adicionar usuário", systemImage: "person.badge.plus") }
                     .disabled(readOnly || seats?.hasAvailable == false)
                     .accessibilityIdentifier("account.novo")
-            }
-            ToolbarItem(placement: .topBarLeading) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly {
                     Button(editMode == .active ? "OK" : "Selecionar") {
                         editMode = editMode == .active ? .inactive : .active
                         selection = []
                     }
                 }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Menu("Ações (\(selection.count))") {
@@ -321,9 +321,9 @@ struct AdminMemberFormSheet: View {
                         .disabled(member != nil)
                         .accessibilityIdentifier("admin.member.email")
                     FieldErrorText(message: runner.message(for: "email"))
-                } footer: { Group {
+                } footer: {
                     if member != nil { Text("O próprio usuário altera o nome no perfil.") }
-                }.orvyaSectionFooter() }
+                }
                 Section {
                     Picker("Perfil de acesso", selection: $profile) {
                         ForEach(AccessProfile.allCases, id: \.self) { p in Text(p.label).tag(p) }
@@ -331,9 +331,9 @@ struct AdminMemberFormSheet: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                     FieldErrorText(message: runner.message(for: "profile"))
-                } header: { Group {
+                } header: {
                     Text("Perfil de acesso")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     Text("\(profile.label) — \(info.usage)").font(.orvya(.footnote))
                     LabeledContent("Nível de permissões", value: info.level).font(.orvya(.footnote))
@@ -362,21 +362,21 @@ struct AdminMemberFormSheet: View {
                             Text("Honorários nos contatos e na aba Honorários do Financeiro.").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                } footer: { Group {
+                } footer: {
                     if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(member == nil ? "Adicionar usuário" : "Editar usuário")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button(member == nil ? "Enviar convite" : "Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || (member == nil && (name.trimmingCharacters(in: .whitespaces).count < 2 || email.isEmpty)))
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 guard !filled else { return }
@@ -465,9 +465,9 @@ struct AdminPortalClientsList: View {
                                 }
                             }
                     }
-                } footer: { Group {
+                } footer: {
                     Text("Clientes do portal não ocupam vagas de usuário.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .environment(\.editMode, $editMode)
@@ -482,19 +482,19 @@ struct AdminPortalClientsList: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItem(placement: .primaryAction) { Group {
                 Button { adding = true } label: { Label("Adicionar cliente", systemImage: "plus") }
                     .disabled(readOnly)
                     .accessibilityIdentifier("account.novoCliente")
-            }
-            ToolbarItem(placement: .topBarLeading) {
+            }.orvyaHeaderTint() }
+            ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly {
                     Button(editMode == .active ? "OK" : "Selecionar") {
                         editMode = editMode == .active ? .inactive : .active
                         selection = []
                     }
                 }
-            }
+            }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Menu("Ações (\(selection.count))") {
@@ -608,20 +608,20 @@ struct AdminPortalClientSheet: View {
                         if looking { ProgressView() }
                     }
                     FieldErrorText(message: runner.message(for: "email"))
-                } footer: { Group {
+                } footer: {
                     Text("O cliente recebe por e-mail o link para criar a senha.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle("Convidar cliente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Enviar convite") { Task { await save() } }
                         .disabled(runner.isRunning || looking || contact == nil || email.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("account.salvar")
-                }
+                }.orvyaHeaderTint() }
             }
             .presentationDetents([.medium, .large])
             .onChange(of: contact) { _, c in

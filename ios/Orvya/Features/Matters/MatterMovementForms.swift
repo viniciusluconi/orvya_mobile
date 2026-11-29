@@ -113,12 +113,12 @@ struct MatterMovementFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.andamento.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
@@ -270,7 +270,7 @@ private struct MattersHistoryContent: View {
         .navigationBarTitleDisplayMode(.inline)
         .environment(\.editMode, $editMode)
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 if !session.matterReadOnly {
                     Button(editMode == .active ? "OK" : "Selecionar") {
                         editMode = editMode == .active ? .inactive : .active
@@ -280,7 +280,7 @@ private struct MattersHistoryContent: View {
                     Button { adding = true } label: { Label("Adicionar andamento", systemImage: "plus") }
                         .accessibilityIdentifier("matters.historico.adicionar")
                 }
-            }
+            }.orvyaHeaderTint() }
         }
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {

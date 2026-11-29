@@ -157,14 +157,14 @@ struct MatterSuggestField: View {
         } label: {
             LabeledContent(title) {
                 Text(selection?.label ?? placeholder)
-                    .foregroundStyle(selection == nil ? Color.secondary : Color.primary)
+                    .foregroundStyle(selection == nil ? Color.secondary : Color.orvyaInk)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
             }
             // A linha inteira responde ao toque mesmo com estilo .plain (vários campos na mesma linha do formulário).
             .contentShape(Rectangle())
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(Color.orvyaInk)
         .accessibilityIdentifier(identifier ?? "matters.picker.\(type.rawValue)")
         .sheet(isPresented: $presented) {
             NavigationStack {
@@ -173,14 +173,14 @@ struct MatterSuggestField: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
                     if selection != nil {
-                        ToolbarItem(placement: .destructiveAction) {
+                        ToolbarItem(placement: .destructiveAction) { Group {
                             Button("Limpar") {
                                 selection = nil
                                 presented = false
                             }
-                        }
+                        }.orvyaHeaderTint() }
                     }
                 }
             }
@@ -227,7 +227,7 @@ struct MatterSuggestList: View {
                     onSelect(option)
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).foregroundStyle(.primary)
+                        Text(option.label).foregroundStyle(Color.orvyaInk)
                         if let sub = option.sublabel, !sub.isEmpty {
                             Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
@@ -277,7 +277,7 @@ struct MatterMemberField: View {
         } label: {
             LabeledContent(title) {
                 Text(name ?? "Selecionar")
-                    .foregroundStyle(name == nil ? Color.secondary : Color.primary)
+                    .foregroundStyle(name == nil ? Color.secondary : Color.orvyaInk)
             }
         }
         .accessibilityIdentifier(identifier)
@@ -356,7 +356,7 @@ struct MatterStatusBadges: View {
 struct MatterExpandableText: View {
     let text: String
     var font: Font = .orvya(.subheadline)
-    var color: Color = .primary
+    var color: Color = .orvyaInk
     var expanded = false
 
     @State var open = false

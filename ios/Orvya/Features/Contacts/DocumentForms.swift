@@ -80,8 +80,8 @@ struct DocumentFormSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -89,7 +89,7 @@ struct DocumentFormSheet: View {
                             .disabled(loading || loadError != nil || session.contactsReadOnly)
                             .accessibilityIdentifier("documents.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil, editId == nil { responsibleId = session.me?.user.id }
@@ -105,11 +105,11 @@ struct DocumentFormSheet: View {
                     PickedFilesList(files: $files)
                     AttachmentPicker(files: $files, label: files.isEmpty ? "Escolher arquivos" : "Adicionar mais arquivos")
                     FieldErrorText(message: err("files"))
-                } header: { Group {
+                } header: {
                     Text("Arquivos")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("Até \(MultipartForm.maxFiles) arquivos de até 25 MB cada (29 MB por envio).")
-                }.orvyaSectionFooter() }
+                }
             } else if editId != nil, !isLinkKind, !isStandardHTML {
                 Section {
                     if let name = existing?.fileName { Label(name, systemImage: "doc") }
@@ -117,9 +117,9 @@ struct DocumentFormSheet: View {
                     if files.isEmpty {
                         AttachmentPicker(files: $files, maxFiles: 1, label: "Substituir arquivo")
                     }
-                } header: { Group {
+                } header: {
                     Text("Arquivo")
-                }.orvyaSectionHeader() }
+                }
             }
             if isLinkKind {
                 Section {
@@ -130,9 +130,9 @@ struct DocumentFormSheet: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("documents.form.url")
                     FieldErrorText(message: err("url"))
-                } header: { Group {
+                } header: {
                     Text("Link")
-                }.orvyaSectionHeader() }
+                }
             }
             Section {
                 TextField(isStandardHTML ? "Título" : "Descrição", text: $description, prompt: Text("Ex.: Contrato de honorários assinado"), axis: .vertical)
@@ -140,11 +140,11 @@ struct DocumentFormSheet: View {
                     .accessibilityIdentifier("documents.form.description")
                     .onChange(of: description) { _, v in if v.count > DocumentLabels.descriptionMax { description = String(v.prefix(DocumentLabels.descriptionMax)) } }
                 FieldErrorText(message: err("description") ?? err("title"))
-            } header: { Group {
+            } header: {
                 Text(isStandardHTML ? "Título" : "Descrição")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 Text("\(description.count)/\(DocumentLabels.descriptionMax)")
-            }.orvyaSectionFooter() }
+            }
             Section("Vínculos") {
                 EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
                 FieldErrorText(message: err("matterId") ?? err("consultationId"))
@@ -156,18 +156,18 @@ struct DocumentFormSheet: View {
             if editId == nil {
                 Section {
                     Toggle("Compartilhar com o cliente", isOn: $shareWithClient)
-                } footer: { Group {
+                } footer: {
                     Text("Publica o documento no portal do cliente.")
-                }.orvyaSectionFooter() }
+                }
             }
             if isStandardHTML, let html = existing?.contentHtml, !html.isEmpty {
                 Section {
                     ContactsHTMLText(html: html)
-                } header: { Group {
+                } header: {
                     Text("Conteúdo")
-                }.orvyaSectionHeader() } footer: { Group {
+                } footer: {
                     Text("O texto é editado no Orvya para computador. Aqui você altera o título e os vínculos.")
-                }.orvyaSectionFooter() }
+                }
             }
         }
         .orvyaCanvas()
@@ -305,11 +305,11 @@ struct DocumentGenerateSheet: View {
             .navigationTitle(askingVariables ? "Completar o documento" : "Gerar documento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group {
                     Button(askingVariables ? "Voltar" : "Cancelar") { if askingVariables { askingVariables = false } else { dismiss() } }
                         .disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
+                }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {
                         ProgressView()
                     } else {
@@ -317,7 +317,7 @@ struct DocumentGenerateSheet: View {
                             .disabled(templateId.isEmpty || responsibleId == nil || effectiveTitle.isEmpty || (format == .pdf && !pdfEnabled) || session.contactsReadOnly)
                             .accessibilityIdentifier("documents.gerar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
@@ -362,11 +362,11 @@ struct DocumentGenerateSheet: View {
                     Text("PDF").tag(DocumentGenerateInput.Format.pdf)
                 }
                 .pickerStyle(.segmented)
-            } header: { Group {
+            } header: {
                 Text("Documento")
-            }.orvyaSectionHeader() } footer: { Group {
+            } footer: {
                 if !pdfEnabled { Text("PDF indisponível no momento.") }
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -380,9 +380,9 @@ struct DocumentGenerateSheet: View {
                     TextField(v.label, text: Binding(get: { customValues[v.name] ?? "" }, set: { customValues[v.name] = String($0.prefix(2000)) }), axis: .vertical)
                         .lineLimit(1...4)
                 }
-            } footer: { Group {
+            } footer: {
                 Text("Campos vazios ficam em branco no documento.")
-            }.orvyaSectionFooter() }
+            }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

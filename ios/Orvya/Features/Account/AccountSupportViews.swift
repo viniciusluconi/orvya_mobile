@@ -194,9 +194,9 @@ struct AccountTypeToConfirmSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("account.confirmText")
-                } header: { Group {
+                } header: {
                     Text("Digite \(expected) para confirmar")
-                }.orvyaSectionHeader() }
+                }
                 Section {
                     Button(role: .destructive) {
                         Task {
@@ -219,7 +219,7 @@ struct AccountTypeToConfirmSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium, .large])

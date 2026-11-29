@@ -46,9 +46,9 @@ struct MatterInstanceFormView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("matters.instancia.modo")
-                } footer: { Group {
+                } footer: {
                     Text("Fica vinculado ao processo principal.")
-                }.orvyaSectionFooter() }
+                }
                 Section {
                     if kind == "INCIDENT" {
                         Picker("Desdobramento de", selection: $parentId) {
@@ -88,12 +88,12 @@ struct MatterInstanceFormView: View {
                         Text("Somente cadastrar").tag(false)
                         Text("Monitorar após cadastrar").tag(true)
                     }
-                } footer: { Group {
+                } footer: {
                     if mode == "AUTO" {
                         Text(noSlots ? "Não há vagas para novos monitoramentos. Você ainda pode consultar e cadastrar."
                                      : "A consulta não consome vagas. Monitorar um CNJ ainda não monitorado usa uma vaga.")
                     }
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(title)
@@ -101,10 +101,10 @@ struct MatterInstanceFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Adicionar") { Task { await save() } }.accessibilityIdentifier("matters.instancia.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .task {
                 if let r = try? await MattersService(client: session.client).instances(matter.id) {
@@ -204,10 +204,10 @@ struct MatterConsultationFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atendimento.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .onChange(of: adding) { _, option in
                 guard let option else { return }
@@ -260,21 +260,21 @@ struct MatterAttachSheet: View {
                 Section {
                     MatterSuggestField(title: mode == .child ? "Processo apensado" : "Processo principal", type: .matter, selection: $target,
                                        placeholder: "Selecionar", exclude: [matter.id], identifier: "matters.apenso.processo")
-                } footer: { Group {
+                } footer: {
                     Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
-                }.orvyaSectionFooter() }
+                }
             }
             .orvyaCanvas()
             .navigationTitle(mode == .child ? "Apensar processo" : "Apensar a outro processo")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Apensar") { Task { await save() } }.disabled(target == nil).accessibilityIdentifier("matters.apenso.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium, .large])
@@ -331,10 +331,10 @@ struct MatterCurrentInstanceSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.instanciaAtual.salvar") }
-                }
+                }.orvyaHeaderTint() }
             }
         }
         .presentationDetents([.medium, .large])

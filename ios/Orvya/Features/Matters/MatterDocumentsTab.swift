@@ -63,7 +63,7 @@ struct MatterDocumentsTab: View {
                         .task { await loadMore(d) }
                 }
                 if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: { Group {
+            } header: {
                 MatterSectionHeader(title: total.map { $0 == 1 ? "1 documento" : "\(BR.integer($0)) documentos" } ?? "Documentos") {
                     HStack(spacing: 4) {
                         if !readOnly, !items.isEmpty {
@@ -86,7 +86,7 @@ struct MatterDocumentsTab: View {
                         }
                     }
                 }
-            }.orvyaSectionHeader() }
+            }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -136,7 +136,7 @@ struct MatterDocumentsTab: View {
                     .frame(width: 24)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(d.description).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(d.description).foregroundStyle(Color.orvyaInk).lineLimit(2).multilineTextAlignment(.leading)
                     Text(detail(d)).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
@@ -273,10 +273,10 @@ struct MatterUploadFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else { Button("Enviar") { Task { await save() } }.accessibilityIdentifier("matters.documento.enviar") }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -342,14 +342,14 @@ struct MatterLinkFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }
                             .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty || description.trimmingCharacters(in: .whitespaces).isEmpty)
                             .accessibilityIdentifier("matters.link.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -437,14 +437,14 @@ struct MatterGenerateDocumentView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Gerar") { Task { await save() } }
                             .disabled(templateId.isEmpty || responsibleId == nil)
                             .accessibilityIdentifier("matters.gerar.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .task { await load() }
             .onChange(of: templateId) { _, _ in

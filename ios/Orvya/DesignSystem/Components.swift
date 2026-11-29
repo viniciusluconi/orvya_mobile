@@ -63,11 +63,14 @@ struct InfoRow: View {
             LabeledContent {
                 Text(value).multilineTextAlignment(.trailing).textSelection(.enabled)
             } label: {
-                if let systemImage {
-                    Label(label, systemImage: systemImage)
-                } else {
-                    Text(label)
+                Group {
+                    if let systemImage {
+                        Label(label, systemImage: systemImage)
+                    } else {
+                        Text(label)
+                    }
                 }
+                .foregroundStyle(Color.orvyaInk)
             }
         }
     }
@@ -263,6 +266,7 @@ struct SettingsLabel: View {
     var body: some View {
         Label {
             Text(title)
+                .foregroundStyle(Color.orvyaInk)
         } icon: {
             Image(systemName: systemImage)
                 .imageScale(.medium)
@@ -271,8 +275,8 @@ struct SettingsLabel: View {
     }
 }
 
-/// Estado vazio ou indisponível com o rótulo, a descrição e as ações de quem chama, no visual de `StateMessageView`.
-/// Substitui o `ContentUnavailableView` do sistema, que troca a fonte do Orvya pela do iOS no título.
+/// Estado vazio ou indisponível com o rótulo, a descrição e as ações de quem chama, no visual de `StateMessageView`
+/// (ícone no círculo cinza névoa, título em seminegrito e texto em grafite), no lugar do `ContentUnavailableView`.
 struct OrvyaUnavailableView<LabelContent: View, Description: View, Actions: View>: View {
     private let label: LabelContent
     private let description: Description

@@ -22,10 +22,10 @@ struct ActivityFormView: View {
                     }
                 } else if let loadError {
                     ErrorStateView(error: loadError) { await load() }
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() } }
                 } else {
                     LoadingStateView()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() } }
                 }
             }
             .navigationTitle(request.editId == nil ? request.type.addTitle : (existing?.activity.type ?? request.type).editTitle)
@@ -128,10 +128,10 @@ private struct ActivityFormContent: View {
         .disabled(runner.isRunning)
         .safeAreaInset(edge: .bottom) { saveBar }
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
+            ToolbarItem(placement: .cancellationAction) { Group {
                 SheetCloseButton("Fechar") { if isDirty { confirmDiscard = true } else { dismiss() } }
                     .disabled(runner.isRunning)
-            }
+            }.orvyaHeaderTint() }
         }
         .interactiveDismissDisabled(runner.isRunning || isDirty)
         .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -884,9 +884,9 @@ private struct FormMatterField: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
                     if selection != nil {
-                        ToolbarItem(placement: .destructiveAction) { Button("Limpar") { selection = nil; presented = false } }
+                        ToolbarItem(placement: .destructiveAction) { Group { Button("Limpar") { selection = nil; presented = false } }.orvyaHeaderTint() }
                     }
                 }
             }
@@ -948,7 +948,7 @@ struct ActivityTitlePicker: View {
                 } label: {
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(item.name).foregroundStyle(.primary)
+                            Text(item.name).foregroundStyle(Color.orvyaInk)
                             if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
                         }
                         Spacer()
@@ -979,10 +979,10 @@ struct ActivityTitlePicker: View {
         .navigationTitle("Título")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Button { creating = true } label: { Label("Cadastrar título", systemImage: "plus") }
                     .accessibilityIdentifier("activities.tituloNovo")
-            }
+            }.orvyaHeaderTint() }
         }
         .sheet(isPresented: $creating) {
             TitleItemFormSheet(type: type, initialName: query) { item in
@@ -1033,11 +1033,11 @@ struct TitleItemFormSheet: View {
                         .submitLabel(.done)
                         .accessibilityIdentifier("activities.tituloNovo.nome")
                     FieldErrorText(message: nameError ?? runner.message(for: "name"))
-                } header: { Group { Text("Título") }.orvyaSectionHeader() }
+                } header: { Text("Título") }
                 Section {
                     TextField("Observação padrão", text: $defaultDescription, axis: .vertical).lineLimit(3...8)
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: { Group { Text("Observação padrão") }.orvyaSectionHeader() } footer: { Group { Text("Preenchida nas novas atividades deste título.") }.orvyaSectionFooter() }
+                } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -1045,12 +1045,12 @@ struct TitleItemFormSheet: View {
             .navigationTitle("Novo título")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("activities.tituloNovo.salvar")
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear { if name.isEmpty { name = initialName } }
         }
@@ -1099,22 +1099,22 @@ struct RecurrenceSheet: View {
                     Toggle("Termina em uma data", isOn: $hasEnd)
                     if hasEnd { DatePicker("Termina", selection: $endDate, displayedComponents: [.date]) }
                     FieldErrorText(message: error)
-                } footer: { Group { Text("Sem data, a repetição não tem fim.") }.orvyaSectionFooter() }
+                } footer: { Text("Sem data, a repetição não tem fim.") }
             }
             .orvyaCanvas()
             .environment(\.timeZone, tz)
             .navigationTitle("Recorrência do evento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Salvar") {
                         let day = hasEnd ? LocalDate(endDate, timeZone: tz) : nil
                         if let day, day < LocalDate(Date(), timeZone: tz) { error = "A data final deve ser futura"; return }
                         onSave(selected, day)
                         dismiss()
                     }
-                }
+                }.orvyaHeaderTint() }
             }
             .onAppear {
                 selected = rule.isEmpty ? "WEEKLY" : rule

@@ -82,14 +82,14 @@ struct RouteSheetView: View {
             RouteDestination(route: sheet.route)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarLeading) {
+                    ToolbarItem(placement: .topBarLeading) { Group {
                         Button { dismiss() } label: {
                             Image(systemName: "chevron.left")
                                 .fontWeight(.semibold)
                         }
                         .accessibilityLabel("Voltar")
                         .accessibilityIdentifier("sheet.close")
-                    }
+                    }.orvyaHeaderTint() }
                 }
                 .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
         }
