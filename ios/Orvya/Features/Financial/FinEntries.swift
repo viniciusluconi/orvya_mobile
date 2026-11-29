@@ -123,12 +123,17 @@ struct FinEntriesSection: View {
 
     private var listContent: some View {
         List(selection: $selection) {
+            // O mês (e os filtros ativos) numa seção e os indicadores, de fundo transparente, em outra: na mesma seção, a
+            // última linha transparente deixava a cápsula do mês sem os cantos de baixo.
             Section {
                 FinMonthNav(year: $filters.year, month: $filters.month)
                     .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
                 if filters.activeCount > 0 { activeChips }
+            }
+            .selectionDisabled()
+            Section {
                 kpis
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     .listRowBackground(Color.clear)
             }
             .selectionDisabled()

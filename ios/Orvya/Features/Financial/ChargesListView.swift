@@ -154,9 +154,14 @@ struct ChargesListView: View {
                 Picker("Período da situação", selection: $summaryPeriod) {
                     ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
+            }
+            .selectionDisabled()
+            // Os indicadores, de fundo transparente, ficam numa seção própria: na mesma seção do período, a última linha
+            // transparente deixava a cápsula sem os cantos de baixo.
+            Section {
                 summaryGrid
                     .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
             .selectionDisabled()
 

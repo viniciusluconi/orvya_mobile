@@ -292,6 +292,9 @@ struct FinExpensesList: View {
                 }
                 .pickerStyle(.segmented)
                 .onChange(of: kind) { _, _ in status = "" }
+            }
+            // Indicadores em seção própria, como em Lançamentos e Cobranças: a cápsula do seletor fecha embaixo.
+            Section {
                 FinKpiGrid {
                     if advance {
                         FinKpi(label: "Total adiantado", value: BR.money(summary?.advances.advanced))
@@ -303,7 +306,7 @@ struct FinExpensesList: View {
                     }
                 }
                 .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
             if !list.loadedOnce && list.loading {
                 HStack { Spacer(); ProgressView(); Spacer() }
