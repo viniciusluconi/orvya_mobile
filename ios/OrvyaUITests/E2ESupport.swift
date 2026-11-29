@@ -19,17 +19,18 @@ enum E2E {
         return app
     }
 
-    @MainActor
     /// E-mail da conta: ORVYA_UI_EMAIL (a conta de revisão, nas capturas contra a produção) ou o coordenador do seed.
     static var email: String { ProcessInfo.processInfo.environment["ORVYA_UI_EMAIL"].flatMap { $0.isEmpty ? nil : $0 } ?? "coordenador@silva.demo" }
 
+    @MainActor
     static func login(_ app: XCUIApplication, email: String? = nil) throws {
         let (_, pw) = try requireServer()
-        let email = email ?? E2E.email
+        let account: String
+        if let email { account = email } else { account = E2E.email }
         let field = app.textFields["login.email"]
         XCTAssertTrue(field.waitForExistence(timeout: 30), "tela de entrada")
         field.tap()
-        field.typeText(email)
+        field.typeText(account)
         let password = app.secureTextFields["login.password"]
         password.tap()
         password.typeText(pw)
