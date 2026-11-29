@@ -10,7 +10,7 @@ O Codemagic compila o app num Mac da nuvem dele, assina com certificado e perfil
    - **Issuer ID:** `f4d45ea1-8355-483f-9ffe-9a49620b4a8a`
    - **Key ID:** `SQ37FASYY2`
    - **API key:** o arquivo `AuthKey_SQ37FASYY2.p8`, o mesmo que você já enviou antes.
-3. **Certificado e perfil**, sem chave para colar. Em Settings › **Code signing identities** › iOS certificates, clique em **Generate certificate** (Apple Distribution). O Codemagic cria o certificado na equipe pela integração e guarda a chave privada. O perfil App Store do `net.orvya.ios`, com push e Sign in with Apple, é refeito pela API para incluir esse certificado. Depois, em iOS provisioning profiles › **Fetch profiles**, escolha o perfil "Orvya iOS App Store".
+3. **Chave do certificado.** A equipe já tem o máximo de certificados Apple Distribution: um é o do Orvya (`AYNDD6DXUD`), o outro é o do ODSign e não deve ser revogado. Por isso o Codemagic usa o do Orvya. No terminal da VPS, rode `cat /root/.orvya-ios-signing/dist-rsa.key`. Depois, no app `orvya` do Codemagic › **Environment variables**, crie `CERTIFICATE_PRIVATE_KEY` no grupo `orvya_ios`, marcada como **Secure**, com esse conteúdo inteiro. O build acha o certificado e o perfil "Orvya iOS App Store" pela API.
 4. **Primeiro build.** Clique em **Start new build**, branch `feat/ios-app` (ou `main` depois do merge), workflow **iOS – TestFlight**.
 
 ## Uso no dia a dia

@@ -1,8 +1,8 @@
 # App iOS do Orvya no Codemagic: compila, assina e envia ao TestFlight (grupo "Orvya Interno") sem precisar de Mac.
 # Configuração única na conta do Codemagic: docs/ios/distribuicao/CODEMAGIC.md.
 #   - integração "Orvya ASC" (Settings › Integrations › Developer Portal): chave da API do App Store Connect SQ37FASYY2;
-#   - certificado Apple Distribution gerado pelo Codemagic (Code signing identities › Generate certificate) e o perfil
-#     App Store do net.orvya.ios buscado no Developer Portal (Code signing identities › iOS provisioning profiles).
+#   - grupo de variáveis "orvya_ios" com CERTIFICATE_PRIVATE_KEY: a chave privada do certificado Apple Distribution do
+#     Orvya (AYNDD6DXUD). A equipe já tem o máximo de certificados de distribuição (o outro é o do ODSign).
 # Disparo: tag `ios-v<versão>` (ex.: ios-v1.0.3) ou manual em Start new build.
 workflows:
   ios-testflight:
@@ -13,9 +13,8 @@ workflows:
       app_store_connect: Orvya ASC
     environment:
       xcode: latest
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: net.orvya.ios
+      groups:
+        - orvya_ios
       vars:
         BUNDLE_ID: net.orvya.ios
         APP_STORE_APPLE_ID: 6840423268
@@ -31,8 +30,13 @@ workflows:
       - name: Projeto pelo project.yml (XcodeGen fixado)
         script: |
           ios/ci_scripts/ci_post_clone.sh
-      - name: Assinatura com o certificado e o perfil do Codemagic
+      - name: Certificado e perfil App Store pela API
         script: |
+          keychain initialize
+          # Acha o certificado Apple Distribution da chave em CERTIFICATE_PRIVATE_KEY e o perfil App Store do net.orvya.ios
+          # com as capabilities do App ID (push e Sign in with Apple); cria o perfil se não houver.
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
           xcode-project use-profiles --project "$XCODE_PROJECT"
       - name: Número do build (último do TestFlight nesta versão + 1)
         script: |
