@@ -123,7 +123,9 @@ workflows:
       - name: Envio ao App Store Connect
         script: |
           VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
-          printf '%s' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$HOME/asc.p8"
+          # Diagnóstico sem expor a chave: tamanho e cabeçalho do PEM; "\n" literais viram quebras de linha.
+          python3 -c 'import os; k=os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY",""); k=k.replace("\\n","\n") if "\n" not in k else k; open(os.path.expanduser("~/asc.p8"),"w").write(k); print("chave:", len(k), "caracteres;", (k.splitlines() or ["(vazia)"])[0][:27]); print("key id:", bool(os.environ.get("APP_STORE_CONNECT_KEY_IDENTIFIER")), "issuer:", bool(os.environ.get("APP_STORE_CONNECT_ISSUER_ID")))'
+
           ASC_KEY_ID="$APP_STORE_CONNECT_KEY_IDENTIFIER" ASC_ISSUER_ID="$APP_STORE_CONNECT_ISSUER_ID" ASC_KEY_PATH="$HOME/asc.p8" \
             python3 ios/scripts/asc-screenshots.py "$APP_STORE_APPLE_ID" "$VERSION" build/screenshots pt-BR
           rm -f "$HOME/asc.p8"

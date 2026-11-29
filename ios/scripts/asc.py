@@ -15,14 +15,23 @@ def der_to_raw(der):
         out += v.lstrip(b"\x00").rjust(32, b"\x00")
     return out
 
+def sign_der(path, data):
+    # Com a biblioteca cryptography (presente no Mac do Codemagic, junto do codemagic-cli-tools); sem ela, pelo OpenSSL.
+    try:
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+    except ImportError:
+        with tempfile.NamedTemporaryFile() as f:
+            f.write(data); f.flush()
+            return subprocess.run(["openssl", "dgst", "-sha256", "-sign", path, f.name], capture_output=True, check=True).stdout
+    key = serialization.load_pem_private_key(open(path, "rb").read(), None)
+    return key.sign(data, ec.ECDSA(hashes.SHA256()))
+
 def token():
     kid, iss, path = os.environ["ASC_KEY_ID"], os.environ["ASC_ISSUER_ID"], os.environ["ASC_KEY_PATH"]
     now = int(time.time())
     signing = b64u(json.dumps({"alg": "ES256", "kid": kid, "typ": "JWT"}).encode()) + "." + b64u(json.dumps({"iss": iss, "iat": now, "exp": now + 1100, "aud": "appstoreconnect-v1"}).encode())
-    with tempfile.NamedTemporaryFile() as f:
-        f.write(signing.encode()); f.flush()
-        der = subprocess.run(["openssl", "dgst", "-sha256", "-sign", path, f.name], capture_output=True, check=True).stdout
-    return signing + "." + b64u(der_to_raw(der))
+    return signing + "." + b64u(der_to_raw(sign_der(path, signing.encode())))
 
 def call(method, path, body=None):
     url = path if path.startswith("http") else "https://api.appstoreconnect.apple.com" + path
