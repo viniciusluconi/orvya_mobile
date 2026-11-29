@@ -123,12 +123,28 @@ workflows:
       - name: Envio ao App Store Connect
         script: |
           VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
-          # Diagnóstico sem expor a chave: tamanho e cabeçalho do PEM; "\n" literais viram quebras de linha.
-          python3 -c 'import os; k=os.environ.get("APP_STORE_CONNECT_PRIVATE_KEY",""); k=k.replace("\\n","\n") if "\n" not in k else k; open(os.path.expanduser("~/asc.p8"),"w").write(k); print("chave:", len(k), "caracteres;", (k.splitlines() or ["(vazia)"])[0][:27]); print("key id:", bool(os.environ.get("APP_STORE_CONNECT_KEY_IDENTIFIER")), "issuer:", bool(os.environ.get("APP_STORE_CONNECT_ISSUER_ID")))'
-
-          ASC_KEY_ID="$APP_STORE_CONNECT_KEY_IDENTIFIER" ASC_ISSUER_ID="$APP_STORE_CONNECT_ISSUER_ID" ASC_KEY_PATH="$HOME/asc.p8" \
-            python3 ios/scripts/asc-screenshots.py "$APP_STORE_APPLE_ID" "$VERSION" build/screenshots pt-BR
-          rm -f "$HOME/asc.p8"
+          # A integração do Codemagic entrega os valores direto ou como "@file:<caminho>" / "@env:<variável>".
+          python3 - <<'PY'
+          import os
+          def resolve(name):
+              v = os.environ.get(name, "")
+              if v.startswith("@file:"):
+                  v = open(os.path.expanduser(v[6:])).read()
+              elif v.startswith("@env:"):
+                  v = os.environ.get(v[5:], "")
+              return v.strip() if name != "APP_STORE_CONNECT_PRIVATE_KEY" else v
+          key = resolve("APP_STORE_CONNECT_PRIVATE_KEY")
+          if "\n" not in key:
+              key = key.replace("\\n", "\n")
+          open(os.path.expanduser("~/asc.p8"), "w").write(key)
+          with open(os.path.expanduser("~/asc.env"), "w") as f:
+              f.write(f'export ASC_KEY_ID="{resolve("APP_STORE_CONNECT_KEY_IDENTIFIER")}"\n')
+              f.write(f'export ASC_ISSUER_ID="{resolve("APP_STORE_CONNECT_ISSUER_ID")}"\n')
+          print("chave:", (key.splitlines() or ["(vazia)"])[0][:27])
+          PY
+          . "$HOME/asc.env"
+          ASC_KEY_PATH="$HOME/asc.p8" python3 ios/scripts/asc-screenshots.py "$APP_STORE_APPLE_ID" "$VERSION" build/screenshots pt-BR
+          rm -f "$HOME/asc.p8" "$HOME/asc.env"
     artifacts:
       - build/screenshots/*.png
       - /tmp/xcodebuild_logs/*.log
