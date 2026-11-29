@@ -30,8 +30,12 @@ targets:
       - path: Orvya
     dependencies:
       - package: OrvyaKit
+    # Os entitlements ficam aqui: o XcodeGen reescreve o arquivo a cada `generate` a partir destas propriedades.
     entitlements:
       path: Orvya/Orvya.entitlements
+      properties:
+        aps-environment: $(APS_ENVIRONMENT)
+        com.apple.developer.applesignin: [Default]
     settings:
       base:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
