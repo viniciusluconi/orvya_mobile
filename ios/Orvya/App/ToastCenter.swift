@@ -55,8 +55,7 @@ struct ToastOverlay: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-                .shadow(color: .black.opacity(0.15), radius: 8, y: 3)
+                .orvyaSurface(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 64)
                 .transition(.move(edge: .bottom).combined(with: .opacity))

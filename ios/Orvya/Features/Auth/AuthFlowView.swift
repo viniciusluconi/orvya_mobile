@@ -65,7 +65,8 @@ struct LoginView: View {
                         .focused($focus, equals: .email)
                         .onSubmit { focus = .password }
                         .padding(12)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orvyaLine, lineWidth: 1) }
                         .accessibilityIdentifier("login.email")
                     FieldErrorText(message: runner.message(for: "email"))
                 }
@@ -77,7 +78,8 @@ struct LoginView: View {
                         .focused($focus, equals: .password)
                         .onSubmit { Task { await submit() } }
                         .padding(12)
-                        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
+                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orvyaLine, lineWidth: 1) }
                         .accessibilityIdentifier("login.password")
                     FieldErrorText(message: runner.message(for: "password"))
                 }
@@ -142,6 +144,7 @@ struct LoginView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
+        .background(Color.orvyaCanvas)
         .navigationBarHidden(true)
         .alert("Abrir convite", isPresented: $showInvite) {
             TextField("Código ou link do convite", text: $inviteToken)

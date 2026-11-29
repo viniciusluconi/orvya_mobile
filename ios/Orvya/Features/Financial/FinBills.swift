@@ -22,7 +22,7 @@ struct FinBillsSection: View {
                 FinIssuedBills(lookups: lookups)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
     }
 }
 
@@ -73,6 +73,7 @@ struct FinToBillListView: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .searchable(text: $q, prompt: "Buscar faturamentos")
         .task { await load() }
@@ -167,6 +168,7 @@ struct FinToBillClientView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .safeAreaInset(edge: .bottom) {
             HStack {
@@ -269,6 +271,7 @@ struct FinGenerateBillSheet: View {
                     Text("Gera um lançamento \"A receber\" na conta padrão.")
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Gerar fatura")
             .navigationBarTitleDisplayMode(.inline)
@@ -385,6 +388,7 @@ struct FinIssuedBills: View {
                 HStack { Spacer(); ProgressView(); Spacer() }.selectionDisabled()
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.faturas")
         .environment(\.editMode, $editMode)
@@ -697,6 +701,7 @@ struct FinBillDetailView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.fatura.detalhe")
     }

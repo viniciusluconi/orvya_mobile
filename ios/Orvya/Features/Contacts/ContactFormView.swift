@@ -149,6 +149,7 @@ struct ContactFormView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }

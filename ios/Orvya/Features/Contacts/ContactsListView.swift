@@ -186,6 +186,7 @@ struct ContactsListView: View {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
             }
         }
+        .orvyaCanvas()
         .listStyle(.plain)
         .refreshable { await loader.reload() }
         .accessibilityIdentifier("contacts.lista")
@@ -374,6 +375,7 @@ private struct ContactsFiltersSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros dos contatos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

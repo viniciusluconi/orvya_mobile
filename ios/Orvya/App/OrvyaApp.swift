@@ -12,6 +12,7 @@ struct OrvyaApp: App {
     init() {
         let env = AppEnvironment.shared
         _session = State(initialValue: SessionStore(client: env.client))
+        OrvyaChrome.configure()
     }
 
     var body: some Scene {
@@ -22,13 +23,17 @@ struct OrvyaApp: App {
                 .environment(push)
                 .environment(toasts)
                 .tint(Color.brandPrimary)
+                .labelStyle(OrvyaLabelStyle())
                 .task {
                     push.configure(client: session.client, router: router)
                     session.onSignedIn = { me in
                         router.reset()
                         push.sessionDidStart(me)
                     }
-                    session.onSignedOut = { push.sessionWillEnd() }
+                    session.onSignedOut = {
+                        push.sessionWillEnd()
+                        RecentsStore.shared.clearAll()
+                    }
                     await session.start()
                 }
                 .onOpenURL { url in router.open(url: url) }

@@ -93,6 +93,7 @@ struct SupportView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Suporte")
         .navigationBarTitleDisplayMode(.inline)
         .accountSafariSheet($page)

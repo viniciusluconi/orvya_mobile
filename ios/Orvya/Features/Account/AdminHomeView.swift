@@ -50,6 +50,7 @@ struct AdminHomeView: View {
                     Text("Outras configurações")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Configurações")
             .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("account.lista")
@@ -117,6 +118,7 @@ struct AdminOfficeView: View {
                     Text("Zona de perigo")
                 }
             }
+            .orvyaCanvas()
             .refreshable { await load() }
             .sheet(isPresented: $editing) { AdminOfficeFormSheet(office: o) { state = .loaded($0) } }
             .sheet(item: $danger) { d in
@@ -282,6 +284,7 @@ struct AdminOfficeFormSheet: View {
                     addressField("País", \.country, key: "country")
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Editar escritório")
             .navigationBarTitleDisplayMode(.inline)
@@ -425,6 +428,7 @@ struct AdminAiCreditsView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .refreshable { await load() }
         }
         .navigationTitle("Créditos de IA")
@@ -476,6 +480,7 @@ struct AdminSecurityView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .refreshable { await load() }
         }
         .navigationTitle("Segurança")

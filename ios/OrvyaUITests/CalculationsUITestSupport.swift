@@ -23,20 +23,14 @@ enum CalcUI {
         passwordField.tap()
         passwordField.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 30), "abas do escritório depois do login")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "menu lateral do escritório depois do login")
         return app
     }
 
-    /// Abre um módulo pelo menu Mais (`more.<módulo>`); `false` quando o plano ou o perfil não mostra o item.
+    /// Abre um módulo pelo menu lateral (`more.<módulo>`); `false` quando o plano ou o perfil não mostra o item.
     @discardableResult
     static func openModule(_ app: XCUIApplication, _ module: String) -> Bool {
-        app.tabBars.buttons["Mais"].tap()
-        let cell = app.buttons["more.\(module)"]
-        for _ in 0..<6 where !cell.exists {
-            app.swipeUp()
-        }
-        guard cell.waitForExistence(timeout: 5) else { return false }
-        cell.tap()
+        guard Shell.open(app, module, required: false) else { return false }
         return true
     }
 

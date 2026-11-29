@@ -23,25 +23,25 @@ final class PlatformFlowTests: XCTestCase {
     /// O Super Admin não existe no app: nem para quem é da plataforma (o superadmin do seed também coordena o Silva).
     func testNoSuperAdminEntryEvenForPlatformStaff() throws {
         let app = try PlatformUI.launchSignedIn(PlatformUI.superAdmin)
-        app.tabBars.buttons["Mais"].tap()
-        XCTAssertTrue(app.buttons["more.logout"].waitForExistence(timeout: 10) || app.navigationBars["Mais"].exists)
+        Shell.openMenu(app)
+        XCTAssertTrue(app.buttons["more.profile"].waitForExistence(timeout: 10), "menu lateral aberto")
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertFalse(app.buttons["more.superadmin"].exists, "o Super Admin não faz parte do app do iPhone")
     }
 
     func testPortalClientBrowsesMattersPaymentsAndProfile() throws {
         let app = try PlatformUI.launchSignedIn(PlatformUI.portalClient)
-        XCTAssertTrue(app.tabBars.buttons["Processos"].waitForExistence(timeout: 20))
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 20))
         XCTAssertTrue(app.navigationBars["Meus processos"].waitForExistence(timeout: 15))
         XCTAssertTrue(PlatformUI.waitForAny([app.collectionViews["platform.lista"], app.tables["platform.lista"], app.otherElements["state.empty"]]))
 
-        app.tabBars.buttons["Pagamentos"].tap()
+        Shell.tap(app, id: "portal.tab.pagamentos")
         XCTAssertTrue(app.navigationBars["Pagamentos"].waitForExistence(timeout: 15))
 
-        app.tabBars.buttons["Novidades"].tap()
+        Shell.tap(app, id: "portal.tab.novidades")
         XCTAssertTrue(app.navigationBars["Novidades"].waitForExistence(timeout: 15))
 
-        app.tabBars.buttons["Perfil"].tap()
+        Shell.tap(app, id: "portal.tab.perfil")
         XCTAssertTrue(app.navigationBars["Meu perfil"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["portal.editarPerfil"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.buttons["portal.deleteAccount"].exists)

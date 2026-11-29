@@ -24,6 +24,7 @@ struct FinSettingsSection: View {
                 if !access.planFinancial { Text("Criar e alterar contas, categorias e centros de custo não está incluído no plano do escritório.") }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
     }
 }
@@ -83,6 +84,7 @@ struct FinAccountsView: View {
                 }
             } header: { Text("Cobranças (Asaas ou Efí)") }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Contas")
         .navigationBarTitleDisplayMode(.inline)
@@ -214,6 +216,7 @@ struct FinAccountForm: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(account == nil ? "Adicionar conta" : "Editar conta")
             .navigationBarTitleDisplayMode(.inline)
@@ -284,6 +287,7 @@ struct FinCategoriesView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Categorias")
         .navigationBarTitleDisplayMode(.inline)
@@ -381,6 +385,7 @@ struct FinCategoryForm: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(category == nil ? "Adicionar categoria" : "Editar categoria")
             .navigationBarTitleDisplayMode(.inline)
@@ -449,6 +454,7 @@ struct FinCostCentersView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Centros de custo")
         .navigationBarTitleDisplayMode(.inline)
@@ -502,6 +508,7 @@ struct FinCostCenterForm: View {
                     Toggle("Ativo", isOn: $active)
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(center == nil ? "Novo centro de custo" : "Editar centro de custo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -553,6 +560,7 @@ struct FinBillingSettingsView: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Faturamento")
         .navigationBarTitleDisplayMode(.inline)
@@ -621,6 +629,7 @@ struct FinBillingSettingsForm: View {
                     Toggle("Simples Nacional (sem retenções)", isOn: $simples)
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Faturamento")
             .navigationBarTitleDisplayMode(.inline)

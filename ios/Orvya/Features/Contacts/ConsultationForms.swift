@@ -64,6 +64,7 @@ struct ConsultationFormSheet: View {
                             }
                         }
                     }
+                    .orvyaCanvas()
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)
                 }
@@ -243,6 +244,7 @@ struct ContactsMatterSheet: View {
                 TextField("Observações", text: $notes, axis: .vertical).lineLimit(3...10)
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }

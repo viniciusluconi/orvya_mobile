@@ -33,6 +33,7 @@ struct DocumentDetailView: View {
             }
         }
         .navigationTitle("Documento")
+        .recordsRecent(.document, id: id, title: state.value.map { $0.description.nilIfBlank ?? $0.fileName ?? "Documento" })
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let d = state.value, !readOnly, d.canEdit {
@@ -127,6 +128,7 @@ struct DocumentDetailView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await load() }
         .accessibilityIdentifier("documents.detail")
@@ -266,6 +268,7 @@ struct DocumentTemplatesView: View {
             }
             .onMove(perform: moveAction())
         }
+        .orvyaCanvas()
         .refreshable { await load() }
         .accessibilityIdentifier("templates.lista")
     }
@@ -426,6 +429,7 @@ private struct DocxTemplateSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
@@ -570,6 +574,7 @@ private struct HTMLTemplateSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")

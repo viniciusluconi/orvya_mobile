@@ -337,7 +337,7 @@ struct FinKpi: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .combine)
         if let action {
             Button(action: action) { content }.buttonStyle(.plain)
@@ -568,6 +568,7 @@ struct FinChargeResultSheet: View {
                 }
                 FinChargeInfoSection(charge: charge)
             }
+            .orvyaCanvas()
             .navigationTitle("Cobrança emitida")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -597,6 +598,7 @@ struct FinFilesSheet: View, Identifiable {
                     Text("Toque num arquivo para compartilhar, imprimir ou salvar em Arquivos.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

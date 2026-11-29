@@ -74,6 +74,7 @@ struct MatterMovementsTab: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .refreshable { await reload() }
             .accessibilityIdentifier("matters.andamentos")

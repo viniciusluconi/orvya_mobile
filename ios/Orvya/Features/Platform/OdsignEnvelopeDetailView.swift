@@ -74,6 +74,7 @@ struct OdsignEnvelopeDetailView: View {
             }
             documents(d)
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await loader?.load() }
         .toolbar {
@@ -433,6 +434,7 @@ struct OdsignLinkSheet: View {
                 }
                 if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
             }
+            .orvyaCanvas()
             .navigationTitle("Vincular no Orvya")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -542,6 +544,7 @@ struct OdsignSettingsView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .refreshable { await loader?.load() }
             .confirmationDialog("Desconectar o ODSign?", isPresented: $confirmDisconnect, titleVisibility: .visible) {

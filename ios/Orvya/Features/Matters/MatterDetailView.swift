@@ -180,8 +180,9 @@ private struct MatterDetailContent: View {
             .frame(maxHeight: .infinity)
         }
         // Mesmo fundo das listas agrupadas das abas: a faixa de seções e a barra de navegação não viram uma tira branca.
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
         .navigationTitle(m.title)
+        .recordsRecent(.matter, id: id, title: m.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar(ov) }
         .sheet(item: $sheet) { s in sheetView(s, ov) }
@@ -193,7 +194,7 @@ private struct MatterDetailContent: View {
         }
         .navigationDestination(isPresented: $showValues) { MatterValuesView(matterId: m.id) }
         .filePreview(previewer)
-        .overlay { if busy { ProgressView().padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) } }
+        .overlay { if busy { ProgressView().padding(20).orvyaSurface(RoundedRectangle(cornerRadius: 12)) } }
         .accessibilityIdentifier("matters.detalhe")
     }
 
@@ -239,7 +240,7 @@ private struct MatterDetailContent: View {
             .padding(.horizontal, 14)
             .frame(minHeight: 34)
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(selected ? Color.buttonPrimary : Color(.secondarySystemGroupedBackground), in: Capsule())
+            .background(selected ? Color.buttonPrimary : Color.orvyaCard, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

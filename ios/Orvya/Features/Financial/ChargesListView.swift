@@ -208,6 +208,7 @@ struct ChargesListView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.cobrancas.lista")
         .environment(\.editMode, $editMode)
@@ -660,6 +661,7 @@ struct FinChargeFiltersSheet: View {
                     Button("Limpar filtros", role: .destructive) { draft = FinChargeListFilters() }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

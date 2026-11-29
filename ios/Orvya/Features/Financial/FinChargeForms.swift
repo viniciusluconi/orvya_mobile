@@ -178,6 +178,7 @@ struct FinChargeFormView: View {
                     Section { Text("O cliente recebe a cobrança atualizada.").font(.footnote).foregroundStyle(.secondary) }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(isEditing ? "Editar cobrança" : "Adicionar cobrança")
             .navigationBarTitleDisplayMode(.inline)
@@ -314,6 +315,7 @@ struct FinChargeInvoiceSheet: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(view.value?.canIssue == true ? "Emitir nota fiscal" : "Nota fiscal")
             .navigationBarTitleDisplayMode(.inline)
@@ -444,6 +446,7 @@ struct FinMunicipalServicePicker: View {
                     Text(q.isEmpty ? "Digite para buscar" : "Nenhum serviço encontrado").foregroundStyle(.secondary)
                 }
             }
+            .orvyaCanvas()
             .overlay { if loading && results.isEmpty { ProgressView() } }
             .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Código ou nome do serviço")
             .navigationTitle("Serviço municipal")
@@ -530,6 +533,7 @@ struct FinLinkEntrySheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .searchable(text: $q, prompt: "Buscar lançamento")
             .navigationTitle("Vincular a lançamento")
             .navigationBarTitleDisplayMode(.inline)
@@ -596,6 +600,7 @@ struct FinLinkContactSheet: View {
                     HStack { ProgressView(); Text("Procurando contatos com o mesmo CPF/CNPJ…").foregroundStyle(.secondary) }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Vincular contato")
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
@@ -764,6 +769,7 @@ struct FinChargeActionSheet: View {
                 }
                 if running && !progress.isEmpty { Section { HStack { ProgressView(); Text(progress) } } }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)

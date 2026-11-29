@@ -32,7 +32,7 @@ struct RootView: View {
                 } else if me.tenant == nil {
                     NoTenantView()
                 } else {
-                    MainTabView()
+                    MainShellView()
                         .id(session.contextVersion)
                 }
             }
@@ -57,7 +57,7 @@ struct SplashView: View {
             ProgressView()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(.systemBackground))
+        .background(Color.orvyaCanvas)
         .accessibilityLabel("Carregando o Orvya")
     }
 }
@@ -75,6 +75,8 @@ struct NoTenantView: View {
             } actions: {
                 Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.orvyaCanvas)
             .navigationTitle("Orvya")
         }
     }
@@ -93,6 +95,8 @@ struct PlatformOnlyView: View {
             } actions: {
                 Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.orvyaCanvas)
             .navigationTitle("Orvya")
         }
     }

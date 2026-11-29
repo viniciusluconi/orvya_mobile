@@ -398,7 +398,7 @@ struct UndoBar: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .orvyaSurface(RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
     }
@@ -425,10 +425,9 @@ extension View {
 }
 
 extension AppRouter {
-    /// Empilha uma tela interna do grupo na aba atual.
+    /// Empilha uma tela interna do grupo no destino atual do menu.
     func push(_ route: ActivitiesRoute) {
-        var p = paths[tab] ?? NavigationPath()
-        p.append(route)
-        paths[tab] = p
+        path.append(route)
+        menuOpen = false
     }
 }

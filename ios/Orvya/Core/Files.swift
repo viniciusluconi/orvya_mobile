@@ -85,7 +85,7 @@ private struct FilePreviewModifier: ViewModifier {
                 if previewer.downloading {
                     ProgressView("Baixando…")
                         .padding(20)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                        .orvyaSurface(RoundedRectangle(cornerRadius: 12))
                 }
             }
     }

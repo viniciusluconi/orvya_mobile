@@ -220,7 +220,7 @@ struct AgendaScreen: View {
         .padding(.top, 4)
         .padding(.bottom, 8)
         // Mesmo fundo da lista agrupada: sem a faixa de outra cor entre os controles e o calendário.
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
     }
 
     private func chip(_ text: String, remove: @escaping () -> Void) -> some View {
@@ -281,11 +281,12 @@ struct AgendaScreen: View {
                 case .month: monthSections
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .refreshable { await load() }
             .overlay {
                 if loading && !items.isEmpty && shownQuery != query {
-                    ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    ProgressView().padding().orvyaSurface(RoundedRectangle(cornerRadius: 10))
                 }
             }
             .accessibilityIdentifier("activities.lista")
@@ -344,15 +345,14 @@ struct AgendaScreen: View {
     // MARK: Barra
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
+        ToolbarItemGroup(placement: .topBarTrailing) {
+            // À esquerda fica só o botão do menu lateral; Hoje (ou OK, na seleção) abre o grupo da direita.
             if editMode.isEditing {
                 Button("OK") { editMode = .inactive; selection = [] }
             } else {
                 Button("Hoje") { anchor = today; range = nil; overdue = false }
                     .accessibilityIdentifier("activities.agenda.hoje")
             }
-        }
-        ToolbarItemGroup(placement: .topBarTrailing) {
             if !editMode.isEditing {
                 Button { showFilters = true } label: {
                     Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease")
@@ -560,6 +560,7 @@ struct AgendaFiltersSheet: View {
                     .labelsHidden()
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros da agenda")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -652,6 +653,7 @@ struct AgendaIcalSheet: View {
                             Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
                         }
                     }
+                    .orvyaCanvas()
                 } else {
                     LoadingStateView()
                 }

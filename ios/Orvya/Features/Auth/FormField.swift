@@ -27,8 +27,8 @@ struct LabeledField: View {
             .textContentType(contentType)
             .autocorrectionDisabled(secure || keyboard == .emailAddress)
             .padding(12)
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(error == nil ? Color.clear : Color.statusDanger, lineWidth: 1))
+            .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
+            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(error == nil ? Color.orvyaLine : Color.statusDanger, lineWidth: 1) }
             .accessibilityLabel(label)
             .accessibilityIdentifier(identifier ?? label)
             FieldErrorText(message: error)

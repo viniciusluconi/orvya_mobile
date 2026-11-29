@@ -47,6 +47,8 @@ struct AcceptInviteView: View {
                 .onAppear { if name.isEmpty { name = invite.name ?? "" } }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.orvyaCanvas)
         .navigationTitle("Convite")
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

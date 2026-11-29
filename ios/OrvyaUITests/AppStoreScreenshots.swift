@@ -16,30 +16,23 @@ final class AppStoreScreenshots: XCTestCase {
         sleep(3)
         E2E.attach(self, app, "01-inicio")
 
-        app.tabBars.buttons["Processos"].tap()
+        Shell.open(app, "matters")
         sleep(4)
         E2E.attach(self, app, "02-processos")
 
-        app.tabBars.buttons["Agenda"].tap()
+        Shell.open(app, "agenda")
         sleep(4)
         E2E.attach(self, app, "03-agenda")
 
-        app.tabBars.buttons["Publicações"].tap()
+        Shell.open(app, "publications", required: false)
         sleep(4)
         E2E.attach(self, app, "04-publicacoes")
 
-        // Itens do Mais pelo identificador em qualquer tipo de elemento (célula, botão ou link da lista).
-        for (id, name) in [("more.financial", "05-financeiro"), ("more.contacts", "06-contatos"), ("more.documents", "07-documentos")] {
-            app.tabBars.buttons["Mais"].tap()
-            sleep(2)
-            let item = app.descendants(matching: .any)[id].firstMatch
-            guard item.waitForExistence(timeout: 8) else { continue }
-            item.tap()
+        // Demais módulos pelo menu lateral (identificador `more.<módulo>` em qualquer tipo de elemento).
+        for (module, name) in [("financial", "05-financeiro"), ("contacts", "06-contatos"), ("documents", "07-documentos")] {
+            guard Shell.open(app, module, required: false) else { continue }
             sleep(5)
             E2E.attach(self, app, name)
-            let back = app.navigationBars.buttons.element(boundBy: 0)
-            if back.exists { back.tap() }
-            sleep(1)
         }
     }
 }

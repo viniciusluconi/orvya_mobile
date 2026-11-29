@@ -82,6 +82,7 @@ struct LoadingStateView: View {
             Text(message).font(.subheadline).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.orvyaCanvas)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("state.loading")
     }
@@ -213,8 +214,31 @@ struct DestructiveLabel: View {
 }
 
 extension View {
-    /// Esconde a barra de abas enquanto há seleção em lote, para a barra de ações de baixo não ficar coberta (iOS 26).
+    /// Seleção em lote: a navegação agora é pelo menu lateral, sem barra de abas para esconder; o modificador fica para
+    /// as telas que já o declaram.
     func hidesTabBar(_ hidden: Bool) -> some View {
-        toolbar(hidden ? .hidden : .automatic, for: .tabBar)
+        self
+    }
+}
+
+/// Rótulo das linhas de configuração e de conta, como no app do Claude: ícone em traço fino na cor do texto.
+struct SettingsLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(_ title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label {
+            Text(title)
+        } icon: {
+            // Escala média (o estilo global reduz os demais ícones): o mesmo tamanho dos ícones das linhas do Claude.
+            Image(systemName: systemImage)
+                .imageScale(.medium)
+                .foregroundStyle(Color.orvyaInk)
+        }
     }
 }

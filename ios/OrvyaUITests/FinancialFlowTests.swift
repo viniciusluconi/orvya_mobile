@@ -127,7 +127,7 @@ final class FinancialFlowTests: XCTestCase {
 
     func testCollaboratorDoesNotSeeFinancial() throws {
         let app = try FinancialUI.launchSignedIn(self, email: "colaborador@silva.demo")
-        app.tabBars.buttons["Mais"].tap()
+        Shell.openMenu(app)
         XCTAssertTrue(FinancialUI.element(app, "more.profile").waitForExistence(timeout: 10))
         XCTAssertFalse(FinancialUI.element(app, "more.financial").exists, "sem acesso ao financeiro, o item não aparece")
         XCTAssertFalse(FinancialUI.element(app, "more.charges").exists)

@@ -67,6 +67,7 @@ struct SuggestSearchList: View {
                 .accessibilityElement(children: .combine)
             }
         }
+        .orvyaCanvas()
         .overlay {
             // Estados fora das linhas: dentro do List o ContentUnavailableView vira uma linha com fundo e separador.
             if let error {
@@ -134,6 +135,7 @@ struct MemberPicker: View {
                 .accessibilityAddTraits(selection.contains(m.userId) ? .isSelected : [])
             }
         }
+        .orvyaCanvas()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }

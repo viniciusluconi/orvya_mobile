@@ -77,6 +77,7 @@ struct PublicationAssignSheet: View {
                 }
                 activitySections
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)

@@ -24,28 +24,14 @@ enum PublicationsUITest {
         field.tap()
         field.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 45), "a sessão abre nas abas do escritório")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "a sessão abre com o menu lateral do escritório")
         return app
     }
 
-    /// Abre um item do menu Mais (`more.<módulo>`).
+    /// Abre um destino do menu lateral (`more.<módulo>`).
     @MainActor
     static func openMore(_ app: XCUIApplication, module: String) {
-        // Publicações virou aba própria (no lugar de Avisos).
-        if module == "publications" {
-            app.tabBars.buttons["Publicações"].tap()
-            return
-        }
-        app.tabBars.buttons["Mais"].tap()
-        let item = element(app, "more.\(module)")
-        _ = item.waitForExistence(timeout: 10)
-        var tries = 0
-        while (!item.exists || !item.isHittable) && tries < 8 {
-            app.swipeUp()
-            tries += 1
-        }
-        XCTAssertTrue(item.exists, "item \(module) no menu Mais")
-        item.tap()
+        Shell.open(app, module)
     }
 
     /// Qualquer elemento com o identificador (listas são tabelas ou coleções, conforme a versão do iOS).

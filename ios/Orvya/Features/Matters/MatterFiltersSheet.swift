@@ -108,6 +108,7 @@ struct MatterFiltersSheet: View {
                         .accessibilityIdentifier("matters.filtro.limpar")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .environment(\.locale, BR.locale)

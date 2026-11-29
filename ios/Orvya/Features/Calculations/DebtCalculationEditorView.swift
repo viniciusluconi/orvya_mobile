@@ -124,6 +124,7 @@ struct DebtCalculationEditorView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
         .refreshable { if currentId != nil { await load(force: true) } }
@@ -459,6 +460,7 @@ struct CalcItemEditorSheet: View {
                     Text("Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa. Preencha “Juros a partir de” só se os juros começarem em data diferente da parcela. Custas recebem só correção monetária.")
                 }
             }
+            .orvyaCanvas()
             .disabled(!editable)
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Parcela")

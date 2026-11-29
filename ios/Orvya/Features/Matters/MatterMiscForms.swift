@@ -95,6 +95,7 @@ struct MatterInstanceFormView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -197,6 +198,7 @@ struct MatterConsultationFormView: View {
                     FieldErrorText(message: localErrors["noteHtml"] ?? runner.message(for: "noteHtml"))
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Adicionar atendimento")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -262,6 +264,7 @@ struct MatterAttachSheet: View {
                     Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(mode == .child ? "Apensar processo" : "Apensar a outro processo")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
@@ -323,6 +326,7 @@ struct MatterCurrentInstanceSheet: View {
                 }
                 .pickerStyle(.inline)
             }
+            .orvyaCanvas()
             .navigationTitle("Alterar instância atual")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)

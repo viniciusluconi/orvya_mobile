@@ -90,6 +90,7 @@ struct PlanUsageView: View {
             usageSection(o)
             invoicesSection(tz: tz)
         }
+        .orvyaCanvas()
         .refreshable { await load() }
         .searchable(text: $search, prompt: "Buscar fatura")
         .accessibilityIdentifier("account.lista")
@@ -265,6 +266,7 @@ struct PlanCancelSheet: View {
                     Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Cancelar assinatura")
             .navigationBarTitleDisplayMode(.inline)
@@ -339,6 +341,7 @@ struct InvoiceDetailView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .refreshable { await load() }
         }
         .navigationTitle("Fatura")

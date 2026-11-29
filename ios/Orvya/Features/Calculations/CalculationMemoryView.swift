@@ -111,6 +111,7 @@ struct CalculationMemoryView: View {
                     ForEach(sheet.notes, id: \.self) { n in Text(n).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
+            .orvyaCanvas()
             .accessibilityIdentifier("calculations.memoria.lista")
         } else {
             ContentUnavailableView {

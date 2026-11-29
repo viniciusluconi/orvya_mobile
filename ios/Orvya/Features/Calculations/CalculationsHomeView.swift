@@ -43,6 +43,7 @@ struct CalculationsHomeView: View {
                         }
                     }
                 }
+                .orvyaCanvas()
                 .navigationTitle("Cálculos")
                 .accessibilityIdentifier("calculations.home")
                 .task { await loadStatus() }
@@ -178,7 +179,7 @@ struct DebtCalculationsListView: View {
             }
             .filePreview(previewer)
             .overlay {
-                if runner.isRunning { ProgressView().padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12)) }
+                if runner.isRunning { ProgressView().padding(20).orvyaSurface(RoundedRectangle(cornerRadius: 12)) }
             }
     }
 
@@ -221,6 +222,7 @@ struct DebtCalculationsListView: View {
                         HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                     }
                 }
+                .orvyaCanvas()
                 .listStyle(.plain)
                 .accessibilityIdentifier("calculations.lista")
             }
@@ -399,6 +401,7 @@ struct CalcShareSheet: View {
             List(urls, id: \.self) { url in
                 ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc.richtext") }
             }
+            .orvyaCanvas()
             .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

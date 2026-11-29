@@ -106,6 +106,7 @@ struct MatterMovementFormView: View {
                     FieldErrorText(message: runner.message(for: "shareWithClient"))
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(movement == nil ? "Adicionar andamento" : "Editar andamento")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -254,6 +255,7 @@ private struct MattersHistoryContent: View {
             }
             if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await loader.reload() }
         .searchable(text: $term, prompt: "Pesquisar andamentos")

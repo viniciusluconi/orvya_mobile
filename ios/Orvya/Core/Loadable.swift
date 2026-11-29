@@ -141,6 +141,7 @@ struct PagedList<Item: Decodable & Sendable & Identifiable, Row: View>: View {
                             .listRowSeparator(.hidden)
                     }
                 }
+                .orvyaCanvas()
                 .listStyle(.plain)
             }
         }

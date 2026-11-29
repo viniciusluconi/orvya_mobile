@@ -32,6 +32,7 @@ struct RgpsUtilitiesView: View {
                         tool("Extrator de padrões", "text.magnifyingglass", "extrator") { RgpsPatternExtractorView() }
                     }
                 }
+                .orvyaCanvas()
             }
         }
         .navigationTitle("Utilidades")
@@ -106,6 +107,7 @@ struct RgpsSpecialTimeView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Tempo especial")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $term, prompt: "Agente nocivo, atividade ou código")
@@ -221,6 +223,7 @@ struct RgpsTimeSumView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Soma de tempo")
         .navigationBarTitleDisplayMode(.inline)
@@ -310,6 +313,7 @@ struct RgpsConverterView: View {
                 Text("Fator com duas casas; dias convertidos truncados.")
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Conversor especial")
         .navigationBarTitleDisplayMode(.inline)
@@ -390,6 +394,7 @@ struct RgpsPrescriptionView: View {
                 prescriptionResult
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Prescrição e intervalo")
         .navigationBarTitleDisplayMode(.inline)
@@ -491,6 +496,7 @@ struct RgpsTcSimulatorView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Simulador TC")
         .navigationBarTitleDisplayMode(.inline)
@@ -559,6 +565,7 @@ struct RgpsRmaSimulatorView: View {
                 EmptyView()
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Simulador RMA")
         .navigationBarTitleDisplayMode(.inline)
@@ -630,6 +637,7 @@ struct RgpsPdfSplitterView: View {
                 .accessibilityIdentifier("calculations.segmentador.gerar")
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Segmentador PDF")
         .navigationBarTitleDisplayMode(.inline)
@@ -711,6 +719,7 @@ struct RgpsPatternExtractorView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Extrator de padrões")
         .navigationBarTitleDisplayMode(.inline)

@@ -134,6 +134,7 @@ struct PublicationSettingsView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .environment(\.editMode, $editMode)
         .refreshable { await load() }
         .accessibilityIdentifier("publications.pesquisas.lista")
@@ -362,6 +363,7 @@ struct PublicationSearchFormSheet: View {
                     FieldErrorText(message: error("recipientIds"))
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(initial == nil ? "Adicionar pesquisa" : "Editar pesquisa")
             .navigationBarTitleDisplayMode(.inline)

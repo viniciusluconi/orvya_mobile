@@ -212,6 +212,7 @@ struct AlertsView: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
+            .orvyaCanvas()
             .listStyle(.plain)
             .refreshable { await reloadAll() }
         } else {
@@ -256,6 +257,7 @@ struct AlertsView: View {
                 }
                 if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
             }
+            .orvyaCanvas()
             .listStyle(.plain)
             .refreshable { await reloadAll() }
             .accessibilityIdentifier("alerts.lista")
@@ -615,6 +617,7 @@ struct HearingSuggestionReviewSheet: View {
                     Section { Text("Seu acesso permite consultar esta sugestão.").foregroundStyle(.secondary) }
                 }
             }
+            .orvyaCanvas()
             .disabled(saving)
             .navigationTitle("Sugestão de audiência")
             .navigationBarTitleDisplayMode(.inline)

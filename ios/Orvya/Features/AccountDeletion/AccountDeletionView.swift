@@ -84,6 +84,7 @@ struct AccountDeletionView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .confirmationDialog(p.mode == .immediate ? "Excluir a conta definitivamente?" : "Enviar o pedido de exclusão?", isPresented: $confirming, titleVisibility: .visible) {
             Button(p.mode == .immediate ? "Excluir" : "Enviar pedido", role: .destructive) { Task { await submit(p) } }

@@ -99,6 +99,7 @@ struct ContactMergeView: View {
                 Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
             }
         }
+        .orvyaCanvas()
         .disabled(runner.isRunning)
     }
 
@@ -233,6 +234,7 @@ struct ContactImportView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle("Importar contatos")

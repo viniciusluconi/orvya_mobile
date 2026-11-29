@@ -22,17 +22,14 @@ enum ContactsUITest {
         secure.tap()
         secure.typeText(pw)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 45), "abas do escritório depois do login")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "menu lateral do escritório depois do login")
         return app
     }
 
-    /// Abre um módulo pelo menu Mais (`more.<módulo>`).
+    /// Abre um módulo pelo menu lateral (`more.<módulo>`).
     @MainActor
     static func openModule(_ app: XCUIApplication, _ module: String) {
-        app.tabBars.buttons["Mais"].tap()
-        let item = element(app, "more.\(module)")
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "item \(module) no menu Mais")
-        item.tap()
+        Shell.open(app, module)
     }
 
     /// Elemento por identificador, de qualquer tipo (campos de várias linhas são text views).

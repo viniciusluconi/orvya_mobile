@@ -26,22 +26,14 @@ enum PlatformUI {
         passwordField.tap()
         passwordField.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 30) || app.navigationBars["Super Admin"].waitForExistence(timeout: 5),
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30) || app.navigationBars["Super Admin"].waitForExistence(timeout: 5),
                       "entrou no app", file: file, line: line)
         return app
     }
 
-    /// Aba Mais e um item do menu (rola até ele quando a lista é longa).
+    /// Item do menu lateral (rola até ele quando a lista é longa).
     static func openMore(_ app: XCUIApplication, item identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        app.tabBars.buttons["Mais"].tap()
-        let element = app.buttons[identifier]
-        var attempts = 0
-        while !element.exists && attempts < 6 {
-            app.swipeUp()
-            attempts += 1
-        }
-        XCTAssertTrue(element.waitForExistence(timeout: 10), "item \(identifier) no menu Mais", file: file, line: line)
-        element.tap()
+        Shell.tap(app, id: identifier, file: file, line: line)
     }
 
     /// Algum dos elementos aparece (estado vazio, lista ou aviso).

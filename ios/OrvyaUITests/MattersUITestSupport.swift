@@ -24,13 +24,13 @@ extension XCTestCase {
         secret.tap()
         secret.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Processos"].waitForExistence(timeout: 30), "abas do escritório", file: file, line: line)
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "menu lateral do escritório", file: file, line: line)
         return app
     }
 
     /// Abre a aba Processos e espera a lista (ou o estado vazio do módulo).
     func mattersOpenList(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        app.tabBars.buttons["Processos"].tap()
+        Shell.open(app, "matters")
         let list = app.descendants(matching: .any)["matters.lista"]
         let empty = app.buttons["matters.empty.add"]
         let deadline = Date().addingTimeInterval(30)

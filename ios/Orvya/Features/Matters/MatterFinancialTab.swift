@@ -54,7 +54,7 @@ struct MatterFinancialTab: View {
                 MatterBillingRecords(matter: m, refreshToken: refreshToken, open: open, onChanged: onChanged)
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
     }
 }
 
@@ -202,6 +202,7 @@ struct MatterValuesContent: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
         .refreshable { await load() }
@@ -413,6 +414,7 @@ struct MatterDemandFormView: View {
                     percentField("Provisão (%)", text: $provisionPct, error: runner.message(for: "provisionPct"))
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(demand == nil ? "Adicionar valor" : "Editar valor")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -538,6 +540,7 @@ struct MatterBillingRecords: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await load() }
         .task(id: "\(kind)-\(refreshToken)") { await load() }
@@ -684,6 +687,7 @@ struct MatterHonoraryFormView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(honorary == nil ? "Adicionar honorário" : "Editar honorário")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -780,6 +784,7 @@ struct MatterExpenseFormView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(expense == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)

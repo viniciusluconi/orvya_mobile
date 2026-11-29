@@ -188,7 +188,7 @@ private struct ActivityBulkPresenter: ViewModifier {
                     if bulk.running, !bulk.progress.isEmpty {
                         HStack { ProgressView(); Text(bulk.progress).font(.footnote) }
                             .padding(10)
-                            .background(.regularMaterial, in: Capsule())
+                            .orvyaSurface(Capsule())
                     }
                     if let undo = bulk.undo {
                         UndoBar(message: undo.message) {
@@ -286,6 +286,7 @@ private struct ActivityBulkSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .environment(\.timeZone, tz)
             .navigationTitle(pending.action.title)
             .navigationBarTitleDisplayMode(.inline)

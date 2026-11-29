@@ -88,6 +88,7 @@ struct MatterDocumentsTab: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .environment(\.editMode, $editMode)
         .scrollDismissesKeyboard(.immediately)
@@ -266,6 +267,7 @@ struct MatterUploadFormView: View {
                     Toggle("Compartilhar com o cliente no portal", isOn: $share)
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Enviar documento")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -334,6 +336,7 @@ struct MatterLinkFormView: View {
                     Toggle("Compartilhar com o cliente no portal", isOn: $share)
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Adicionar link")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -428,6 +431,7 @@ struct MatterGenerateDocumentView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Gerar documento")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)

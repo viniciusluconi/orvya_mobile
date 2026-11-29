@@ -140,6 +140,7 @@ struct ConsultationsListView: View {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                 }
             }
+            .orvyaCanvas()
             .listStyle(.plain)
             .refreshable { await loader.reload() }
             .accessibilityIdentifier("consultations.lista")
@@ -293,6 +294,7 @@ private struct ConsultationsFiltersSheet: View {
                     EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros dos atendimentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

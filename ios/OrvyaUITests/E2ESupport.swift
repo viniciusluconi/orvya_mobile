@@ -37,9 +37,10 @@ enum E2E {
         app.buttons["login.submit"].tap()
     }
 
+    /// Sessão aberta: o botão do menu lateral aparece na barra da tela inicial.
     @MainActor
     static func waitForTabs(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
-        app.tabBars.firstMatch.waitForExistence(timeout: timeout)
+        Shell.waitForShell(app, timeout: timeout)
     }
 
     /// Rola a lista até o elemento aparecer (as listas não têm mais barra de pesquisa; a pesquisa é a global).
@@ -59,5 +60,63 @@ enum E2E {
         shot.name = name
         shot.lifetime = .keepAlways
         test.add(shot)
+    }
+}
+
+/// Navegação pelo menu lateral (no padrão do app do Claude), no lugar da barra de abas: o botão `shell.menu` fica à
+/// esquerda da barra das telas raiz; os destinos usam `more.<módulo>`; o avatar (`more.profile`) abre a conta.
+enum Shell {
+    @MainActor
+    static func waitForShell(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
+        app.buttons["shell.menu"].waitForExistence(timeout: timeout)
+    }
+
+    @MainActor
+    static func openMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let menu = app.buttons["shell.menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 15), "botão do menu lateral", file: file, line: line)
+        menu.tap()
+    }
+
+    /// Abre o menu e toca no item (rola o menu até ele quando a lista é longa); `false` se o item não existir.
+    @MainActor
+    @discardableResult
+    static func tap(_ app: XCUIApplication, id: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        openMenu(app, file: file, line: line)
+        let item = app.descendants(matching: .any)[id].firstMatch
+        _ = item.waitForExistence(timeout: 5)
+        var tries = 0
+        while !(item.exists && item.isHittable) && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        guard item.waitForExistence(timeout: 3) else {
+            if required { XCTFail("item \(id) do menu lateral", file: file, line: line) }
+            return false
+        }
+        item.tap()
+        return true
+    }
+
+    /// Destino do escritório (`home`, `matters`, `agenda`, `publications`, `contacts`, `financial`...).
+    @MainActor
+    @discardableResult
+    static func open(_ app: XCUIApplication, _ module: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        tap(app, id: "more.\(module)", required: required, file: file, line: line)
+    }
+
+    /// Conta (avatar do rodapé do menu) e, se informado, um item dela (rola até ele).
+    @MainActor
+    static func openAccount(_ app: XCUIApplication, item: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        tap(app, id: "more.profile", file: file, line: line)
+        guard let item else { return }
+        let element = app.descendants(matching: .any)[item].firstMatch
+        var tries = 0
+        while !(element.exists && element.isHittable) && tries < 6 {
+            app.swipeUp()
+            tries += 1
+        }
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "item \(item) da conta", file: file, line: line)
+        element.tap()
     }
 }

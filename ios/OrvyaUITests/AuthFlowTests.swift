@@ -9,7 +9,7 @@ final class AuthFlowTests: XCTestCase {
         let app = try E2E.app()
         app.launch()
         try E2E.login(app)
-        XCTAssertTrue(E2E.waitForTabs(app), "abas do escritório depois do login")
+        XCTAssertTrue(E2E.waitForTabs(app), "menu lateral do escritório depois do login")
         E2E.attach(self, app, "inicio-depois-do-login")
 
         // Reabrir sem limpar: a sessão vem do Keychain e o /auth/me confirma no servidor.
@@ -18,8 +18,9 @@ final class AuthFlowTests: XCTestCase {
         again.launch()
         XCTAssertTrue(E2E.waitForTabs(again), "sessão mantida ao reabrir")
 
-        again.tabBars.buttons["Mais"].tap()
+        Shell.openAccount(again)
         let logout = again.buttons["more.logout"]
+        for _ in 0..<4 where !(logout.exists && logout.isHittable) { again.swipeUp() }
         XCTAssertTrue(logout.waitForExistence(timeout: 10))
         logout.tap()
         XCTAssertTrue(again.textFields["login.email"].waitForExistence(timeout: 20), "volta para a entrada")
@@ -48,8 +49,9 @@ final class AuthFlowTests: XCTestCase {
         let app = try E2E.app()
         app.launch()
         try E2E.login(app, email: "cliente@silva.demo")
-        XCTAssertTrue(app.tabBars.firstMatch.waitForExistence(timeout: 45) || app.navigationBars.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.tabBars.buttons["Processos"].exists && app.tabBars.buttons["Agenda"].exists, "o portal não mostra as abas do escritório")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 45) || app.navigationBars.firstMatch.waitForExistence(timeout: 5))
+        if app.buttons["shell.menu"].exists { Shell.openMenu(app) }
+        XCTAssertFalse(app.buttons["more.matters"].exists || app.buttons["more.agenda"].exists, "o portal não mostra os módulos do escritório")
         E2E.attach(self, app, "portal-do-cliente")
     }
 }

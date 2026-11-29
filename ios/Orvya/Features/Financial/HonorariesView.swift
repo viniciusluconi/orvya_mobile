@@ -57,7 +57,7 @@ struct FinHonorariesContent: View {
                 FinExpensesList(summary: summary.value, reloadToken: reloadToken) { changed() }
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
         .toolbar {
             if session.finAccess.canWrite {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -150,6 +150,7 @@ struct FinHonorariesList: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.honorarios.lista")
         .environment(\.editMode, $editMode)
@@ -336,6 +337,7 @@ struct FinExpensesList: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.despesas.lista")
         .searchable(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
@@ -529,6 +531,7 @@ struct FinHonoraryFormView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -699,6 +702,7 @@ struct FinExpenseFormView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(editing == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)

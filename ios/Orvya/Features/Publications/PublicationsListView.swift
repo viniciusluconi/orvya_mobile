@@ -226,6 +226,7 @@ struct PublicationsListView: View {
             }
             rows
         }
+        .orvyaCanvas()
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar publicações")
@@ -236,7 +237,7 @@ struct PublicationsListView: View {
             if bulkBusy {
                 ProgressView("Atualizando publicações…")
                     .padding(20)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                    .orvyaSurface(RoundedRectangle(cornerRadius: 12))
             }
         }
     }

@@ -10,8 +10,13 @@ struct GlobalSearchView: View {
     @State private var type: GlobalSearchType = .all
     @State private var state: LoadState<[GlobalSearchResult]> = .idle
     @State private var recents: [GlobalSearchResult] = []
+    @State private var searching = false
+    /// Na folha de pesquisa do menu lateral: o resultado escolhido sai da folha e abre no destino de origem.
+    private let onOpen: ((AppRoute) -> Void)?
 
-    init() {}
+    init(onOpen: ((AppRoute) -> Void)? = nil) {
+        self.onOpen = onOpen
+    }
 
     private var recentsKey: String {
         GlobalSearchRules.recentsKey(userId: session.me?.user.id ?? "-", tenantId: session.me?.tenant?.id)
@@ -79,10 +84,11 @@ struct GlobalSearchView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Pesquisa")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar")
+        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar")
         .textInputAutocapitalization(.never)
         .task(id: "\(trimmed)|\(type.rawValue)") {
             guard GlobalSearchRules.canSearch(trimmed) else { state = .idle; return }
@@ -92,6 +98,12 @@ struct GlobalSearchView: View {
             await search()
         }
         .onAppear(perform: loadRecents)
+        .task {
+            // Na folha do menu, o campo já abre com o teclado, como a pesquisa do app do Claude.
+            guard onOpen != nil else { return }
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            searching = true
+        }
         .accessibilityIdentifier("account.lista")
     }
 
@@ -107,7 +119,16 @@ struct GlobalSearchView: View {
             StatusBadge(text: r.typeLabel, tone: Self.tone(r.searchType ?? .all))
         }
         .accessibilityElement(children: .combine)
-        if let route {
+        if let route, let onOpen {
+            Button {
+                remember(r)
+                onOpen(route)
+            } label: {
+                row.contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("search.result.\(r.key)")
+        } else if let route {
             NavigationLink(value: route) { row }
                 .simultaneousGesture(TapGesture().onEnded { remember(r) })
                 .accessibilityIdentifier("search.result.\(r.key)")

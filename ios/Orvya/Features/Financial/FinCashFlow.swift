@@ -53,6 +53,7 @@ struct FinCashFlowSection: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.fluxo")
         .toolbar {

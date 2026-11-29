@@ -105,6 +105,7 @@ struct MatterFormView: View {
                 if shows(.notes) { notesSection }
                 if shows(.access) { accessSection }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)

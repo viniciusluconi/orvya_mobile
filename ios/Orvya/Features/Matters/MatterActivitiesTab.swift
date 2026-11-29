@@ -77,6 +77,7 @@ struct MatterActivitiesTab: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .environment(\.locale, BR.locale)
         .refreshable { await reload() }
@@ -257,6 +258,7 @@ struct MatterActivityFormView: View {
                         .lineLimit(3...10)
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Adicionar \(typeLabel.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)
@@ -445,6 +447,7 @@ struct MatterRecordFormView: View {
                     if hasTime { DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute) }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Adicionar registro")
             .navigationBarTitleDisplayMode(.inline)
             .scrollDismissesKeyboard(.interactively)

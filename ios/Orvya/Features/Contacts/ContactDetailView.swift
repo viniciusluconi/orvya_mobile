@@ -60,6 +60,7 @@ struct ContactDetailView: View {
             }
         }
         .navigationTitle(contact.value?.name ?? "Contato")
+        .recordsRecent(.contact, id: id, title: contact.value?.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let c = contact.value { toolbar(c) }
@@ -126,6 +127,7 @@ struct ContactDetailView: View {
                 ContactNotificationsTab(contact: c, reloadKey: reloadKey, readOnly: readOnly) { Task { await loadSummary() } }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await refresh() }
         .filePreview(previewer)
@@ -815,6 +817,7 @@ private struct ContactNotificationSheet: View {
                 }
                 FieldErrorText(message: runner.message(for: "email"))
             }
+            .orvyaCanvas()
             .navigationTitle("Adicionar notificação")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

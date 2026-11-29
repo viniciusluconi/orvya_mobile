@@ -33,6 +33,7 @@ struct RecentCommentsView: View {
                         }
                     }
                 }
+                .orvyaCanvas()
                 .listStyle(.plain)
             }
         }

@@ -20,17 +20,13 @@ enum FinancialUI {
         pass.tap()
         pass.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 30), "sessão aberta")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "sessão aberta")
         return app
     }
 
     /// Mais › Financeiro (ou Cobranças).
     static func openModule(_ app: XCUIApplication, _ id: String) {
-        app.tabBars.buttons["Mais"].tap()
-        let item = element(app, id)
-        if !item.waitForExistence(timeout: 5) { app.swipeUp() }
-        XCTAssertTrue(item.waitForExistence(timeout: 10), "item \(id) no menu Mais")
-        item.tap()
+        Shell.tap(app, id: id)
     }
 
     /// Qualquer elemento pelo identificador de acessibilidade.

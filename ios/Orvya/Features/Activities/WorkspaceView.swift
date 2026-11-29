@@ -42,18 +42,11 @@ struct WorkspaceView: View {
             if session.me?.feature("odsign") == true { odsignSection }
             activitiesSection
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Início")
         .refreshable { await refresh() }
         .toolbar {
-            ToolbarItemGroup(placement: .topBarLeading) {
-                Image("Symbol")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 28, height: 28)
-                    .accessibilityLabel("Orvya")
-                    .accessibilityIdentifier("workspace.emblema")
-            }
             ToolbarItemGroup(placement: .topBarTrailing) {
                 NavigationLink(value: AppRoute.module("alerts")) {
                     AlertsBellIcon(unread: AlertsBadge.shared.unread)
@@ -74,9 +67,20 @@ struct WorkspaceView: View {
 
     private var greetingSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("\(greeting), \(firstName)").font(.title2.weight(.semibold))
-                    .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: 12) {
+                // Saudação com o emblema do Orvya, como a abertura do app do Claude (títulos no peso 400 do web).
+                HStack(spacing: 10) {
+                    Image("Symbol")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 30, height: 30)
+                        .accessibilityLabel("Orvya")
+                        .accessibilityIdentifier("workspace.emblema")
+                    Text("\(greeting), \(firstName)")
+                        .font(.title2)
+                        .foregroundStyle(Color.orvyaInk)
+                        .accessibilityAddTraits(.isHeader)
+                }
                 SessionBanners()
             }
             .listRowBackground(Color.clear)
@@ -270,6 +274,7 @@ struct AlertsBellIcon: View {
 
     var body: some View {
         Image(systemName: "bell")
+            .fontWeight(.light)
             .overlay(alignment: .topTrailing) {
                 if unread > 0 {
                     Text(unread > 99 ? "99+" : "\(unread)")

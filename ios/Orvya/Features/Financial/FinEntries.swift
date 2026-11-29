@@ -181,6 +181,7 @@ struct FinEntriesSection: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.lista")
         .safeAreaInset(edge: .bottom) { if editMode.isEditing { bulkBar } }
@@ -526,6 +527,7 @@ struct FinEntryFiltersSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -564,6 +566,7 @@ struct FinSettleSheet: View {
                     ForEach(accounts) { Text($0.name).tag($0.id) }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

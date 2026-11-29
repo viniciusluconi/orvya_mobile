@@ -184,6 +184,7 @@ struct DocumentsListView: View {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
                 }
             }
+            .orvyaCanvas()
             .listStyle(.plain)
             .refreshable { await loader.reload() }
             .accessibilityIdentifier("documents.lista")
@@ -395,6 +396,7 @@ private struct DocumentsShareSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Arquivos baixados")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } } }
@@ -419,6 +421,7 @@ private struct DocumentsResponsibleSheet: View {
                     Text("\(ContactsPlural.documents(count)) \(count == 1 ? "selecionado" : "selecionados").")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Alterar responsável")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -515,6 +518,7 @@ private struct DocumentsFiltersSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Filtros dos documentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

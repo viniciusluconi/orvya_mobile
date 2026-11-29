@@ -26,6 +26,7 @@ struct MatterOverviewTab: View {
             dataSection
             partiesSection
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await refresh() }
         .task(id: "\(m.id)-\(refreshToken)") { await loadExtras() }

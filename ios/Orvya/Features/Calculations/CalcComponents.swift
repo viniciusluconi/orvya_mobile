@@ -184,6 +184,7 @@ struct CalcMultiSelect: View {
                     .accessibilityAddTraits(selection.contains(o.value) ? .isSelected : [])
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

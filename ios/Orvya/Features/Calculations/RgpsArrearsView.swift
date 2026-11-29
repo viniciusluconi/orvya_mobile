@@ -103,6 +103,7 @@ struct RgpsArrearsView: View {
             if liquidation { RgpsArrearsResultSection(detail: model.detail) } else { RgpsCauseResultSection(detail: model.detail) }
             RgpsOutputsSection(model: model, previewer: previewer)
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .refreshable { if !model.dirty { await model.load() } }
         .accessibilityIdentifier("calculations.rgps.atrasados")
@@ -388,6 +389,7 @@ struct RgpsBenefitEditor: View {
                 if !dib.isEmpty && dib < "1991-09-01" { Toggle("Reajuste de 147,06% em set/91", isOn: model.bool(k("dadosReajuste.aplicarReajuste147EmSet91"))) }
             }
         }
+        .orvyaCanvas()
         .disabled(!editable)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(title)

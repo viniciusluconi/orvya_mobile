@@ -2,9 +2,74 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Abas principais do app no iPhone.
-enum AppTab: String, Hashable, CaseIterable {
-    case home, matters, agenda, publications, more
+/// Destinos do menu lateral do escritório (os módulos do menu da web), cada um com a própria pilha.
+enum AppDestination: String, Hashable, CaseIterable {
+    case home, matters, agenda, publications
+    case contacts, consultations, documents, lawsuitSearch, odsign
+    case financial, charges, honoraries
+    case calculations, aiAnalysis, reports, dashboards
+    case admin, plan
+
+    /// Nome do módulo nas rotas `.module(...)`, no `ModuleView` e nos identificadores de teste (`more.<módulo>`).
+    var module: String { rawValue }
+
+    init?(module: String) {
+        switch module {
+        case "workspace": self = .home
+        case "activities", "calendar": self = .agenda
+        case "lawsuit-search": self = .lawsuitSearch
+        case "ai-analysis", "analise-ia": self = .aiAnalysis
+        default:
+            guard let d = AppDestination(rawValue: module) else { return nil }
+            self = d
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .home: "Início"
+        case .matters: "Processos"
+        case .agenda: "Agenda"
+        case .publications: "Publicações"
+        case .contacts: "Contatos"
+        case .consultations: "Atendimentos"
+        case .documents: "Documentos"
+        case .lawsuitSearch: "Monitor de buscas"
+        case .odsign: "Assinaturas eletrônicas"
+        case .financial: "Financeiro"
+        case .charges: "Cobranças"
+        case .honoraries: "Honorários e despesas"
+        case .calculations: "Cálculos"
+        case .aiAnalysis: "Análise com IA"
+        case .reports: "Relatórios"
+        case .dashboards: "Painéis"
+        case .admin: "Configurações"
+        case .plan: "Plano de uso"
+        }
+    }
+
+    /// Ícone do menu (SF Symbol em traço fino); Cálculos usa o desenho próprio do catálogo.
+    var icon: SideMenuIcon {
+        switch self {
+        case .home: .symbol("house")
+        case .matters: .symbol("briefcase")
+        case .agenda: .symbol("calendar")
+        case .publications: .symbol("newspaper")
+        case .contacts: .symbol("person.2")
+        case .consultations: .symbol("bubble.left.and.text.bubble.right")
+        case .documents: .symbol("doc.on.doc")
+        case .lawsuitSearch: .symbol("binoculars")
+        case .odsign: .symbol("signature")
+        case .financial, .honoraries: .symbol("banknote")
+        case .charges: .symbol("qrcode")
+        case .calculations: .asset("IconCalculator")
+        case .aiAnalysis: .symbol("sparkles")
+        case .reports: .symbol("chart.bar.doc.horizontal")
+        case .dashboards: .symbol("chart.pie")
+        case .admin: .symbol("gearshape")
+        case .plan: .symbol("gauge.with.dots.needle.33percent")
+        }
+    }
 }
 
 /// Destinos navegáveis a partir de links do Orvya (`/app/...`), notificações e telas internas.
@@ -22,48 +87,72 @@ enum AppRoute: Hashable {
     case module(String)
 }
 
-/// Navegação central: aba atual e pilha de cada aba; traduz os links da web (usados nos avisos e no push).
+/// Navegação central: destino do menu lateral, a pilha desse destino e o menu aberto ou fechado; traduz os links da
+/// web (usados nos avisos e no push).
 @MainActor
 @Observable
 final class AppRouter {
-    var tab: AppTab = .home
-    var paths: [AppTab: NavigationPath] = [:]
+    var destination: AppDestination = .home
+    var path = NavigationPath()
+    var menuOpen = false
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
-    func path(for tab: AppTab) -> Binding<NavigationPath> {
-        Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
-    }
-
     func reset() {
-        paths = [:]
-        tab = .home
+        path = NavigationPath()
+        destination = .home
+        menuOpen = false
     }
 
-    func push(_ route: AppRoute, on tab: AppTab? = nil) {
-        let target = tab ?? self.tab
-        self.tab = target
-        var p = paths[target] ?? NavigationPath()
-        p.append(route)
-        paths[target] = p
+    /// Escolha no menu lateral: abre o destino na raiz (tocar no destino atual volta à raiz dele).
+    func select(_ destination: AppDestination) {
+        self.destination = destination
+        path = NavigationPath()
+        menuOpen = false
+    }
+
+    /// Empilha a rota no destino atual ou, se informado, no destino pedido (que abre na raiz antes).
+    func push(_ route: AppRoute, on target: AppDestination? = nil) {
+        if let target, target != destination {
+            destination = target
+            path = NavigationPath()
+        }
+        path.append(route)
+        menuOpen = false
+    }
+
+    /// Abre a rota no destino de origem dela: links, notificações e os Recentes do menu.
+    func navigate(to route: AppRoute) {
+        if case let .module(name) = route, let d = AppDestination(module: name) {
+            select(d)
+        } else {
+            push(route, on: Self.destination(for: route))
+        }
     }
 
     func open(url: URL) {
-        if let route = Self.route(fromPath: url.path, query: url.query) { push(route, on: Self.tab(for: route)) }
+        if let route = Self.route(fromPath: url.path, query: url.query) { navigate(to: route) }
     }
 
     /// Abre o `link` de um aviso (`/app/matters/{id}?tab=events&movementId=...`).
     func open(link: String) {
         guard let comps = URLComponents(string: link), let route = Self.route(fromPath: comps.path, query: comps.query) else { return }
-        push(route, on: Self.tab(for: route))
+        navigate(to: route)
     }
 
-    static func tab(for route: AppRoute) -> AppTab {
+    static func destination(for route: AppRoute) -> AppDestination? {
         switch route {
         case .matter: .matters
         case .publication: .publications
         case .activity: .agenda
-        default: .more
+        case .contact: .contacts
+        case .document: .documents
+        case .consultation: .consultations
+        case .charge: .charges
+        case .calculation: .calculations
+        case .aiAnalysis: .aiAnalysis
+        case .invoice: .plan
+        case let .module(name): AppDestination(module: name)
         }
     }
 

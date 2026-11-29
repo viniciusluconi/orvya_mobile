@@ -74,6 +74,7 @@ struct PublicationDetailView: View {
             }
         }
         .navigationTitle(publication.map { "Publicação de \(BR.date($0.publishedAt, timeZone: tz))" } ?? "Publicação")
+        .recordsRecent(.publication, id: id, title: publication.map { "Publicação de \(BR.date($0.publishedAt, timeZone: tz))" })
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task(id: id) {
@@ -130,6 +131,7 @@ struct PublicationDetailView: View {
             textSection(p)
             actionsSection(p)
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await refreshQuietly() }
         .accessibilityIdentifier("publications.detalhe")

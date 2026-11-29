@@ -215,6 +215,7 @@ struct AccountTypeToConfirmSheet: View {
                     .accessibilityIdentifier("account.confirmDanger")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

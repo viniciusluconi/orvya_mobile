@@ -35,6 +35,7 @@ struct ReportsView: View {
                         }
                     }
                 }
+                .orvyaCanvas()
                 .accessibilityIdentifier("reports.lista")
             }
         }
@@ -102,6 +103,7 @@ struct ReportDetailView: View {
             }
             resultSection
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(type.label)
         .navigationBarTitleDisplayMode(.inline)

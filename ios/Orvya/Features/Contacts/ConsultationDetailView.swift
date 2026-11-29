@@ -42,6 +42,7 @@ struct ConsultationDetailView: View {
             }
         }
         .navigationTitle("Atendimento")
+        .recordsRecent(.consultation, id: id, title: state.value?.subject)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let c = state.value { toolbar(c) }
@@ -152,6 +153,7 @@ struct ConsultationDetailView: View {
                 if c.notes.count <= 1 { Text("O atendimento precisa manter ao menos um registro.") }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await load() }
@@ -307,6 +309,7 @@ private struct ConsultationNoteEditor: View {
                     if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Editar registro")
             .navigationBarTitleDisplayMode(.inline)
@@ -364,6 +367,7 @@ private struct ConsultationNotesBatchDelete: View {
                     Text(n.plainText).font(.footnote).lineLimit(3)
                 }
             }
+            .orvyaCanvas()
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Excluir registros")
             .navigationBarTitleDisplayMode(.inline)

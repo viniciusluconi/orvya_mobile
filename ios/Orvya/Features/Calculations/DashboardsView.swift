@@ -35,7 +35,7 @@ struct DashboardsView: View {
             case .personal: DashboardPersonalTab()
             }
         }
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
         .navigationTitle("Business Intelligence")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -234,6 +234,7 @@ struct DashboardOverviewTab: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .task(id: "\(client?.id ?? "")-\(periodDays)") { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("dashboards.visaoGeral")
@@ -336,6 +337,7 @@ struct DashboardStrategicTab: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .task { members = (try? await LookupService(client: session.client).members()) ?? [] }
         .task(id: "\(period.rawValue)-\(people.joined(separator: ","))") { await load() }
         .refreshable { await load() }
@@ -394,6 +396,7 @@ struct DashboardPersonalTab: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("dashboards.pessoal")
@@ -440,6 +443,7 @@ struct DashboardActivitiesView: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Análise de atividades")
         .navigationBarTitleDisplayMode(.inline)
         .task { members = (try? await LookupService(client: session.client).members()) ?? [] }

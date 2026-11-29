@@ -101,6 +101,7 @@ struct LawsuitNewSearchView: View {
             }
             quotaSection
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
         .accessibilityIdentifier("lawsuit.nova.formulario")

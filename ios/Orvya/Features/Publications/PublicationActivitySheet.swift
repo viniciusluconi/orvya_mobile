@@ -86,6 +86,7 @@ struct PublicationActivitySheet: View {
                     Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar \(type.label.lowercased())")
             .navigationBarTitleDisplayMode(.inline)

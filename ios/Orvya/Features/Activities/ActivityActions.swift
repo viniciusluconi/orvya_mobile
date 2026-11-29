@@ -285,6 +285,7 @@ struct ActivityCloseSheet: View {
                     AttachmentPicker(files: $files, label: "Adicionar documentos")
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle("\(canceling ? "Cancelar" : "Concluir") \(activity.type.noun)")
@@ -368,6 +369,7 @@ struct ActivityRescheduleSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .environment(\.timeZone, tz)
             .disabled(saving)
             .navigationTitle("Reagendar")
@@ -458,6 +460,7 @@ struct ResponsibleList: View {
                 }
             }
         }
+        .orvyaCanvas()
         .searchable(text: $query, prompt: "Buscar pessoa ou equipe")
         .task { await directory.ensure(session) }
     }

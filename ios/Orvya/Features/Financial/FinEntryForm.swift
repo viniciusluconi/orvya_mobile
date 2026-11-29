@@ -49,6 +49,7 @@ struct FinEntryFormView: View {
                     fields
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -287,6 +288,7 @@ struct FinTransferFormView: View {
                     Button("Salvar e adicionar outra") { Task { await save(another: true) } }.disabled(runner.isRunning)
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar transferência")
             .navigationBarTitleDisplayMode(.inline)

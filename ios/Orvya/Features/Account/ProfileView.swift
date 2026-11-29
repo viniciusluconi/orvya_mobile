@@ -4,7 +4,8 @@ import SwiftUI
 import UIKit
 import UserNotifications
 
-/// Meu perfil: Identificação, Notificações, Fuso horário, Segurança e Privacidade (abas de `/app/profile/:tab`).
+/// Conta, no formato das Configurações do app do Claude: o cartão da pessoa (com a troca de escritório), as preferências
+/// do perfil (abas de `/app/profile/:tab`), o plano e as configurações do escritório, a ajuda, sair e excluir a conta.
 struct ProfileView: View {
     @Environment(SessionStore.self) private var session
 
@@ -12,53 +13,100 @@ struct ProfileView: View {
 
     var body: some View {
         let me = session.me
+        let member = me?.membership
         List {
             Section {
-                HStack(spacing: 12) {
-                    AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 56)
+                HStack(spacing: 14) {
+                    AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 48)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(me?.user.displayName ?? "").font(.headline).lineLimit(1)
-                        Text(me?.user.email ?? "").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(Self.accountLine(email: me?.user.email, office: me?.tenant?.name))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
                     }
                 }
+                .padding(.vertical, 4)
                 .accessibilityElement(children: .combine)
+                if (me?.memberships.count ?? 0) > 1 {
+                    NavigationLink { SwitchTenantView() } label: {
+                        Label {
+                            Text("Trocar de escritório").foregroundStyle(Color.brandPrimary)
+                        } icon: {
+                            Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.brandPrimary)
+                        }
+                    }
+                    .accessibilityIdentifier("more.switchTenant")
+                }
             }
-            Section {
-                NavigationLink { ProfileIdentificationView() } label: { Label("Identificação", systemImage: "person.text.rectangle") }
+            Section("Conta") {
+                NavigationLink { ProfileIdentificationView() } label: { SettingsLabel("Perfil", systemImage: "person") }
                     .accessibilityIdentifier("profile.identification")
-                NavigationLink { ProfileNotificationsView() } label: { Label("Notificações", systemImage: "bell.badge") }
+                NavigationLink { ProfileNotificationsView() } label: { SettingsLabel("Notificações", systemImage: "bell") }
                     .accessibilityIdentifier("profile.notifications")
                 NavigationLink { ProfileTimeZoneView() } label: {
                     LabeledContent {
                         Text(Self.timeZoneLabel(me?.preferences?.timezone))
                     } label: {
-                        Label("Fuso horário", systemImage: "globe.americas")
+                        SettingsLabel("Fuso horário", systemImage: "globe.americas")
                     }
                 }
                 .accessibilityIdentifier("profile.timezone")
-                NavigationLink { ProfileSecurityView() } label: { Label("Segurança", systemImage: "lock.shield") }
+                NavigationLink { ProfileSecurityView() } label: { SettingsLabel("Segurança", systemImage: "lock") }
                     .accessibilityIdentifier("profile.security")
-                NavigationLink { ProfilePrivacyView() } label: { Label("Privacidade", systemImage: "hand.raised") }
+                NavigationLink { ProfilePrivacyView() } label: { SettingsLabel("Privacidade", systemImage: "hand.raised") }
                     .accessibilityIdentifier("profile.privacy")
             }
-            if (me?.memberships.count ?? 0) > 1 {
-                Section {
-                    NavigationLink { SwitchTenantView() } label: { Label("Trocar de escritório", systemImage: "arrow.left.arrow.right") }
+            if member?.can(.planManage) == true || member?.can(.adminAccess) == true {
+                Section("Escritório") {
+                    if member?.can(.planManage) == true {
+                        NavigationLink { PlanUsageView() } label: { SettingsLabel("Plano de uso", systemImage: "gauge.with.dots.needle.33percent") }
+                            .accessibilityIdentifier("account.plan")
+                    }
+                    if member?.can(.adminAccess) == true {
+                        NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }
+                            .accessibilityIdentifier("account.admin")
+                    }
                 }
             }
             Section {
+                NavigationLink { SupportView() } label: { SettingsLabel("Ajuda e suporte", systemImage: "questionmark.circle") }
+                    .accessibilityIdentifier("more.support")
+            }
+            Section {
+                Button(role: .destructive) { Task { await session.logout() } } label: {
+                    DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right")
+                }
+                .accessibilityIdentifier("more.logout")
                 NavigationLink {
                     AccountDeletionView()
                 } label: {
                     DestructiveLabel("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark")
                 }
                 .accessibilityIdentifier("profile.deleteAccount")
+            } footer: {
+                Text(Self.appVersion)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 12)
             }
         }
-        .navigationTitle("Meu perfil")
+        .orvyaCanvas()
+        .navigationTitle("Conta")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await session.refresh() }
         .accessibilityIdentifier("account.lista")
+    }
+
+    static func accountLine(email: String?, office: String?) -> String {
+        [email, office].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
+    }
+
+    /// Versão do app no rodapé da conta ("Orvya para iPhone 1.0.5 (1)").
+    static var appVersion: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? ""
+        let build = info?["CFBundleVersion"] as? String ?? ""
+        return "Orvya para iPhone \(version) (\(build))"
     }
 
     static func timeZoneLabel(_ tz: String?) -> String {
@@ -157,6 +205,7 @@ struct ProfileIdentificationView: View {
                 Text("Para alterar o e-mail, procure o suporte.")
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Identificação")
         .navigationBarTitleDisplayMode(.inline)
@@ -256,6 +305,7 @@ struct ProfilePhoneSheet: View {
                     Text("Com DDD.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(current == nil ? "Informar celular" : "Alterar celular")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -322,6 +372,7 @@ struct ProfilePasswordSheet: View {
                     Text("Mínimo de 6 caracteres. Ao alterar a senha, as demais sessões são encerradas.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Alterar senha")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(!current.isEmpty || !new.isEmpty)
@@ -427,6 +478,7 @@ struct ProfileNotificationsView: View {
             }
             ProfileWhatsAppSection()
         }
+        .orvyaCanvas()
     }
 
     @ViewBuilder
@@ -552,6 +604,7 @@ struct ProfileTimeZoneView: View {
                 Text("As datas e horas da agenda aparecem neste fuso.")
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Fuso horário")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -628,6 +681,7 @@ struct ProfileSecurityView: View {
                 Text("Sessões ativas")
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Segurança")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -855,6 +909,7 @@ struct ProfilePrivacyView: View {
                     }
                 }
             }
+            .orvyaCanvas()
         }
         .navigationTitle("Privacidade")
         .navigationBarTitleDisplayMode(.inline)
@@ -916,6 +971,7 @@ struct SwitchTenantView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Trocar de escritório")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("account.lista")

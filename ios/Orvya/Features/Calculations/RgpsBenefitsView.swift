@@ -85,6 +85,7 @@ struct RgpsBenefitsView: View {
             RgpsBenefitsResultSections(detail: model.detail)
             RgpsOutputsSection(model: model, previewer: previewer)
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .refreshable { if !model.dirty { await model.load() } }
         .accessibilityIdentifier("calculations.rgps.beneficios")
@@ -323,6 +324,7 @@ struct RgpsPeriodEditor: View {
                 .accessibilityIdentifier("calculations.rgps.periodo.salarios")
             }
         }
+        .orvyaCanvas()
         .disabled(!editable)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Período \(index + 1)")
@@ -344,6 +346,7 @@ struct RgpsPeriodEditor: View {
                         Section { ForEach(salaryErrors.prefix(8), id: \.self) { Text($0).foregroundStyle(Color.statusDanger) } }
                     }
                 }
+                .orvyaCanvas()
                 .navigationTitle("Salários do período")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

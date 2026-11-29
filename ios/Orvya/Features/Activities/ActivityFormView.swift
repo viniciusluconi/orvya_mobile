@@ -196,6 +196,7 @@ private struct ActivityFormContent: View {
                 }
             }
         }
+        .orvyaCanvas()
         .environment(\.timeZone, tz)
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
@@ -652,6 +653,7 @@ struct ActivityTitlePicker: View {
                 .accessibilityIdentifier("activities.tituloItem")
             }
         }
+        .orvyaCanvas()
         .overlay {
             // Estados por cima da lista, centralizados (dentro de uma linha ficavam espremidos).
             if let error, items.isEmpty {
@@ -728,6 +730,7 @@ struct TitleItemFormSheet: View {
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
                 } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .navigationTitle("Novo título")
@@ -789,6 +792,7 @@ struct RecurrenceSheet: View {
                     FieldErrorText(message: error)
                 } footer: { Text("Sem data, a repetição não tem fim.") }
             }
+            .orvyaCanvas()
             .environment(\.timeZone, tz)
             .navigationTitle("Recorrência do evento")
             .navigationBarTitleDisplayMode(.inline)

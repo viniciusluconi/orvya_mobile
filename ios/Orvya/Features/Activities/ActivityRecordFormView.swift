@@ -67,6 +67,7 @@ struct ActivityRecordFormView: View {
                             }
                         }
                     }
+                    .orvyaCanvas()
                     .environment(\.timeZone, tz)
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)

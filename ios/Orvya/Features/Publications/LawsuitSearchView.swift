@@ -150,6 +150,7 @@ struct LawsuitSearchView: View {
             }
             rows
         }
+        .orvyaCanvas()
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
         .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
@@ -159,7 +160,7 @@ struct LawsuitSearchView: View {
         .accessibilityIdentifier("lawsuit.lista")
         .overlay {
             if busy {
-                ProgressView().padding(20).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                ProgressView().padding(20).orvyaSurface(RoundedRectangle(cornerRadius: 12))
             }
         }
     }

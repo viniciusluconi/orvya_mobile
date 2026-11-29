@@ -155,6 +155,7 @@ struct FinEntryDetailView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.detalhe")
     }

@@ -170,6 +170,7 @@ struct DocumentFormSheet: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
@@ -367,6 +368,7 @@ struct DocumentGenerateSheet: View {
                 if !pdfEnabled { Text("PDF indisponível no momento.") }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
@@ -382,6 +384,7 @@ struct DocumentGenerateSheet: View {
                 Text("Campos vazios ficam em branco no documento.")
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }

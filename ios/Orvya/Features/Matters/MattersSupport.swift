@@ -235,6 +235,7 @@ struct MatterSuggestList: View {
                 }
             }
         }
+        .orvyaCanvas()
         .overlay { if loading && results.isEmpty { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
         .scrollDismissesKeyboard(.immediately)

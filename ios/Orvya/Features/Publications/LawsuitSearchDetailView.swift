@@ -98,6 +98,7 @@ struct LawsuitSearchDetailView: View {
                 searchSections(s)
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await loadFirstPage(quiet: true) }
         .accessibilityIdentifier("lawsuit.detalhe")

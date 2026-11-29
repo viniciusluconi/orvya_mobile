@@ -3,13 +3,46 @@ import SwiftUI
 
 // Portal do Cliente: o app inteiro da sessão PORTAL (Meus processos, Pagamentos, Novidades e Meu perfil).
 
-enum PortalTab: Hashable { case matters, payments, news, profile }
+enum PortalTab: String, Hashable, CaseIterable {
+    case matters, payments, news, profile
 
-/// Raiz do Portal do Cliente para sessões `PORTAL`.
+    var title: String {
+        switch self {
+        case .matters: "Meus processos"
+        case .payments: "Pagamentos"
+        case .news: "Novidades"
+        case .profile: "Meu perfil"
+        }
+    }
+
+    var icon: SideMenuIcon {
+        switch self {
+        case .matters: .symbol("briefcase")
+        case .payments: .symbol("creditcard")
+        case .news: .symbol("megaphone")
+        case .profile: .symbol("person.crop.circle")
+        }
+    }
+
+    /// Identificador de teste (mantido das abas: `portal.tab.processos`).
+    var testId: String {
+        switch self {
+        case .matters: "portal.tab.processos"
+        case .payments: "portal.tab.pagamentos"
+        case .news: "portal.tab.novidades"
+        case .profile: "portal.tab.perfil"
+        }
+    }
+}
+
+/// Raiz do Portal do Cliente para sessões `PORTAL`, com o mesmo menu lateral do escritório (padrão do app do Claude).
 struct PortalRootView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: PortalTab = .matters
     @State private var header: Loader<PortalMe>?
+    @State private var menuOpen = false
+    @State private var visibleRoot: PortalTab?
 
     init() {}
 
@@ -20,20 +53,16 @@ struct PortalRootView: View {
             } else if case .some(.failed(let error)) = header?.state, let api = error as? APIError, api.code == "FEATURE_DISABLED" || api.code == "TENANT_BLOCKED" {
                 PortalBlockedView(title: "Portal indisponível", message: api.userMessage)
             } else {
-                TabView(selection: $tab) {
-                    NavigationStack { PortalMattersView(office: header?.value?.office?.name) }
-                        .tabItem { Label("Processos", systemImage: "briefcase").environment(\.symbolVariants, .none) }
-                        .tag(PortalTab.matters)
-                        .accessibilityIdentifier("portal.tab.processos")
-                    NavigationStack { PortalPaymentsView() }
-                        .tabItem { Label("Pagamentos", systemImage: "creditcard").environment(\.symbolVariants, .none) }
-                        .tag(PortalTab.payments)
-                    NavigationStack { PortalNewsView() }
-                        .tabItem { Label("Novidades", systemImage: "megaphone").environment(\.symbolVariants, .none) }
-                        .tag(PortalTab.news)
-                    NavigationStack { PortalProfileView(header: header?.value) }
-                        .tabItem { Label("Perfil", systemImage: "person.crop.circle").environment(\.symbolVariants, .none) }
-                        .tag(PortalTab.profile)
+                SideMenuContainer(isOpen: $menuOpen, edgeSwipeEnabled: visibleRoot == tab) {
+                    PortalMenuView(selection: tab, office: header?.value?.office?.name) { chosen in
+                        withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) {
+                            tab = chosen
+                            menuOpen = false
+                        }
+                    }
+                } content: {
+                    NavigationStack { root(tab) }
+                        .id(tab)
                 }
             }
         }
@@ -43,6 +72,106 @@ struct PortalRootView: View {
                 header = Loader { try await PortalService(client: client).me() }
             }
             await header?.load()
+        }
+    }
+
+    private func root(_ t: PortalTab) -> some View {
+        screen(t)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) { menuOpen = true }
+                    } label: {
+                        SideMenuGlyph()
+                    }
+                    .accessibilityLabel("Menu")
+                    .accessibilityIdentifier("shell.menu")
+                }
+            }
+            .onAppear { visibleRoot = t }
+            .onDisappear { if visibleRoot == t { visibleRoot = nil } }
+    }
+
+    @ViewBuilder
+    private func screen(_ t: PortalTab) -> some View {
+        switch t {
+        case .matters: PortalMattersView(office: header?.value?.office?.name)
+        case .payments: PortalPaymentsView()
+        case .news: PortalNewsView()
+        case .profile: PortalProfileView(header: header?.value)
+        }
+    }
+}
+
+/// Menu lateral do Portal do Cliente: o logo e o escritório, os três módulos e, no rodapé, o perfil.
+private struct PortalMenuView: View {
+    let selection: PortalTab
+    let office: String?
+    let choose: (PortalTab) -> Void
+
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 6) {
+                OrvyaLogo(height: 26)
+                if let office = office?.nilIfBlank {
+                    Text(office)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.graphite)
+                        .lineLimit(2)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .padding(.bottom, 18)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach([PortalTab.matters, .payments, .news], id: \.self) { t in
+                        SideMenuRow(title: t.title, icon: t.icon, selected: selection == t) { choose(t) }
+                            .accessibilityIdentifier(t.testId)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 120)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .overlay(alignment: .bottom) {
+            HStack(spacing: 12) {
+                Button { choose(.profile) } label: {
+                    HStack(spacing: 12) {
+                        AvatarView(name: session.me?.user.name ?? "", size: 40)
+                            .padding(4)
+                            .background(Color.orvyaCard, in: Circle())
+                            .overlay { Circle().strokeBorder(Color.orvyaLine, lineWidth: 0.5) }
+                            .shadow(color: .black.opacity(0.06), radius: 6, x: 0, y: 2)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(session.me?.user.displayName ?? "")
+                                .font(.subheadline.weight(.medium))
+                                .foregroundStyle(selection == .profile ? Color.brandPrimary : Color.orvyaInk)
+                                .lineLimit(1)
+                            Text("Meu perfil")
+                                .font(.caption)
+                                .foregroundStyle(Color.graphite)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(selection == .profile ? .isSelected : [])
+                .accessibilityIdentifier(PortalTab.profile.testId)
+            }
+            .padding(.horizontal, 16)
+            .padding(.top, 40)
+            .padding(.bottom, 8)
+            .background {
+                LinearGradient(colors: [Color.orvyaMenu.opacity(0), Color.orvyaMenu], startPoint: .top, endPoint: .center)
+                    .ignoresSafeArea(edges: .bottom)
+                    .allowsHitTesting(false)
+            }
         }
     }
 }
@@ -111,6 +240,7 @@ struct PortalMattersView: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .accessibilityIdentifier("platform.lista")
             .refreshable { await loader?.load() }
@@ -256,6 +386,7 @@ struct PortalMatterDetailView: View {
                     ForEach(d.documents) { doc in PortalDocumentRow(document: doc, previewer: previewer) }
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .refreshable { await loader?.load() }
         }
@@ -316,6 +447,7 @@ struct PortalPaymentsView: View {
                         .accessibilityIdentifier("portal.fatura.\(inv.id)")
                         .accessibilityHint(inv.isPaid ? "" : "Ver opções de pagamento")
                 }
+                .orvyaCanvas()
                 .listStyle(.insetGrouped)
                 .accessibilityIdentifier("platform.lista")
                 .refreshable { await loader?.load() }
@@ -398,6 +530,7 @@ private struct PortalPaymentSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Fatura nº \(invoice.number.map(String.init) ?? "—")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
@@ -428,6 +561,7 @@ struct PortalNewsView: View {
                         }
                     }
                 }
+                .orvyaCanvas()
                 .listStyle(.insetGrouped)
                 .refreshable { await loader?.load() }
             }
@@ -498,6 +632,7 @@ struct PortalProfileView: View {
                         .accessibilityIdentifier("portal.sair")
                 }
             }
+            .orvyaCanvas()
             .listStyle(.insetGrouped)
             .refreshable { await loader?.load() }
             .sheet(isPresented: $editing) {
@@ -610,6 +745,7 @@ private struct PortalProfileForm: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Meus dados")
             .navigationBarTitleDisplayMode(.inline)

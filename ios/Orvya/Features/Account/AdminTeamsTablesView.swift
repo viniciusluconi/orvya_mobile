@@ -75,6 +75,7 @@ struct AdminTeamsView: View {
                         .accessibilityIdentifier("admin.team.\(t.name)")
                     }
                 }
+                .orvyaCanvas()
                 .environment(\.editMode, $editMode)
                 .refreshable { await load() }
                 .accessibilityIdentifier("account.lista")
@@ -179,6 +180,7 @@ struct AdminTeamFormSheet: View {
                     FieldErrorText(message: runner.message(for: "memberIds"))
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -234,7 +236,7 @@ struct AdminTablesView: View {
             AdminTitleItemsList(type: type).id(type)
         }
         // Mesmo fundo da lista, para o seletor não ficar numa faixa de outra cor.
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
         .navigationTitle("Tabelas")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -304,6 +306,7 @@ struct AdminTitleItemsList: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
@@ -402,6 +405,7 @@ struct AdminTitleItemSheet: View {
                     Text("Preenchida nas novas atividades deste título.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(item == nil ? "Novo item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -494,6 +498,7 @@ struct AdminHolidaysView: View {
                 Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
             }
         }
+        .orvyaCanvas()
         .navigationTitle("Feriados")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await load() }
@@ -565,6 +570,7 @@ struct AdminHolidaySheet: View {
                     TextField("Cidade", text: $city)
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Novo feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

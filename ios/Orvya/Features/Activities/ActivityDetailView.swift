@@ -43,6 +43,7 @@ struct ActivityDetailView: View {
             }
         }
         .navigationTitle(state.value?.activity.type.label ?? "Atividade")
+        .recordsRecent(.activity, id: id, title: state.value?.activity.title)
         .navigationBarTitleDisplayMode(.inline)
         .activityActions(center)
         .filePreview(previewer)
@@ -128,6 +129,7 @@ struct ActivityDetailView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("activities.detalhe")

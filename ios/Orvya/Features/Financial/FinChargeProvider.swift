@@ -180,6 +180,7 @@ struct FinChargeProviderView: View {
                 Section { BannerView(text: "Somente administradores com acesso ao financeiro podem alterar o credenciamento.", tone: .neutral, systemImage: "lock") }
             }
         }
+        .orvyaCanvas()
     }
 
     @ViewBuilder
@@ -365,6 +366,7 @@ struct FinWebhookManualSheet: View {
                     FinCopyRow(label: "Token de autenticação", value: manual.token, copiedMessage: "Token copiado.", identifier: "financial.webhook.token")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Cadastrar webhook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -592,6 +594,7 @@ struct FinEfiStatementView: View {
                 if loadingMore { ProgressView() }
             }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .navigationTitle("Extrato da Efí")
         .navigationBarTitleDisplayMode(.inline)

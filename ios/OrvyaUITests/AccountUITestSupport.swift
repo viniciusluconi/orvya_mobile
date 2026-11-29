@@ -22,21 +22,17 @@ enum AccountUI {
         secure.tap()
         secure.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(app.tabBars.buttons["Mais"].waitForExistence(timeout: 30), "o app abre depois do login")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "o app abre depois do login")
         return app
     }
 
-    /// Abre um item do menu Mais (`more.<módulo>`), rolando a lista se preciso.
+    /// Abre um destino do menu lateral (`more.<módulo>`); suporte fica na conta e a pesquisa no topo do menu.
     static func openMore(_ app: XCUIApplication, _ module: String) {
-        app.tabBars.buttons["Mais"].tap()
-        let item = app.buttons["more.\(module)"].exists ? app.buttons["more.\(module)"] : app.cells["more.\(module)"]
-        var tries = 0
-        while !item.isHittable && tries < 8 {
-            app.swipeUp()
-            tries += 1
+        switch module {
+        case "support": Shell.openAccount(app, item: "more.support")
+        case "search": Shell.tap(app, id: "menu.search")
+        default: Shell.open(app, module)
         }
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "item more.\(module)")
-        item.tap()
     }
 
     /// Botão de um diálogo de confirmação (folha de ações, alerta ou popover, conforme a versão do iOS).

@@ -92,6 +92,7 @@ struct AIAnalysisListView: View {
                         }
                     }
                 }
+                .orvyaCanvas()
                 .accessibilityIdentifier("ai.lista")
                 .onChange(of: subjectKind) { _, _ in
                     subject = nil
@@ -211,6 +212,7 @@ struct AISubjectSearchView: View {
                 .disabled(!item.readable)
             }
         }
+        .orvyaCanvas()
         .overlay { if loading && items.isEmpty { ProgressView() } }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar \(kind.label.lowercased())")
         .navigationTitle(kind.label)
@@ -296,6 +298,7 @@ struct AITaskView: View {
                 startSection
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle(kind.label)
         .navigationBarTitleDisplayMode(.inline)
@@ -430,6 +433,7 @@ struct AIAnalysisDetailView: View {
                 List {
                     AIAnalysisContent(analysis: analysis, blockedReason: nil, onChange: { self.analysis = $0 }, onRefresh: nil, onNew: nil)
                 }
+                .orvyaCanvas()
                 .refreshable { await load() }
             } else if let loadError {
                 ErrorStateView(error: loadError) { await load() }
@@ -1084,6 +1088,7 @@ struct AICreditsView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .accessibilityIdentifier("ai.creditos.lista")
     }
 }

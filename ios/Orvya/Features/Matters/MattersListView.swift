@@ -243,6 +243,7 @@ private struct MattersListContent: View {
                     .listRowSeparator(.hidden)
             }
         }
+        .orvyaCanvas()
         .listStyle(.plain)
         .refreshable { await loader.reload() }
         .accessibilityIdentifier("matters.lista")
@@ -294,16 +295,17 @@ private struct MattersListContent: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button {
-                showFilters = true
-            } label: {
-                Label("Filtros", systemImage: "line.3.horizontal.decrease")
-            }
-            .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
-            .accessibilityIdentifier("matters.filtros")
-        }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            // À esquerda fica só o botão do menu lateral; os filtros vêm antes das demais ações.
+            if !isSelecting {
+                Button {
+                    showFilters = true
+                } label: {
+                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
+                }
+                .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
+                .accessibilityIdentifier("matters.filtros")
+            }
             if isSelecting {
                 Button("OK") {
                     editMode = .inactive
@@ -644,6 +646,7 @@ struct MattersBulkParamsSheet: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(kind == .client ? "Alterar clientes" : "Alterar responsáveis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

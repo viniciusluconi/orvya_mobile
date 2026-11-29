@@ -193,6 +193,7 @@ struct OdsignHomeView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .listStyle(.plain)
         .accessibilityIdentifier("platform.lista")
         .environment(\.editMode, $editMode)
@@ -570,6 +571,7 @@ struct OdsignBulkLinkSheet: View {
                     Text("O campo em branco mantém o vínculo atual de cada envelope.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

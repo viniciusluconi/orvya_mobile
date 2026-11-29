@@ -116,6 +116,7 @@ struct OdsignComposeView: View {
                         OdsignConnectionBanner(connection: c)
                         if c.status == nil { OdsignNotConnectedView(connection: c) }
                     }
+                    .orvyaCanvas()
                 } else {
                     form(c)
                 }
@@ -310,6 +311,7 @@ struct OdsignComposeView: View {
                 Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar.")
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: recipients) { _, _ in dirty = true }
     }
@@ -653,6 +655,7 @@ struct OdsignRecipientEditor: View {
                 }
             }
         }
+        .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Destinatário \(index + 1)")
         .navigationBarTitleDisplayMode(.inline)
@@ -765,6 +768,7 @@ struct OdsignOrvyaDocumentsSheet: View {
                     .accessibilityAddTraits(picked.contains(d.id) ? .isSelected : [])
                 }
             }
+            .orvyaCanvas()
             .overlay { if loading && rows.isEmpty { ProgressView() } }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Descrição ou nome do arquivo")
             .navigationTitle("Documentos do Orvya")

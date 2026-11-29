@@ -41,6 +41,7 @@ struct ActivityTrashView: View {
                 }
             }
         }
+        .orvyaCanvas()
         .overlay {
             if let error, items.isEmpty {
                 ErrorStateView(error: error) { await load() }

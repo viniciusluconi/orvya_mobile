@@ -26,7 +26,7 @@ struct AdminAccessView: View {
             }
         }
         // Mesmo fundo da lista agrupada, para o seletor não ficar numa faixa de outra cor.
-        .background(Color(.systemGroupedBackground))
+        .background(Color.orvyaCanvas)
         .navigationTitle("Acesso")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -127,6 +127,7 @@ struct AdminMembersList: View {
                     }
                 }
             }
+            .orvyaCanvas()
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
@@ -365,6 +366,7 @@ struct AdminMemberFormSheet: View {
                     if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
                 }
             }
+            .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(member == nil ? "Adicionar usuário" : "Editar usuário")
             .navigationBarTitleDisplayMode(.inline)
@@ -467,6 +469,7 @@ struct AdminPortalClientsList: View {
                     Text("Clientes do portal não ocupam vagas de usuário.")
                 }
             }
+            .orvyaCanvas()
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
@@ -609,6 +612,7 @@ struct AdminPortalClientSheet: View {
                     Text("O cliente recebe por e-mail o link para criar a senha.")
                 }
             }
+            .orvyaCanvas()
             .navigationTitle("Convidar cliente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

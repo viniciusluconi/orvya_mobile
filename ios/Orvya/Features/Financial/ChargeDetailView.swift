@@ -199,6 +199,7 @@ struct ChargeDetailView: View {
             if let h = detail?.history { historySection(h) }
             if let items = detail?.items, !items.isEmpty { itemsSection(items, total: r.value) }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.cobranca.detalhe")
     }
@@ -365,6 +366,7 @@ struct ChargeDetailView: View {
             if let h = c.history { historySection(h) }
             if let items = c.items, !items.isEmpty { itemsSection(items, total: c.value) }
         }
+        .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.carne.detalhe")
     }

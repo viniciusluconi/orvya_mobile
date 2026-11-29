@@ -7,7 +7,7 @@ final class ActivitiesFlowTests: XCTestCase {
     func testCreateCompleteReopenAndDeleteTaskFromAgenda() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        app.tabBars.buttons["Agenda"].tap()
+        Shell.open(app, "agenda")
 
         let add = app.buttons["activities.novo"]
         XCTAssertTrue(add.waitForExistence(timeout: 20), "menu Adicionar atividade")
@@ -65,12 +65,12 @@ final class ActivitiesFlowTests: XCTestCase {
     func testWorkspaceShowsSummary() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        app.tabBars.buttons["Início"].tap()
+        Shell.open(app, "home")
         XCTAssertTrue(app.images["workspace.emblema"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["Compromissos"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["workspace.metrica"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.staticTexts["Calendário"].exists)
-        app.tabBars.buttons["Mais"].tap()
+        Shell.openMenu(app)
         XCTAssertTrue(app.buttons["more.contacts"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["more.workspace"].exists)
         XCTAssertFalse(app.buttons["more.workflows"].exists)
@@ -81,7 +81,7 @@ final class ActivitiesFlowTests: XCTestCase {
     func testAgendaModesAndFilters() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        app.tabBars.buttons["Agenda"].tap()
+        Shell.open(app, "agenda")
         let modes = app.segmentedControls["activities.agenda.modo"]
         XCTAssertTrue(modes.waitForExistence(timeout: 20))
         XCTAssertFalse(modes.buttons["Semana"].exists, "a agenda tem só Lista e Mês")
@@ -99,7 +99,7 @@ final class ActivitiesFlowTests: XCTestCase {
     func testAlertsTabLoadsAndSwitchesReadFilter() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        app.tabBars.buttons["Início"].tap()
+        Shell.open(app, "home")
         let bell = app.buttons["workspace.avisos"]
         XCTAssertTrue(bell.waitForExistence(timeout: 20))
         bell.tap()
