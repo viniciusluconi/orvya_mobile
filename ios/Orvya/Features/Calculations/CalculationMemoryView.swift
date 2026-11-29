@@ -57,15 +57,15 @@ struct CalculationMemoryView: View {
                     }
                 }
                 Section {
-                    if !sheet.description.isEmpty { Text(sheet.description).font(.headline) }
-                    ForEach(sheet.headerLines, id: \.self) { line in Text(line).font(.subheadline) }
-                } header: {
+                    if !sheet.description.isEmpty { Text(sheet.description).font(.orvya(.headline)) }
+                    ForEach(sheet.headerLines, id: \.self) { line in Text(line).font(.orvya(.subheadline)) }
+                } header: { Group {
                     Text(sheet.title)
-                }
+                }.orvyaSectionHeader() }
                 if !last.result.warnings.isEmpty {
                     Section("Atenção") {
                         ForEach(Array(last.result.warnings.enumerated()), id: \.offset) { _, w in
-                            Label(w.message, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.statusWarning)
+                            Label(w.message, systemImage: "exclamationmark.triangle").font(.orvya(.footnote)).foregroundStyle(Color.statusWarning)
                         }
                     }
                 }
@@ -77,10 +77,10 @@ struct CalculationMemoryView: View {
                                 LabeledContent(line.label) {
                                     Text("\(line.sign.isEmpty ? "" : line.sign + " ")\(line.value)").monospacedDigit()
                                 }
-                                .font(.subheadline)
+                                .font(.orvya(.subheadline))
                             }
                             ForEach(row?.memo ?? [], id: \.self) { memo in
-                                Text(memo).font(.caption).foregroundStyle(.secondary)
+                                Text(memo).font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         } label: {
                             HStack {
@@ -108,13 +108,13 @@ struct CalculationMemoryView: View {
                     }
                 }
                 Section {
-                    ForEach(sheet.notes, id: \.self) { n in Text(n).font(.footnote).foregroundStyle(.secondary) }
+                    ForEach(sheet.notes, id: \.self) { n in Text(n).font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 }
             }
             .orvyaCanvas()
             .accessibilityIdentifier("calculations.memoria.lista")
         } else {
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Este cálculo ainda não foi calculado", systemImage: "function")
             } description: {
                 Text("Use “Salvar e calcular” no cálculo para gerar a memória.")

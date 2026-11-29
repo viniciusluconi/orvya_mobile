@@ -139,7 +139,7 @@ private struct MatterDetailContent: View {
                 LoadingStateView(message: "Carregando processo…")
             case let .failed(error):
                 if let api = error as? APIError, api.isNotFound || api.isForbidden {
-                    ContentUnavailableView {
+                    OrvyaUnavailableView {
                         Label("Processo não encontrado", systemImage: "questionmark.folder")
                     } description: {
                         Text("Ele pode ter sido excluído ou você não tem acesso a ele.")
@@ -235,12 +235,12 @@ private struct MatterDetailContent: View {
                         .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
                 }
             }
-            .font(.subheadline.weight(selected ? .semibold : .regular))
+            .font(.orvya(.subheadline, weight: selected ? .semibold : .regular))
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(minHeight: 34)
             .foregroundStyle(selected ? Color.white : Color.primary)
-            .background(selected ? Color.buttonPrimary : Color.orvyaCard, in: Capsule())
+            .background(selected ? Color.buttonPrimary : Color.orvyaSoft, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

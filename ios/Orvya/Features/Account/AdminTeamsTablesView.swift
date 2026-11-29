@@ -33,7 +33,7 @@ struct AdminTeamsView: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { teams in
             if teams.isEmpty {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Nenhuma equipe cadastrada", systemImage: "person.3")
                 } description: {
                     Text("Use equipes para restringir o acesso aos processos.")
@@ -47,11 +47,11 @@ struct AdminTeamsView: View {
                     ForEach(teams) { t in
                         let row = VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text(t.name).font(.body.weight(.semibold)).lineLimit(1)
+                                Text(t.name).font(.orvya(.body, weight: .semibold)).lineLimit(1)
                                 Spacer()
-                                Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.caption).foregroundStyle(.secondary)
+                                Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
-                            Text(t.members.map(\.name).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(t.members.map(\.name).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                         }
                         // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
                         Group {
@@ -164,9 +164,9 @@ struct AdminTeamFormSheet: View {
                     TextField("Ex.: Equipe Trabalhista", text: $name)
                         .accessibilityIdentifier("admin.team.name")
                     FieldErrorText(message: runner.message(for: "name"))
-                } header: {
+                } header: { Group {
                     Text("Nome")
-                }
+                }.orvyaSectionHeader() }
                 Section {
                     NavigationLink {
                         MemberPicker(title: "Envolvidos", selection: $memberIds)
@@ -184,7 +184,7 @@ struct AdminTeamFormSheet: View {
             .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || memberIds.isEmpty)
@@ -280,9 +280,9 @@ struct AdminTitleItemsList: View {
                 }
                 ForEach(items) { item in
                     let row = VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(.body.weight(.semibold)).lineLimit(2)
+                        Text(item.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                         if let d = item.defaultDescription?.nilIfBlank {
-                            Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -390,26 +390,26 @@ struct AdminTitleItemSheet: View {
                     TextField("Título", text: $name)
                         .accessibilityIdentifier("admin.titleItem.name")
                     FieldErrorText(message: runner.message(for: "name"))
-                } header: {
+                } header: { Group {
                     Text("Título")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     if item != nil { Text("As atividades já salvas mantêm o título atual.") }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     TextField("Observação padrão", text: $description, axis: .vertical)
                         .lineLimit(3...10)
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: {
+                } header: { Group {
                     Text("Observação padrão")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Preenchida nas novas atividades deste título.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle(item == nil ? "Novo item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || name.count > 500 || description.count > 10000)
@@ -477,8 +477,8 @@ struct AdminHolidaysView: View {
                     ForEach(list) { h in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(h.name).font(.body.weight(.semibold)).lineLimit(2)
-                                Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                                Text(h.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
+                                Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             StatusBadge(text: h.scopeLabel, tone: h.national ? .neutral : .info)
@@ -494,9 +494,9 @@ struct AdminHolidaysView: View {
                         }
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .navigationTitle("Feriados")
@@ -574,7 +574,7 @@ struct AdminHolidaySheet: View {
             .navigationTitle("Novo feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty)

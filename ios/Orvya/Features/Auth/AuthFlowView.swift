@@ -37,6 +37,7 @@ struct LoginView: View {
     @State private var runner = ActionRunner()
     @State private var inviteToken = ""
     @State private var showInvite = false
+    @State private var showPassword = false
     @FocusState private var focus: Field?
 
     enum Field { case email, password }
@@ -44,19 +45,18 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                OrvyaLogo(height: 40)
+                // Como a entrada do Astrea: o logo centralizado no alto e os campos preenchidos logo abaixo.
+                OrvyaLogo(height: 44)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 32)
-                    .padding(.bottom, 8)
-                Text("Entrar")
-                    .font(.largeTitle.bold())
+                    .padding(.top, 72)
+                    .padding(.bottom, 28)
                     .accessibilityAddTraits(.isHeader)
                 if let notice = session.notice {
                     BannerView(text: notice, tone: .info, systemImage: "info")
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("E-mail").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+                FieldBlock(label: "E-mail", error: runner.message(for: "email")) {
                     TextField("nome@escritorio.com.br", text: $email)
+                        .font(.orvya(.body))
                         .textContentType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
@@ -64,24 +64,38 @@ struct LoginView: View {
                         .submitLabel(.next)
                         .focused($focus, equals: .email)
                         .onSubmit { focus = .password }
-                        .padding(12)
-                        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orvyaLine, lineWidth: 1) }
+                        .orvyaFieldBackground(error: runner.message(for: "email") != nil)
                         .accessibilityIdentifier("login.email")
-                    FieldErrorText(message: runner.message(for: "email"))
                 }
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Senha").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                    SecureField("Sua senha", text: $password)
+                FieldBlock(label: "Senha", error: runner.message(for: "password")) {
+                    HStack(spacing: 8) {
+                        Group {
+                            if showPassword {
+                                TextField("Sua senha", text: $password)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                            } else {
+                                SecureField("Sua senha", text: $password)
+                            }
+                        }
+                        .font(.orvya(.body))
                         .textContentType(.password)
                         .submitLabel(.go)
                         .focused($focus, equals: .password)
                         .onSubmit { Task { await submit() } }
-                        .padding(12)
-                        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orvyaLine, lineWidth: 1) }
                         .accessibilityIdentifier("login.password")
-                    FieldErrorText(message: runner.message(for: "password"))
+                        Button { showPassword.toggle() } label: {
+                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                                .foregroundStyle(Color.orvyaIcon)
+                                .frame(width: 44, height: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(showPassword ? "Ocultar senha" : "Mostrar senha")
+                        .accessibilityIdentifier("login.showPassword")
+                    }
+                    .padding(.trailing, -10)
+                    .orvyaFieldBackground(error: runner.message(for: "password") != nil)
                 }
                 if let error = runner.error, error.fieldMessages.isEmpty {
                     BannerView(text: error.userMessage, tone: .danger)
@@ -97,17 +111,19 @@ struct LoginView: View {
                 }
                 .buttonStyle(.orvyaPrimary)
                 .disabled(email.isEmpty || password.isEmpty || runner.isRunning || googleBusy || appleBusy)
+                .padding(.top, 4)
                 .accessibilityIdentifier("login.submit")
 
                 HStack(spacing: 12) {
-                    VStack { Divider() }
-                    Text("ou").font(.footnote).foregroundStyle(.secondary)
-                    VStack { Divider() }
+                    VStack { OrvyaDivider() }
+                    Text("ou").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    VStack { OrvyaDivider() }
                 }
                 .accessibilityHidden(true)
 
                 AppleSignInButton(identifier: "login.apple") { Task { await signInWithApple() } }
-                    .frame(height: 50)
+                    .frame(height: 52)
+                    .clipShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
                     .id(colorScheme)
                     .disabled(runner.isRunning || googleBusy || appleBusy)
                     .opacity(appleBusy ? 0.6 : 1)
@@ -130,14 +146,27 @@ struct LoginView: View {
                 .disabled(runner.isRunning || googleBusy || appleBusy)
                 .accessibilityIdentifier("login.google")
 
-                Button(action: onForgot) {
-                    Text("Esqueci minha senha").frame(maxWidth: .infinity, minHeight: 44)
+                VStack(spacing: 4) {
+                    HStack(spacing: 4) {
+                        Text("Esqueceu a senha?").foregroundStyle(Color.graphite)
+                        Button(action: onForgot) {
+                            Text("Recupere aqui.").frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .foregroundStyle(Color.brandPrimary)
+                        .accessibilityIdentifier("login.forgot")
+                    }
+                    HStack(spacing: 4) {
+                        Text("Recebeu um convite?").foregroundStyle(Color.graphite)
+                        Button { showInvite = true } label: {
+                            Text("Abrir convite").frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .foregroundStyle(Color.brandPrimary)
+                        .accessibilityIdentifier("login.invite")
+                    }
                 }
-                    .accessibilityIdentifier("login.forgot")
-                Button { showInvite = true } label: {
-                    Text("Tenho um convite").frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .accessibilityIdentifier("login.invite")
+                .font(.orvya(.subheadline))
+                .frame(maxWidth: .infinity)
+                .padding(.top, 12)
             }
             .padding(24)
             .frame(maxWidth: 520)

@@ -14,15 +14,17 @@ struct RootView: View {
             case .signedOut:
                 AuthFlowView()
             case let .failed(message):
-                ContentUnavailableView {
-                    Label("Não foi possível abrir o Orvya", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Tentar novamente") { Task { await session.refresh() } }
-                        .buttonStyle(.borderedProminent)
-                    Button("Sair") { Task { await session.logout() } }
+                StateMessageView(title: "Não foi possível abrir o Orvya", message: message, systemImage: "exclamationmark.triangle") {
+                    VStack(spacing: 8) {
+                        Button("Tentar novamente") { Task { await session.refresh() } }
+                            .buttonStyle(.orvyaPrimary)
+                        Button("Sair") { Task { await session.logout() } }
+                            .buttonStyle(.orvyaSecondary)
+                    }
+                    .frame(maxWidth: 280)
+                    .padding(.top, 8)
                 }
+                .background(Color.orvyaCanvas)
             case let .signedIn(me):
                 if me.isPortal {
                     PortalRootView()
@@ -68,12 +70,13 @@ struct NoTenantView: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView {
-                Label("Nenhum escritório ativo", systemImage: "building.2")
-            } description: {
-                Text("Sua conta não tem vínculo ativo com um escritório. Peça um novo convite ao administrador do escritório.")
-            } actions: {
-                Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
+            StateMessageView(title: "Nenhum escritório ativo",
+                             message: "Sua conta não tem vínculo ativo com um escritório. Peça um novo convite ao administrador do escritório.",
+                             systemImage: "building.2") {
+                Button("Sair") { Task { await session.logout() } }
+                    .buttonStyle(.orvyaSecondary)
+                    .frame(maxWidth: 260)
+                    .padding(.top, 6)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.orvyaCanvas)
@@ -88,12 +91,13 @@ struct PlatformOnlyView: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView {
-                Label("Administração da plataforma", systemImage: "desktopcomputer")
-            } description: {
-                Text("O Super Admin é usado pelo navegador, em app.orvya.net. No iPhone, entre com uma conta vinculada a um escritório.")
-            } actions: {
-                Button("Sair") { Task { await session.logout() } }.buttonStyle(.bordered)
+            StateMessageView(title: "Administração da plataforma",
+                             message: "O Super Admin é usado pelo navegador, em app.orvya.net. No iPhone, entre com uma conta vinculada a um escritório.",
+                             systemImage: "desktopcomputer") {
+                Button("Sair") { Task { await session.logout() } }
+                    .buttonStyle(.orvyaSecondary)
+                    .frame(maxWidth: 260)
+                    .padding(.top, 6)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.orvyaCanvas)

@@ -186,7 +186,7 @@ private struct ActivityBulkPresenter: ViewModifier {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 0) {
                     if bulk.running, !bulk.progress.isEmpty {
-                        HStack { ProgressView(); Text(bulk.progress).font(.footnote) }
+                        HStack { ProgressView(); Text(bulk.progress).font(.orvya(.footnote)) }
                             .padding(10)
                             .orvyaSurface(Capsule())
                     }
@@ -281,9 +281,9 @@ private struct ActivityBulkSheet: View {
                             if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
                         }
                         if onlyTasks { Toggle("Remover a data", isOn: $clearDate) }
-                    } footer: {
+                    } footer: { Group {
                         Text(onlyTimed ? "Sem hora, cada atividade mantém o horário atual." : "Eventos e audiências mantêm o horário e a duração.")
-                    }
+                    }.orvyaSectionFooter() }
                 }
             }
             .orvyaCanvas()
@@ -291,7 +291,7 @@ private struct ActivityBulkSheet: View {
             .navigationTitle(pending.action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") { submit(tz: tz, onlyTimed: onlyTimed) }
                         .disabled(pending.action == .responsible && responsible == nil)

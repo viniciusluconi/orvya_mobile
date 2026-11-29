@@ -33,7 +33,7 @@ struct ForgotPasswordView: View {
                                  error: runner.message(for: "code"), identifier: "forgot.code")
                     LabeledField(label: "Nova senha", text: $password, secure: true, contentType: .newPassword,
                                  error: runner.message(for: "password"), identifier: "forgot.password")
-                    Text("Use pelo menos 6 caracteres.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Use pelo menos 6 caracteres.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     errorBanner
                     Button { Task { await reset() } } label: { progressLabel("Salvar nova senha") }
                         .buttonStyle(.orvyaPrimary)

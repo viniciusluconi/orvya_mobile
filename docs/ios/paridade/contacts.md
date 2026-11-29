@@ -8,7 +8,7 @@ Abreviações de teste: `CDT` = ContactsDecodingTests, `CIT` = ContactsIntegrati
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista paginada (tipo, nome, apelido, telefone, e-mail) | todos | Mais › Contatos; rolagem infinita, puxar para atualizar | `GET /contacts` (`items,nextCursor,total,totalAll`) | `ContactsService.list`, `ContactsListView`, `ContactListRow` | `CDT.testDecodesListWithEmptyDocumentsAsPHPArray`, `CIT.testFullFlow…`, `UI.testContactsFiltersAndSearch` | — | implementado |
+| Lista paginada (tipo, nome, apelido, telefone, e-mail) | todos | Menu › Contatos; rolagem infinita, puxar para atualizar | `GET /contacts` (`items,nextCursor,total,totalAll`) | `ContactsService.list`, `ContactsListView`, `ContactListRow` | `CDT.testDecodesListWithEmptyDocumentsAsPHPArray`, `CIT.testFullFlow…`, `UI.testContactsFiltersAndSearch` | — | implementado |
 | Busca (nome, apelido, CPF/CNPJ com 5+ dígitos) | todos | campo de busca com espera de 350 ms | `q` | `ContactFilters.query` | `CDT.testFiltersBuildQueryLikeTheWeb`, `CIT.testFullFlow…` | — | implementado |
 | Filtros Tipo (Todos/Cliente/Contato), Notificações (Com/Sem), Tipo de notificação | todos | botão Filtros (sheet) + "Limpar filtros" | `isClient`, `notifications`, `notificationType` | `ContactsFiltersSheet` | `CIT.testFullFlow…` (WITH + MOVEMENTS) | — | implementado |
 | Contagem com filtro / estado vazio "Organize seus clientes e contatos" | todos | linha de contagem; `ContentUnavailableView` com Adicionar e Importar | `total`, `totalAll` | `ContactsListView.content` | — | — | implementado |
@@ -52,7 +52,7 @@ Abreviações de teste: `CDT` = ContactsDecodingTests, `CIT` = ContactsIntegrati
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista (assunto, situação/encerrado em, processo, clientes, último registro, responsável) | todos | Mais › Atendimentos | `GET /consultations` | `ConsultationsListView`, `ConsultationRow` | `SDT.testDecodesList`, `SIT.testFullFlow…`, `UI.testConsultationsAndTemplatesOpen` | — | implementado |
+| Lista (assunto, situação/encerrado em, processo, clientes, último registro, responsável) | todos | Menu › Atendimentos | `GET /consultations` | `ConsultationsListView`, `ConsultationRow` | `SDT.testDecodesList`, `SIT.testFullFlow…`, `UI.testConsultationsAndTemplatesOpen` | — | implementado |
 | Busca (assunto e texto dos registros) | todos | campo de busca | `q` | `ConsultationFilters` | `SIT.testFullFlow…` | — | implementado |
 | Filtros: situação (Ativos padrão/Encerrados/Todos), criados de/até, cliente | todos | sheet de filtros + "Limpar filtros" | `status`, `from`, `to`, `clientId` | `ConsultationsFiltersSheet` | `SDT.testConvertAndFilters`, `SIT.testFullFlow…` | — | implementado |
 | "N de M atendimentos" e estado vazio | todos | linha de contagem; `ContentUnavailableView` | `total`, `grandTotal` | `ConsultationsListView` | — | — | implementado |
@@ -80,7 +80,7 @@ Abreviações de teste: `CDT` = ContactsDecodingTests, `CIT` = ContactsIntegrati
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista (tipo, descrição, arquivo/tamanho, link ou modelo, processo/atendimento, pessoa, responsável, última edição) | todos | Mais › Documentos | `GET /documents` | `DocumentsListView`, `DocumentRow` | `DDT.testDecodesKindsAndSubtitles`, `DIT.testFiles…` | — | implementado |
+| Lista (tipo, descrição, arquivo/tamanho, link ou modelo, processo/atendimento, pessoa, responsável, última edição) | todos | Menu › Documentos | `GET /documents` | `DocumentsListView`, `DocumentRow` | `DDT.testDecodesKindsAndSubtitles`, `DIT.testFiles…` | — | implementado |
 | Busca e ordenação "Última edição" | todos | busca + Opções › Ordenação | `q`, `sort` | `DocumentFilters` | `DDT.testUpdateDistinguishesAbsentFromNull` | — | implementado |
 | Filtros: criados/atualizados entre, responsável, cliente, processo ou atendimento, origem | todos | Opções › Filtros | `createdFrom/To`, `updatedFrom/To`, `responsibleId`, `contactId`, `matterId`/`consultationId`, `kind` | `DocumentsFiltersSheet` | `DIT.testFiles…` (período criado hoje, cliente, tipo) | — | implementado |
 | Estado vazio "Crie, padronize e gerencie seus documentos" | todos | `ContentUnavailableView` com Enviar e Gerar | — | `DocumentsListView` | — | — | implementado |

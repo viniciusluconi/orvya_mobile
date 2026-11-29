@@ -241,7 +241,7 @@ struct CalcMultiEntityPicker: View {
                     if !ids.contains(option.id) { ids.append(option.id) }
                     adding = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { adding = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { adding = false } } }
             }
         }
     }
@@ -252,7 +252,7 @@ struct CalcPlanUnavailable: View {
     var message = "Esta função não está incluída no plano do escritório."
 
     var body: some View {
-        ContentUnavailableView {
+        OrvyaUnavailableView {
             Label("Indisponível no seu plano", systemImage: "lock")
         } description: {
             Text(message)
@@ -295,9 +295,9 @@ struct CalcErrorsBanner: View {
             let lines = error.fieldMessages.sorted { $0.key < $1.key }.map(\.value)
             VStack(alignment: .leading, spacing: 4) {
                 Label(lines.isEmpty ? error.userMessage : "Confira os dados do cálculo", systemImage: "exclamationmark.triangle")
-                    .font(.subheadline.weight(.semibold))
+                    .font(.orvya(.subheadline, weight: .semibold))
                 ForEach(Array(lines.prefix(12).enumerated()), id: \.offset) { _, line in
-                    Text("• \(line)").font(.footnote)
+                    Text("• \(line)").font(.orvya(.footnote))
                 }
             }
             .foregroundStyle(Color.statusDanger)

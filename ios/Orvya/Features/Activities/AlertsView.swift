@@ -3,7 +3,7 @@ import OrvyaKit
 import SwiftUI
 import UserNotifications
 
-/// Contador de avisos não lidos da aba Avisos (e do ícone do app). Consulta `GET /alerts/counts` a cada 30 s
+/// Contador de avisos não lidos da aba Notificações (e do ícone do app). Consulta `GET /alerts/counts` a cada 30 s
 /// enquanto a sessão está aberta; para quando a tela principal é descartada (troca de conta ou de escritório).
 @MainActor
 @Observable
@@ -43,46 +43,17 @@ final class AlertsBadge {
     }
 }
 
-/// Abas da página Notificações: Importantes, Todas e cada categoria.
-enum AlertsTab: Hashable, Identifiable {
-    case important, all
-    case category(AlertCategory)
-
-    var id: String {
-        switch self {
-        case .important: "IMPORTANT"
-        case .all: "ALL"
-        case let .category(c): c.rawValue
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .important: "Importantes"
-        case .all: "Todas"
-        case let .category(c): c.label
-        }
-    }
-
-    static var allTabs: [AlertsTab] { [.important, .all] + AlertCategory.allCases.map { .category($0) } }
-
-    var category: AlertCategory? { if case let .category(c) = self { return c }; return nil }
-    var importantOnly: Bool { self == .important }
-}
-
-/// Raiz da aba Avisos (`/app/alerts`): abas por categoria, Não lidas ou Lidas, marcar uma, várias ou todas, importantes,
-/// sugestões de audiência e abertura do destino de cada aviso.
+/// Raiz da aba Notificações (`/app/alerts`): todas as notificações, Não lidas ou Lidas, marcar uma, várias ou todas,
+/// importantes, sugestões de audiência e abertura do destino de cada aviso.
 struct AlertsView: View {
     init() {}
 
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
     @Environment(AppRouter.self) private var router
-    @State private var tab: AlertsTab = .all
     @State private var unreadOnly = true
     @State private var loader: PagedLoader<AlertItem>?
     @State private var loaderKey = ""
-    @State private var counts: AlertCounts?
     @State private var editMode: EditMode = .inactive
     @State private var selection: Set<String> = []
     @State private var busy = false
@@ -96,14 +67,13 @@ struct AlertsView: View {
         var id: String { alert.id + suggestion.movementId }
     }
 
-    private var key: String { "\(tab.id)-\(unreadOnly)-\(session.contextVersion)" }
+    private var key: String { "\(unreadOnly)-\(session.contextVersion)" }
 
     var body: some View {
         Group {
             if let loader { list(loader) } else { LoadingStateView() }
         }
         .navigationTitle("Notificações")
-        // Tela empurrada a partir do sino do Início: título compacto, sem o grande escondido atrás das abas do topo.
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(editMode.isEditing)
         .environment(\.editMode, $editMode)
@@ -127,79 +97,43 @@ struct AlertsView: View {
         }
     }
 
+    /// Todas as notificações (sem categoria nem só as importantes), não lidas ou lidas.
     private func makeLoader() {
         guard loaderKey != key || loader == nil else { return }
         loaderKey = key
         selection = []
         let client = session.client
-        let category = tab.category
-        let important = tab.importantOnly
         let read: AlertListQuery.ReadFilter = unreadOnly ? .unread : .read
         loader = PagedLoader { cursor in
-            try await AlertsService(client: client).list(AlertListQuery(category: category, importantOnly: important, read: read, limit: 30, cursor: cursor))
+            try await AlertsService(client: client).list(AlertListQuery(category: nil, importantOnly: false, read: read, limit: 30, cursor: cursor))
         }
     }
 
     private func reloadAll() async {
         await loader?.reload()
-        counts = try? await AlertsService(client: session.client).counts()
         await AlertsBadge.shared.refresh()
     }
 
     // MARK: Cabeçalho
 
+    /// O único filtro da tela: Não lidas ou Lidas.
     private var header: some View {
-        VStack(spacing: 8) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(AlertsTab.allTabs) { t in
-                        let n = badgeCount(t)
-                        Button { tab = t } label: {
-                            HStack(spacing: 4) {
-                                Text(t.label)
-                                if n > 0 { Text("\(n)").font(.caption2.weight(.bold)).monospacedDigit() }
-                            }
-                            .font(.footnote.weight(tab == t ? .semibold : .regular))
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .foregroundStyle(tab == t ? Color.white : Color.primary)
-                            .background(tab == t ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(tab == t ? .isSelected : [])
-                        .accessibilityIdentifier("alerts.aba.\(t.id)")
-                    }
-                }
-            }
-            Picker("Filtrar por leitura", selection: $unreadOnly) {
-                Text("Não lidas").tag(true)
-                Text("Lidas").tag(false)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("alerts.leitura")
+        Picker("Filtrar por leitura", selection: $unreadOnly) {
+            Text("Não lidas").tag(true)
+            Text("Lidas").tag(false)
         }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("alerts.leitura")
         .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        // Mesmo fundo da lista simples: sem faixa de outra cor sob a barra de navegação.
-        .background(Color(.systemBackground))
-    }
-
-    private func badgeCount(_ t: AlertsTab) -> Int {
-        guard let counts else { return 0 }
-        switch t {
-        case .all: return counts.unread
-        case .important: return counts.important
-        case let .category(c): return counts.byCategory[c.rawValue] ?? 0
-        }
+        .padding(.top, 4)
+        .padding(.bottom, 10)
+        // Mesmo fundo da lista: sem faixa de outra cor sob a barra de navegação.
+        .background(Color.orvyaCanvas)
     }
 
     // MARK: Lista
 
-    private func emptyTitle() -> String {
-        let status = unreadOnly ? "não lida" : "lida"
-        if tab == .important { return "Nenhuma notificação importante \(status)" }
-        return "Nenhuma notificação \(status)\(tab == .all ? "" : " nesta categoria")"
-    }
+    private var emptyTitle: String { unreadOnly ? "Nenhuma notificação não lida" : "Nenhuma notificação lida" }
 
     @ViewBuilder private func list(_ loader: PagedLoader<AlertItem>) -> some View {
         if !loader.loadedOnce && loader.isLoading {
@@ -208,7 +142,7 @@ struct AlertsView: View {
             ErrorStateView(error: error) { await reloadAll() }
         } else if loader.items.isEmpty {
             List {
-                EmptyStateView(title: emptyTitle(), systemImage: "bell.slash")
+                EmptyStateView(title: emptyTitle, systemImage: "bell.slash")
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
             }
@@ -221,47 +155,59 @@ struct AlertsView: View {
                 ForEach(groups, id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { a in
-                            AlertRow(alert: a, busy: pendingIds.contains(a.id),
-                                     onSuggestion: { s in openSuggestion(a, s) },
-                                     onVote: { s, up in Task { await vote(a, s, up: up) } })
-                                .contentShape(Rectangle())
-                                // Na seleção o toque fica com a lista (marcar a linha); fora dela, abre o aviso.
-                                // Os botões das sugestões continuam respondendo nos dois casos.
-                                .gesture(TapGesture().onEnded { open(a) }, including: editMode.isEditing ? .subviews : .all)
-                                .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                                    Button { Task { await toggleRead(a) } } label: {
-                                        Label(a.isUnread ? "Lida" : "Não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
-                                    }
-                                    .tint(Color.brandPrimary)
-                                }
-                                .swipeActions(edge: .trailing) {
-                                    Button { Task { await toggleImportant(a) } } label: {
-                                        Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark")
-                                    }
-                                    .tint(a.important ? Color.gray : Color.statusDanger)
-                                }
-                                .contextMenu {
-                                    Button { Task { await toggleRead(a) } } label: {
-                                        Label(a.isUnread ? "Marcar como lida" : "Marcar como não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
-                                    }
-                                    Button { Task { await toggleImportant(a) } } label: {
-                                        Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: "exclamationmark")
-                                    }
-                                    if a.link != nil {
-                                        Button { open(a) } label: { Label("Abrir", systemImage: "arrow.up.forward.app") }
-                                    }
-                                }
-                                .task { await loader.loadMoreIfNeeded(current: a) }
+                            row(a, loader: loader)
                         }
                     }
                 }
-                if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                if loader.isLoadingMore {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowSeparator(.hidden)
+                }
             }
             .orvyaCanvas()
             .listStyle(.plain)
             .refreshable { await reloadAll() }
             .accessibilityIdentifier("alerts.lista")
         }
+    }
+
+    /// Linha com o toque que abre o aviso, as divisórias finas entre as margens, o deslizar e o menu de contexto.
+    private func row(_ a: AlertItem, loader: PagedLoader<AlertItem>) -> some View {
+        AlertRow(alert: a, busy: pendingIds.contains(a.id),
+                 onSuggestion: { s in openSuggestion(a, s) },
+                 onVote: { s, up in Task { await vote(a, s, up: up) } })
+            .contentShape(Rectangle())
+            // Na seleção o toque fica com a lista (marcar a linha); fora dela, abre o aviso.
+            // Os botões das sugestões continuam respondendo nos dois casos.
+            .gesture(TapGesture().onEnded { open(a) }, including: editMode.isEditing ? .subviews : .all)
+            .listRowInsets(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
+            .listRowSeparatorTint(Color.orvyaLine)
+            .alignmentGuide(.listRowSeparatorLeading) { d in d[.leading] }
+            .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) {
+                Button { Task { await toggleRead(a) } } label: {
+                    Label(a.isUnread ? "Lida" : "Não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
+                }
+                .tint(Color.brandPrimary)
+            }
+            .swipeActions(edge: .trailing) {
+                Button { Task { await toggleImportant(a) } } label: {
+                    Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark")
+                }
+                .tint(a.important ? Color.gray : Color.statusDanger)
+            }
+            .contextMenu {
+                Button { Task { await toggleRead(a) } } label: {
+                    Label(a.isUnread ? "Marcar como lida" : "Marcar como não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
+                }
+                Button { Task { await toggleImportant(a) } } label: {
+                    Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: "exclamationmark")
+                }
+                if a.link != nil {
+                    Button { open(a) } label: { Label("Abrir", systemImage: "arrow.up.forward.app") }
+                }
+            }
+            .task { await loader.loadMoreIfNeeded(current: a) }
     }
 
     private struct DayGroup { let title: String; let items: [AlertItem] }
@@ -295,11 +241,12 @@ struct AlertsView: View {
                 } else {
                     Button { Task { await markAll(read: false) } } label: { Label("Marcar todas como não lidas", systemImage: "envelope.badge") }
                 }
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
                 Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
             } label: {
-                Label("Mais", systemImage: "ellipsis")
+                Image(systemName: "ellipsis")
             }
+            .accessibilityLabel("Mais")
             .disabled(busy)
             .accessibilityIdentifier("alerts.mais")
         }
@@ -351,7 +298,6 @@ struct AlertsView: View {
             // Continua no lugar, na nova situação, até a lista ser recarregada.
             loader?.replace(a.applying(updated))
             await AlertsBadge.shared.refresh()
-            counts = try? await service.counts()
         } catch {
             toasts.error(error)
         }
@@ -366,21 +312,21 @@ struct AlertsView: View {
         do {
             let updated = try await service.setImportant(id: a.id, !a.important)
             loader?.replace(a.applying(updated))
-            counts = try? await service.counts()
         } catch {
             toasts.error(error)
         }
     }
 
+    /// Marca todas as notificações (de todas as categorias) como lidas ou não lidas.
     private func markAll(read: Bool) async {
         busy = true
         defer { busy = false }
         do {
             if read {
-                try await service.markAllRead(category: tab.category, importantOnly: tab.importantOnly)
+                try await service.markAllRead(category: nil, importantOnly: false)
                 toasts.success("Notificações marcadas como lidas.")
             } else {
-                try await service.markAllUnread(category: tab.category, importantOnly: tab.importantOnly)
+                try await service.markAllUnread(category: nil, importantOnly: false)
                 toasts.success("Notificações marcadas como não lidas.")
             }
             await reloadAll()
@@ -443,7 +389,9 @@ struct AlertsView: View {
     }
 }
 
-/// Uma notificação: ícone da categoria, título, hora, vínculo, texto e as sugestões de audiência.
+/// Uma notificação no padrão do Astrea: círculo na cor da categoria com o ícone branco (a estrela dourada nas
+/// importantes), a categoria em grafite, o título em seminegrito, o vínculo, o texto, a hora, o ponto azul das não
+/// lidas e as sugestões de audiência.
 private struct AlertRow: View {
     let alert: AlertItem
     let busy: Bool
@@ -451,31 +399,59 @@ private struct AlertRow: View {
     let onVote: (HearingSuggestion, Bool) -> Void
 
     @Environment(SessionStore.self) private var session
+    @ScaledMetric(relativeTo: .body) private var circleSize: CGFloat = 44
 
     var body: some View {
         let a = alert
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: Self.icon(a.categoryValue))
-                .foregroundStyle(a.isUnread ? Color.brandPrimary : .secondary)
-                .frame(width: 22)
+        let category = a.categoryValue
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: a.important ? "star.fill" : Self.icon(category))
+                .font(.orvya(.body, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: circleSize, height: circleSize)
+                .background(a.important ? Color.orvyaGold : Self.tint(category), in: Circle())
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(AlertItem.formatText(a.title))
-                        .font(.subheadline.weight(a.isUnread ? .semibold : .regular))
-                        .lineLimit(2)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(a.important ? "\(category.label) • Importante" : category.label)
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.graphite)
+                        .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(timeLabel(a.createdAt)).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    if a.isUnread {
+                        Circle()
+                            .fill(Color.brandPrimary)
+                            .frame(width: 9, height: 9)
+                            .accessibilityLabel("Não lida")
+                    }
                 }
-                if let ctx = a.contextText { Text(ctx).font(.footnote).lineLimit(2) }
-                if let body = a.body?.nilIfBlank { Text(AlertItem.formatText(body)).font(.footnote).foregroundStyle(.secondary).lineLimit(3) }
+                Text(AlertItem.formatText(a.title))
+                    .font(.orvya(.body, weight: .semibold))
+                    .foregroundStyle(Color.orvyaInk)
+                    .lineLimit(2)
+                if let ctx = a.contextText {
+                    Text(ctx)
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.orvyaInk)
+                        .lineLimit(2)
+                }
+                if let body = a.body?.nilIfBlank {
+                    Text(AlertItem.formatText(body))
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.graphite)
+                        .lineLimit(3)
+                }
+                Text(timeLabel(a.createdAt))
+                    .font(.orvya(.subheadline))
+                    .monospacedDigit()
+                    .foregroundStyle(Color.graphite)
                 if a.matter != nil, !a.hearingSuggestions.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(a.hearingSuggestions) { s in
                             HStack(spacing: 8) {
                                 Button { onSuggestion(s) } label: {
                                     Label(s.summary, systemImage: "calendar.badge.checkmark")
-                                        .font(.footnote)
+                                        .font(.orvya(.footnote))
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .overlay(Capsule().strokeBorder(Color.brandPrimary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: s.isLowConfidence ? [4, 3] : [])))
@@ -496,13 +472,7 @@ private struct AlertRow: View {
                     .padding(.top, 4)
                 }
             }
-            VStack(spacing: 8) {
-                if a.isUnread { Circle().fill(Color.brandPrimary).frame(width: 9, height: 9).accessibilityLabel("Não lida") }
-                if a.important { Image(systemName: "exclamationmark").font(.caption.weight(.bold)).foregroundStyle(Color.statusDanger).accessibilityLabel("Importante") }
-            }
-            .frame(width: 14)
         }
-        .padding(.vertical, 2)
         .opacity(busy ? 0.6 : 1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("alerts.item")
@@ -520,6 +490,7 @@ private struct AlertRow: View {
         return day.year == today.year ? String(format: "%02d/%02d", day.day, day.month) : BR.date(day)
     }
 
+    /// Ícone de cada categoria (os mesmos do web), em branco no círculo.
     static func icon(_ c: AlertCategory) -> String {
         switch c {
         case .publication: "doc.text"
@@ -531,6 +502,18 @@ private struct AlertRow: View {
         case .customerPortal: "person.2"
         case .integration: "powerplug"
         case .other: "bell"
+        }
+    }
+
+    /// Cor do círculo de cada categoria, na paleta do Orvya: publicações, andamentos e processos no Azul Profundo;
+    /// tarefas e agenda na cor do tipo de atividade (tarefa e evento); financeiro em verde; os demais em grafite.
+    static func tint(_ c: AlertCategory) -> Color {
+        switch c {
+        case .publication, .movement, .lawsuit: .brandPrimary
+        case .task: ActivityType.task.tint
+        case .calendar: ActivityType.event.tint
+        case .financial: .statusSuccess
+        case .customerPortal, .integration, .other: .graphite
         }
     }
 }
@@ -582,7 +565,7 @@ struct HearingSuggestionReviewSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(s.eventLabel).font(.headline)
+                    Text(s.eventLabel).font(.orvya(.headline))
                     if let m = alert.matter { Text(m.title).foregroundStyle(.secondary) }
                 }
                 Section {
@@ -596,7 +579,7 @@ struct HearingSuggestionReviewSheet: View {
                     InfoRow(label: "Link", value: s.meetingUrl)
                 }
                 if let excerpt = s.excerpt?.nilIfBlank {
-                    Section("Andamento") { Text(excerpt).font(.footnote).textSelection(.enabled) }
+                    Section("Andamento") { Text(excerpt).font(.orvya(.footnote)).textSelection(.enabled) }
                 }
                 if s.event == "RESCHEDULED" && s.action == "CREATE" {
                     Section { Text("Não há audiência ativa neste processo: a sugestão é criar uma nova.") }
@@ -622,7 +605,7 @@ struct HearingSuggestionReviewSheet: View {
             .navigationTitle("Sugestão de audiência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() }.disabled(saving) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() }.disabled(saving) }
                 ToolbarItem(placement: .confirmationAction) {
                     if saving { ProgressView() } else {
                         Button(s.action == "CANCEL" ? "Cancelar audiência" : "Continuar", role: s.action == "CANCEL" ? .destructive : nil) {

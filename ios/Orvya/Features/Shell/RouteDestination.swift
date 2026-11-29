@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-/// Tela de cada rota (links da web, notificações e menu Mais).
+/// Tela de cada rota (links da web, notificações, Recentes e módulos do Menu).
 struct RouteDestination: View {
     let route: AppRoute
 
@@ -50,7 +50,34 @@ struct ModuleView: View {
         case "admin": AdminHomeView()
         case "plan": PlanUsageView()
         case "support": SupportView()
-        default: ContentUnavailableView("Página não encontrada", systemImage: "questionmark.folder")
+        default: EmptyStateView(title: "Página não encontrada", systemImage: "questionmark.folder")
+        }
+    }
+}
+
+/// Link para um registro no padrão do Astrea: nas raízes das abas abre a rota em folha sobre as abas; dentro de uma
+/// folha, empilha nela (com a seta do sistema). Use no lugar de `NavigationLink(value: AppRoute...)` nas linhas das listas.
+struct RouteLink<Label: View>: View {
+    let route: AppRoute
+    @ViewBuilder var label: () -> Label
+
+    @Environment(\.routePresentation) private var presentation
+    @Environment(AppRouter.self) private var router
+
+    init(_ route: AppRoute, @ViewBuilder label: @escaping () -> Label) {
+        self.route = route
+        self.label = label
+    }
+
+    var body: some View {
+        switch presentation {
+        case .push:
+            NavigationLink(value: route, label: label)
+        case .sheet:
+            Button { router.present(route) } label: {
+                label()
+            }
+            .buttonStyle(RowPressStyle())
         }
     }
 }

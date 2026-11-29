@@ -82,24 +82,24 @@ struct PublicationSettingsView: View {
                 }
                 if data.limitCount == 0 {
                     Label("Seu plano não inclui nomes para pesquisa de publicações.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                         .foregroundStyle(StatusTone.warning.color)
                 }
                 if !data.provider.automatic {
                     Label("A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", systemImage: "info.circle")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                         .foregroundStyle(.secondary)
                 }
                 if data.captureFailures > 0 {
                     Label((data.captureFailures == 1 ? "A última captura falhou para 1 nome. " : "A última captura falhou para \(data.captureFailures) nomes. ")
                           + "O diário oficial não respondeu; a próxima captura relê o período, sem perder publicações.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                         .foregroundStyle(StatusTone.warning.color)
                 }
             }
             if data.items.isEmpty {
                 Section {
-                    ContentUnavailableView {
+                    OrvyaUnavailableView {
                         Label("Nenhum nome cadastrado", systemImage: "newspaper")
                     } description: {
                         Text("Cadastre o nome e a OAB a acompanhar nos diários oficiais.")
@@ -143,23 +143,23 @@ struct PublicationSettingsView: View {
     private func searchRow(_ s: PublicationSearch) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(s.name).font(.headline)
+                Text(s.name).font(.orvya(.headline))
                 Spacer(minLength: 8)
                 situationBadge(s)
             }
             Text((s.isPerson ? "Pessoa física" : "Pessoa jurídica") + (s.homonymRisk ? " · possui homônimos" : ""))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.orvya(.footnote)).foregroundStyle(.secondary)
             if let oab = s.oabNumber {
-                Text("OAB \(oab)/\(s.oabUf ?? "")").font(.footnote)
+                Text("OAB \(oab)/\(s.oabUf ?? "")").font(.orvya(.footnote))
             }
             Text((s.scopeValue?.label ?? s.scope) + (s.states.isEmpty ? "" : ": \(s.states.joined(separator: ", "))"))
-                .font(.footnote)
+                .font(.orvya(.footnote))
             let names = s.recipientIds.map { id in members.first { $0.userId == id }?.name ?? "Usuário removido" }
             if !names.isEmpty {
-                Text("Quem recebe: \(names.joined(separator: ", "))").font(.footnote).foregroundStyle(.secondary)
+                Text("Quem recebe: \(names.joined(separator: ", "))").font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
             if let last = s.lastSyncAt {
-                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.caption).foregroundStyle(.secondary)
+                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.orvya(.caption)).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -287,9 +287,9 @@ struct PublicationSearchFormSheet: View {
                     }
                     .accessibilityIdentifier("publications.pesquisa.homonimos")
                     FieldErrorText(message: error("homonymRisk"))
-                } header: {
+                } header: { Group {
                     Text("Nome para pesquisar")
-                }
+                }.orvyaSectionHeader() }
                 Section {
                     TextField(personKind == "PF" ? "OAB (número)" : "OAB (número, opcional)", text: $oabNumber)
                         .keyboardType(.numberPad)
@@ -305,9 +305,9 @@ struct PublicationSearchFormSheet: View {
                             .keyboardType(.numberPad)
                         FieldErrorText(message: error("cpf"))
                     }
-                } header: {
+                } header: { Group {
                     Text("Dados que separam o nome dos homônimos")
-                }
+                }.orvyaSectionHeader() }
                 Section {
                     Picker("Abrangência da busca", selection: $scope) {
                         ForEach(PublicationSearchScope.allCases, id: \.self) { Text($0.label).tag($0) }
@@ -318,11 +318,11 @@ struct PublicationSearchFormSheet: View {
                         if newValue == .oneState, states.count > 1 { states = Array(states.prefix(1)) }
                         if newValue == .all { states = [] }
                     }
-                } header: {
+                } header: { Group {
                     Text("Abrangência da busca")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Inclui sempre os tribunais superiores.")
-                }
+                }.orvyaSectionFooter() }
                 if scope != .all {
                     Section {
                         ForEach(PublicationUF.all, id: \.self) { uf in
@@ -337,11 +337,11 @@ struct PublicationSearchFormSheet: View {
                             }
                             .accessibilityAddTraits(states.contains(uf) ? .isSelected : [])
                         }
-                    } header: {
+                    } header: { Group {
                         Text(scope == .oneState ? "Estado" : "Estados")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         FieldErrorText(message: error("states"))
-                    }
+                    }.orvyaSectionFooter() }
                 }
                 Section {
                     ForEach(active) { m in
@@ -357,18 +357,18 @@ struct PublicationSearchFormSheet: View {
                         }
                         .accessibilityAddTraits(recipients.contains(m.userId) ? .isSelected : [])
                     }
-                } header: {
+                } header: { Group {
                     Text("Quem recebe")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     FieldErrorText(message: error("recipientIds"))
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(initial == nil ? "Adicionar pesquisa" : "Editar pesquisa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()

@@ -30,7 +30,7 @@ struct FinCashFlowSection: View {
                 HStack {
                     Button { year -= 1 } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Ano anterior")
                     Spacer()
-                    Text(String(year)).font(.headline)
+                    Text(String(year)).font(.orvya(.headline))
                     Spacer()
                     Button { year += 1 } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Próximo ano")
                 }
@@ -75,8 +75,8 @@ struct FinCashFlowSection: View {
                         ForEach(cf.months) { m in
                             Button { monthIndex = m.index } label: {
                                 VStack(spacing: 2) {
-                                    Text(m.label).font(.subheadline.weight(monthIndex == m.index ? .semibold : .regular))
-                                    Text(kindLabel(m.kind)).font(.caption2).foregroundStyle(monthIndex == m.index ? Color.white.opacity(0.85) : Color.secondary)
+                                    Text(m.label).font(.orvya(.subheadline, weight: monthIndex == m.index ? .semibold : .regular))
+                                    Text(kindLabel(m.kind)).font(.orvya(.caption2)).foregroundStyle(monthIndex == m.index ? Color.white.opacity(0.85) : Color.secondary)
                                 }
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
@@ -138,7 +138,7 @@ struct FinCashFlowSection: View {
 
     private func totalRow(_ label: String, _ cell: FinCashCell, kind: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.body.weight(.semibold))
+            Text(label).font(.orvya(.body, weight: .semibold))
             cells(cell, kind: kind, bold: true)
         }
     }
@@ -155,10 +155,10 @@ struct FinCashFlowSection: View {
 
     private func value(_ label: String, _ v: String, bold: Bool) -> some View {
         HStack {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.orvya(.caption)).foregroundStyle(.secondary)
             Spacer()
             Text(BR.money(v))
-                .font((bold ? Font.body.weight(.semibold) : .body).monospacedDigit())
+                .font(.orvya(.body, weight: bold ? .semibold : .regular).monospacedDigit())
                 .foregroundStyle(FinFormat.isNegative(v) ? Color.statusDanger : Color.primary)
         }
         .accessibilityElement(children: .combine)

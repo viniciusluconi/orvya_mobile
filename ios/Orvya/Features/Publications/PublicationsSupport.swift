@@ -146,7 +146,7 @@ struct PubActivityTypeIcon: View {
     var body: some View {
         let t = type ?? .task
         Image(systemName: t.pubSymbol)
-            .font(.footnote)
+            .font(.orvya(.footnote))
             .foregroundStyle(t.pubTone.color)
             .frame(width: 28, height: 28)
             .background(t.pubTone.color.opacity(0.12), in: Circle())
@@ -189,7 +189,7 @@ struct PubLockedView: View {
     let message: String
 
     var body: some View {
-        ContentUnavailableView {
+        OrvyaUnavailableView {
             Label(title, systemImage: "lock")
         } description: {
             Text(message)

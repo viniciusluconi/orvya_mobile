@@ -69,7 +69,7 @@ struct DocumentDetailView: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(d.description).font(.title3.weight(.semibold)).textSelection(.enabled)
+                    Text(d.description).font(.orvya(.title3, weight: .semibold)).textSelection(.enabled)
                     HStack(spacing: 6) {
                         StatusBadge(text: d.kindLabel, tone: .info)
                         if d.shareWithClient { StatusBadge(text: "Compartilhado com o cliente", tone: .success) }
@@ -94,9 +94,9 @@ struct DocumentDetailView: View {
                         Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "doc") }
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 if !d.isLink { Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.") }
-            }
+            }.orvyaSectionFooter() }
             Section("Informações") {
                 if d.isLink {
                     InfoRow(label: "Link", value: d.url)
@@ -238,11 +238,11 @@ struct DocumentTemplatesView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 3) {
                         HStack {
-                            Text(t.title).font(.body.weight(.semibold)).foregroundStyle(.primary).lineLimit(2)
+                            Text(t.title).font(.orvya(.body, weight: .semibold)).foregroundStyle(.primary).lineLimit(2)
                             StatusBadge(text: t.isDocx ? "Word" : "Texto", tone: .neutral)
                         }
                         Text([t.authorName, t.updatedAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityIdentifier("templates.row.\(t.id)")
@@ -396,11 +396,11 @@ private struct DocxTemplateSheet: View {
                     .disabled(inspecting || runner.isRunning)
                     if inspecting { ProgressView("Conferindo o arquivo…") }
                     FieldErrorText(message: fileError ?? runner.message(for: "file"))
-                } header: {
+                } header: { Group {
                     Text("Arquivo Word (.docx)")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Até 10 MB. Para um campo próprio, escreva no Word, por exemplo, ${Valor_acordado}.")
-                }
+                }.orvyaSectionFooter() }
                 if !variables.isEmpty {
                     Section {
                         ForEach(variables.indices, id: \.self) { i in
@@ -408,11 +408,11 @@ private struct DocxTemplateSheet: View {
                                                                              set: { v in if i < variables.count { variables[i].label = String(v.prefix(80)) } }))
                             FieldErrorText(message: runner.message(for: "customVariables.\(i).label"))
                         }
-                    } header: {
+                    } header: { Group {
                         Text("Variáveis próprias")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("Dê um título a cada variável.")
-                    }
+                    }.orvyaSectionFooter() }
                 }
                 ForEach(groups) { g in
                     Section(g.title) {
@@ -435,7 +435,7 @@ private struct DocxTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -546,11 +546,11 @@ private struct HTMLTemplateSheet: View {
                 if keepsRichContent, let html = template?.contentHtml {
                     Section {
                         ContactsHTMLText(html: html)
-                    } header: {
+                    } header: { Group {
                         Text("Conteúdo")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("Este modelo tem formatação (negrito, listas, tabelas). O conteúdo é mantido; edite o texto no Orvya para computador.")
-                    }
+                    }.orvyaSectionFooter() }
                 } else {
                     Section {
                         TextField("Conteúdo", text: $text, prompt: Text("Escreva o modelo e insira as variáveis"), axis: .vertical)
@@ -567,11 +567,11 @@ private struct HTMLTemplateSheet: View {
                         } label: {
                             Label("Inserir variável", systemImage: "curlybraces")
                         }
-                    } header: {
+                    } header: { Group {
                         Text("Conteúdo")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("A variável entra no fim do texto; cada linha vira um parágrafo.")
-                    }
+                    }.orvyaSectionFooter() }
                 }
             }
             .orvyaCanvas()
@@ -580,7 +580,7 @@ private struct HTMLTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()

@@ -344,7 +344,7 @@ struct PriorityMark: View {
     var body: some View {
         if value > 0 {
             Image(systemName: "exclamationmark")
-                .font(.caption.weight(.bold))
+                .font(.orvya(.caption, weight: .bold))
                 .foregroundStyle(color)
                 .accessibilityLabel(ActivityPriority.text(value))
         }
@@ -367,11 +367,11 @@ struct InlineRetryRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Label((error as? APIError)?.userMessage ?? APIError.genericMessage, systemImage: "exclamationmark.triangle")
-                .font(.footnote)
+                .font(.orvya(.footnote))
                 .foregroundStyle(Color.statusDanger)
             Spacer(minLength: 8)
             Button("Tentar novamente") { Task { await retry() } }
-                .font(.footnote)
+                .font(.orvya(.footnote))
                 .buttonStyle(.borderless)
         }
     }
@@ -385,8 +385,8 @@ struct UndoBar: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(message).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Desfazer", action: undo).font(.subheadline.weight(.semibold))
+            Text(message).font(.orvya(.subheadline)).frame(maxWidth: .infinity, alignment: .leading)
+            Button("Desfazer", action: undo).font(.orvya(.subheadline, weight: .semibold))
                 .accessibilityIdentifier("activities.desfazer")
             Button(action: dismiss) {
                 Image(systemName: "xmark")
@@ -425,9 +425,14 @@ extension View {
 }
 
 extension AppRouter {
-    /// Empilha uma tela interna do grupo no destino atual do menu.
+    /// Empilha uma tela interna do grupo na folha aberta ou, sem folha, na pilha da aba atual.
     func push(_ route: ActivitiesRoute) {
-        path.append(route)
-        menuOpen = false
+        if sheet != nil {
+            sheetPath.append(route)
+        } else {
+            var path = paths[tab] ?? NavigationPath()
+            path.append(route)
+            paths[tab] = path
+        }
     }
 }

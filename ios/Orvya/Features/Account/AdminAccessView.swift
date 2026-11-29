@@ -94,7 +94,7 @@ struct AdminMembersList: View {
                         LabeledContent("Vagas", value: "\(seats.used) de \(Int(seats.max)) \(seats.max == 1 ? "usuário" : "usuários")")
                         if !seats.hasAvailable {
                             Text("Para adicionar mais usuários, é preciso um plano com mais vagas. Fale com o administrador da assinatura.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -203,15 +203,15 @@ struct AdminMembersList: View {
             AvatarView(name: m.name, size: 36)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    Text(m.name).font(.body.weight(.semibold)).lineLimit(1)
+                    Text(m.name).font(.orvya(.body, weight: .semibold)).lineLimit(1)
                     if m.isMe { Text("(você)").foregroundStyle(.secondary) }
                 }
-                Text(m.email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(m.email).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 Text([m.accessProfile?.label ?? m.profile, m.extraAccess.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
+                    .font(.orvya(.caption))
                 if m.memberStatus == .invited, let exp = m.inviteExpiresAt {
                     Text(m.inviteExpired() ? "Convite expirado" : "Válido até \(BR.date(exp, timeZone: session.me?.timeZone ?? .saoPaulo))")
-                        .font(.caption2).foregroundStyle(.secondary)
+                        .font(.orvya(.caption2)).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
@@ -321,9 +321,9 @@ struct AdminMemberFormSheet: View {
                         .disabled(member != nil)
                         .accessibilityIdentifier("admin.member.email")
                     FieldErrorText(message: runner.message(for: "email"))
-                } footer: {
+                } footer: { Group {
                     if member != nil { Text("O próprio usuário altera o nome no perfil.") }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     Picker("Perfil de acesso", selection: $profile) {
                         ForEach(AccessProfile.allCases, id: \.self) { p in Text(p.label).tag(p) }
@@ -331,21 +331,21 @@ struct AdminMemberFormSheet: View {
                     .pickerStyle(.inline)
                     .labelsHidden()
                     FieldErrorText(message: runner.message(for: "profile"))
-                } header: {
+                } header: { Group {
                     Text("Perfil de acesso")
-                }
+                }.orvyaSectionHeader() }
                 Section {
-                    Text("\(profile.label) — \(info.usage)").font(.footnote)
-                    LabeledContent("Nível de permissões", value: info.level).font(.footnote)
-                    ForEach(info.can, id: \.self) { Label($0, systemImage: "checkmark").font(.footnote) }
-                    ForEach(info.cannot, id: \.self) { Label($0, systemImage: "xmark").font(.footnote).foregroundStyle(Color.statusDanger) }
+                    Text("\(profile.label) — \(info.usage)").font(.orvya(.footnote))
+                    LabeledContent("Nível de permissões", value: info.level).font(.orvya(.footnote))
+                    ForEach(info.can, id: \.self) { Label($0, systemImage: "checkmark").font(.orvya(.footnote)) }
+                    ForEach(info.cannot, id: \.self) { Label($0, systemImage: "xmark").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
                 }
                 Section {
                     if profile != .collaborator {
                         Toggle(isOn: $isAdmin) {
                             VStack(alignment: .leading) {
                                 Text("Administrador do escritório")
-                                Text("Pode configurar o Orvya, criar usuários e editar perfis de acesso.").font(.caption).foregroundStyle(.secondary)
+                                Text("Pode configurar o Orvya, criar usuários e editar perfis de acesso.").font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -353,25 +353,25 @@ struct AdminMemberFormSheet: View {
                     Toggle(isOn: $financial) {
                         VStack(alignment: .leading) {
                             Text("Acesso ao módulo financeiro")
-                            Text("Lançamentos, faturas, fluxo de caixa, contas e centros de custo.").font(.caption).foregroundStyle(.secondary)
+                            Text("Lançamentos, faturas, fluxo de caixa, contas e centros de custo.").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $honoraries) {
                         VStack(alignment: .leading) {
                             Text("Acesso aos honorários fora do módulo financeiro")
-                            Text("Honorários nos contatos e na aba Honorários do Financeiro.").font(.caption).foregroundStyle(.secondary)
+                            Text("Honorários nos contatos e na aba Honorários do Financeiro.").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                } footer: {
+                } footer: { Group {
                     if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(member == nil ? "Adicionar usuário" : "Editar usuário")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(member == nil ? "Enviar convite" : "Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || (member == nil && (name.trimmingCharacters(in: .whitespaces).count < 2 || email.isEmpty)))
@@ -465,9 +465,9 @@ struct AdminPortalClientsList: View {
                                 }
                             }
                     }
-                } footer: {
+                } footer: { Group {
                     Text("Clientes do portal não ocupam vagas de usuário.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .environment(\.editMode, $editMode)
@@ -531,10 +531,10 @@ struct AdminPortalClientsList: View {
         let tz = session.me?.timeZone ?? .saoPaulo
         return HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(c.displayName).font(.body.weight(.semibold)).lineLimit(1)
-                Text(c.email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(c.displayName).font(.orvya(.body, weight: .semibold)).lineLimit(1)
+                Text(c.email).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 Text("Último acesso: \(c.lastLoginAt.map { BR.date($0, timeZone: tz) } ?? "—") · Convidado em \(BR.date(c.createdAt, timeZone: tz))")
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.orvya(.caption2)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
             StatusBadge(text: c.memberStatus?.label ?? c.status, tone: c.memberStatus == .active ? .success : c.memberStatus == .invited ? .warning : .neutral)
@@ -608,15 +608,15 @@ struct AdminPortalClientSheet: View {
                         if looking { ProgressView() }
                     }
                     FieldErrorText(message: runner.message(for: "email"))
-                } footer: {
+                } footer: { Group {
                     Text("O cliente recebe por e-mail o link para criar a senha.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle("Convidar cliente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Enviar convite") { Task { await save() } }
                         .disabled(runner.isRunning || looking || contact == nil || email.trimmingCharacters(in: .whitespaces).isEmpty)

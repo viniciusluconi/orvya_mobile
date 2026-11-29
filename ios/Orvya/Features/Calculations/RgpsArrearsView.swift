@@ -156,7 +156,7 @@ struct RgpsArrearsView: View {
     private func consectarios(_ prefix: String, title: String, path: String) -> some View {
         let correcao = model.value("\(path).encadeamentoCorrecao")?.stringValue
         let juros = model.value("\(path).encadeamentoJuros")?.stringValue
-        Text(title).font(.subheadline.weight(.semibold))
+        Text(title).font(.orvya(.subheadline, weight: .semibold))
         Picker("Correção monetária", selection: model.choice("\(path).encadeamentoCorrecao", default: "MANUAL_EM_VIGOR_PREVIDENCIARIO")) {
             ForEach(RgpsLabels.encadeamentoCorrecao.filter { $0.value != "CONFIGURADO_MANUALMENTE" || correcao == "CONFIGURADO_MANUALMENTE" }) { o in Text(o.label).tag(o.value) }
         }
@@ -170,7 +170,7 @@ struct RgpsArrearsView: View {
             ForEach(RgpsLabels.terminoSelic) { o in Text(o.label).tag(o.value) }
         }
         if correcao == "CONFIGURADO_MANUALMENTE" || juros == "CONFIGURADO_MANUALMENTE" {
-            Text("Encadeamento configurado manualmente no arquivo da Fábrica: os períodos seguem como vieram.").font(.caption).foregroundStyle(.secondary)
+            Text("Encadeamento configurado manualmente no arquivo da Fábrica: os períodos seguem como vieram.").font(.orvya(.caption)).foregroundStyle(.secondary)
         }
     }
 
@@ -241,11 +241,11 @@ struct RgpsArrearsView: View {
                     model.setArray("outroDebitos", items + [.object(["data": .string(""), "valor": .null, "descricao": .string("")])])
                 } label: { Label("Incluir débito", systemImage: "plus") }
             }
-        } header: {
+        } header: { Group {
             Text("Outros débitos")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Custas, multas e outros valores corrigidos pelo critério das condenações em geral.")
-        }
+        }.orvyaSectionFooter() }
         .disabled(!editable)
     }
 }
@@ -307,7 +307,7 @@ struct RgpsBenefitListSection: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(paid ? "Benefício pago" : "Benefício devido") \(i + 1)")
                         Text("\(RgpsLabels.especieLabel(items[i]["especie"]?.intValue)) · DIB \(CalcMoney.date(items[i]["dib"]?.stringValue)) · RMI \(CalcMoney.brl(items[i]["dadosRmi"]?["valor"]?.doubleValue))")
-                            .font(.caption)
+                            .font(.orvya(.caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -326,11 +326,11 @@ struct RgpsBenefitListSection: View {
                     model.setArray(path, items + [RgpsArrearsView.newBenefit()])
                 } label: { Label(paid ? "Incluir benefício pago" : "Incluir benefício devido", systemImage: "plus") }
             }
-        } header: {
+        } header: { Group {
             Text(title)
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             if paid { Text("Administrativos ou por tutela, recebidos no período.") }
-        }
+        }.orvyaSectionFooter() }
     }
 }
 
@@ -412,7 +412,7 @@ struct RgpsArrearsResultSection: View {
             ]
             Section {
                 ForEach((r["alerta"]?.arrayValue ?? []).compactMap(\.stringValue), id: \.self) { a in
-                    Label(a, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Color.statusWarning)
+                    Label(a, systemImage: "exclamationmark.triangle").font(.orvya(.footnote)).foregroundStyle(Color.statusWarning)
                 }
                 ForEach(rows.filter { ($0.1?["total"]?.doubleValue ?? 0) != 0 }, id: \.0) { row in
                     valueRow(row.0, row.1)
@@ -420,17 +420,17 @@ struct RgpsArrearsResultSection: View {
                 valueRow("Total devido", r["totalDevido"], bold: true)
                 if let hc = r["honorariosContratuais"], hc != .null {
                     Text("Honorários contratuais (\(CalcMoney.number((hc["percentual"]?.doubleValue ?? 0) * 100))%): \(CalcMoney.brl(hc["honorarios"]?["total"]?.doubleValue)) · parte autora: \(CalcMoney.brl(hc["autor"]?["total"]?.doubleValue))")
-                        .font(.subheadline)
+                        .font(.orvya(.subheadline))
                 }
                 if let rra = r["atrasados"]?["dadosRra"], rra != .null {
                     Text("Rendimentos recebidos acumuladamente: \(rra["mesesAnteriores"]?.intValue ?? 0) meses de exercícios anteriores (\(CalcMoney.brl(rra["totalAnteriores"]?.doubleValue))) e \(rra["mesesCorrente"]?.intValue ?? 0) do exercício corrente (\(CalcMoney.brl(rra["totalCorrente"]?.doubleValue))).")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 if let alcada = r["dadosAlcada"], alcada != .null {
                     Text("Valor da causa (alçada): \(CalcMoney.brl(alcada["valorAlcada"]?.doubleValue))\(alcada["deducao"]?["limite"]?.doubleValue.map { " · limite de 60 salários mínimos: \(CalcMoney.brl($0))" } ?? "")")
-                        .font(.subheadline)
+                        .font(.orvya(.subheadline))
                 } else if let motivo = r["motivoAlcadaNaoApurada"]?.stringValue {
-                    Text(motivo).font(.footnote).foregroundStyle(.secondary)
+                    Text(motivo).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 if let table = r["atrasados"]?["tabelaAtualizacao"]?.arrayValue, !table.isEmpty {
                     DisclosureGroup("Tabela de atualização (\(table.count) competências)") {
@@ -442,7 +442,7 @@ struct RgpsArrearsResultSection: View {
                                     Text(CalcMoney.brl(l["valorDevido"]?.doubleValue)).monospacedDigit()
                                 }
                                 Text("Principal \(CalcMoney.brl(l["principal"]?.doubleValue)) · índice \(CalcMoney.number(l["indice"]?.doubleValue, digits: 6)) · atualizado \(CalcMoney.brl(l["principalAtualizado"]?.doubleValue)) · juros \(CalcMoney.brl(l["valorJurosMora"]?.doubleValue)) · SELIC \(CalcMoney.brl(l["valorSelic"]?.doubleValue))")
-                                    .font(.caption2)
+                                    .font(.orvya(.caption2))
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -450,16 +450,16 @@ struct RgpsArrearsResultSection: View {
                 }
                 if let devidos = r["beneficiosDevidos"]?.arrayValue, !devidos.isEmpty {
                     Text("Benefícios devidos: \(devidos.map { RgpsLabels.especieLabel($0["beneficio"]?["especie"]?.intValue) }.joined(separator: "; ")).")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
-            } header: {
+            } header: { Group {
                 Text("Resultado da liquidação")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text(["Atualizado até \(CalcMoney.ym(r["dataAtualizacao"]?.stringValue))",
                       r["marcoPrescricional"]?.stringValue.map { "marco prescricional \(CalcMoney.date($0))" },
                       r["inicioDiferencas"]?.stringValue.map { "diferenças de \(CalcMoney.date($0)) a \(CalcMoney.date(r["terminoDiferencas"]?.stringValue))" }]
                     .compactMap { $0 }.joined(separator: " · "))
-            }
+            }.orvyaSectionFooter() }
         }
     }
 
@@ -471,7 +471,7 @@ struct RgpsArrearsResultSection: View {
                 Text(CalcMoney.brl(v?["total"]?.doubleValue)).monospacedDigit().fontWeight(bold ? .semibold : .regular)
             }
             Text("Principal \(CalcMoney.brl(v?["principal"]?.doubleValue)) · juros \(CalcMoney.brl(v?["jurosMora"]?.doubleValue)) · SELIC \(CalcMoney.brl(v?["selic"]?.doubleValue))")
-                .font(.caption)
+                .font(.orvya(.caption))
                 .foregroundStyle(.secondary)
         }
     }
@@ -492,11 +492,11 @@ struct RgpsCauseResultSection: View {
                 } else if let motivo = r["motivoNaoApurada"]?.stringValue {
                     Text(motivo).foregroundStyle(.secondary)
                 }
-            } header: {
+            } header: { Group {
                 Text("Valor da causa")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Vencidas até o ajuizamento, atualizadas, mais 12 vincendas (CPC, art. 292, §§ 1º e 2º).")
-            }
+            }.orvyaSectionFooter() }
             .accessibilityIdentifier("calculations.rgps.valorCausa")
         }
     }

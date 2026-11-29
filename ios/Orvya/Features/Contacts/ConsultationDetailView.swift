@@ -75,7 +75,7 @@ struct ConsultationDetailView: View {
         List {
             Section {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(c.subject).font(.title3.weight(.semibold))
+                    Text(c.subject).font(.orvya(.title3, weight: .semibold))
                     Spacer(minLength: 8)
                     StatusBadge(text: c.statusLabel, tone: c.isActive ? .success : .neutral)
                 }
@@ -113,17 +113,17 @@ struct ConsultationDetailView: View {
                     }
                     .disabled(busy)
                     .accessibilityIdentifier("consultations.note.add")
-                } header: {
+                } header: { Group {
                     Text("Novo registro")
-                }
+                }.orvyaSectionHeader() }
             }
             Section {
                 ForEach(c.notes) { n in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text(n.occurredAt.map { BR.dateTime($0, timeZone: timeZone) } ?? "").font(.subheadline.weight(.semibold))
+                            Text(n.occurredAt.map { BR.dateTime($0, timeZone: timeZone) } ?? "").font(.orvya(.subheadline, weight: .semibold))
                             Spacer()
-                            if let author = n.authorName { Text("Por \(author)").font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            if let author = n.authorName { Text("Por \(author)").font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         ContactsHTMLText(html: n.contentHtml)
                     }
@@ -147,11 +147,11 @@ struct ConsultationDetailView: View {
                         }
                     }
                 }
-            } header: {
+            } header: { Group {
                 Text("Registros do atendimento")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 if c.notes.count <= 1 { Text("O atendimento precisa manter ao menos um registro.") }
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -305,16 +305,16 @@ private struct ConsultationNoteEditor: View {
                         .lineLimit(6...20)
                         .accessibilityIdentifier("consultations.note.edit")
                     FieldErrorText(message: runner.message(for: "contentHtml"))
-                } footer: {
+                } footer: { Group {
                     if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -363,8 +363,8 @@ private struct ConsultationNotesBatchDelete: View {
         NavigationStack {
             List(deletable, selection: $selected) { n in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(n.occurredAt.map { BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo) } ?? "").font(.subheadline.weight(.semibold))
-                    Text(n.plainText).font(.footnote).lineLimit(3)
+                    Text(n.occurredAt.map { BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo) } ?? "").font(.orvya(.subheadline, weight: .semibold))
+                    Text(n.plainText).font(.orvya(.footnote)).lineLimit(3)
                 }
             }
             .orvyaCanvas()
@@ -372,7 +372,7 @@ private struct ConsultationNotesBatchDelete: View {
             .navigationTitle("Excluir registros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(running) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }
                 ToolbarItem(placement: .confirmationAction) {
                     if running {
                         ProgressView()

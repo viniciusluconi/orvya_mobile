@@ -349,8 +349,8 @@ struct RgpsReadingButton: View {
             .disabled(disabled || model.state.isRunning)
             .accessibilityIdentifier("calculations.leitura.\(type.rawValue)")
             switch model.state {
-            case let .running(name): Text("Lendo \(name) na Fábrica…").font(.footnote).foregroundStyle(.secondary)
-            case let .failed(_, message): Text(message).font(.footnote).foregroundStyle(Color.statusDanger)
+            case let .running(name): Text("Lendo \(name) na Fábrica…").font(.orvya(.footnote)).foregroundStyle(.secondary)
+            case let .failed(_, message): Text(message).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
             default: EmptyView()
             }
         }
@@ -393,8 +393,8 @@ struct RgpsNoticesSection: View {
                 HStack(spacing: 12) {
                     ProgressView()
                     VStack(alignment: .leading) {
-                        Text(d.statusLabel).font(.subheadline.weight(.semibold))
-                        Text(d.error?.message ?? "Pode sair desta tela: o resultado fica salvo aqui.").font(.footnote).foregroundStyle(.secondary)
+                        Text(d.statusLabel).font(.orvya(.subheadline, weight: .semibold))
+                        Text(d.error?.message ?? "Pode sair desta tela: o resultado fica salvo aqui.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -467,7 +467,7 @@ struct RgpsOutputsSection: View {
                             .buttonStyle(.borderless)
                             .disabled(saving != nil)
                         }
-                        .font(.subheadline)
+                        .font(.orvya(.subheadline))
                     }
                     .accessibilityIdentifier("calculations.rgps.pdf.\(pdf.part)")
                 }
@@ -479,15 +479,15 @@ struct RgpsOutputsSection: View {
                     }
                 }
                 ForEach(Array(d.messages.prefix(20).enumerated()), id: \.offset) { _, m in
-                    Text(m).font(.footnote).foregroundStyle(.secondary)
+                    Text(m).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
-            } header: {
+            } header: { Group {
                 Text("Demonstrativos")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 if let at = d.computedAt {
                     Text("Calculado pela Fábrica de Cálculos em \(BR.dateTime(at, timeZone: .saoPaulo)). Ferramenta de apoio: o resultado não é oficial.")
                 }
-            }
+            }.orvyaSectionFooter() }
         }
     }
 
@@ -537,7 +537,7 @@ struct RgpsEditorChrome: ViewModifier {
             .disabled(model.runner.isRunning)
             .toolbar {
                 if model.dirty && model.editable(readOnly: readOnly) {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { confirmLeave = true } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { confirmLeave = true } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await model.saveDraft(toasts: toasts) } }

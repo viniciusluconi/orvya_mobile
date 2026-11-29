@@ -13,7 +13,7 @@ Siglas dos arquivos:
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Abas Recebidas/Concluídas/Dispensadas com contadores | `publications.access` + plano `publications` | Mais › Publicações; seletor segmentado com a contagem | `GET /publications/counts` | `PS.counts`, `PL` | DT `testCountsNeighborsSuggestions`; IT `testCountsAndListsDecodeForEveryTabAndPeriod`; UT `testPublicationsListOpensDetailAndSettings` | IT confere total da lista = contador de cada aba | implementado |
+| Abas Recebidas/Concluídas/Dispensadas com contadores | `publications.access` + plano `publications` | Menu › Publicações; seletor segmentado com a contagem | `GET /publications/counts` | `PS.counts`, `PL` | DT `testCountsNeighborsSuggestions`; IT `testCountsAndListsDecodeForEveryTabAndPeriod`; UT `testPublicationsListOpensDetailAndSettings` | IT confere total da lista = contador de cada aba | implementado |
 | Filtro de período (7/30/90 dias, 12 meses, todo) | idem | Menu ⋯ › Período; faixa "Limpar" | `GET /publications?period=` | `PS.list`, `PL` | IT (todos os períodos) | — | implementado |
 | Busca por conteúdo, diário ou CNJ (≥4 dígitos) | idem | `.searchable` com espera de 350 ms e Enter | `GET /publications?q=` | `PS.list`, `PL` | DT `testServiceSendsQueryAndTreatmentPaths`; IT (busca pelo sufixo); UT | — | implementado |
 | Paginação por cursor | idem | Rolagem infinita, puxar para atualizar | `limit`/`cursor` → `{items,nextCursor,total}` | `PagedLoader`, `PL` | DT `testListPageDecodes` | — | implementado |
@@ -30,7 +30,7 @@ Siglas dos arquivos:
 | Ações por linha (adaptação do toque/menus) | não somente leitura | Deslizar: Concluir/Restaurar (esquerda), Dispensar/Não é do escritório (direita); menu de contexto com copiar número | mesmos endpoints | `PL` | — | — | adaptado (o web só trata em lote ou na página; no iPhone a linha ganhou gestos com as mesmas regras e confirmações) |
 | Abrir a publicação com a aba, a busca e o período da lista | idem | Toque na linha (`PublicationListContext`) | `GET /publications/{id}` | `PL` → `PD` | UT | — | implementado |
 | "Analisar com IA" / "Ver análise da IA" na linha | `features.aiAnalysis` | — | módulo AiAnalysis | — | — | inventário D (IA) | fora do iOS (pertence ao módulo AiAnalysis, grupo D; este grupo não implementa a IA) |
-| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some do menu Mais) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
+| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some da aba Menu) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
 
 ## Publicações — página (`/app/publications/:id`)
 
@@ -80,7 +80,7 @@ Siglas dos arquivos:
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Abas Consulta processual, Consulta por advogado, Em monitoramento | plano `lawsuitSearch` | Mais › Monitor de buscas; seletor segmentado | `GET /lawsuit-monitors?mode=INDIVIDUAL\|BATCH\|LINKS` | `LS.list`, `LM` | DT `testListItemsPendingPausedAndLinks`; IT `testQuotaListsAndDetailsDecode`; UT | — | implementado |
+| Abas Consulta processual, Consulta por advogado, Em monitoramento | plano `lawsuitSearch` | Menu › Monitor de buscas; seletor segmentado | `GET /lawsuit-monitors?mode=INDIVIDUAL\|BATCH\|LINKS` | `LS.list`, `LM` | DT `testListItemsPendingPausedAndLinks`; IT `testQuotaListsAndDetailsDecode`; UT | — | implementado |
 | Filtro de situação (em andamento, pausadas, com resultados, importadas, sem resultados, com falha) | idem | Seletor "Situação" | `status=` | `LS.list`, `LM` | IT (`status=NOT_FOUND`, `PAUSED`) | — | implementado |
 | Busca por CNJ ou OAB (até 40) | idem | `.searchable` | `q=` | `LS.list`, `LM` | DT; IT | — | implementado |
 | Linha: data, busca, tipo/processo, fonte, situação, resultados; paginação | idem | `LawsuitSearchRow`, rolagem infinita | `{items,nextCursor,total}` | `LM` | DT | — | implementado |
@@ -119,7 +119,7 @@ Siglas dos arquivos:
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista com título, descrição e número de atividades | plano `workflows` (qualquer perfil) | Mais › Fluxos de trabalho | `GET /workflows` | `WS.list`, `WL` | DT `testListAndGetDecode`; IT `testNonAdminReadsButCannotWrite` | — | implementado |
+| Lista com título, descrição e número de atividades | plano `workflows` (qualquer perfil) | Menu › Fluxos de trabalho | `GET /workflows` | `WS.list`, `WL` | DT `testListAndGetDecode`; IT `testNonAdminReadsButCannotWrite` | — | implementado |
 | Vazio para administrador e para os demais | — | `ContentUnavailableView` com "Criar workflow" (admin) | — | `WL` | — | — | implementado |
 | Criar workflow | `admin.access`, não somente leitura | "+" › editor em folha | `POST /workflows` | `WS.create`, `WE` | IT `testCreateReadUpdatePreviewAndDelete`; UT `testWorkflowIsCreatedWithAStepAndDeleted` | — | implementado |
 | Editar workflow | idem | Toque na linha › editor | `GET /workflows/{id}`, `PUT /workflows/{id}` | `WS.get/update`, `WE` | IT | — | implementado |

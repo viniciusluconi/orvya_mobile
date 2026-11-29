@@ -77,9 +77,9 @@ struct DashboardTypeKpis: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 4) {
                         Circle().fill(DashboardStyle.color(t)).frame(width: 8, height: 8).accessibilityHidden(true)
-                        Text(t.plural).font(.caption).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(t.plural).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
                     }
-                    Text(BR.integer(totals.value(t))).font(.headline.monospacedDigit())
+                    Text(BR.integer(totals.value(t))).font(.orvya(.headline).monospacedDigit())
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityElement(children: .combine)
@@ -109,7 +109,7 @@ struct DashboardByResponsibleChart: View {
             ForEach(rows) { r in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack { Text(r.name); Spacer(); Text(BR.integer(r.totals.total)).monospacedDigit() }
-                    Text(DashboardStyle.types.map { "\($0.plural): \(r.totals.value($0))" }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text(DashboardStyle.types.map { "\($0.plural): \(r.totals.value($0))" }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -139,12 +139,12 @@ struct DashboardCard<Content: View>: View {
             } else {
                 content()
             }
-        } header: {
+        } header: { Group {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                if let description { Text(description).textCase(nil).font(.caption).foregroundStyle(.secondary) }
+                if let description { Text(description).textCase(nil).font(.orvya(.caption)).foregroundStyle(.secondary) }
             }
-        }
+        }.orvyaSectionHeader() }
     }
 }
 
@@ -181,9 +181,9 @@ struct DashboardOverviewTab: View {
         List {
             Section {
                 EntityPicker(title: "Cliente", type: .client, selection: $client, placeholder: "Todos os clientes")
-            } footer: {
+            } footer: { Group {
                 if let u = DashboardStyle.updated(data?.updatedAt, session.me?.timeZone ?? .saoPaulo) { Text(u) }
-            }
+            }.orvyaSectionFooter() }
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
             } else if let d = data {
@@ -207,7 +207,7 @@ struct DashboardOverviewTab: View {
                         Divider()
                         LabeledContent("Sem movimentação", value: BR.integer(d.movement.withoutMovement))
                     }
-                    .font(.subheadline)
+                    .font(.orvya(.subheadline))
                     let buckets = weekly ? d.movement.weekly : d.movement.monthly
                     Chart(buckets) { b in
                         BarMark(x: .value("Período", b.label), y: .value("Andamentos", b.count))
@@ -221,14 +221,14 @@ struct DashboardOverviewTab: View {
                         HStack {
                             Text(m.label)
                             Spacer()
-                            Text(BR.integer(m.count)).font(.headline.monospacedDigit())
+                            Text(BR.integer(m.count)).font(.orvya(.headline).monospacedDigit())
                             Text("\(m.variation > 0 ? "+" : "")\(CalcMoney.number(m.variation, digits: m.variation.rounded() == m.variation ? 0 : 1))%")
-                                .font(.caption.monospacedDigit())
+                                .font(.orvya(.caption).monospacedDigit())
                                 .foregroundStyle(m.variation > 0 ? Color.statusSuccess : m.variation < 0 ? Color.statusDanger : .secondary)
                                 .accessibilityLabel("\(CalcMoney.number(m.variation, digits: 1))% comparado ao mês anterior")
                         }
                     }
-                    Text("Hoje: \(d.matters.lawsuits) \(d.matters.lawsuits == 1 ? "processo judicial" : "processos judiciais") e \(d.matters.cases) \(d.matters.cases == 1 ? "extrajudicial" : "extrajudiciais") ativos.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Hoje: \(d.matters.lawsuits) \(d.matters.lawsuits == 1 ? "processo judicial" : "processos judiciais") e \(d.matters.cases) \(d.matters.cases == 1 ? "extrajudicial" : "extrajudiciais") ativos.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
@@ -277,7 +277,7 @@ struct DashboardStrategicTab: View {
                     Chart(d.movementByResponsible.items) { r in
                         BarMark(x: .value("Andamentos", r.count), y: .value("Responsável", r.name))
                             .foregroundStyle(Color.brandPrimary)
-                            .annotation(position: .trailing) { Text(BR.integer(r.count)).font(.caption2) }
+                            .annotation(position: .trailing) { Text(BR.integer(r.count)).font(.orvya(.caption2)) }
                     }
                     .frame(height: CGFloat(max(96, d.movementByResponsible.items.count * 30 + 16)))
                 }
@@ -307,7 +307,7 @@ struct DashboardStrategicTab: View {
                             Spacer()
                             Text("\(BR.integer(item.count)) · \(CalcMoney.number(item.pct ?? 0, digits: 1))%").monospacedDigit().foregroundStyle(.secondary)
                         }
-                        .font(.subheadline)
+                        .font(.orvya(.subheadline))
                     }
                 }
                 DashboardCard(title: "Atividades concluídas por responsável", description: periodText, empty: d.doneByResponsible.totals.total == 0, emptyText: "Nenhuma atividade concluída no período") {
@@ -390,7 +390,7 @@ struct DashboardPersonalTab: View {
                     }
                 }
                 if let u = DashboardStyle.updated(d.updatedAt, session.me?.timeZone ?? .saoPaulo) {
-                    Text(u).font(.footnote).foregroundStyle(.secondary).listRowBackground(Color.clear)
+                    Text(u).font(.orvya(.footnote)).foregroundStyle(.secondary).listRowBackground(Color.clear)
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }

@@ -81,7 +81,7 @@ struct PlanUsageView: View {
                 Section {
                     NavigationLink { InvoiceDetailView(invoice: overdue) } label: {
                         Label("Fatura vencida em \(BR.date(overdue.dueDate, timeZone: .saoPaulo)): \(overdue.title).", systemImage: "exclamationmark.triangle")
-                            .font(.subheadline)
+                            .font(.orvya(.subheadline))
                             .foregroundStyle(Color.statusDanger)
                     }
                 }
@@ -121,14 +121,14 @@ struct PlanUsageView: View {
                 }
                 if s.status == "PENDING_PAYMENT" {
                     Text(o.openInvoice != nil ? "A contratação foi registrada. A primeira fatura precisa ser paga para ativar o plano." : "A primeira fatura está sendo preparada. A situação é atualizada automaticamente.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 if s.cancelScheduled, let cancelAt = s.cancelAt {
-                    Text("Cancelamento agendado: o acesso continua até \(BR.date(cancelAt, timeZone: tz)).").font(.footnote).foregroundStyle(Color.statusWarning)
+                    Text("Cancelamento agendado: o acesso continua até \(BR.date(cancelAt, timeZone: tz)).").font(.orvya(.footnote)).foregroundStyle(Color.statusWarning)
                 }
                 if s.hasScheduledChange {
                     Text("Mudança agendada: \(s.pendingPlan?.name ?? s.plan.name) · \(SubscriptionOverview.cycleLabel(s.pendingCycle ?? s.cycle)) a partir de \(BR.date(s.pendingChangeAt, timeZone: tz)).")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                     Button("Cancelar mudança agendada") { confirmUndoChange = true }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("plan.undoChange")
@@ -137,11 +137,11 @@ struct PlanUsageView: View {
                     Button("Cancelar assinatura", role: .destructive) { showCancel = true }
                         .accessibilityIdentifier("plan.cancel")
                 }
-            } header: {
+            } header: { Group {
                 Text("Sua assinatura")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Contratação, troca de plano e pagamento das faturas são feitos no Orvya pelo navegador.")
-            }
+            }.orvyaSectionFooter() }
         } else {
             Section("Sua assinatura") {
                 LabeledContent("Situação", value: o.tenant.status == "TRIAL" ? "Teste grátis" : o.tenant.status)
@@ -195,7 +195,7 @@ struct PlanUsageView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(i.title).lineLimit(2)
                                 Text("Vencimento \(BR.date(i.dueDate, timeZone: .saoPaulo))\(i.paidAt.map { " · pago em \(BR.date($0, timeZone: tz))" } ?? "")")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             StatusBadge(text: i.statusLabel, tone: Self.invoiceTone(i.status))
@@ -204,9 +204,9 @@ struct PlanUsageView: View {
                     .accessibilityIdentifier("plan.invoice.\(i.id)")
                 }
             }
-        } header: {
+        } header: { Group {
             Text("Faturas")
-        }
+        }.orvyaSectionHeader() }
     }
 
     static func tone(_ status: String) -> StatusTone {
@@ -262,9 +262,9 @@ struct PlanCancelSheet: View {
                     TextField("Detalhes", text: $detail, axis: .vertical)
                         .lineLimit(3...8)
                     FieldErrorText(message: runner.message(for: "detail"))
-                } footer: {
+                } footer: { Group {
                     Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -333,11 +333,11 @@ struct InvoiceDetailView: View {
                     Section("Observação") { Text(reason) }
                 }
                 if i.simulated == true {
-                    Section { Text("Fatura simulada (ambiente de demonstração).").font(.footnote).foregroundStyle(.secondary) }
+                    Section { Text("Fatura simulada (ambiente de demonstração).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 }
                 if i.isOpen {
                     Section {
-                        Text("O pagamento das faturas do Orvya é feito pelo navegador, no Plano de uso.").font(.footnote).foregroundStyle(.secondary)
+                        Text("O pagamento das faturas do Orvya é feito pelo navegador, no Plano de uso.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
             }

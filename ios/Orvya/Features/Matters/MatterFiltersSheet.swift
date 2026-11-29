@@ -114,11 +114,23 @@ struct MatterFiltersSheet: View {
             .environment(\.locale, BR.locale)
             .task { members = (try? await LookupService(client: session.client).members()) ?? [] }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Aplicar") { apply() }
-                        .accessibilityIdentifier("matters.filtro.aplicar")
+                // Como os formulários do Astrea: voltar em círculo no topo e "Aplicar" em largura total embaixo.
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left")
+                            .fontWeight(.semibold)
+                    }
+                    .accessibilityLabel("Voltar")
+                    .accessibilityIdentifier("matters.filtro.voltar")
                 }
+            }
+            .safeAreaInset(edge: .bottom) {
+                Button("Aplicar") { apply() }
+                    .buttonStyle(.orvyaPrimary)
+                    .accessibilityIdentifier("matters.filtro.aplicar")
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.orvyaCanvas)
             }
         }
     }

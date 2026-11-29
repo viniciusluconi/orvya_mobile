@@ -2,7 +2,33 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Destinos do menu lateral do escritório (os módulos do menu da web), cada um com a própria pilha.
+/// Abas do escritório no iPhone, no padrão do Astrea: Início, Agenda, Processos, Notificações e Menu. Os demais
+/// módulos abrem pelo Menu, em folha sobre as abas.
+enum AppTab: String, Hashable, CaseIterable {
+    case home, agenda, matters, alerts, menu
+
+    var title: String {
+        switch self {
+        case .home: "Início"
+        case .agenda: "Agenda"
+        case .matters: "Processos"
+        case .alerts: "Notificações"
+        case .menu: "Menu"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .home: "house"
+        case .agenda: "calendar"
+        case .matters: "folder"
+        case .alerts: "bell"
+        case .menu: "line.3.horizontal"
+        }
+    }
+}
+
+/// Módulos do escritório (os do menu da web): Início, Agenda e Processos têm aba; os demais ficam no Menu.
 enum AppDestination: String, Hashable, CaseIterable {
     case home, matters, agenda, publications
     case contacts, consultations, documents, lawsuitSearch, odsign
@@ -48,28 +74,44 @@ enum AppDestination: String, Hashable, CaseIterable {
         }
     }
 
-    /// Ícone do menu (SF Symbol em traço fino); Cálculos usa o desenho próprio do catálogo.
-    var icon: SideMenuIcon {
+    /// Ícone da linha do Menu; Cálculos usa o desenho próprio do catálogo.
+    var icon: MenuIcon {
         switch self {
         case .home: .symbol("house")
-        case .matters: .symbol("briefcase")
+        case .matters: .symbol("folder")
         case .agenda: .symbol("calendar")
-        case .publications: .symbol("newspaper")
+        case .publications: .symbol("doc.text")
         case .contacts: .symbol("person.2")
         case .consultations: .symbol("bubble.left.and.text.bubble.right")
         case .documents: .symbol("doc.on.doc")
         case .lawsuitSearch: .symbol("binoculars")
         case .odsign: .symbol("signature")
-        case .financial, .honoraries: .symbol("banknote")
+        case .financial, .honoraries: .symbol("dollarsign")
         case .charges: .symbol("qrcode")
         case .calculations: .asset("IconCalculator")
         case .aiAnalysis: .symbol("sparkles")
         case .reports: .symbol("chart.bar.doc.horizontal")
-        case .dashboards: .symbol("chart.pie")
+        case .dashboards: .symbol("chart.line.uptrend.xyaxis")
         case .admin: .symbol("gearshape")
         case .plan: .symbol("gauge.with.dots.needle.33percent")
         }
     }
+
+    /// Aba que mostra o módulo (os demais abrem em folha).
+    var tab: AppTab? {
+        switch self {
+        case .home: .home
+        case .agenda: .agenda
+        case .matters: .matters
+        default: nil
+        }
+    }
+}
+
+/// Ícone de uma linha do Menu: SF Symbol ou desenho do catálogo (renderizado como modelo, na cor do rótulo).
+enum MenuIcon: Hashable {
+    case symbol(String)
+    case asset(String)
 }
 
 /// Destinos navegáveis a partir de links do Orvya (`/app/...`), notificações e telas internas.
@@ -87,47 +129,75 @@ enum AppRoute: Hashable {
     case module(String)
 }
 
-/// Navegação central: destino do menu lateral, a pilha desse destino e o menu aberto ou fechado; traduz os links da
-/// web (usados nos avisos e no push).
+/// Folha aberta sobre as abas (um módulo do Menu ou um registro), com a própria pilha.
+struct RouteSheet: Identifiable, Hashable {
+    let id = UUID()
+    let route: AppRoute
+}
+
+/// Como uma rota abre a partir da tela atual: nas raízes das abas, em folha (o detalhe do Astrea sobe sobre as abas);
+/// dentro de uma folha, empilhada nela.
+enum RoutePresentation {
+    case sheet, push
+}
+
+extension EnvironmentValues {
+    @Entry var routePresentation: RoutePresentation = .sheet
+}
+
+/// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba e, por cima, a folha da rota aberta
+/// (módulos do Menu, registros, links, notificações e Recentes) com a pilha dela. Traduz os links da web.
 @MainActor
 @Observable
 final class AppRouter {
-    var destination: AppDestination = .home
-    var path = NavigationPath()
-    var menuOpen = false
+    var tab: AppTab = .home
+    var paths: [AppTab: NavigationPath] = [:]
+    var sheet: RouteSheet?
+    var sheetPath = NavigationPath()
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
+    func path(for tab: AppTab) -> Binding<NavigationPath> {
+        Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
+    }
+
     func reset() {
-        path = NavigationPath()
-        destination = .home
-        menuOpen = false
+        paths = [:]
+        tab = .home
+        sheet = nil
+        sheetPath = NavigationPath()
     }
 
-    /// Escolha no menu lateral: abre o destino na raiz (tocar no destino atual volta à raiz dele).
-    func select(_ destination: AppDestination) {
-        self.destination = destination
-        path = NavigationPath()
-        menuOpen = false
+    /// Toque numa aba: tocar na aba atual volta à raiz dela.
+    func select(_ tab: AppTab) {
+        if self.tab == tab { paths[tab] = NavigationPath() }
+        self.tab = tab
     }
 
-    /// Empilha a rota no destino atual ou, se informado, no destino pedido (que abre na raiz antes).
-    func push(_ route: AppRoute, on target: AppDestination? = nil) {
-        if let target, target != destination {
-            destination = target
-            path = NavigationPath()
+    /// Abre a rota em folha sobre as abas; um módulo com aba (Início, Agenda, Processos, Notificações) abre a aba.
+    func present(_ route: AppRoute) {
+        if case let .module(name) = route, let tab = Self.tab(forModule: name) {
+            sheet = nil
+            paths[tab] = NavigationPath()
+            self.tab = tab
+            return
         }
-        path.append(route)
-        menuOpen = false
+        sheetPath = NavigationPath()
+        sheet = RouteSheet(route: route)
     }
 
-    /// Abre a rota no destino de origem dela: links, notificações e os Recentes do menu.
-    func navigate(to route: AppRoute) {
-        if case let .module(name) = route, let d = AppDestination(module: name) {
-            select(d)
+    /// Empilha a rota na folha aberta; sem folha, abre a rota em folha.
+    func push(_ route: AppRoute) {
+        if sheet != nil {
+            sheetPath.append(route)
         } else {
-            push(route, on: Self.destination(for: route))
+            present(route)
         }
+    }
+
+    /// Links, notificações e Recentes: a rota abre em folha (ou na aba do módulo).
+    func navigate(to route: AppRoute) {
+        present(route)
     }
 
     func open(url: URL) {
@@ -140,20 +210,10 @@ final class AppRouter {
         navigate(to: route)
     }
 
-    static func destination(for route: AppRoute) -> AppDestination? {
-        switch route {
-        case .matter: .matters
-        case .publication: .publications
-        case .activity: .agenda
-        case .contact: .contacts
-        case .document: .documents
-        case .consultation: .consultations
-        case .charge: .charges
-        case .calculation: .calculations
-        case .aiAnalysis: .aiAnalysis
-        case .invoice: .plan
-        case let .module(name): AppDestination(module: name)
-        }
+    /// Aba de um módulo (`matters`, `agenda`, `alerts`...); os demais módulos não têm aba.
+    static func tab(forModule name: String) -> AppTab? {
+        if name == "alerts" { return .alerts }
+        return AppDestination(module: name)?.tab
     }
 
     static func route(fromPath path: String, query: String?) -> AppRoute? {

@@ -27,15 +27,17 @@ final class ActivitiesFlowTests: XCTestCase {
         field.tap()
         field.typeText(name)
         app.buttons["activities.tituloNovo.salvar"].tap()
-        XCTAssertTrue(app.staticTexts[name].waitForExistence(timeout: 15), "o item cadastrado volta selecionado")
+        // O título escolhido aparece no campo de título (um link: o texto fica no rótulo dele).
+        let chosen = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(chosen.waitForExistence(timeout: 15), "o item cadastrado volta selecionado")
 
         let save = app.buttons["activities.salvar"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
         XCTAssertTrue(ActivitiesUI.waitGone(save, timeout: 20), "o formulário fecha depois de salvar")
 
-        // A tarefa do dia aparece na lista da agenda.
-        let row = app.staticTexts[name].firstMatch
+        // A tarefa do dia aparece na lista da agenda (a linha é um botão: o título fica no rótulo dele).
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
         XCTAssertTrue(E2E.scrollTo(app, row), "a nova tarefa aparece na lista")
         row.tap()
 
@@ -61,7 +63,7 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(ActivitiesUI.waitGone(app.staticTexts["activities.detalhe.titulo"], timeout: 20), "o detalhe fecha depois de excluir")
     }
 
-    /// O Início abre com o emblema e os compromissos, sem listas de tarefas no app.
+    /// O Início abre com o emblema e os compromissos, sem listas de tarefas no app; o Menu traz os demais módulos.
     func testWorkspaceShowsSummary() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
@@ -95,14 +97,11 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(app.collectionViews["activities.lista"].waitForExistence(timeout: 20))
     }
 
-    /// Os avisos abrem pelo sino do Início, carregam as notificações (ou o estado vazio) e trocam entre Não lidas e Lidas.
+    /// A aba Notificações mostra todas as notificações (ou o estado vazio), só com o filtro Não lidas e Lidas.
     func testAlertsTabLoadsAndSwitchesReadFilter() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
-        Shell.open(app, "home")
-        let bell = app.buttons["workspace.avisos"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 20))
-        bell.tap()
+        Shell.open(app, "alerts")
         let list = app.collectionViews["alerts.lista"]
         let empty = app.otherElements["state.empty"]
         XCTAssertTrue(list.waitForExistence(timeout: 20) || empty.exists, "lista ou estado vazio")
@@ -110,7 +109,7 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(filter.waitForExistence(timeout: 5))
         filter.buttons["Lidas"].tap()
         XCTAssertTrue(list.waitForExistence(timeout: 20) || app.otherElements["state.empty"].waitForExistence(timeout: 5))
-        app.buttons["alerts.aba.IMPORTANT"].tap()
+        XCTAssertFalse(app.buttons["alerts.aba.IMPORTANT"].exists, "sem filtros por categoria: só Não lidas e Lidas")
         XCTAssertTrue(app.navigationBars["Notificações"].exists)
     }
 }

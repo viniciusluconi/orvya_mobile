@@ -65,16 +65,16 @@ struct PublicationAssignSheet: View {
             Form {
                 Section {
                     DisclosureGroup("Conteúdo da publicação", isExpanded: $showContent) {
-                        Text(PubText.plain(publication.content)).font(.footnote).textSelection(.enabled)
+                        Text(PubText.plain(publication.content)).font(.orvya(.footnote)).textSelection(.enabled)
                     }
                 }
                 Section {
                     EntityPicker(title: "Processo", type: .matter, selection: $matter, allowsClear: false, placeholder: "Título ou número")
                         .onChange(of: matter) { _, _ in matterError = nil }
                     FieldErrorText(message: matterError)
-                } header: {
+                } header: { Group {
                     Text("Processo")
-                }
+                }.orvyaSectionHeader() }
                 activitySections
             }
             .orvyaCanvas()
@@ -83,7 +83,7 @@ struct PublicationAssignSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -108,9 +108,9 @@ struct PublicationAssignSheet: View {
     @ViewBuilder private var activitySections: some View {
         if loaded {
             if suggestionsFailed {
-                Section { Text("A análise falhou; revise as atividades manualmente.").font(.footnote).foregroundStyle(Color.statusDanger) }
+                Section { Text("A análise falhou; revise as atividades manualmente.").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
             } else if rows.isEmpty {
-                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.footnote).foregroundStyle(.secondary) } header: { Text("Atividades sugeridas") }
+                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.orvya(.footnote)).foregroundStyle(.secondary) } header: { Group { Text("Atividades sugeridas") }.orvyaSectionHeader() }
             }
             ForEach($rows) { $row in
                 Section {
@@ -149,11 +149,11 @@ struct PublicationAssignSheet: View {
                         let target = row.id
                         rows.removeAll { $0.id == target }
                     }
-                } header: {
+                } header: { Group {
                     Text(row.type.label)
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     if let r = row.reason, !r.isEmpty { Text(r) }
-                }
+                }.orvyaSectionFooter() }
             }
             Section {
                 Button {
@@ -166,8 +166,8 @@ struct PublicationAssignSheet: View {
             }
         } else {
             Section {
-                HStack { ProgressView(); Text("Buscando prazos e datas no texto…").font(.footnote).foregroundStyle(.secondary) }
-            } header: { Text("Atividades sugeridas") }
+                HStack { ProgressView(); Text("Buscando prazos e datas no texto…").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+            } header: { Group { Text("Atividades sugeridas") }.orvyaSectionHeader() }
         }
     }
 
@@ -259,7 +259,7 @@ struct PublicationBulkActivitiesFlow: View {
                     .navigationTitle("Publicação \(index + 1) de \(queue.ids.count)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                        ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
                         if error != nil {
                             ToolbarItem(placement: .confirmationAction) { Button("Pular") { next() } }
                         }

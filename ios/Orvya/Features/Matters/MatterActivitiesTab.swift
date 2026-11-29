@@ -57,7 +57,7 @@ struct MatterActivitiesTab: View {
                     .task { await loadMore(a) }
                 }
                 if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: {
+            } header: { Group {
                 MatterSectionHeader(title: total.map { $0 == 1 ? "1 atividade" : "\(BR.integer($0)) atividades" } ?? "Atividades") {
                     if !createTypes.isEmpty {
                         Menu {
@@ -75,7 +75,7 @@ struct MatterActivitiesTab: View {
                         .accessibilityIdentifier("matters.atividades.adicionar")
                     }
                 }
-            }
+            }.orvyaSectionHeader() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -141,13 +141,13 @@ struct MatterActivityRowView: View {
                     .strikethrough(activity.status == "CANCELED")
                     .lineLimit(2)
                 if activity.type == "RECORD", let d = activity.description?.nilIfBlank {
-                    Text(MatterHTML.plainText(d)).font(.footnote).foregroundStyle(.secondary).lineLimit(3)
+                    Text(MatterHTML.plainText(d)).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(3)
                 }
                 HStack(spacing: 6) {
                     Text(MatterActivityLabels.type(activity.type))
                     if let when { Text(when).foregroundStyle(activity.overdue == true ? Color.statusDanger : Color.secondary) }
                 }
-                .font(.footnote)
+                .font(.orvya(.footnote))
                 .foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     if activity.type != "RECORD" {
@@ -157,7 +157,7 @@ struct MatterActivityRowView: View {
                     if let p = activity.priority, p > 0 {
                         StatusBadge(text: MatterActivityLabels.priorities.first { $0.value == p }?.label ?? "", tone: p == 3 ? .danger : .warning)
                     }
-                    if let responsibleName { Text(responsibleName).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                    if let responsibleName { Text(responsibleName).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                 }
             }
         }
@@ -222,7 +222,7 @@ struct MatterActivityFormView: View {
                 Section {
                     LabeledContent("Processo", value: matter.title)
                     if let suggestion {
-                        Text("Sugestão do tribunal: \(suggestion.title)").font(.footnote).foregroundStyle(.secondary)
+                        Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 Section("Título") {
@@ -265,7 +265,7 @@ struct MatterActivityFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atividade.salvar")
@@ -454,7 +454,7 @@ struct MatterRecordFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.registro.salvar") }
                 }

@@ -21,7 +21,7 @@ struct StatusBadge: View {
 
     var body: some View {
         Text(text)
-            .font(.caption2.weight(.semibold))
+            .font(.orvya(.caption2, weight: .semibold))
             .lineLimit(1)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
@@ -44,7 +44,7 @@ struct AvatarView: View {
 
     var body: some View {
         Text(name.initials)
-            .font(.system(size: size * 0.4, weight: .semibold))
+            .font(.orvya(size: size * 0.4, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(Color.buttonPrimary, in: Circle())
@@ -79,7 +79,7 @@ struct LoadingStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(message).font(.subheadline).foregroundStyle(.secondary)
+            Text(message).font(.orvya(.subheadline)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.orvyaCanvas)
@@ -95,14 +95,12 @@ struct ErrorStateView: View {
 
     var body: some View {
         let api = error as? APIError
-        ContentUnavailableView {
-            Label(title(api), systemImage: icon(api))
-        } description: {
-            Text(message(api))
-        } actions: {
+        StateMessageView(title: title(api), message: message(api), systemImage: icon(api)) {
             if let retry, api?.isForbidden != true, api?.isNotFound != true {
                 Button("Tentar novamente") { Task { await retry() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.orvyaSecondary)
+                    .frame(maxWidth: 260)
+                    .padding(.top, 6)
                     .accessibilityIdentifier("state.retry")
             }
         }
@@ -140,12 +138,44 @@ struct EmptyStateView: View {
     var systemImage = "tray"
 
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: systemImage)
-        } description: {
-            if let message { Text(message) }
+        StateMessageView(title: title, message: message, systemImage: systemImage) { EmptyView() }
+            .accessibilityIdentifier("state.empty")
+    }
+}
+
+/// Estado de tela (vazio, erro): ícone num círculo cinza névoa, título em seminegrito e texto em grafite, centralizados.
+struct StateMessageView<Actions: View>: View {
+    let title: String
+    var message: String?
+    let systemImage: String
+    @ViewBuilder var actions: () -> Actions
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .font(.orvya(.title2))
+                .foregroundStyle(Color.orvyaIcon)
+                .frame(width: 64, height: 64)
+                .background(Color.orvyaSoft, in: Circle())
+                .padding(.bottom, 4)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.orvya(.title3, weight: .semibold))
+                .foregroundStyle(Color.orvyaInk)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            if let message, !message.isEmpty {
+                Text(message)
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(Color.graphite)
+                    .multilineTextAlignment(.center)
+            }
+            actions()
         }
-        .accessibilityIdentifier("state.empty")
+        .padding(.horizontal, 32)
+        .padding(.vertical, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -157,11 +187,11 @@ struct BannerView: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.footnote)
+            .font(.orvya(.footnote))
             .foregroundStyle(tone.color)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
-            .background(tone.color.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+            .background(tone.color.opacity(0.1), in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
     }
 }
 
@@ -170,7 +200,7 @@ struct FieldErrorText: View {
     let message: String?
     var body: some View {
         if let message {
-            Text(message).font(.footnote).foregroundStyle(Color.statusDanger)
+            Text(message).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
         }
     }
 }
@@ -214,14 +244,13 @@ struct DestructiveLabel: View {
 }
 
 extension View {
-    /// Seleção em lote: a navegação agora é pelo menu lateral, sem barra de abas para esconder; o modificador fica para
-    /// as telas que já o declaram.
+    /// Esconde a barra de abas (seleção em lote, edição) e a devolve depois.
     func hidesTabBar(_ hidden: Bool) -> some View {
-        self
+        toolbar(hidden ? .hidden : .automatic, for: .tabBar)
     }
 }
 
-/// Rótulo das linhas de configuração e de conta, como no app do Claude: ícone em traço fino na cor do texto.
+/// Rótulo das linhas de configuração e de conta, como as do menu do Astrea: ícone regular em cinza escuro.
 struct SettingsLabel: View {
     let title: String
     let systemImage: String
@@ -235,10 +264,76 @@ struct SettingsLabel: View {
         Label {
             Text(title)
         } icon: {
-            // Escala média (o estilo global reduz os demais ícones): o mesmo tamanho dos ícones das linhas do Claude.
             Image(systemName: systemImage)
                 .imageScale(.medium)
+                .foregroundStyle(Color.orvyaIcon)
+        }
+    }
+}
+
+/// Estado vazio ou indisponível com o rótulo, a descrição e as ações de quem chama, no visual de `StateMessageView`.
+/// Substitui o `ContentUnavailableView` do sistema, que troca a fonte do Orvya pela do iOS no título.
+struct OrvyaUnavailableView<LabelContent: View, Description: View, Actions: View>: View {
+    private let label: LabelContent
+    private let description: Description
+    private let actions: Actions
+
+    init(@ViewBuilder label: () -> LabelContent, @ViewBuilder description: () -> Description, @ViewBuilder actions: () -> Actions) {
+        self.label = label()
+        self.description = description()
+        self.actions = actions()
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            label
+                .labelStyle(StateLabelStyle())
+            description
+                .font(.orvya(.subheadline))
+                .foregroundStyle(Color.graphite)
+                .multilineTextAlignment(.center)
+            actions
+                .padding(.top, 4)
+        }
+        .padding(.horizontal, 32)
+        .padding(.vertical, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension OrvyaUnavailableView where Actions == EmptyView {
+    init(@ViewBuilder label: () -> LabelContent, @ViewBuilder description: () -> Description) {
+        self.init(label: label, description: description, actions: { EmptyView() })
+    }
+}
+
+extension OrvyaUnavailableView where Description == EmptyView {
+    init(@ViewBuilder label: () -> LabelContent, @ViewBuilder actions: () -> Actions) {
+        self.init(label: label, description: { EmptyView() }, actions: actions)
+    }
+}
+
+extension OrvyaUnavailableView where Description == EmptyView, Actions == EmptyView {
+    init(@ViewBuilder label: () -> LabelContent) {
+        self.init(label: label, description: { EmptyView() }, actions: { EmptyView() })
+    }
+}
+
+/// Ícone num círculo cinza névoa sobre o título em seminegrito (estados vazios e de erro).
+struct StateLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 12) {
+            configuration.icon
+                .font(.orvya(.title2))
+                .foregroundStyle(Color.orvyaIcon)
+                .frame(width: 64, height: 64)
+                .background(Color.orvyaSoft, in: Circle())
+                .padding(.bottom, 4)
+            configuration.title
+                .font(.orvya(.title3, weight: .semibold))
                 .foregroundStyle(Color.orvyaInk)
+                .multilineTextAlignment(.center)
         }
     }
 }

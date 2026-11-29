@@ -1,70 +1,139 @@
 import OrvyaKit
 import SwiftUI
 
-/// Linha de atividade das listas (Área de trabalho, agenda, listas de tarefas): título, vínculo, data e responsável.
+/// Linha de atividade das listas (Início, agenda e subatividades), no padrão do Astrea: a legenda do tipo na cor dele, o
+/// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e o responsável, com os selos de situação e o
+/// resultado. Na lista por dia da agenda vira cartão com borda fina e o ícone do tipo à esquerda.
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
     let center: ActivityActionCenter
     var showsDate = true
+    /// Cartão com borda fina (lista por dia da agenda) no lugar da linha entre divisórias.
+    var bordered = false
 
     @Environment(SessionStore.self) private var session
+    @Environment(\.editMode) private var editMode
     @State private var directory = ActivityDirectory.shared
 
     var body: some View {
-        let a = activity
-        let tz = session.activityTimeZone
-        NavigationLink(value: AppRoute.activity(id: a.id)) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    PriorityMark(value: a.priority)
-                    Text(a.title)
-                        .font(.body)
-                        .strikethrough(!a.isOpen)
-                        .foregroundStyle(a.isOpen ? .primary : .secondary)
-                        .lineLimit(2)
-                        .accessibilityValue(a.type.label)
-                }
-                // Só ocupa espaço quando há selo: uma pilha vazia ainda soma o espaçamento da coluna.
-                if a.isDone || a.isCanceled || a.isLate || a.isRecurring {
-                    HStack(spacing: 6) {
-                        if a.isDone { StatusBadge(text: "Concluída", tone: .success, filled: true) }
-                        if a.isCanceled { StatusBadge(text: "Cancelada", tone: .danger, filled: true) }
-                        if a.isLate { StatusBadge(text: "Atrasada", tone: .danger) }
-                        if a.isRecurring { Image(systemName: "repeat").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Recorrente") }
-                    }
-                }
-                if let m = a.matter {
-                    Text(m.title).font(.footnote).foregroundStyle(a.isLate ? Color.statusDanger : .secondary).lineLimit(1)
-                } else if let c = a.consultation {
-                    Text(c.subject).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-                }
-                if a.isRecord {
-                    Text("Registrado por \(directory.name(a.createdById)) em \(BR.dateTime(a.createdAt, timeZone: tz))")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                HStack(spacing: 6) {
-                    if showsDate {
-                        Text(ActivityText.when(a, tz).nilIfBlank ?? "Sem data")
-                            .foregroundStyle(a.isLate ? Color.statusDanger : .secondary)
-                    } else if let t = ActivityText.timeOnly(a, tz) {
-                        Text(t).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 4)
-                    Text(directory.responsibleName(a)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                .font(.footnote)
-                if !a.isOpen, let result = a.completionResult?.nilIfBlank {
-                    Text("\(a.isCanceled ? "Motivo do cancelamento" : "Resultado"): \(result) \(ActivityText.signature(a, directory, tz))")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(3)
-                }
+        Group {
+            // Na seleção em lote o toque marca a linha; fora dela, abre o detalhe.
+            if editMode?.wrappedValue.isEditing == true {
+                label.accessibilityElement(children: .combine)
+            } else {
+                RouteLink(.activity(id: activity.id)) { label }
             }
         }
-        .padding(.vertical, 2)
+        .cardShape(bordered)
+        .padding(.vertical, bordered ? 0 : 2)
         .accessibilityIdentifier("activities.linha")
         .task { await directory.ensure(session) }
+    }
+
+    @ViewBuilder private var label: some View {
+        if bordered {
+            HStack(alignment: .center, spacing: 14) {
+                Image(systemName: activity.type.systemImage)
+                    .font(.orvya(.title3))
+                    .fontWeight(.light)
+                    .foregroundStyle(Color.orvyaIcon)
+                    .frame(width: 26)
+                    .accessibilityHidden(true)
+                details
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay {
+                RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous)
+                    .strokeBorder(Color.orvyaLine, lineWidth: 1)
+            }
+        } else {
+            details
+        }
+    }
+
+    private var details: some View {
+        let a = activity
+        let tz = session.activityTimeZone
+        let when = whenText(a, tz)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 6) {
+                TypeCaption(text: a.type.label, tint: a.type.tint)
+                    .accessibilityLabel(a.type.label)
+                PriorityMark(value: a.priority)
+                Spacer(minLength: 4)
+                // Selos de situação e recorrência na linha da legenda, à direita.
+                if a.isDone { StatusBadge(text: "Concluída", tone: .success, filled: true) }
+                if a.isCanceled { StatusBadge(text: "Cancelada", tone: .danger, filled: true) }
+                if a.isLate { StatusBadge(text: "Atrasada", tone: .danger) }
+                if a.isRecurring {
+                    Image(systemName: "repeat")
+                        .font(.orvya(.caption))
+                        .foregroundStyle(Color.graphite)
+                        .accessibilityLabel("Recorrente")
+                }
+            }
+            Text(a.title)
+                .font(.orvya(.body, weight: .semibold))
+                .strikethrough(!a.isOpen)
+                .foregroundStyle(a.isOpen ? Color.orvyaInk : Color.graphite)
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            if let m = a.matter {
+                Text(m.title)
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(2)
+            } else if let c = a.consultation {
+                Text(c.subject)
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(2)
+            }
+            if a.isRecord {
+                Text("Registrado por \(directory.name(a.createdById)) em \(BR.dateTime(a.createdAt, timeZone: tz))")
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let when {
+                    Text(when)
+                        .foregroundStyle(showsDate && a.isLate ? Color.statusDanger : Color.graphite)
+                }
+                Spacer(minLength: 4)
+                Text(directory.responsibleName(a))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(1)
+            }
+            .font(.orvya(.subheadline))
+            if !a.isOpen, let result = a.completionResult?.nilIfBlank {
+                Text("\(a.isCanceled ? "Motivo do cancelamento" : "Resultado"): \(result) \(ActivityText.signature(a, directory, tz))")
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Data e hora (ou "Sem data"); nas listas já agrupadas por dia, só o horário ou "Dia todo".
+    private func whenText(_ a: Activity, _ tz: TimeZone) -> String? {
+        if showsDate { return ActivityText.when(a, tz).nilIfBlank ?? "Sem data" }
+        if let time = ActivityText.timeOnly(a, tz) { return time }
+        return a.isRecord ? nil : "Dia todo"
+    }
+}
+
+private extension View {
+    /// Recorte e prévia do menu de contexto no formato do cartão: o realce do toque fica dentro da borda.
+    @ViewBuilder func cardShape(_ enabled: Bool) -> some View {
+        if enabled {
+            clipShape(RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+        } else {
+            self
+        }
     }
 }
 

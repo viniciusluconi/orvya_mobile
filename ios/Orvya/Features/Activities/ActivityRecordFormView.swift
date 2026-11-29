@@ -42,13 +42,13 @@ struct ActivityRecordFormView: View {
                                 .lineLimit(5...20)
                                 .accessibilityIdentifier("activities.registro.texto")
                             FieldErrorText(message: errors["contentHtml"] ?? runner.message(for: "contentHtml"))
-                        } header: {
+                        } header: { Group {
                             Text("Registro")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             if ActivityText.hasRichFormatting(existing?.activity.description) {
                                 Text("Este registro tem formatação feita no computador; ao salvar no iPhone, ela vira texto simples.")
                             }
-                        }
+                        }.orvyaSectionFooter() }
                         Section {
                             Picker("Responsável", selection: $responsibleId) {
                                 ForEach(directory.members.filter { $0.status == nil || $0.status == "ACTIVE" || $0.userId == responsibleId }) { m in
@@ -76,7 +76,7 @@ struct ActivityRecordFormView: View {
             .navigationTitle(request.editId == nil ? "Adicionar registro" : "Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }

@@ -92,13 +92,13 @@ struct ContactDetailView: View {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(spacing: 8) {
-                        Text(c.name).font(.title3.weight(.semibold))
+                        Text(c.name).font(.orvya(.title3, weight: .semibold))
                         StatusBadge(text: c.profileLabel, tone: c.isClient ? .info : .neutral)
                     }
-                    Text(c.kindLabel).font(.subheadline).foregroundStyle(.secondary)
+                    Text(c.kindLabel).font(.orvya(.subheadline)).foregroundStyle(.secondary)
                     if let created = c.createdAt {
                         Text("Criado em \(BR.date(created, timeZone: session.me?.timeZone ?? .saoPaulo))\(c.createdByName.map { " por \($0)" } ?? "")")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -168,7 +168,7 @@ struct ContactDetailView: View {
                             Text(t.label)
                             if let n = count(t) { Text("\(n)").foregroundStyle(tab == t ? Color.white.opacity(0.85) : Color.secondary) }
                         }
-                        .font(.subheadline.weight(tab == t ? .semibold : .regular))
+                        .font(.orvya(.subheadline, weight: tab == t ? .semibold : .regular))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .foregroundStyle(tab == t ? Color.white : Color.primary)
@@ -412,7 +412,7 @@ private struct ContactDataSections: View {
                     LabeledContent("E-mail") {
                         VStack(alignment: .trailing) {
                             Text(e.address).foregroundStyle(Color.brandPrimary)
-                            if let t = ContactLabels.label(ContactLabels.emailTypes, e.type) { Text(t).font(.caption).foregroundStyle(.secondary) }
+                            if let t = ContactLabels.label(ContactLabels.emailTypes, e.type) { Text(t).font(.orvya(.caption)).foregroundStyle(.secondary) }
                         }
                     }
                 }
@@ -515,11 +515,11 @@ private struct ContactDocumentsTab: View {
                 ForEach(rows) { r in
                     NavigationLink(value: AppRoute.document(id: r.id)) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
+                            Text(r.description).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                             Text([r.fileName ?? r.url, r.typeLabel].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                             Text([r.responsibleName, r.createdAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     .swipeActions(edge: .leading) {
@@ -565,13 +565,13 @@ private struct ContactConsultationsTab: View {
                     NavigationLink(value: AppRoute.consultation(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(r.subject).font(.body.weight(.semibold)).lineLimit(2)
+                                Text(r.subject).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                                 Spacer()
                                 StatusBadge(text: r.status == "ACTIVE" ? "Ativo" : "Encerrado", tone: r.status == "ACTIVE" ? .success : .neutral)
                             }
                             Text(["Último registro: \(BR.date(r.lastNoteAt ?? r.createdAt, timeZone: session.me?.timeZone ?? .saoPaulo))", r.responsibleName]
                                 .compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -596,13 +596,13 @@ private struct ContactMattersTab: View {
                     NavigationLink(value: AppRoute.matter(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top) {
-                                Text(r.title).font(.body.weight(.semibold)).lineLimit(2)
+                                Text(r.title).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                                 Spacer()
                                 StatusBadge(text: r.statusLabel, tone: r.status == "ACTIVE" ? .success : .neutral)
                             }
-                            if let cnj = r.cnjNumber { Text(BR.cnj(cnj)).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+                            if let cnj = r.cnjNumber { Text(BR.cnj(cnj)).font(.orvya(.caption)).monospacedDigit().foregroundStyle(.secondary) }
                             Text([r.typeLabel, r.isClient ? "Cliente" : "Envolvido", r.responsibleName].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -641,22 +641,22 @@ private struct ContactExpensesTab: View {
                 ForEach(rows) { r in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top) {
-                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
+                            Text(r.description).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                             Spacer()
                             Text(BR.money(r.value)).monospacedDigit()
                         }
                         Text([BR.date(r.date), r.matterTitle, r.billNumber.map { "Fatura \($0)" }].compactMap { $0?.nilIfBlank }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                         Text("Saldo do cliente: \(BR.money(r.clientBalance))")
-                            .font(.caption)
+                            .font(.orvya(.caption))
                             .foregroundStyle((Decimal(string: r.clientBalance) ?? 0) < 0 ? Color.statusDanger : Color.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
-        } header: {
+        } header: { Group {
             Text(advances ? "Adiantamentos" : "Despesas")
-        }
+        }.orvyaSectionHeader() }
     }
 }
 
@@ -687,18 +687,18 @@ private struct ContactHonorariesTab: View {
                 ForEach(rows) { r in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top) {
-                            Text(r.description).font(.body.weight(.semibold)).lineLimit(2)
+                            Text(r.description).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                             Spacer()
                             StatusBadge(text: ContactLabels.billingStatuses[r.status] ?? r.status, tone: tone(r.status))
                         }
                         Text([r.dueDate.map { "Vencimento \(BR.date($0))" }, r.matterTitle, r.responsibleName].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                         HStack {
                             Text("Valor: \(r.value.map { BR.money($0) } ?? "—")")
                             Spacer()
                             Text("Recebido: \(r.receivedValue.map { BR.money($0) } ?? "—")")
                         }
-                        .font(.caption)
+                        .font(.orvya(.caption))
                         .monospacedDigit()
                     }
                     .accessibilityElement(children: .combine)
@@ -737,15 +737,15 @@ private struct ContactNotificationsTab: View {
                 if rows.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Nenhuma notificação cadastrada").foregroundStyle(.secondary)
-                        Text("Envie ao cliente, por e-mail, as novidades dos processos.").font(.caption).foregroundStyle(.secondary)
+                        Text("Envie ao cliente, por e-mail, as novidades dos processos.").font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 ForEach(rows) { n in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(n.typeLabel).font(.body.weight(.semibold))
-                        Text(n.email).font(.subheadline)
+                        Text(n.typeLabel).font(.orvya(.body, weight: .semibold))
+                        Text(n.email).font(.orvya(.subheadline))
                         Text("Último envio: \(n.lastSentAt.map { BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo) } ?? "—")")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                     .swipeActions {
                         if !readOnly {
@@ -766,9 +766,9 @@ private struct ContactNotificationsTab: View {
                     }
                 }
             }
-        } footer: {
+        } footer: { Group {
             Text("Andamentos dos processos, audiências agendadas e faturas emitidas são enviados por e-mail.")
-        }
+        }.orvyaSectionFooter() }
     }
 
     private func remove(_ n: ContactNotification) async {
@@ -821,7 +821,7 @@ private struct ContactNotificationSheet: View {
             .navigationTitle("Adicionar notificação")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()

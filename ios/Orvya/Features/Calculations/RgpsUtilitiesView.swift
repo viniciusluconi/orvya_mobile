@@ -17,7 +17,7 @@ struct RgpsUtilitiesView: View {
                 List {
                     Section {
                         tool("Tempo especial", "book", "tempo-especial") { RgpsSpecialTimeView() }
-                    } footer: { Text("Pesquisa nos decretos, pela Fábrica de Cálculos.") }
+                    } footer: { Group { Text("Pesquisa nos decretos, pela Fábrica de Cálculos.") }.orvyaSectionFooter() }
                     Section("Calculadoras") {
                         tool("Soma de tempo", "plus.forwardslash.minus", "soma") { RgpsTimeSumView() }
                         tool("Conversor especial", "arrow.left.arrow.right", "conversor") { RgpsConverterView() }
@@ -26,7 +26,7 @@ struct RgpsUtilitiesView: View {
                     Section {
                         tool("Simulador TC", "clock.arrow.circlepath", "simulador-tc") { RgpsTcSimulatorView() }
                         tool("Simulador RMA", "chart.line.uptrend.xyaxis", "simulador-rma") { RgpsRmaSimulatorView() }
-                    } header: { Text("Simuladores") } footer: { Text("Simulação aproximada: não substitui as calculadoras completas.") }
+                    } header: { Group { Text("Simuladores") }.orvyaSectionHeader() } footer: { Group { Text("Simulação aproximada: não substitui as calculadoras completas.") }.orvyaSectionFooter() }
                     Section {
                         tool("Segmentador PDF", "square.split.2x1", "segmentador") { RgpsPdfSplitterView() }
                         tool("Extrator de padrões", "text.magnifyingglass", "extrator") { RgpsPatternExtractorView() }
@@ -74,9 +74,9 @@ struct RgpsSpecialTimeView: View {
                         Text("Categorias profissionais").tag("CATEGORIA_PROFISSIONAL")
                     }
                     CalcMultiSelect(title: "Decretos", options: RgpsLabels.decretosTempoEspecial, selection: $decrees)
-                } footer: {
+                } footer: { Group {
                     Text("O enquadramento depende do caso concreto.")
-                }
+                }.orvyaSectionFooter() }
                 if let error {
                     ErrorStateView(error: error) { await search() }
                 } else if let result {
@@ -86,9 +86,9 @@ struct RgpsSpecialTimeView: View {
                         let items = result.items.compactMap(RgpsSpecialItem.init)
                         Section {
                             ForEach(items) { item in specialRow(item) }
-                        } header: {
+                        } header: { Group {
                             Text("\(result.page.count) \(result.page.count == 1 ? "trecho" : "trechos")\(items.first?.correctedTerm.map { " · pesquisado como \"\($0)\"" } ?? "")")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             if result.page.last > 1 {
                                 HStack {
                                     Button("Anterior") { page -= 1 }.disabled(page <= 1)
@@ -100,7 +100,7 @@ struct RgpsSpecialTimeView: View {
                                 .buttonStyle(.borderless)
                                 .textCase(nil)
                             }
-                        }
+                        }.orvyaSectionFooter() }
                     }
                 } else if loading {
                     HStack { Spacer(); ProgressView(); Spacer() }
@@ -142,14 +142,14 @@ struct RgpsSpecialTimeView: View {
                 StatusBadge(text: item.code, tone: .info)
                 if let t = item.typeLabel { StatusBadge(text: t, tone: .neutral) }
             }
-            if !item.decree.isEmpty { Text(item.decree).font(.caption).foregroundStyle(.secondary) }
-            trechos(item.names, font: .subheadline.weight(.semibold))
-            trechos(item.descriptions, font: .subheadline)
-            if let m = item.minimumTime { Text("Tempo mínimo: \(m)").font(.caption) }
-            if let c = item.classification { Text("Classificação: \(c)").font(.caption) }
-            trechos(item.observations, font: .caption)
+            if !item.decree.isEmpty { Text(item.decree).font(.orvya(.caption)).foregroundStyle(.secondary) }
+            trechos(item.names, font: .orvya(.subheadline, weight: .semibold))
+            trechos(item.descriptions, font: .orvya(.subheadline))
+            if let m = item.minimumTime { Text("Tempo mínimo: \(m)").font(.orvya(.caption)) }
+            if let c = item.classification { Text("Classificação: \(c)").font(.orvya(.caption)) }
+            trechos(item.observations, font: .orvya(.caption))
             if let s = item.sourceURL, let url = URL(string: s) {
-                Link(item.sourceName ?? "Fonte oficial", destination: url).font(.caption)
+                Link(item.sourceName ?? "Fonte oficial", destination: url).font(.orvya(.caption))
             }
         }
     }
@@ -158,7 +158,7 @@ struct RgpsSpecialTimeView: View {
         ForEach(Array(list.enumerated()), id: \.offset) { _, t in
             VStack(alignment: .leading, spacing: 1) {
                 Text(t.texto).font(font).strikethrough(t.revogado != nil)
-                if let note = t.note { Text(note).font(.caption2).foregroundStyle(.secondary) }
+                if let note = t.note { Text(note).font(.orvya(.caption2)).foregroundStyle(.secondary) }
             }
         }
     }
@@ -190,20 +190,20 @@ struct RgpsTimeSumView: View {
                     .accessibilityIdentifier("calculations.soma.expressao")
                 if let error { FieldErrorText(message: error) }
                 HStack(alignment: .firstTextBaseline) {
-                    Text(RgpsTime.formatDuration(live)).font(.title2.weight(.semibold).monospacedDigit())
+                    Text(RgpsTime.formatDuration(live)).font(.orvya(.title2, weight: .semibold).monospacedDigit())
                     Spacer()
                     Text(RgpsTime.formatDayCount(live)).foregroundStyle(.secondary)
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("calculations.soma.resultado")
-            } footer: {
+            } footer: { Group {
                 Text("Ex.: 3a 5m 3d ou 01/03/1990 a 01/04/1990. Ano de 360 dias e mês de 30 (DIAS360).")
-            }
+            }.orvyaSectionFooter() }
             Section {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 5), spacing: 8) {
                     ForEach(Self.keys, id: \.self) { key in
                         Button { press(key) } label: {
-                            Text(key).font(.title3).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(key).font(.orvya(.title3)).frame(maxWidth: .infinity, minHeight: 44)
                         }
                         .buttonStyle(.bordered)
                         .tint(key == "C" ? Color.statusDanger : key == "=" || key == "+" || key == "−" ? Color.brandPrimary : Color.secondary)
@@ -215,7 +215,7 @@ struct RgpsTimeSumView: View {
                 Section("Histórico") {
                     ForEach(Array(history.enumerated()), id: \.offset) { _, h in
                         VStack(alignment: .leading) {
-                            Text(h.expr).font(.caption).foregroundStyle(.secondary)
+                            Text(h.expr).font(.orvya(.caption)).foregroundStyle(.secondary)
                             Text("= \(h.result) · \(RgpsTime.formatDayCount(h.days))").monospacedDigit()
                         }
                         .contextMenu { Button("Copiar") { UIPasteboard.general.string = "\(h.result) (\(RgpsTime.formatDayCount(h.days)))" } }
@@ -309,9 +309,9 @@ struct RgpsConverterView: View {
                 Button {
                     UIPasteboard.general.string = "\(RgpsTime.formatDuration(converted, full: true)) (\(RgpsTime.formatDayCount(converted)))"
                 } label: { Label("Copiar resultado", systemImage: "doc.on.doc") }
-            } footer: {
+            } footer: { Group {
                 Text("Fator com duas casas; dias convertidos truncados.")
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -346,9 +346,9 @@ struct RgpsPrescriptionView: View {
                     Text("Prescrição").tag(1)
                 }
                 .pickerStyle(.segmented)
-            } footer: {
+            } footer: { Group {
                 Text("Não calcula valores, decadência nem prescrição do fundo de direito.")
-            }
+            }.orvyaSectionFooter() }
             if mode == 0 {
                 Section {
                     CalcDateField(title: "Data inicial", date: $start)
@@ -359,7 +359,7 @@ struct RgpsPrescriptionView: View {
                     if let start, let end {
                         let d = RgpsTime.days360(start, end, method: method)
                         Text("\(RgpsTime.formatDuration(d, full: true)) · \(RgpsTime.formatDayCount(d))")
-                            .font(.title3.weight(.semibold).monospacedDigit())
+                            .font(.orvya(.title3, weight: .semibold).monospacedDigit())
                             .accessibilityIdentifier("calculations.intervalo.resultado")
                     } else {
                         Text("Informe as duas datas do intervalo.").foregroundStyle(.secondary)
@@ -380,17 +380,17 @@ struct RgpsPrescriptionView: View {
                             Text("Reinício pela metade").tag(true)
                         }
                     }
-                } footer: {
+                } footer: { Group {
                     if interruption != nil {
                         Text(half ? "Recomeça pela metade dos meses (arredondada para baixo), sem reduzir o prazo original." : "Recomeça pelo mesmo número de meses do prazo.")
                     }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     CalcDateField(title: "Início da suspensão", date: $suspensionStart)
                     if suspensionStart != nil { CalcDateField(title: "Fim da suspensão", date: $suspensionEnd) }
-                } footer: {
+                } footer: { Group {
                     if suspensionStart != nil { Text("Fim em branco: suspensão até o ajuizamento.") }
-                }
+                }.orvyaSectionFooter() }
                 prescriptionResult
             }
         }
@@ -411,10 +411,10 @@ struct RgpsPrescriptionView: View {
                 case let .success(r):
                     HStack {
                         StatusBadge(text: r.status.label, tone: r.status == .none ? .success : r.status == .total ? .danger : .warning)
-                        if r.status != .none { Text("Corte na dívida: \(RgpsTime.formatDateBR(r.cutoff))").font(.subheadline) }
+                        if r.status != .none { Text("Corte na dívida: \(RgpsTime.formatDateBR(r.cutoff))").font(.orvya(.subheadline)) }
                     }
                     .accessibilityIdentifier("calculations.prescricao.resultado")
-                    ForEach(r.memory, id: \.self) { Text("• \($0)").font(.footnote) }
+                    ForEach(r.memory, id: \.self) { Text("• \($0)").font(.orvya(.footnote)) }
                     Button { UIPasteboard.general.string = r.memory.joined(separator: "\n") } label: { Label("Copiar memória", systemImage: "doc.on.doc") }
                 }
             } else {
@@ -445,9 +445,9 @@ struct RgpsTcSimulatorView: View {
                 CalcDateField(title: "Nascimento", date: $birth)
                 Picker("Contagem", selection: $target) { ForEach(RgpsCountKind.allCases) { Text($0.label).tag($0) } }
                 CalcDateField(title: "Limitar até", date: $until)
-            } footer: {
+            } footer: { Group {
                 Text("Tempo e carência. Para benefícios e RMI, use RGPS Benefícios. Limite em branco: hoje.")
-            }
+            }.orvyaSectionFooter() }
             let filled = periods.filter { $0.start != nil || $0.end != nil }
             let result: Result<RgpsTcResult, RgpsToolError>? = (sex != nil && birth != nil && !filled.isEmpty)
                 ? RgpsSimulators.simulateTc(sex: sex!, birth: birth!, target: target, until: until, periods: filled, today: CalcDates.todaySP())
@@ -466,7 +466,7 @@ struct RgpsTcSimulatorView: View {
                             Text(p.description.isEmpty ? "Período" : p.description)
                             Spacer()
                             if case let .success(r)? = result, let idx = filled.firstIndex(where: { $0.id == p.id }), let row = r.rows.first(where: { $0.index == idx }) {
-                                Text("\(RgpsTime.formatDuration(row.simple, full: true))\(row.concurrent ? " *" : "")").font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                Text("\(RgpsTime.formatDuration(row.simple, full: true))\(row.concurrent ? " *" : "")").font(.orvya(.caption).monospacedDigit()).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -491,8 +491,8 @@ struct RgpsTcSimulatorView: View {
                         .accessibilityIdentifier("calculations.tc.convertido")
                     LabeledContent("Carência", value: "\(r.grace) \(r.grace == 1 ? "mês" : "meses")")
                     LabeledContent("Idade em \(RgpsTime.formatDateBR(r.until))", value: "\(r.age.years)a \(r.age.months)m \(r.age.days)d")
-                    ForEach(r.notes, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
-                    if r.rows.contains(where: \.concurrent) { Text("* Período com concomitância.").font(.caption).foregroundStyle(.secondary) }
+                    ForEach(r.notes, id: \.self) { Text($0).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if r.rows.contains(where: \.concurrent) { Text("* Período com concomitância.").font(.orvya(.caption)).foregroundStyle(.secondary) }
                 }
             }
         }
@@ -537,15 +537,15 @@ struct RgpsRmaSimulatorView: View {
                 }
                 .disabled(loading || integration?.tables == false)
                 .accessibilityIdentifier("calculations.rma.projetar")
-            } footer: {
+            } footer: { Group {
                 Text("Reajustes anuais (o primeiro proporcional), com piso e teto. Sem IRT e revisões.")
-            }
+            }.orvyaSectionFooter() }
             switch result {
             case let .failure(e)?:
                 Section { Text(e.message).foregroundStyle(Color.statusDanger) }
             case let .success(r)?:
                 Section("Renda em \(CalcFormat.month(r.until))") {
-                    Text(BR.money(r.rma)).font(.title3.weight(.semibold).monospacedDigit())
+                    Text(BR.money(r.rma)).font(.orvya(.title3, weight: .semibold).monospacedDigit())
                     ForEach(r.rows, id: \.competencia) { row in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
@@ -555,10 +555,10 @@ struct RgpsRmaSimulatorView: View {
                                 Text("\(BR.money(row.before)) → \(BR.money(row.after))").monospacedDigit()
                             }
                             if let note = [row.note, row.source].compactMap({ $0 }).calcNonEmpty {
-                                Text(note.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                                Text(note.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
-                        .font(.subheadline)
+                        .font(.orvya(.subheadline))
                     }
                 }
             case .none:
@@ -618,15 +618,15 @@ struct RgpsPdfSplitterView: View {
                     Label(file == nil ? "Selecionar PDF" : "Trocar PDF", systemImage: "doc.badge.plus")
                 }
                 .accessibilityIdentifier("calculations.segmentador.arquivo")
-                if let file { Text("\(file.name) · \(BR.fileSize(file.size))").font(.footnote).foregroundStyle(.secondary) }
+                if let file { Text("\(file.name) · \(BR.fileSize(file.size))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 TextField("1-3, 4, 5-12", text: $ranges)
                     .keyboardType(.numbersAndPunctuation)
                     .accessibilityIdentifier("calculations.segmentador.intervalos")
-            } header: {
+            } header: { Group {
                 Text("Intervalos de páginas")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Um intervalo gera um PDF; vários, um ZIP. O arquivo não é enviado à Fábrica.")
-            }
+            }.orvyaSectionFooter() }
             Section {
                 Button {
                     Task { await run() }
@@ -708,15 +708,15 @@ struct RgpsPatternExtractorView: View {
                     ForEach(Array(matches.enumerated()), id: \.offset) { i, m in
                         Text("\(i + 1). \(m)").monospacedDigit().textSelection(.enabled)
                     }
-                } header: {
+                } header: { Group {
                     HStack {
                         Text("\(matches.count) \(matches.count == 1 ? "ocorrência" : "ocorrências")")
                         Spacer()
                         Button("Copiar") { UIPasteboard.general.string = matches.joined(separator: "\n") }
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .textCase(nil)
                     }
-                }
+                }.orvyaSectionHeader() }
             }
         }
         .orvyaCanvas()

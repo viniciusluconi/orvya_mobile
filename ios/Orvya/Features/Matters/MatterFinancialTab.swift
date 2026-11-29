@@ -135,11 +135,11 @@ struct MatterValuesContent: View {
                 Section {
                     LabeledContent("Valor da causa", value: registered.claimValue.map { BR.money($0) } ?? "Não informado")
                     LabeledContent("Valor da condenação", value: registered.convictionValue.map { BR.money($0) } ?? "Não informado")
-                } header: {
+                } header: { Group {
                     MatterSectionHeader(title: "Valores cadastrais") {
                         if let onEditRegistered { MatterEditButton(label: "Editar valores cadastrais", action: onEditRegistered) }
                     }
-                }
+                }.orvyaSectionHeader() }
             }
             Section {
                 if showMissing {
@@ -159,7 +159,7 @@ struct MatterValuesContent: View {
                     .disabled(data.items.isEmpty || recalculating)
                     .accessibilityIdentifier("matters.valores.atualizar")
                 }
-            } header: {
+            } header: { Group {
                 MatterSectionHeader(title: embedded ? "Valores do processo" : data.matter.title) {
                     HStack(spacing: 0) {
                         Menu {
@@ -180,9 +180,9 @@ struct MatterValuesContent: View {
                         }
                     }
                 }
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
-            }
+            }.orvyaSectionFooter() }
             Section("Matérias") {
                 if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(.secondary) }
                 ForEach(data.items) { d in
@@ -209,7 +209,7 @@ struct MatterValuesContent: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
+                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
                     Spacer()
                     Button("Excluir", role: .destructive) { askDelete = data.items.filter { selection.contains($0.id) } }
                         .disabled(selection.isEmpty)
@@ -224,8 +224,8 @@ struct MatterValuesContent: View {
 
     private func demandRow(_ d: MatterDemand) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(d.subject).font(.body.weight(.semibold)).lineLimit(2)
-            if isIndexMissing(d) { Text("Índice indisponível").font(.caption).foregroundStyle(Color.statusDanger) }
+            Text(d.subject).font(.orvya(.body, weight: .semibold)).lineLimit(2)
+            if isIndexMissing(d) { Text("Índice indisponível").font(.orvya(.caption)).foregroundStyle(Color.statusDanger) }
             Text([
                 "Data base \(BR.date(d.baseDate))",
                 d.indexCode ?? "Sem correção",
@@ -233,23 +233,23 @@ struct MatterValuesContent: View {
                 d.penaltyPct.map { "Multa \(MatterPercent.format($0))" },
                 d.riskLabel.map { "Risco \($0)" },
             ].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption)
+                .font(.orvya(.caption))
                 .foregroundStyle(.secondary)
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Original").font(.caption2).foregroundStyle(.secondary)
-                    Text(BR.money(d.originalValue)).font(.footnote).monospacedDigit()
+                    Text("Original").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text(BR.money(d.originalValue)).font(.orvya(.footnote)).monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .leading) {
-                    Text("Corrigido").font(.caption2).foregroundStyle(.secondary)
-                    Text(d.correctedValue.map { BR.money($0) } ?? "Pendente").font(.footnote).monospacedDigit()
+                    Text("Corrigido").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text(d.correctedValue.map { BR.money($0) } ?? "Pendente").font(.orvya(.footnote)).monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .trailing) {
-                    Text("Provisão").font(.caption2).foregroundStyle(.secondary)
-                    Text(BR.money(d.provisionValue)).font(.footnote).monospacedDigit()
-                    Text(d.correctedValue == nil ? "Pendente" : BR.money(d.correctedProvisionValue)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Text("Provisão").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text(BR.money(d.provisionValue)).font(.orvya(.footnote)).monospacedDigit()
+                    Text(d.correctedValue == nil ? "Pendente" : BR.money(d.correctedProvisionValue)).font(.orvya(.caption2)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
         }
@@ -394,7 +394,7 @@ struct MatterDemandFormView: View {
                         ForEach(types?.economicIndexes ?? []) { i in Text(i.display).tag(i.value) }
                     }
                     if !indexCode.isEmpty, types?.economicIndexes.first(where: { $0.value == indexCode })?.hasSeries == false {
-                        Text("Índice sem série histórica: o valor original será mantido.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Índice sem série histórica: o valor original será mantido.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                     FieldErrorText(message: runner.message(for: "indexCode"))
                     percentField("Juros (% ao mês)", text: $interestPct, error: runner.message(for: "interestPct"))
@@ -421,7 +421,7 @@ struct MatterDemandFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.valor.salvar") }
                 }
@@ -528,7 +528,7 @@ struct MatterBillingRecords: View {
                             }
                     }
                 }
-            } header: {
+            } header: { Group {
                 MatterSectionHeader(title: "Lançamentos do escritório") {
                     if canAdd {
                         Button { open(kind == "honoraries" ? .honorary(nil) : .expense(nil)) } label: {
@@ -538,7 +538,7 @@ struct MatterBillingRecords: View {
                         .accessibilityIdentifier("matters.lancamentos.adicionar")
                     }
                 }
-            }
+            }.orvyaSectionHeader() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -559,7 +559,7 @@ struct MatterBillingRecords: View {
         let content = HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).lineLimit(2).multilineTextAlignment(.leading)
-                if !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(1) }
+                if !subtitle.isEmpty { Text(subtitle).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer(minLength: 8)
             Text(value).monospacedDigit()
@@ -694,7 +694,7 @@ struct MatterHonoraryFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.honorario.salvar") }
                 }
@@ -791,7 +791,7 @@ struct MatterExpenseFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.despesa.salvar") }
                 }

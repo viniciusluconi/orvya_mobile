@@ -76,11 +76,11 @@ struct RgpsBenefitsView: View {
                 TextField("Nome do cálculo", text: model.text("processo.nomeCalculo", max: 200))
                 TextField("Número do processo", text: model.text("processo.numero", max: 30))
                 TextField("Parte autora", text: model.text("processo.autor", max: 200))
-            } header: {
+            } header: { Group {
                 Text("Identificação no demonstrativo")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Aparece só no PDF da Fábrica. Envie apenas o necessário.")
-            }
+            }.orvyaSectionFooter() }
             .disabled(!editable)
             RgpsBenefitsResultSections(detail: model.detail)
             RgpsOutputsSection(model: model, previewer: previewer)
@@ -200,13 +200,13 @@ struct RgpsBenefitsView: View {
                 } label: { Label("Incluir período", systemImage: "plus") }
                     .accessibilityIdentifier("calculations.rgps.periodo.incluir")
             }
-        } header: {
+        } header: { Group {
             Text("Períodos de contribuição")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             if !periods.isEmpty {
                 Text("\(periods.count) \(periods.count == 1 ? "período" : "períodos")\(salaries > 0 ? " · \(salaries) salários consolidados por ano civil" : "")")
             }
-        }
+        }.orvyaSectionFooter() }
     }
 
     private func periodRow(_ p: JSONValue, index: Int) -> some View {
@@ -218,7 +218,7 @@ struct RgpsBenefitsView: View {
                 RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"]?.stringValue),
                 (p["salarios"]?.arrayValue?.count ?? 0) > 0 ? "\(p["salarios"]?.arrayValue?.count ?? 0) salários" : nil,
             ].compactMap { $0 }.joined(separator: " · "))
-            .font(.caption)
+            .font(.orvya(.caption))
             .foregroundStyle(.secondary)
         }
     }
@@ -249,11 +249,11 @@ struct RgpsBenefitsView: View {
                     model.setArray("periodosPcd", rows + [.object(["dataInicial": .string(""), "dataFinal": .string(""), "grauDeficiencia": .string("LEVE")])])
                 } label: { Label("Incluir período de deficiência", systemImage: "plus") }
             }
-        } header: {
+        } header: { Group {
             Text("Períodos de deficiência")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Grau da deficiência em cada período (LC 142/2013).")
-        }
+        }.orvyaSectionFooter() }
         .disabled(!editable)
     }
 
@@ -335,13 +335,13 @@ struct RgpsPeriodEditor: View {
                     Section {
                         TextField("01/2020 2.500,00", text: $salariesText, axis: .vertical)
                             .lineLimit(8...20)
-                            .font(.body.monospacedDigit())
+                            .font(.orvya(.body).monospacedDigit())
                             .keyboardType(.numbersAndPunctuation)
-                    } header: {
+                    } header: { Group {
                         Text("Uma competência por linha")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("Ex.: 01/2020 2.500,00. Cole a coluna de remunerações do CNIS ou de uma planilha.")
-                    }
+                    }.orvyaSectionFooter() }
                     if !salaryErrors.isEmpty {
                         Section { ForEach(salaryErrors.prefix(8), id: \.self) { Text($0).foregroundStyle(Color.statusDanger) } }
                     }
@@ -350,7 +350,7 @@ struct RgpsPeriodEditor: View {
                 .navigationTitle("Salários do período")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { editingSalaries = false } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { editingSalaries = false } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Aplicar") {
                             let parsed = RgpsSalaries.parse(salariesText)
@@ -420,7 +420,7 @@ struct RgpsTempoView: View {
                 ForEach(Array(periods.enumerated()), id: \.offset) { _, p in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(CalcMoney.date(p["dataInicial"]?.stringValue)) a \(CalcMoney.date(p["dataFinal"]?.stringValue)) · \(p["descricao"]?.stringValue ?? "")")
-                            .font(.subheadline)
+                            .font(.orvya(.subheadline))
                             .foregroundStyle(p["excluido"]?.boolValue == true ? .secondary : .primary)
                         Text([
                             RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"]?.stringValue),
@@ -429,9 +429,9 @@ struct RgpsTempoView: View {
                             p["tempoConvertido"]?.intValue.map { "convertido \(RgpsTime.formatDuration($0, full: true))" },
                             p["carencia"]?.intValue.map { "carência \($0)" },
                         ].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
+                        .font(.orvya(.caption))
                         .foregroundStyle(.secondary)
-                        ForEach((p["notas"]?.arrayValue ?? []).compactMap(\.stringValue), id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
+                        ForEach((p["notas"]?.arrayValue ?? []).compactMap(\.stringValue), id: \.self) { Text($0).font(.orvya(.caption2)).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -440,7 +440,7 @@ struct RgpsTempoView: View {
             DisclosureGroup("Demonstrativo dos totais") {
                 ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
                     Text(l.stringValue ?? "\(l["rotulo"]?.stringValue ?? ""): \(l["simples"]?.intValue.map { RgpsTime.formatDuration($0, full: true) } ?? "—")")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                 }
             }
         }
@@ -449,20 +449,20 @@ struct RgpsTempoView: View {
     @ViewBuilder
     private func benefitList(_ title: String?, _ items: [JSONValue]?, tone: StatusTone) -> some View {
         if let items, !items.isEmpty {
-            if let title { Text(title).font(.subheadline.weight(.semibold)) }
+            if let title { Text(title).font(.orvya(.subheadline, weight: .semibold)) }
             ForEach(Array(items.enumerated()), id: \.offset) { _, b in
                 let ap = b["dadosApuracao"]?["naApuracao"]
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
                         StatusBadge(text: RgpsLabels.especieLabel(b["especie"]?.intValue), tone: tone)
                     }
-                    if let desc = b["descricao"]?.stringValue { Text(desc).font(.subheadline) }
-                    if let f = b["fundamento"]?.stringValue { Text(f).font(.caption).foregroundStyle(.secondary) }
+                    if let desc = b["descricao"]?.stringValue { Text(desc).font(.orvya(.subheadline)) }
+                    if let f = b["fundamento"]?.stringValue { Text(f).font(.orvya(.caption)).foregroundStyle(.secondary) }
                     ForEach(Self.requisitos, id: \.self) { key in
                         if let req = ap?[key], let res = req["resultado"], res != .null {
                             Label {
                                 Text("\(req["rotulo"]?.stringValue ?? key): \(res["porExtenso"]?.stringValue ?? "")\(res["nota"]?.stringValue.map { " (\($0))" } ?? "")")
-                                    .font(.caption)
+                                    .font(.orvya(.caption))
                             } icon: {
                                 Image(systemName: res["cumprido"]?.boolValue == true ? "checkmark" : "xmark")
                                     .foregroundStyle(res["cumprido"]?.boolValue == true ? Color.statusSuccess : .secondary)
@@ -471,10 +471,10 @@ struct RgpsTempoView: View {
                     }
                     if let coef = ap?["coeficiente"]?["valor"]?.doubleValue {
                         Text("Coeficiente: \(CalcMoney.number(coef * (coef <= 1 ? 100 : 1)))%\(ap?["fatorPrevidenciario"]?["valor"]?.doubleValue.map { " · Fator previdenciário: \(CalcMoney.number($0, digits: 4))\(ap?["fatorPrevidenciario"]?["aplicar"]?.boolValue == true ? "" : " (não aplicado)")" } ?? "")")
-                            .font(.caption)
+                            .font(.orvya(.caption))
                             .foregroundStyle(.secondary)
                     }
-                    if let alerta = b["alerta"]?.stringValue { Text(alerta).font(.caption).foregroundStyle(Color.statusWarning) }
+                    if let alerta = b["alerta"]?.stringValue { Text(alerta).font(.orvya(.caption)).foregroundStyle(Color.statusWarning) }
                 }
             }
         }
@@ -487,15 +487,15 @@ struct RgpsRmiBlock: View {
     var body: some View {
         let marco = block["marcoTemporal"]?.stringValue
         VStack(alignment: .leading, spacing: 6) {
-            Text(RgpsLabels.label(RgpsLabels.marcosTemporais, marco) ?? "Marco temporal").font(.subheadline.weight(.semibold))
-            if let maior = block["maiorRmi"]?.doubleValue { Text("Maior RMI: \(CalcMoney.brl(maior))").font(.subheadline) }
+            Text(RgpsLabels.label(RgpsLabels.marcosTemporais, marco) ?? "Marco temporal").font(.orvya(.subheadline, weight: .semibold))
+            if let maior = block["maiorRmi"]?.doubleValue { Text("Maior RMI: \(CalcMoney.brl(maior))").font(.orvya(.subheadline)) }
             if block["conclusao"]?["completo"]?.boolValue == false { StatusBadge(text: "Descartes interrompidos pelo limite", tone: .warning) }
-            if let aviso = block["aviso"]?.stringValue { Text(aviso).font(.caption).foregroundStyle(.secondary) }
+            if let aviso = block["aviso"]?.stringValue { Text(aviso).font(.orvya(.caption)).foregroundStyle(.secondary) }
             ForEach(Array((block["beneficiosMaisVantajosos"]?.arrayValue ?? []).enumerated()), id: \.offset) { _, x in
                 let rmi = x["dadosRmi"]
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(RgpsLabels.especieLabel(x["especie"]?.intValue)).font(.subheadline)
-                    if let f = x["fundamento"]?.stringValue { Text(f).font(.caption).foregroundStyle(.secondary) }
+                    Text(RgpsLabels.especieLabel(x["especie"]?.intValue)).font(.orvya(.subheadline))
+                    if let f = x["fundamento"]?.stringValue { Text(f).font(.orvya(.caption)).foregroundStyle(.secondary) }
                     LabeledContent("PBC", value: "\(CalcMoney.ym(rmi?["competenciaInicial"]?.stringValue)) a \(CalcMoney.ym(rmi?["competenciaFinal"]?.stringValue))")
                     LabeledContent("Média", value: CalcMoney.brl(rmi?["media"]?.doubleValue))
                     LabeledContent("Salário de benefício", value: CalcMoney.brl(rmi?["salarioBeneficio"]?.doubleValue))
@@ -503,7 +503,7 @@ struct RgpsRmiBlock: View {
                     LabeledContent("RMI", value: CalcMoney.brl(rmi?["rmi"]?.doubleValue))
                     LabeledContent("RMI reajustada", value: CalcMoney.brl(rmi?["rmiReajustada"]?.doubleValue))
                 }
-                .font(.caption)
+                .font(.orvya(.caption))
                 .padding(.leading, 8)
             }
         }

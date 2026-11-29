@@ -122,7 +122,7 @@ struct ReportDetailView: View {
                 Label {
                     VStack(alignment: .leading) {
                         Text("Alterações pendentes")
-                        Text(draftSelection ?? (badRange ? "Revise as datas antes de aplicar os filtros." : "Aplique os filtros para atualizar o resultado.")).font(.footnote).foregroundStyle(.secondary)
+                        Text(draftSelection ?? (badRange ? "Revise as datas antes de aplicar os filtros." : "Aplique os filtros para atualizar o resultado.")).font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 } icon: { Image(systemName: "info") }
             } else if let selection {
@@ -136,7 +136,7 @@ struct ReportDetailView: View {
                     Text("Nenhum registro encontrado").accessibilityIdentifier("reports.contagem")
                 } else {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(BR.integer(count.count)).font(.title2.weight(.semibold).monospacedDigit())
+                        Text(BR.integer(count.count)).font(.orvya(.title2, weight: .semibold).monospacedDigit())
                         Text(count.text).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
@@ -159,9 +159,9 @@ struct ReportDetailView: View {
                 .disabled(disabled)
                 .accessibilityIdentifier("reports.exportar")
             }
-        } header: {
+        } header: { Group {
             Text("Resultado")
-        }
+        }.orvyaSectionHeader() }
     }
 
     // MARK: Filtros por relatório
@@ -232,7 +232,7 @@ struct ReportDetailView: View {
             CalcDateField(title: "Data inicial", date: Binding(get: { current.from }, set: { setPeriod(key, $0, periodValues(key).to) }))
             CalcDateField(title: "Data final", date: Binding(get: { current.to }, set: { setPeriod(key, periodValues(key).from, $0) }))
         } else if let f = current.from, let t = current.to {
-            Text("\(BR.date(f)) a \(BR.date(t))").font(.footnote).foregroundStyle(.secondary)
+            Text("\(BR.date(f)) a \(BR.date(t))").font(.orvya(.footnote)).foregroundStyle(.secondary)
         }
     }
 
@@ -379,7 +379,7 @@ struct ReportDetailView: View {
                     ErrorStateView(error: accountsError) { await loadLookups() }
                 } else if credentialed.isEmpty {
                     Text(type == .statement ? "Nenhuma conta Efí habilitada. Configure uma conta no Financeiro." : "Nenhuma conta habilitada para cobranças. Configure uma conta no Financeiro.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 if type == .charges {
                     picker("status", "Situação", ReportCatalog.chargeGroups)
@@ -387,9 +387,9 @@ struct ReportDetailView: View {
                     picker("direction", "Tipo de movimentação", ReportCatalog.statementDirection)
                 }
                 period(type == .charges ? "Período de vencimento" : "Período do extrato")
-            } header: {
+            } header: { Group {
                 Text("Filtros")
-            }
+            }.orvyaSectionHeader() }
             Section {
                 DisclosureGroup("Mais filtros", isExpanded: $showMore) {
                     searchField

@@ -41,9 +41,9 @@ struct ConsultationFormSheet: View {
                         Section {
                             ContactsMultiContactPicker(title: "Clientes", selection: $clients)
                             FieldErrorText(message: err("clientIds"))
-                        } header: {
+                        } header: { Group {
                             Text("Clientes")
-                        }
+                        }.orvyaSectionHeader() }
                         Section {
                             TextField("Assunto", text: $subject, prompt: Text("Digite o assunto do atendimento"), axis: .vertical)
                                 .lineLimit(1...3)
@@ -59,9 +59,9 @@ struct ConsultationFormSheet: View {
                                     .lineLimit(4...12)
                                     .accessibilityIdentifier("consultations.form.note")
                                 FieldErrorText(message: err("noteHtml"))
-                            } header: {
+                            } header: { Group {
                                 Text("Primeiro registro")
-                            }
+                            }.orvyaSectionHeader() }
                         }
                     }
                     .orvyaCanvas()
@@ -72,7 +72,7 @@ struct ConsultationFormSheet: View {
             .navigationTitle(editId == nil ? "Adicionar atendimento" : "Editar atendimento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -182,7 +182,7 @@ struct ContactsMatterSheet: View {
             .navigationTitle("Adicionar processo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -227,11 +227,11 @@ struct ContactsMatterSheet: View {
                     }
                 }
                 FieldErrorText(message: runner.message(for: "parties"))
-            } header: {
+            } header: { Group {
                 Text("Clientes")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Cada cliente precisa de uma qualificação (ex.: Autor, Requerente).")
-            }
+            }.orvyaSectionFooter() }
             Section {
                 ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
                 FieldErrorText(message: runner.message(for: "responsibleId"))

@@ -33,13 +33,13 @@ struct PlatformStatTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            Text(value).font(.title3.weight(.semibold)).foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+            Text(title).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
+            Text(value).font(.orvya(.title3, weight: .semibold)).foregroundStyle(tone == .neutral ? Color.primary : tone.color)
                 .lineLimit(1).minimumScaleFactor(0.6)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -68,7 +68,7 @@ struct PlatformCopyRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(label).font(.orvya(.subheadline)).foregroundStyle(.secondary)
             Text(value).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(4)
             Button {
                 UIPasteboard.general.string = value
@@ -77,7 +77,7 @@ struct PlatformCopyRow: View {
                 Label("Copiar", systemImage: "doc.on.doc")
             }
             .buttonStyle(.borderless)
-            .font(.subheadline)
+            .font(.orvya(.subheadline))
             .accessibilityIdentifier(identifier ?? "copy.\(label)")
         }
     }
@@ -107,7 +107,7 @@ struct PlatformReasonSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let message { Section { Text(message).font(.subheadline).foregroundStyle(.secondary) } }
+                if let message { Section { Text(message).font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
                 if !presets.isEmpty {
                     Section("Motivo") {
                         Picker("Motivo", selection: $choice) {
@@ -123,9 +123,9 @@ struct PlatformReasonSheet: View {
                         TextField("Descreva o motivo", text: $other, axis: .vertical)
                             .lineLimit(3...6)
                             .accessibilityIdentifier("platform.reason")
-                    } footer: {
+                    } footer: { Group {
                         Text("\(other.count)/\(maxLength)")
-                    }
+                    }.orvyaSectionFooter() }
                 }
                 if let error { Section { FieldErrorText(message: error) } }
             }
@@ -134,7 +134,7 @@ struct PlatformReasonSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(confirmLabel, role: destructive ? .destructive : nil) {
                         if required && reason.isEmpty { error = "Descreva o motivo."; return }

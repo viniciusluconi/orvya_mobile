@@ -79,10 +79,10 @@ struct LawsuitSearchDetailView: View {
                     if s.isPending { ProgressView() }
                 }
                 Text([s.kindLabel, s.sourceLabel].compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 if let at = s.createdAt {
                     Text("\(s.isLink ? "Monitorado desde" : "Solicitada em") \(BR.dateTime(at, timeZone: tz))")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 if s.oabRerunFailed {
                     LawsuitNotice(text: s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
@@ -119,7 +119,7 @@ struct LawsuitSearchDetailView: View {
             }
             Text((s.lastSyncAt.map { "Última coleta: \(BR.dateTime($0, timeZone: tz))." } ?? "Primeira coleta pendente.")
                  + (s.nextAttemptAt != nil && !s.isSuspended ? " Próxima tentativa: \(BR.dateTime(s.nextAttemptAt, timeZone: tz))." : ""))
-                .font(.footnote).foregroundStyle(.secondary)
+                .font(.orvya(.footnote)).foregroundStyle(.secondary)
         }
         Section("Processos vinculados") {
             ForEach(results) { r in
@@ -139,7 +139,7 @@ struct LawsuitSearchDetailView: View {
     @ViewBuilder private func pausedSections(_ s: LawsuitSearch) -> some View {
         Section {
             LawsuitNotice(text: "Busca pausada. Os resultados recebidos e os processos já importados foram mantidos.", tone: .warning, systemImage: "pause")
-            Text("\(s.resultCount) processo(s) encontrado(s) · \(s.importedCount ?? 0) importado(s)").font(.footnote)
+            Text("\(s.resultCount) processo(s) encontrado(s) · \(s.importedCount ?? 0) importado(s)").font(.orvya(.footnote))
             if canCreate, s.canResumeSearch {
                 operationButton(.resume, title: "Retomar busca")
             }
@@ -169,7 +169,7 @@ struct LawsuitSearchDetailView: View {
                 }
                 .disabled(!canCreate || operating != nil)
             }
-            Text("\(s.importedCount ?? 0) processo(s) adicionado(s) · \(s.resultCount) encontrado(s)").font(.footnote)
+            Text("\(s.importedCount ?? 0) processo(s) adicionado(s) · \(s.resultCount) encontrado(s)").font(.orvya(.footnote))
         }
         if s.status == "NOT_FOUND" {
             Section { EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass") }
@@ -185,8 +185,8 @@ struct LawsuitSearchDetailView: View {
             Section {
                 VStack(spacing: 10) {
                     ProgressView()
-                    Text("Busca em andamento").font(.headline)
-                    Text("Você pode sair desta tela; o resultado fica salvo aqui.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    Text("Busca em andamento").font(.orvya(.headline))
+                    Text("Você pode sair desta tela; o resultado fica salvo aqui.").font(.orvya(.footnote)).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 12)
@@ -204,15 +204,15 @@ struct LawsuitSearchDetailView: View {
             let canImport = canCreate && importable > 0
             Section {
                 Text("\(s.resultCount) processo(s) encontrado(s)" + (importable < s.resultCount ? " · \(importable) a importar" : ""))
-                    .font(.footnote)
+                    .font(.orvya(.footnote))
                 if canImport {
                     if s.monitorsOnImport {
-                        Text("Os processos importados passam a ser monitorados quando houver vaga.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Os processos importados passam a ser monitorados quando houver vaga.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     } else {
                         Toggle(isOn: $monitor) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Monitorar os importados")
-                                Text("Usa uma vaga por CNJ distinto.").font(.caption).foregroundStyle(.secondary)
+                                Text("Usa uma vaga por CNJ distinto.").font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
                         .accessibilityIdentifier("lawsuit.monitorar")
@@ -221,16 +221,16 @@ struct LawsuitSearchDetailView: View {
                         .onChange(of: selecting) { _, on in if !on { pickAll = false; pickIds = [] } }
                     if selecting {
                         HStack {
-                            Text(pickedCount == 0 ? "Nenhum selecionado" : "\(pickedCount) selecionado(s)").font(.footnote)
+                            Text(pickedCount == 0 ? "Nenhum selecionado" : "\(pickedCount) selecionado(s)").font(.orvya(.footnote))
                             Spacer()
                             if pickAll && pickIds.isEmpty {
-                                Button("Limpar") { pickAll = false; pickIds = [] }.buttonStyle(.borderless).font(.footnote)
+                                Button("Limpar") { pickAll = false; pickIds = [] }.buttonStyle(.borderless).font(.orvya(.footnote))
                             } else {
-                                Button("Selecionar todos (\(importable))") { pickAll = true; pickIds = [] }.buttonStyle(.borderless).font(.footnote)
+                                Button("Selecionar todos (\(importable))") { pickAll = true; pickIds = [] }.buttonStyle(.borderless).font(.orvya(.footnote))
                             }
                         }
                         if pickAll && pickIds.isEmpty {
-                            Text("Todos os \(importable) processos a importar estão selecionados, inclusive os ainda não carregados.").font(.caption).foregroundStyle(.secondary)
+                            Text("Todos os \(importable) processos a importar estão selecionados, inclusive os ainda não carregados.").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                         Button {
                             confirmBatch = true
@@ -242,7 +242,7 @@ struct LawsuitSearchDetailView: View {
                     }
                 }
                 if let batchProgress {
-                    Label(batchProgress, systemImage: "arrow.down").font(.footnote)
+                    Label(batchProgress, systemImage: "arrow.down").font(.orvya(.footnote))
                 }
             }
             Section("Processos encontrados") {
@@ -269,7 +269,7 @@ struct LawsuitSearchDetailView: View {
             if let mid = r.importedMatterId {
                 Button("Ver processo importado") { router.push(.matter(id: mid)) }
                     .buttonStyle(.borderless)
-                    .font(.subheadline)
+                    .font(.orvya(.subheadline))
             } else {
                 Button {
                     Task { await importOne(r) }
@@ -277,7 +277,7 @@ struct LawsuitSearchDetailView: View {
                     HStack(spacing: 6) { Text("Importar processo").fontWeight(.semibold); if importing == r.resultIndex { ProgressView() } }
                 }
                 .buttonStyle(.borderless)
-                .font(.subheadline)
+                .font(.orvya(.subheadline))
                 .disabled(!canCreate || importBusy)
                 .accessibilityLabel("Importar processo \(r.cnjFormatted ?? "")")
                 .accessibilityIdentifier("lawsuit.importar")
@@ -287,17 +287,17 @@ struct LawsuitSearchDetailView: View {
 
     private func resultLabel(_ r: LawsuitSearchResult, fallbackTitle: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(lawsuitNameCase(r.title).nilIfBlank ?? fallbackTitle ?? "Processo cadastrado").font(.subheadline.weight(.semibold))
-            if let n = r.cnjFormatted { Text(n).font(.footnote.monospacedDigit()) }
-            if let a = r.actionType?.nilIfBlank { Text(lawsuitNameCase(a)).font(.caption).foregroundStyle(.secondary) }
-            if let c = r.courtLabel { Text(lawsuitNameCase(c)).font(.caption).foregroundStyle(.secondary) }
-            if let d = r.distributedOn { Text("Distribuição: \(BR.date(d))").font(.caption).foregroundStyle(.secondary) }
+            Text(lawsuitNameCase(r.title).nilIfBlank ?? fallbackTitle ?? "Processo cadastrado").font(.orvya(.subheadline, weight: .semibold))
+            if let n = r.cnjFormatted { Text(n).font(.orvya(.footnote).monospacedDigit()) }
+            if let a = r.actionType?.nilIfBlank { Text(lawsuitNameCase(a)).font(.orvya(.caption)).foregroundStyle(.secondary) }
+            if let c = r.courtLabel { Text(lawsuitNameCase(c)).font(.orvya(.caption)).foregroundStyle(.secondary) }
+            if let d = r.distributedOn { Text("Distribuição: \(BR.date(d))").font(.orvya(.caption)).foregroundStyle(.secondary) }
             if let p = r.provenance, let source = p.source {
                 Text("Fonte: \(source)" + (p.system.map { " · \($0)" } ?? "") + (p.complete == false ? " · dados parciais" : "")
                      + ((p.enrichment ?? []).contains { $0.provisional == true } ? " · complemento DataJud provisório" : ""))
-                    .font(.caption2).foregroundStyle(.secondary)
+                    .font(.orvya(.caption2)).foregroundStyle(.secondary)
             }
-            if let e = r.importError?.nilIfBlank, !r.isImported { Text(e).font(.caption).foregroundStyle(Color.statusDanger) }
+            if let e = r.importError?.nilIfBlank, !r.isImported { Text(e).font(.orvya(.caption)).foregroundStyle(Color.statusDanger) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -307,9 +307,9 @@ struct LawsuitSearchDetailView: View {
             ForEach(results) { r in
                 VStack(alignment: .leading, spacing: 4) {
                     resultLabel(r, fallbackTitle: nil)
-                    Text(state(r)).font(.caption).foregroundStyle(r.isImported ? Color.statusSuccess : Color.secondary)
+                    Text(state(r)).font(.orvya(.caption)).foregroundStyle(r.isImported ? Color.statusSuccess : Color.secondary)
                     if let mid = r.importedMatterId {
-                        Button("Abrir processo") { router.push(.matter(id: mid)) }.buttonStyle(.borderless).font(.subheadline)
+                        Button("Abrir processo") { router.push(.matter(id: mid)) }.buttonStyle(.borderless).font(.orvya(.subheadline))
                     }
                 }
             }
@@ -533,7 +533,7 @@ struct LawsuitNotice: View {
 
     var body: some View {
         Label(text, systemImage: systemImage)
-            .font(.footnote)
+            .font(.orvya(.footnote))
             .foregroundStyle(tone == .neutral ? Color.secondary : tone.color)
     }
 }

@@ -20,9 +20,9 @@ struct FinSettingsSection: View {
                     NavigationLink { FinBillingSettingsView() } label: { Label("Faturamento", systemImage: "doc.text") }
                         .accessibilityIdentifier("financial.config.faturamento")
                 }
-            } footer: {
+            } footer: { Group {
                 if !access.planFinancial { Text("Criar e alterar contas, categorias e centros de custo não está incluído no plano do escritório.") }
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -77,12 +77,12 @@ struct FinAccountsView: View {
                             if a.isChargeEnabled {
                                 StatusBadge(text: "Credenciada · \(FinChargeLabels.provider(a.chargeProvider))", tone: .success)
                             } else {
-                                Text(a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar").font(.footnote).foregroundStyle(Color.brandPrimary)
+                                Text(a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar").font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary)
                             }
                         }
                     }
                 }
-            } header: { Text("Cobranças (Asaas ou Efí)") }
+            } header: { Group { Text("Cobranças (Asaas ou Efí)") }.orvyaSectionHeader() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -126,17 +126,17 @@ struct FinAccountRow: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(account.name).font(.body.weight(.medium))
+                    Text(account.name).font(.orvya(.body, weight: .medium))
                     if account.isDefault { StatusBadge(text: "Padrão", tone: .info) }
                     if !account.isActive { StatusBadge(text: "Inativa", tone: .neutral) }
                 }
-                Text(sub).font(.caption).foregroundStyle(.secondary)
+                Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(BR.money(account.balance)).font(.body.monospacedDigit())
+                Text(BR.money(account.balance)).font(.orvya(.body).monospacedDigit())
                     .foregroundStyle(FinFormat.isNegative(account.balance) ? Color.statusDanger : Color.primary)
-                Text("previsto \(BR.money(account.forecastBalance))").font(.caption2).foregroundStyle(.secondary)
+                Text("previsto \(BR.money(account.forecastBalance))").font(.orvya(.caption2)).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -190,9 +190,9 @@ struct FinAccountForm: View {
                     Toggle("Informar início", isOn: $hasStart)
                     if hasStart { DatePicker("Início", selection: $startDate.finDate, displayedComponents: .date) }
                     FinMoneyField(title: "Saldo inicial", text: $opening, error: runner.message(for: "openingBalance"), allowsNegative: true)
-                } footer: {
+                } footer: { Group {
                     Text("Para saldo negativo, digite “-” antes do valor.")
-                }
+                }.orvyaSectionFooter() }
                 if kind == "CHECKING" {
                     Section {
                         TextField("Banco", text: $bankCode, prompt: Text("Ex.: 001 - Banco do Brasil"))
@@ -207,9 +207,9 @@ struct FinAccountForm: View {
                         .disabled(account?.isDefault == true)
                         .onChange(of: isDefault) { _, v in if v { isActive = true } }
                     Toggle("Ativa", isOn: $isActive).disabled(isDefault)
-                } footer: {
+                } footer: { Group {
                     if account?.isChargeEnabled == true { Text("Credenciada para cobranças.") }
-                }
+                }.orvyaSectionFooter() }
                 if account?.isChargeEnabled != true {
                     Section {
                         Button("Salvar e credenciar") { Task { await save(credential: true) } }.disabled(runner.isRunning)
@@ -221,7 +221,7 @@ struct FinAccountForm: View {
             .navigationTitle(account == nil ? "Adicionar conta" : "Editar conta")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save(credential: false) } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
                 }
@@ -313,10 +313,10 @@ struct FinCategoriesView: View {
         Button { editing = c } label: {
             HStack(spacing: 8) {
                 Circle().fill(Color(finHex: c.color)).frame(width: 12, height: 12).accessibilityHidden(true)
-                Text(c.name).font(child ? .body : .body.weight(.medium)).padding(.leading, child ? 16 : 0)
-                if c.isSystem == true { Image(systemName: "lock.fill").font(.caption).foregroundStyle(.secondary).accessibilityLabel("Categoria do sistema") }
+                Text(c.name).font(.orvya(.body, weight: child ? .regular : .medium)).padding(.leading, child ? 16 : 0)
+                if c.isSystem == true { Image(systemName: "lock.fill").font(.orvya(.caption)).foregroundStyle(.secondary).accessibilityLabel("Categoria do sistema") }
                 Spacer()
-                if !c.allowsEntries { Text("Sem lançamento").font(.caption).foregroundStyle(.secondary) }
+                if !c.allowsEntries { Text("Sem lançamento").font(.orvya(.caption)).foregroundStyle(.secondary) }
                 if !c.isActive { StatusBadge(text: "Inativa", tone: .neutral) }
             }
         }
@@ -373,24 +373,24 @@ struct FinCategoryForm: View {
                     }
                     .disabled(hasChildren || category?.isSystem == true)
                     FieldErrorText(message: runner.message(for: "parentId"))
-                } footer: {
+                } footer: { Group {
                     if hasChildren { Text("Categorias com subcategorias não podem ter categoria pai.") }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     Toggle("Permite lançamento", isOn: $allowsEntries).disabled(category?.defaultFor != nil)
                     Toggle("Ativa", isOn: $active).disabled(category?.defaultFor != nil)
-                } footer: {
+                } footer: { Group {
                     if category?.isSystem == true {
                         Text("Categoria do sistema: não pode ser excluída\(category?.defaultFor != nil ? " nem desativada, por ser padrão" : "").")
                     }
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(category == nil ? "Adicionar categoria" : "Editar categoria")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
                 }
@@ -512,7 +512,7 @@ struct FinCostCenterForm: View {
             .navigationTitle(center == nil ? "Novo centro de custo" : "Editar centro de custo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
                 }
@@ -620,11 +620,11 @@ struct FinBillingSettingsForm: View {
                     if taxes.count < 10 {
                         Button { taxes.append(TaxRow(name: "", pct: "", min: "")) } label: { Label("Adicionar retenção", systemImage: "plus") }
                     }
-                } header: {
+                } header: { Group {
                     Text("Retenções")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Até 10 retenções. Arraste para a esquerda para remover.")
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     Toggle("Simples Nacional (sem retenções)", isOn: $simples)
                 }
@@ -634,7 +634,7 @@ struct FinBillingSettingsForm: View {
             .navigationTitle("Faturamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
                 }

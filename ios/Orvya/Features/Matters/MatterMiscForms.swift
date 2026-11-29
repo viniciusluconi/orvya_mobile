@@ -46,9 +46,9 @@ struct MatterInstanceFormView: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("matters.instancia.modo")
-                } footer: {
+                } footer: { Group {
                     Text("Fica vinculado ao processo principal.")
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     if kind == "INCIDENT" {
                         Picker("Desdobramento de", selection: $parentId) {
@@ -88,12 +88,12 @@ struct MatterInstanceFormView: View {
                         Text("Somente cadastrar").tag(false)
                         Text("Monitorar após cadastrar").tag(true)
                     }
-                } footer: {
+                } footer: { Group {
                     if mode == "AUTO" {
                         Text(noSlots ? "Não há vagas para novos monitoramentos. Você ainda pode consultar e cadastrar."
                                      : "A consulta não consome vagas. Monitorar um CNJ ainda não monitorado usa uma vaga.")
                     }
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle(title)
@@ -101,7 +101,7 @@ struct MatterInstanceFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Adicionar") { Task { await save() } }.accessibilityIdentifier("matters.instancia.salvar") }
                 }
@@ -204,7 +204,7 @@ struct MatterConsultationFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atendimento.salvar") }
                 }
@@ -260,16 +260,16 @@ struct MatterAttachSheet: View {
                 Section {
                     MatterSuggestField(title: mode == .child ? "Processo apensado" : "Processo principal", type: .matter, selection: $target,
                                        placeholder: "Selecionar", exclude: [matter.id], identifier: "matters.apenso.processo")
-                } footer: {
+                } footer: { Group {
                     Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle(mode == .child ? "Apensar processo" : "Apensar a outro processo")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Apensar") { Task { await save() } }.disabled(target == nil).accessibilityIdentifier("matters.apenso.salvar")
@@ -331,7 +331,7 @@ struct MatterCurrentInstanceSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.instanciaAtual.salvar") }
                 }

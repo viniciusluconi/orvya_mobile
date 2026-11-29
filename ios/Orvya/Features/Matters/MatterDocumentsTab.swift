@@ -63,7 +63,7 @@ struct MatterDocumentsTab: View {
                         .task { await loadMore(d) }
                 }
                 if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: {
+            } header: { Group {
                 MatterSectionHeader(title: total.map { $0 == 1 ? "1 documento" : "\(BR.integer($0)) documentos" } ?? "Documentos") {
                     HStack(spacing: 4) {
                         if !readOnly, !items.isEmpty {
@@ -86,7 +86,7 @@ struct MatterDocumentsTab: View {
                         }
                     }
                 }
-            }
+            }.orvyaSectionHeader() }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -103,7 +103,7 @@ struct MatterDocumentsTab: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
+                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
                     Spacer()
                     Button("Excluir", role: .destructive) {
                         askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
@@ -137,7 +137,7 @@ struct MatterDocumentsTab: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(d.description).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(detail(d)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(detail(d)).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
                 if d.shareWithClient == true {
@@ -273,7 +273,7 @@ struct MatterUploadFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else { Button("Enviar") { Task { await save() } }.accessibilityIdentifier("matters.documento.enviar") }
                 }
@@ -342,7 +342,7 @@ struct MatterLinkFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }
@@ -437,7 +437,7 @@ struct MatterGenerateDocumentView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Gerar") { Task { await save() } }

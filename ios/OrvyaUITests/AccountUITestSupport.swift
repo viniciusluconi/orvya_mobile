@@ -26,7 +26,7 @@ enum AccountUI {
         return app
     }
 
-    /// Abre um destino do menu lateral (`more.<módulo>`); suporte fica na conta e a pesquisa no topo do menu.
+    /// Abre um módulo pela barra de abas ou pela aba Menu (`more.<módulo>`); suporte fica na conta e a pesquisa no topo do Menu.
     static func openMore(_ app: XCUIApplication, _ module: String) {
         switch module {
         case "support": Shell.openAccount(app, item: "more.support")

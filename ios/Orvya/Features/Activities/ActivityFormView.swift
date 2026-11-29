@@ -22,10 +22,10 @@ struct ActivityFormView: View {
                     }
                 } else if let loadError {
                     ErrorStateView(error: loadError) { await load() }
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
                 } else {
                     LoadingStateView()
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
                 }
             }
             .navigationTitle(request.editId == nil ? request.type.addTitle : (existing?.activity.type ?? request.type).editTitle)
@@ -104,114 +104,33 @@ private struct ActivityFormContent: View {
 
     var body: some View {
         let tz = session.activityTimeZone
-        Form {
-            if let s = context.hearingSuggestion {
-                Section { Text("Sugestão do tribunal: \(s.title)").font(.footnote).foregroundStyle(.secondary) }
+        // Como os formulários do Astrea: o título grande no alto, os campos preenchidos com o rótulo em cima e o
+        // "Salvar" fixo embaixo; na barra, só o X de fechar.
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                notices
+                titleField
+                whenFields
+                if type != .task { alertField }
+                if timed { placeFields }
+                linkFields
+                if type == .event { externalEmailsField }
+                notesField
+                if existing == nil { attachmentsField }
             }
-            if conflict {
-                Section {
-                    Label("Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.", systemImage: "exclamationmark.triangle")
-                        .font(.footnote)
-                        .foregroundStyle(Color.statusWarning)
-                    Button("Recarregar") { reload() }
-                }
-            }
-            Section {
-                NavigationLink {
-                    ActivityTitlePicker(type: type, selection: $titleItem, legacyTitle: legacyTitle) { item in selectTitle(item) }
-                } label: {
-                    LabeledContent("Título") {
-                        Text(titleItem?.name ?? legacyTitle.map { "\($0) (título atual)" } ?? "Selecione um título")
-                            .foregroundStyle(titleItem == nil && legacyTitle == nil ? .secondary : .primary)
-                            .lineLimit(2)
-                    }
-                }
-                .accessibilityIdentifier("activities.titulo")
-                FieldErrorText(message: error("titleItemId") ?? error("title"))
-            } header: {
-                Text("Título d\(type.article) \(type.noun)")
-            }
-
-            whenSection
-            if type != .task { alertSection }
-            if timed { placeSection }
-
-            Section {
-                // Tarefa vai sempre para a lista padrão da pessoa (o backend exige uma lista; o app não mostra listas).
-                if type == .task { FieldErrorText(message: error("taskListId")) }
-                EntityPicker(title: matterLabel, type: type == .task || type == .event ? .matterOrConsultation : .matter, selection: $matter)
-                FieldErrorText(message: error("matterId") ?? error("consultationId"))
-                NavigationLink {
-                    ResponsibleList(current: responsible, popsOnSelect: true) { choice in responsible = choice }
-                        .navigationTitle("Responsável")
-                } label: {
-                    LabeledContent("Responsável") { Text(responsibleLabel).foregroundStyle(responsible == nil ? .secondary : .primary) }
-                }
-                .accessibilityIdentifier("activities.responsavel")
-                FieldErrorText(message: error("responsibleId") ?? error("responsibleTeamId"))
-                NavigationLink {
-                    MemberPicker(title: "Envolver mais pessoas", selection: $participants)
-                } label: {
-                    LabeledContent("Envolvidos") {
-                        Text(participants.isEmpty ? "Ninguém" : participants.map { directory.name($0) }.sorted().joined(separator: ", "))
-                            .foregroundStyle(.secondary).lineLimit(2)
-                    }
-                }
-                FieldErrorText(message: error("participantIds"))
-                if type == .task {
-                    Picker("Prioridade", selection: $priority) {
-                        ForEach(ActivityPriority.levels, id: \.self) { Text(ActivityPriority.label($0)).tag($0) }
-                    }
-                }
-            } footer: {
-                Text("Os envolvidos veem a atividade e recebem notificações.")
-            }
-
-            if type == .event {
-                Section("Enviar resumo a pessoas externas") {
-                    TextField("E-mails separados por vírgula", text: $externalEmails)
-                        .keyboardType(.emailAddress)
-                        .submitLabel(.done)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    FieldErrorText(message: error("externalEmails"))
-                }
-            }
-
-            Section("Observações") {
-                TextField("Digite as observações", text: $description, axis: .vertical)
-                    .lineLimit(3...12)
-                    .accessibilityIdentifier("activities.observacoes")
-                FieldErrorText(message: error("description"))
-            }
-
-            if existing == nil {
-                Section {
-                    PickedFilesList(files: $pendingFiles)
-                    AttachmentPicker(files: $pendingFiles)
-                } header: {
-                    Text("Anexos")
-                } footer: {
-                    Text("Enviados depois de salvar.")
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
         }
         .orvyaCanvas()
         .environment(\.timeZone, tz)
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
+        .safeAreaInset(edge: .bottom) { saveBar }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancelar") { if isDirty { confirmDiscard = true } else { dismiss() } }
+                SheetCloseButton("Fechar") { if isDirty { confirmDiscard = true } else { dismiss() } }
                     .disabled(runner.isRunning)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                if runner.isRunning {
-                    ProgressView()
-                } else {
-                    Button("Salvar") { Task { await submit() } }
-                        .accessibilityIdentifier("activities.salvar")
-                }
             }
         }
         .interactiveDismissDisabled(runner.isRunning || isDirty)
@@ -240,120 +159,383 @@ private struct ActivityFormContent: View {
         }
     }
 
-    // MARK: Seções por tipo
+    // MARK: Campos
 
-    @ViewBuilder private var whenSection: some View {
+    /// Sugestão do tribunal e o aviso de conflito de versão, acima do título.
+    @ViewBuilder private var notices: some View {
+        if let s = context.hearingSuggestion {
+            Text("Sugestão do tribunal: \(s.title)")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+        }
+        if conflict {
+            VStack(alignment: .leading, spacing: 12) {
+                BannerView(text: "Esta atividade foi alterada por outra pessoa. Recarregue para ver a versão mais recente.",
+                           tone: .warning, systemImage: "exclamationmark.triangle")
+                Button("Recarregar") { reload() }
+                    .buttonStyle(.orvyaSecondary)
+            }
+        }
+    }
+
+    /// Título no padrão do Astrea (rótulo, texto grande e a linha embaixo), escolhido na tabela de títulos do tipo.
+    private var titleField: some View {
+        let message = error("titleItemId") ?? error("title")
+        let text = titleItem?.name ?? legacyTitle.map { "\($0) (título atual)" }
+        return VStack(alignment: .leading, spacing: 8) {
+            NavigationLink {
+                ActivityTitlePicker(type: type, selection: $titleItem, legacyTitle: legacyTitle) { item in selectTitle(item) }
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Título d\(type.article) \(type.noun)*")
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.graphite)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(text ?? "Selecione um título")
+                            .font(.orvya(.title, weight: .semibold))
+                            .foregroundStyle(text == nil ? Color.graphite : Color.orvyaInk)
+                            .multilineTextAlignment(.leading)
+                            .lineLimit(4)
+                        Spacer(minLength: 8)
+                        Image(systemName: "chevron.down")
+                            .font(.orvya(.footnote, weight: .semibold))
+                            .foregroundStyle(Color.orvyaIcon)
+                            .accessibilityHidden(true)
+                    }
+                    Rectangle()
+                        .fill(message == nil ? Color.orvyaLine : Color.statusDanger)
+                        .frame(height: 2)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressDimStyle())
+            .accessibilityIdentifier("activities.titulo")
+            FieldErrorText(message: message)
+        }
+    }
+
+    @ViewBuilder private var whenFields: some View {
         switch type {
         case .task:
-            Section("Data") {
-                Toggle("Com data", isOn: $dueEnabled)
-                if dueEnabled { DatePicker("Data", selection: $dueDate, displayedComponents: [.date]) }
-                FieldErrorText(message: error("dueDate"))
+            FieldBlock(label: "Data", error: error("dueDate")) {
+                HStack(spacing: 12) {
+                    Image(systemName: "calendar")
+                        .foregroundStyle(Color.orvyaIcon)
+                        .accessibilityHidden(true)
+                    if dueEnabled {
+                        DatePicker("Data", selection: $dueDate, displayedComponents: [.date])
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                    } else {
+                        Text("Sem data")
+                            .font(.orvya(.body))
+                            .foregroundStyle(Color.graphite)
+                    }
+                    Spacer(minLength: 8)
+                    Toggle("Com data", isOn: $dueEnabled)
+                        .labelsHidden()
+                }
+                .orvyaFieldBackground()
             }
         case .deadline:
-            Section("Data limite") {
-                DatePicker("Data limite", selection: $dueDate, displayedComponents: [.date])
-                    .accessibilityIdentifier("activities.dataLimite")
-                FieldErrorText(message: error("dueDate"))
+            FieldBlock(label: "Data limite", required: true, error: error("dueDate")) {
+                dateField {
+                    DatePicker("Data limite", selection: $dueDate, displayedComponents: [.date])
+                        .accessibilityIdentifier("activities.dataLimite")
+                }
             }
         case .event:
-            Section {
-                Toggle("Dia inteiro", isOn: $allDay)
-                DatePicker("De", selection: $start, displayedComponents: eventComponents)
-                    .onChange(of: start) { _, new in
-                        // Mantém a duração ao mover o início (não na carga do formulário).
-                        if let last = lastStart, last != new { end = end.addingTimeInterval(new.timeIntervalSince(last)) }
-                        lastStart = new
-                    }
-                DatePicker("Até", selection: $end, in: start..., displayedComponents: eventComponents)
-                FieldErrorText(message: error("startAt") ?? error("endAt"))
-                Button {
-                    showRecurrence = true
-                } label: {
-                    LabeledContent("Recorrência") {
-                        Text(recurrenceRule.isEmpty ? "Não se repete" : recurrenceSummary)
+            VStack(alignment: .leading, spacing: 24) {
+                toggleField("Dia inteiro", systemImage: "sun.max", isOn: $allDay)
+                FieldBlock(label: "De", required: true, error: error("startAt")) {
+                    dateField {
+                        DatePicker("De", selection: $start, displayedComponents: eventComponents)
+                            .onChange(of: start) { _, new in
+                                // Mantém a duração ao mover o início (não na carga do formulário).
+                                if let last = lastStart, last != new { end = end.addingTimeInterval(new.timeIntervalSince(last)) }
+                                lastStart = new
+                            }
                     }
                 }
-                .foregroundStyle(.primary)
-                if !recurrenceRule.isEmpty {
-                    Button("Remover recorrência", role: .destructive) { recurrenceRule = ""; recurrenceUntil = nil }
+                FieldBlock(label: "Até", required: true, error: error("endAt")) {
+                    dateField {
+                        DatePicker("Até", selection: $end, in: start..., displayedComponents: eventComponents)
+                    }
                 }
-                FieldErrorText(message: error("recurrenceRule") ?? error("recurrenceUntil"))
-            } header: { Text("Quando") }
+                FieldBlock(label: "Recorrência", error: error("recurrenceRule") ?? error("recurrenceUntil")) {
+                    Button {
+                        showRecurrence = true
+                    } label: {
+                        FilledValueLabel(text: recurrenceRule.isEmpty ? nil : recurrenceSummary, placeholder: "Não se repete", systemImage: "repeat")
+                    }
+                    .buttonStyle(PressDimStyle())
+                    if !recurrenceRule.isEmpty {
+                        Button(role: .destructive) {
+                            recurrenceRule = ""
+                            recurrenceUntil = nil
+                        } label: {
+                            Label("Remover recorrência", systemImage: "xmark")
+                                .font(.orvya(.subheadline))
+                                .foregroundStyle(Color.statusDanger)
+                                .frame(minHeight: 44)
+                        }
+                        .buttonStyle(PressDimStyle())
+                    }
+                }
+            }
         case .hearing:
-            Section("Quando") {
-                DatePicker("Data e hora de início", selection: $start, displayedComponents: [.date, .hourAndMinute])
-                Toggle("Informar término", isOn: $hearingEndEnabled)
-                if hearingEndEnabled {
-                    DatePicker("Até", selection: $end, displayedComponents: [.hourAndMinute])
+            VStack(alignment: .leading, spacing: 24) {
+                FieldBlock(label: "Data e hora de início", required: true, error: hearingStartError) {
+                    dateField {
+                        DatePicker("Data e hora de início", selection: $start, displayedComponents: [.date, .hourAndMinute])
+                    }
                 }
-                FieldErrorText(message: error("startAt") ?? error("endAt"))
+                toggleField("Informar término", systemImage: "clock", isOn: $hearingEndEnabled)
+                if hearingEndEnabled {
+                    FieldBlock(label: "Até", error: error("endAt")) {
+                        dateField(systemImage: "clock") {
+                            DatePicker("Até", selection: $end, displayedComponents: [.hourAndMinute])
+                        }
+                    }
+                }
             }
         case .record:
             EmptyView()
         }
     }
 
-    private var alertSection: some View {
-        Section {
-            HStack {
-                TextField("Antecedência", text: $alertAmount)
-                    .keyboardType(.numberPad)
-                    .frame(maxWidth: 120)
-                    .accessibilityLabel("Antecedência do aviso")
-                Spacer()
-                if type == .deadline {
-                    Text(alertAmount == "1" ? "dia antes" : "dias antes").foregroundStyle(.secondary)
-                } else {
-                    Picker("Unidade", selection: $alertUnit) {
-                        Text(alertAmount == "1" ? "hora antes" : "horas antes").tag("HOURS")
-                        Text(alertAmount == "1" ? "dia antes" : "dias antes").tag("DAYS")
+    /// "Avisar com antecedência": o número num campo curto e a unidade em opções de rádio, como no Astrea.
+    private var alertField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FieldBlock(label: "Avisar com antecedência", error: error("alertAmount") ?? error("alertUnit")) {
+                HStack(spacing: 16) {
+                    TextField("", text: $alertAmount)
+                        .font(.orvya(.body))
+                        .keyboardType(.numberPad)
+                        .multilineTextAlignment(.center)
+                        .frame(width: 44)
+                        .orvyaFieldBackground(error: error("alertAmount") != nil)
+                        .accessibilityLabel("Antecedência do aviso")
+                    if type == .deadline {
+                        Text(alertAmount == "1" ? "dia antes" : "dias antes")
+                            .font(.orvya(.body))
+                            .foregroundStyle(Color.orvyaInk)
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 16) {
+                                unitOption("HOURS")
+                                unitOption("DAYS")
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                unitOption("HOURS")
+                                unitOption("DAYS")
+                            }
+                        }
                     }
-                    .labelsHidden()
+                    Spacer(minLength: 0)
                 }
             }
-            FieldErrorText(message: error("alertAmount") ?? error("alertUnit"))
-        } header: {
-            Text("Avisar com antecedência")
-        } footer: {
             Text("Em branco, sem aviso antecipado.")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
         }
     }
 
-    private var placeSection: some View {
-        Section("Local") {
-            Picker("Modalidade", selection: $modality) {
-                Text("Selecione").tag("")
-                ForEach(ActivityModality.all, id: \.self) { Text(ActivityModality.label($0)).tag($0) }
+    private func unitOption(_ unit: String) -> some View {
+        let one = alertAmount == "1"
+        let title = unit == "HOURS" ? (one ? "hora antes" : "horas antes") : (one ? "dia antes" : "dias antes")
+        return FormRadioOption(title: title, selected: alertUnit == unit) { alertUnit = unit }
+    }
+
+    /// Modalidade e, conforme ela, o link da sala virtual ou o endereço (e fórum e sala, na audiência).
+    private var placeFields: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            FieldBlock(label: "Modalidade") {
+                Menu {
+                    Picker("Modalidade", selection: $modality) {
+                        Text("Selecione").tag("")
+                        ForEach(ActivityModality.all, id: \.self) { Text(ActivityModality.label($0)).tag($0) }
+                    }
+                } label: {
+                    FilledValueLabel(text: modality.isEmpty ? nil : ActivityModality.label(modality), placeholder: "Selecione", systemImage: "rectangle.on.rectangle")
+                }
+                .accessibilityLabel("Modalidade")
+                .accessibilityValue(modality.isEmpty ? "Selecione" : ActivityModality.label(modality))
             }
             if online {
-                TextField("Link (https://)", text: $meetingUrl)
-                    .keyboardType(.URL)
-                    .textContentType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                FieldErrorText(message: error("meetingUrl"))
-            } else {
-                TextField("Endereço ou local", text: $location)
-                if type == .hearing {
-                    TextField("Fórum", text: $courthouse)
-                    TextField("Sala do fórum", text: $courtRoom)
+                FieldBlock(label: "Link", error: error("meetingUrl")) {
+                    FilledTextField(placeholder: "https://", text: $meetingUrl, systemImage: "link", error: error("meetingUrl") != nil)
+                        .keyboardType(.URL)
+                        .textContentType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
                 }
-                FieldErrorText(message: error("location") ?? error("courthouse") ?? error("courtRoom"))
+            } else {
+                FieldBlock(label: "Endereço ou local", error: error("location")) {
+                    FilledTextField(placeholder: "Digite o endereço ou local", text: $location, systemImage: "mappin.and.ellipse", error: error("location") != nil)
+                }
+                if type == .hearing {
+                    FieldBlock(label: "Fórum", error: error("courthouse")) {
+                        FilledTextField(placeholder: "Digite o fórum", text: $courthouse, systemImage: "building.columns", error: error("courthouse") != nil)
+                    }
+                    FieldBlock(label: "Sala do fórum", error: error("courtRoom")) {
+                        FilledTextField(placeholder: "Digite a sala", text: $courtRoom, systemImage: "door.left.hand.closed", error: error("courtRoom") != nil)
+                    }
+                }
             }
         }
+    }
+
+    /// Processo, responsável, envolvidos e, na tarefa, a prioridade.
+    private var linkFields: some View {
+        let matterError = error("matterId") ?? error("consultationId")
+        let matterSearch: SuggestType = type == .task || type == .event ? .matterOrConsultation : .matter
+        return VStack(alignment: .leading, spacing: 24) {
+            // Tarefa vai sempre para a lista padrão da pessoa (o backend exige uma lista; o app não mostra listas).
+            if type == .task, let message = error("taskListId") {
+                FieldErrorText(message: message)
+            }
+            FieldBlock(label: matterLabel, required: type == .hearing, error: matterError) {
+                FormMatterField(title: matterLabel, type: matterSearch, placeholder: matterPlaceholder, selection: $matter, error: matterError != nil)
+            }
+            FieldBlock(label: "Responsável", required: true, error: error("responsibleId") ?? error("responsibleTeamId")) {
+                NavigationLink {
+                    ResponsibleList(current: responsible, popsOnSelect: true) { choice in responsible = choice }
+                        .navigationTitle("Responsável")
+                } label: {
+                    FilledValueLabel(text: responsible == nil ? nil : responsibleLabel, placeholder: "Selecione", systemImage: "person")
+                }
+                .buttonStyle(PressDimStyle())
+                .accessibilityIdentifier("activities.responsavel")
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                FieldBlock(label: "Envolvidos", error: error("participantIds")) {
+                    NavigationLink {
+                        MemberPicker(title: "Envolver mais pessoas", selection: $participants)
+                    } label: {
+                        FilledValueLabel(text: participants.isEmpty ? nil : participantNames, placeholder: "Ninguém", systemImage: "person.badge.plus")
+                    }
+                    .buttonStyle(PressDimStyle())
+                }
+                Text("Os envolvidos veem a atividade e recebem notificações.")
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+            }
+            if type == .task {
+                FieldBlock(label: "Prioridade") {
+                    SegmentedChoice(options: priorityOptions, selection: $priority)
+                }
+            }
+        }
+    }
+
+    private var externalEmailsField: some View {
+        FieldBlock(label: "Enviar resumo a pessoas externas", error: error("externalEmails")) {
+            FilledTextField(placeholder: "E-mails separados por vírgula", text: $externalEmails, systemImage: "envelope", error: error("externalEmails") != nil)
+                .keyboardType(.emailAddress)
+                .submitLabel(.done)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+        }
+    }
+
+    private var notesField: some View {
+        FieldBlock(label: "Observações", error: error("description")) {
+            TextField("Digite as observações", text: $description, axis: .vertical)
+                .font(.orvya(.body))
+                .lineLimit(4...12)
+                .padding(.vertical, 14)
+                .orvyaFieldBackground(error: error("description") != nil)
+                .accessibilityIdentifier("activities.observacoes")
+        }
+    }
+
+    private var attachmentsField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            FieldBlock(label: "Anexos") {
+                PickedFilesList(files: $pendingFiles)
+                AttachmentPicker(files: $pendingFiles)
+                    .labelStyle(FormFieldLabelStyle())
+            }
+            Text("Enviados depois de salvar.")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+        }
+    }
+
+    /// "Salvar" azul em largura total, fixo embaixo, com o indicador enquanto salva.
+    private var saveBar: some View {
+        Button {
+            Task { await submit() }
+        } label: {
+            HStack(spacing: 8) {
+                if runner.isRunning { ProgressView() }
+                Text("Salvar")
+            }
+        }
+        .buttonStyle(.orvyaPrimary)
+        .disabled(runner.isRunning)
+        .accessibilityIdentifier("activities.salvar")
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.orvyaCanvas)
+    }
+
+    /// Data (ou hora) no campo preenchido: ícone à esquerda e o seletor compacto do sistema.
+    private func dateField<Content: View>(systemImage: String = "calendar", @ViewBuilder picker: () -> Content) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: systemImage)
+                .foregroundStyle(Color.orvyaIcon)
+                .accessibilityHidden(true)
+            picker()
+                .labelsHidden()
+                .datePickerStyle(.compact)
+            Spacer(minLength: 0)
+        }
+        .orvyaFieldBackground()
+    }
+
+    /// Chave ("Dia inteiro", "Informar término") num campo preenchido, com o ícone à esquerda.
+    private func toggleField(_ title: String, systemImage: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            HStack(spacing: 12) {
+                Image(systemName: systemImage)
+                    .foregroundStyle(Color.orvyaIcon)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.orvya(.body))
+                    .foregroundStyle(Color.orvyaInk)
+            }
+        }
+        .orvyaFieldBackground()
     }
 
     // MARK: Apoio
 
     private var eventComponents: DatePickerComponents { allDay ? .date : [.date, .hourAndMinute] }
 
+    /// Na audiência sem término informado, um erro do término aparece junto do início.
+    private var hearingStartError: String? {
+        if let message = error("startAt") { return message }
+        return hearingEndEnabled ? nil : error("endAt")
+    }
+
+    /// Rótulos do web: "Processo ou atendimento" na tarefa e no evento; "Processo" (obrigatório na audiência) nos demais.
     private var matterLabel: String {
-        switch type {
-        case .task, .event: "Processo ou atendimento"
-        case .hearing: "Processo (obrigatório)"
-        default: "Processo"
-        }
+        type == .task || type == .event ? "Processo ou atendimento" : "Processo"
+    }
+
+    private var matterPlaceholder: String {
+        type == .task || type == .event ? "Encontre um processo ou atendimento" : "Encontre um processo"
+    }
+
+    private var participantNames: String {
+        participants.map { directory.name($0) }.sorted().joined(separator: ", ")
+    }
+
+    /// Alta, Média, Baixa e Sem prioridade, na ordem das listas de escolha do web.
+    private var priorityOptions: [ChoiceOption<Int>] {
+        ActivityPriority.levels.map { ChoiceOption(value: $0, title: ActivityPriority.label($0)) }
     }
 
     private var responsibleLabel: String {
@@ -610,6 +792,129 @@ private struct ActivityFormContent: View {
     }
 }
 
+// MARK: - Controles do formulário
+
+/// Opção de rádio do Astrea ("horas antes", "dias antes"): o círculo preenchido em azul quando escolhida.
+private struct FormRadioOption: View {
+    let title: String
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                    .font(.orvya(.title3))
+                    .foregroundStyle(selected ? Color.buttonPrimary : Color.orvyaIcon)
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.orvya(.body))
+                    .foregroundStyle(Color.orvyaInk)
+                    .lineLimit(1)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressDimStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Processo ou atendimento num campo preenchido, com a mesma busca do `EntityPicker` (folha com `SuggestSearchList`) e
+/// o X para limpar a escolha.
+private struct FormMatterField: View {
+    let title: String
+    let type: SuggestType
+    let placeholder: String
+    @Binding var selection: SuggestOption?
+    var error = false
+
+    @State private var presented = false
+
+    var body: some View {
+        Button {
+            presented = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "folder")
+                    .foregroundStyle(Color.orvyaIcon)
+                    .accessibilityHidden(true)
+                Text(selection?.label ?? placeholder)
+                    .font(.orvya(.body))
+                    .foregroundStyle(selection == nil ? Color.graphite : Color.orvyaInk)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if selection == nil {
+                    Image(systemName: "chevron.down")
+                        .font(.orvya(.footnote, weight: .semibold))
+                        .foregroundStyle(Color.orvyaIcon)
+                        .accessibilityHidden(true)
+                } else {
+                    // Lugar do X de limpar, desenhado por cima.
+                    Color.clear.frame(width: 28, height: 1)
+                }
+            }
+            .orvyaFieldBackground(error: error)
+            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+        }
+        .buttonStyle(PressDimStyle())
+        .accessibilityLabel(title)
+        .accessibilityValue(selection?.label ?? placeholder)
+        .accessibilityIdentifier("picker.\(type.rawValue)")
+        .overlay(alignment: .trailing) {
+            if selection != nil {
+                Button {
+                    selection = nil
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.orvya(.body))
+                        .foregroundStyle(Color.orvyaIcon)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressDimStyle())
+                .padding(.trailing, 4)
+                .accessibilityLabel("Limpar \(title.lowercased())")
+            }
+        }
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                SuggestSearchList(type: type, title: title) { option in
+                    selection = option
+                    presented = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
+                    if selection != nil {
+                        ToolbarItem(placement: .destructiveAction) { Button("Limpar") { selection = nil; presented = false } }
+                    }
+                }
+            }
+            .presentationDetents([.large])
+        }
+    }
+}
+
+/// O "Anexar" do `AttachmentPicker` como campo preenchido: o menu de origens abre ao tocar em qualquer ponto do campo.
+private struct FormFieldLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .foregroundStyle(Color.orvyaIcon)
+                .accessibilityHidden(true)
+            configuration.title
+                .font(.orvya(.body))
+                .foregroundStyle(Color.orvyaInk)
+            Spacer(minLength: 8)
+            Image(systemName: "plus")
+                .font(.orvya(.footnote, weight: .semibold))
+                .foregroundStyle(Color.orvyaIcon)
+                .accessibilityHidden(true)
+        }
+        .orvyaFieldBackground()
+        .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+    }
+}
 
 // MARK: - Título da tabela
 
@@ -644,7 +949,7 @@ struct ActivityTitlePicker: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(item.name).foregroundStyle(.primary)
-                            if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                            if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
                         }
                         Spacer()
                         if selection?.id == item.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
@@ -663,7 +968,11 @@ struct ActivityTitlePicker: View {
             } else if items.isEmpty {
                 EmptyStateView(title: "Nenhum título cadastrado", message: "Toque em + para cadastrar o primeiro.", systemImage: "text.badge.plus")
             } else if shown.isEmpty {
-                ContentUnavailableView.search(text: query)
+                OrvyaUnavailableView {
+                    Label("Nenhum resultado", systemImage: "magnifyingglass")
+                } description: {
+                    Text("Nenhum título com “\(query)”.")
+                }
             }
         }
         .searchable(text: $query, prompt: "Buscar título")
@@ -724,11 +1033,11 @@ struct TitleItemFormSheet: View {
                         .submitLabel(.done)
                         .accessibilityIdentifier("activities.tituloNovo.nome")
                     FieldErrorText(message: nameError ?? runner.message(for: "name"))
-                } header: { Text("Título") }
+                } header: { Group { Text("Título") }.orvyaSectionHeader() }
                 Section {
                     TextField("Observação padrão", text: $defaultDescription, axis: .vertical).lineLimit(3...8)
                     FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
+                } header: { Group { Text("Observação padrão") }.orvyaSectionHeader() } footer: { Group { Text("Preenchida nas novas atividades deste título.") }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -736,7 +1045,7 @@ struct TitleItemFormSheet: View {
             .navigationTitle("Novo título")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("activities.tituloNovo.salvar")
@@ -790,14 +1099,14 @@ struct RecurrenceSheet: View {
                     Toggle("Termina em uma data", isOn: $hasEnd)
                     if hasEnd { DatePicker("Termina", selection: $endDate, displayedComponents: [.date]) }
                     FieldErrorText(message: error)
-                } footer: { Text("Sem data, a repetição não tem fim.") }
+                } footer: { Group { Text("Sem data, a repetição não tem fim.") }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .environment(\.timeZone, tz)
             .navigationTitle("Recorrência do evento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") {
                         let day = hasEnd ? LocalDate(endDate, timeZone: tz) : nil

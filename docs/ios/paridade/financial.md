@@ -18,7 +18,7 @@ Abreviações das colunas:
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Item Financeiro no menu (fin, ou hon + plano billing) | fin / hon+billing | Mais › Financeiro (ou Honorários e despesas) | `/auth/me` (`membership`, `features`) | Shell `MoreView` (base) + `FinancialHomeView` | UI `testCollaboratorDoesNotSeeFinancial` | — | implementado |
+| Item Financeiro no menu (fin, ou hon + plano billing) | fin / hon+billing | Menu › Financeiro (ou Honorários e despesas) | `/auth/me` (`membership`, `features`) | Shell `MoreView` (base) + `FinancialHomeView` | UI `testCollaboratorDoesNotSeeFinancial` | — | implementado |
 | Abas Lançamentos, Faturas, Honorários, Fluxo de caixa, Configurações conforme permissão e plano | fin; plano financial/billing | Faixa de abas no topo do Financeiro | — | `FinancialHomeView.swift` (`FinSection.visible`) | UI `testTabsCashFlowBillsAndSettings` | — | implementado |
 | "Acesso restrito" sem financeiro; "Função fora do plano" | — | Estado vazio com cadeado | 403 `FORBIDDEN`/`FEATURE_DISABLED` | `FinLockedView`, `ErrorStateView` | INT `testProfilesWithoutFinancialAccessAreDenied` | — | implementado |
 | Honorários para quem só tem `honoraries.access` | hon + billing | `HonorariesView` | `/honoraries`, `/expenses` | `HonorariesView.swift` | INT `testHonorariesSuccessAndExpensesWithAttachments` | — | implementado |

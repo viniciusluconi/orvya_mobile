@@ -125,7 +125,7 @@ struct OdsignComposeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if submitting == true {
@@ -191,7 +191,7 @@ struct OdsignComposeView: View {
                         BannerView(text: "O limite de \(limit) envelopes do mês do plano \(c.plan?.name ?? "") do ODSign foi atingido. O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano; o rascunho continua disponível.", tone: .warning, systemImage: "exclamationmark")
                     } else {
                         Text("Plano \(c.plan?.name ?? "") do ODSign: \(usage.limit == nil ? "\(usage.used) envelopes no mês, sem limite" : "\(usage.used) de \(usage.limit ?? 0) envelopes no mês").")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -200,7 +200,7 @@ struct OdsignComposeView: View {
                 ForEach(Array(docs.enumerated()), id: \.element.id) { i, d in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(d.name).lineLimit(2)
-                        Text(d.origin).font(.caption).foregroundStyle(.secondary)
+                        Text(d.origin).font(.orvya(.caption)).foregroundStyle(.secondary)
                         FieldErrorText(message: errors["documents.\(i)"])
                     }
                     .contextMenu {
@@ -217,11 +217,11 @@ struct OdsignComposeView: View {
                         .accessibilityIdentifier("odsign.documentosOrvya")
                 }
                 FieldErrorText(message: errors["documents"])
-            } header: {
+            } header: { Group {
                 Text("Documentos")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("\(rules.label) · até \(rules.maxMb) MB por arquivo e \(rules.maxFiles) documentos por envelope. Toque e segure para mudar a ordem.")
-            }
+            }.orvyaSectionFooter() }
 
             Section {
                 Toggle("Sou o único signatário", isOn: Binding(get: { soleSigner }, set: { toggleSole($0) }))
@@ -234,9 +234,9 @@ struct OdsignComposeView: View {
                             Text(r.name.isEmpty ? "Destinatário \(i + 1)" : r.name)
                             Text([signingOrder ? "Ordem \(r.routingOrder ?? i + 1)" : nil, OdsignCatalog.recipientTypes.first { $0.value == r.type }?.label,
                                   r.channel == "email" ? r.email.nilIfBlank : r.phone.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                             if errors.keys.contains(where: { $0.hasPrefix("recipients.\(i).") }) {
-                                Text("Revise os dados deste destinatário.").font(.caption).foregroundStyle(Color.statusDanger)
+                                Text("Revise os dados deste destinatário.").font(.orvya(.caption)).foregroundStyle(Color.statusDanger)
                             }
                         }
                     }
@@ -253,11 +253,11 @@ struct OdsignComposeView: View {
                     } label: { Label("Adicionar destinatário", systemImage: "person.badge.plus") }
                         .accessibilityIdentifier("odsign.adicionarDestinatario")
                 }
-            } header: {
+            } header: { Group {
                 Text("Destinatários")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text(signingOrder ? "Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo número recebem juntos. Lembretes e validade seguem os padrões da conta no ODSign." : "Lembretes e validade seguem os padrões da conta no ODSign.")
-            }
+            }.orvyaSectionFooter() }
 
             Section("Vincular no Orvya") {
                 EntityPicker(title: "Contato", type: .contact, selection: $contact)
@@ -274,11 +274,11 @@ struct OdsignComposeView: View {
                 TextField("Mensagem (opcional)", text: $message, axis: .vertical)
                     .lineLimit(3...8)
                 FieldErrorText(message: errors["message"])
-            } header: {
+            } header: { Group {
                 Text("Mensagem")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("O assunto vai no convite: inclua o número do contrato ou do processo. A mensagem aparece no convite e na tela de assinatura.")
-            }
+            }.orvyaSectionFooter() }
 
             Section {
                 ForEach($fields) { $f in
@@ -292,11 +292,11 @@ struct OdsignComposeView: View {
                 if errors.keys.contains(where: { $0.hasPrefix("fields") }) {
                     FieldErrorText(message: errors.first { $0.key.hasPrefix("fields") }?.value)
                 }
-            } header: {
+            } header: { Group {
                 Text("Campos no documento")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do canto superior esquerdo (A4: 595 × 842).")
-            }
+            }.orvyaSectionFooter() }
 
             Section {
                 Button { Task { await submit(send: false) } } label: {
@@ -307,9 +307,9 @@ struct OdsignComposeView: View {
                 }
                 .disabled(submitting != nil || session.me?.isReadOnly == true)
                 .accessibilityIdentifier("odsign.salvarRascunho")
-            } footer: {
+            } footer: { Group {
                 Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar.")
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -555,14 +555,14 @@ struct OdsignRecipientEditor: View {
                     .disabled(locked)
                 if let name = draft.contactName {
                     HStack {
-                        Label(name, systemImage: "person.crop.circle.badge.checkmark").font(.subheadline)
+                        Label(name, systemImage: "person.crop.circle.badge.checkmark").font(.orvya(.subheadline))
                         Spacer()
                         Button("Desvincular") { draft.contactId = nil; draft.contactName = nil }.buttonStyle(.borderless)
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Preenche nome, e-mail e celular com os dados do contato e liga o envelope à aba Assinaturas dele.")
-            }
+            }.orvyaSectionFooter() }
             Section {
                 if signingOrder {
                     Stepper("Ordem: \(draft.routingOrder ?? index + 1)", value: Binding(get: { draft.routingOrder ?? index + 1 }, set: { draft.routingOrder = $0 }), in: 1...50)
@@ -574,7 +574,7 @@ struct OdsignRecipientEditor: View {
                 Picker("Função no envelope", selection: $draft.type) {
                     ForEach(OdsignCatalog.recipientTypes, id: \.value) { Text($0.label).tag($0.value) }
                 }
-                Text(OdsignCatalog.recipientTypes.first { $0.value == draft.type }?.hint ?? "").font(.caption).foregroundStyle(.secondary)
+                Text(OdsignCatalog.recipientTypes.first { $0.value == draft.type }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
             }
             Section("Forma de envio") {
                 Picker("Enviar por", selection: $draft.channel) {
@@ -588,7 +588,7 @@ struct OdsignRecipientEditor: View {
                 FieldErrorText(message: e("email"))
                 if draft.phoneNeeded {
                     TextField("Celular com DDD", text: $draft.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
-                    Text("Com DDD; para outro país, comece com + e o código do país.").font(.caption).foregroundStyle(.secondary)
+                    Text("Com DDD; para outro país, comece com + e o código do país.").font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 FieldErrorText(message: e("phone"))
             }
@@ -600,7 +600,7 @@ struct OdsignRecipientEditor: View {
                             Text(emailOnly ? "\(m.label) (só com envio por e-mail)" : availabilityLabel("auth_methods", m.value, m.label, current: draft.authMethod)).tag(m.value)
                         }
                     }
-                    Text(OdsignCatalog.authMethods.first { $0.value == draft.authMethod }?.hint ?? "").font(.caption).foregroundStyle(.secondary)
+                    Text(OdsignCatalog.authMethods.first { $0.value == draft.authMethod }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
                     FieldErrorText(message: e("authMethod"))
                     Toggle("Pedir o CPF ou o CNPJ antes de assinar", isOn: $draft.requireTaxId)
                     Toggle("Exigir código por SMS para abrir o documento", isOn: $draft.smsAuth)
@@ -624,17 +624,17 @@ struct OdsignRecipientEditor: View {
                     }
                     FieldErrorText(message: e("signAs"))
                     Toggle("Rubricar todas as páginas", isOn: $draft.initials)
-                } header: {
+                } header: { Group {
                     Text("Papel na assinatura")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text(draft.signAs.contains("witness") ? "Testemunha sempre informa o CPF antes de assinar." : "Até 3 papéis. Aprovar, Homologar e Acusar recebimento ficam sozinhos.")
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     ForEach($draft.attachments) { $a in
                         VStack(alignment: .leading) {
                             TextField("Nome do documento", text: Binding(get: { a.name }, set: { a.name = String($0.prefix(80)) }))
                             TextField("Instrução (opcional). Ex.: dos últimos 3 meses", text: Binding(get: { a.help }, set: { a.help = String($0.prefix(200)) }))
-                                .font(.subheadline)
+                                .font(.orvya(.subheadline))
                             Toggle("Obrigatório", isOn: $a.required)
                         }
                     }
@@ -648,11 +648,11 @@ struct OdsignRecipientEditor: View {
                         } label: { Label("Pedir documento", systemImage: "plus") }
                     }
                     FieldErrorText(message: e("attachmentRequests"))
-                } header: {
+                } header: { Group {
                     Text("Documentos pedidos a quem assina")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("A pessoa envia os documentos ao assinar (exige a funcionalidade no plano do ODSign).")
-                }
+                }.orvyaSectionFooter() }
             }
         }
         .orvyaCanvas()
@@ -760,7 +760,7 @@ struct OdsignOrvyaDocumentsSheet: View {
                             VStack(alignment: .leading) {
                                 Text(d.description).foregroundStyle(.primary)
                                 Text("\(d.name)\(d.sizeBytes.map { " · \(BR.fileSize($0))" } ?? "")\(ok ? "" : (OdsignCatalog.fileExtensions.contains(d.fileExtension) ? " · formato fora do plano do ODSign" : " · formato não aceito pelo ODSign"))")
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -774,7 +774,7 @@ struct OdsignOrvyaDocumentsSheet: View {
             .navigationTitle("Documentos do Orvya")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(picked.isEmpty ? "Adicionar" : "Adicionar (\(picked.count))") {
                         onPick(rows.filter { picked.contains($0.id) })

@@ -11,14 +11,16 @@ struct AgendaPreset: Hashable, Identifiable {
     var id: String { "\(mode.rawValue)-\(date?.iso ?? "")-\(range.map { "\($0.lowerBound.iso)-\($0.upperBound.iso)" } ?? "")-\(overdue)" }
 }
 
-/// Raiz da aba Início: saudação, compromissos, processos, assinaturas e as atividades de hoje, com o emblema do
-/// Orvya no cabeçalho. Financeiro, calendário, lembretes, minhas atividades, números e processos recentes ficam
-/// fora do Início no iPhone (decisão do dono do produto em 28/11/2026); os mesmos dados estão nos módulos.
+/// Raiz da aba Início, no padrão do Astrea: saudação com o emblema do Orvya, cartões de compromissos, processos e
+/// assinaturas (cinza névoa, número grande) e as atividades de hoje em lista branca com divisórias finas. Financeiro,
+/// calendário, lembretes, minhas atividades, números e processos recentes ficam fora do Início no iPhone (decisão do
+/// dono do produto em 28/11/2026); os mesmos dados estão nos módulos.
 struct WorkspaceView: View {
     init() {}
 
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
+    @Environment(AppRouter.self) private var router
     @State private var center = ActivityActionCenter()
     @State private var events = ActivityEvents.shared
     @State private var summary: LoadState<WorkspaceSummary> = .idle
@@ -36,23 +38,19 @@ struct WorkspaceView: View {
 
     var body: some View {
         List {
-            greetingSection
+            greetingRow
             commitmentsSection
             mattersSection
             if session.me?.feature("odsign") == true { odsignSection }
             activitiesSection
         }
+        .listStyle(.plain)
         .orvyaCanvas()
-        .listStyle(.insetGrouped)
         .navigationTitle("Início")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await refresh() }
         .toolbar {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                NavigationLink(value: AppRoute.module("alerts")) {
-                    AlertsBellIcon(unread: AlertsBadge.shared.unread)
-                }
-                .accessibilityLabel(AlertsBadge.shared.unread > 0 ? "Notificações, \(AlertsBadge.shared.unread) não lidas" : "Notificações")
-                .accessibilityIdentifier("workspace.avisos")
+            ToolbarItem(placement: .topBarTrailing) {
                 AddActivityMenu(center: center)
             }
         }
@@ -65,27 +63,24 @@ struct WorkspaceView: View {
 
     // MARK: Seções
 
-    private var greetingSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 12) {
-                // Saudação com o emblema do Orvya, como a abertura do app do Claude (títulos no peso 400 do web).
-                HStack(spacing: 10) {
-                    Image("Symbol")
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 30, height: 30)
-                        .accessibilityLabel("Orvya")
-                        .accessibilityIdentifier("workspace.emblema")
-                    Text("\(greeting), \(firstName)")
-                        .font(.title2)
-                        .foregroundStyle(Color.orvyaInk)
-                        .accessibilityAddTraits(.isHeader)
-                }
-                SessionBanners()
+    private var greetingRow: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Image("Symbol")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 34, height: 34)
+                    .accessibilityLabel("Orvya")
+                    .accessibilityIdentifier("workspace.emblema")
+                Text("\(greeting), \(firstName)")
+                    .font(.orvya(.title2, weight: .bold))
+                    .foregroundStyle(Color.orvyaInk)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+            SessionBanners()
         }
+        .padding(.top, 8)
+        .workspaceRow()
     }
 
     private var greeting: String {
@@ -100,109 +95,114 @@ struct WorkspaceView: View {
 
     @ViewBuilder private var commitmentsSection: some View {
         let s = summary.value
-        Section {
-            if case let .failed(error) = summary {
-                InlineRetryRow(error: error) { await loadSummary() }
-            }
-            metric("Hoje", s?.commitments.today, help: "Compromissos marcados para hoje",
-                   AgendaPreset(range: todayDate...todayDate, title: "Hoje"))
-            metric("Atrasados", s?.commitments.overdue, alert: true, help: "Prazos e atividades que já venceram",
-                   AgendaPreset(overdue: true, title: "Atrasados"))
-            metric("Próximos 7 dias", s?.commitments.next7Days, help: "Agenda da próxima semana",
-                   AgendaPreset(range: todayDate.adding(days: 1)...todayDate.adding(days: 7), title: "Próximos 7 dias"))
-        } header: {
-            Text("Compromissos")
+        WorkspaceSectionTitle(title: "Compromissos")
+        if case let .failed(error) = summary {
+            InlineRetryRow(error: error) { await loadSummary() }
+                .workspaceRow()
         }
+        HStack(spacing: 8) {
+            metric("Hoje", s?.commitments.today, icon: "calendar", help: "Compromissos marcados para hoje",
+                   AgendaPreset(range: todayDate...todayDate, title: "Hoje"))
+            metric("Atrasados", s?.commitments.overdue, icon: "exclamationmark.circle", alert: true, help: "Prazos e atividades que já venceram",
+                   AgendaPreset(overdue: true, title: "Atrasados"))
+            metric("Próximos 7 dias", s?.commitments.next7Days, icon: "calendar.badge.clock", help: "Agenda da próxima semana",
+                   AgendaPreset(range: todayDate.adding(days: 1)...todayDate.adding(days: 7), title: "Próximos 7 dias"))
+        }
+        .workspaceRow()
     }
 
     @ViewBuilder private var mattersSection: some View {
         let s = summary.value
-        Section {
-            matterMetric("Andamentos hoje", s?.matters.newMovementsToday)
-            matterMetric("Parados há 30 dias", s?.matters.withoutMovements30dActive)
-            matterMetric("Parados há 60 dias", s?.matters.withoutMovements60dActive)
-        } header: {
-            Text("Processos")
+        WorkspaceSectionTitle(title: "Processos")
+        HStack(spacing: 8) {
+            WorkspaceMetricCard(label: "Andamentos hoje", value: s?.matters.newMovementsToday, icon: "arrow.down.circle") {
+                router.present(.module("matters"))
+            }
+            WorkspaceMetricCard(label: "Parados há 30 dias", value: s?.matters.withoutMovements30dActive, icon: "pause.circle") {
+                router.present(.module("matters"))
+            }
+            WorkspaceMetricCard(label: "Parados há 60 dias", value: s?.matters.withoutMovements60dActive, icon: "pause.circle") {
+                router.present(.module("matters"))
+            }
         }
-    }
-
-    private func matterMetric(_ label: String, _ value: Int?) -> some View {
-        NavigationLink(value: AppRoute.module("matters")) {
-            LabeledContent(label) { countText(value) }
-        }
+        .workspaceRow()
     }
 
     @ViewBuilder private var odsignSection: some View {
-        Section {
-            NavigationLink(value: AppRoute.module("odsign")) { LabeledContent("Em curso") { countText(envelopes?.progress) } }
-            NavigationLink(value: AppRoute.module("odsign")) { LabeledContent("Concluídos hoje") { countText(completed?.today) } }
-            NavigationLink(value: AppRoute.module("odsign")) { LabeledContent("Concluídos na semana") { countText(completed?.week) } }
-        } header: {
-            Text("Assinaturas eletrônicas")
+        WorkspaceSectionTitle(title: "Assinaturas eletrônicas")
+        HStack(spacing: 8) {
+            WorkspaceMetricCard(label: "Em curso", value: envelopes?.progress, icon: "signature") { router.present(.module("odsign")) }
+            WorkspaceMetricCard(label: "Concluídos hoje", value: completed?.today, icon: "checkmark.seal") { router.present(.module("odsign")) }
+            WorkspaceMetricCard(label: "Concluídos na semana", value: completed?.week, icon: "checkmark.seal") { router.present(.module("odsign")) }
         }
+        .workspaceRow()
     }
 
     @ViewBuilder private var activitiesSection: some View {
         let open = today.filter(\.isOpen)
         let done = today.filter(\.isDone)
         let canceled = today.filter(\.isCanceled)
-        Section {
-            switch todayState {
-            case .idle, .loading where today.isEmpty:
-                ProgressView().frame(maxWidth: .infinity)
-            case let .failed(error) where today.isEmpty:
-                InlineRetryRow(error: error) { await loadToday() }
-            default:
-                if today.isEmpty {
-                    if !anyActivity {
-                        Text("Nenhuma atividade cadastrada ainda.").foregroundStyle(.secondary)
-                        AddActivityMenu(center: center)
-                        NavigationLink("Lixeira", value: ActivitiesRoute.trash)
-                    } else {
-                        Text("Nenhuma atividade para hoje nem atrasada.").foregroundStyle(.secondary)
-                        NavigationLink("Agenda da semana", value: ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias")))
-                    }
-                }
-                ForEach(open) { a in
-                    ActivityRow(activity: a, center: center).activityRowActions(a, center: center)
-                }
-                if !done.isEmpty {
-                    DisclosureGroup("Concluídas (\(done.count))", isExpanded: $showDone) {
-                        ForEach(done) { a in ActivityRow(activity: a, center: center).activityRowActions(a, center: center) }
-                    }
-                }
-                if !canceled.isEmpty {
-                    DisclosureGroup("Canceladas (\(canceled.count))", isExpanded: $showCanceled) {
-                        ForEach(canceled) { a in ActivityRow(activity: a, center: center).activityRowActions(a, center: center) }
-                    }
-                }
-                if todayCursor != nil {
-                    Button("Carregar mais") { Task { await loadToday(more: true) } }
+        WorkspaceSectionTitle(title: "Atividades de hoje")
+            .accessibilityIdentifier("workspace.atividades")
+        switch todayState {
+        case .idle, .loading where today.isEmpty:
+            ProgressView()
+                .frame(maxWidth: .infinity)
+                .workspaceRow()
+        case let .failed(error) where today.isEmpty:
+            InlineRetryRow(error: error) { await loadToday() }
+                .workspaceRow()
+        default:
+            if today.isEmpty {
+                if !anyActivity {
+                    Text("Nenhuma atividade cadastrada ainda.")
+                        .foregroundStyle(Color.graphite)
+                        .workspaceRow()
+                    AddActivityMenu(center: center)
+                        .workspaceRow()
+                    NavigationLink("Lixeira", value: ActivitiesRoute.trash)
+                } else {
+                    Text("Nenhuma atividade para hoje nem atrasada.")
+                        .foregroundStyle(Color.graphite)
+                        .workspaceRow()
+                    NavigationLink("Agenda da semana", value: ActivitiesRoute.agenda(AgendaPreset(range: todayDate...todayDate.adding(days: 6), title: "Próximos 7 dias")))
                 }
             }
-        } header: {
-            Text("Atividades de hoje")
+            ForEach(open) { a in
+                activityRow(a)
+            }
+            if !done.isEmpty {
+                DisclosureGroup("Concluídas (\(done.count))", isExpanded: $showDone) {
+                    ForEach(done) { a in activityRow(a) }
+                }
+            }
+            if !canceled.isEmpty {
+                DisclosureGroup("Canceladas (\(canceled.count))", isExpanded: $showCanceled) {
+                    ForEach(canceled) { a in activityRow(a) }
+                }
+            }
+            if todayCursor != nil {
+                Button("Carregar mais") { Task { await loadToday(more: true) } }
+            }
         }
-        .accessibilityIdentifier("workspace.atividades")
     }
 
     // MARK: Componentes
 
-    /// Linha com o número e o indicador de navegação do sistema, igual às de Processos e Assinaturas.
-    private func metric(_ label: String, _ value: Int?, alert: Bool = false, help: String, _ preset: AgendaPreset) -> some View {
-        NavigationLink(value: ActivitiesRoute.agenda(preset)) {
-            LabeledContent(label) { countText(value, alert: alert) }
+    private func activityRow(_ a: Activity) -> some View {
+        ActivityRow(activity: a, center: center)
+            .activityRowActions(a, center: center)
+            .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+            .listRowSeparatorTint(Color.orvyaLine)
+    }
+
+    /// Cartão de compromisso: abre a agenda no período, empilhada no Início.
+    private func metric(_ label: String, _ value: Int?, icon: String, alert: Bool = false, help: String, _ preset: AgendaPreset) -> some View {
+        WorkspaceMetricCard(label: label, value: value, icon: icon, alert: alert) {
+            router.push(ActivitiesRoute.agenda(preset))
         }
         .accessibilityHint(help)
         .accessibilityIdentifier("workspace.metrica")
-    }
-
-    @ViewBuilder private func countText(_ value: Int?, alert: Bool = false) -> some View {
-        if let value {
-            Text(BR.integer(value)).monospacedDigit().foregroundStyle(alert && value > 0 ? Color.statusDanger : .primary)
-        } else {
-            Text("—").foregroundStyle(.secondary)
-        }
     }
 
     // MARK: Dados
@@ -268,25 +268,65 @@ struct WorkspaceView: View {
     }
 }
 
-/// Sino dos avisos no cabeçalho do Início, com o contador de não lidos (até 99+).
-struct AlertsBellIcon: View {
-    let unread: Int
+/// Título de bloco do Início (como os blocos do Astrea): seminegrito, sem o fundo fixo dos cabeçalhos da lista simples.
+private struct WorkspaceSectionTitle: View {
+    let title: String
 
     var body: some View {
-        Image(systemName: "bell")
-            .fontWeight(.light)
-            .overlay(alignment: .topTrailing) {
-                if unread > 0 {
-                    Text(unread > 99 ? "99+" : "\(unread)")
-                        .font(.caption2.weight(.bold))
-                        .monospacedDigit()
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 16, minHeight: 16)
-                        .background(Color.statusDanger, in: Capsule())
-                        .offset(x: 9, y: -7)
+        Text(title)
+            .font(.orvya(.headline))
+            .foregroundStyle(Color.orvyaInk)
+            .padding(.top, 14)
+            .accessibilityAddTraits(.isHeader)
+            .workspaceRow()
+    }
+}
+
+/// Cartão de número do Início: ícone e número grande em cima, rótulo embaixo, no cinza névoa de cantos de 16 pt.
+private struct WorkspaceMetricCard: View {
+    let label: String
+    let value: Int?
+    let icon: String
+    var alert = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: icon)
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.orvyaIcon)
                         .accessibilityHidden(true)
+                    Spacer(minLength: 0)
                 }
+                Text(value.map { BR.integer($0) } ?? "—")
+                    .font(.orvya(.title2, weight: .bold))
+                    .monospacedDigit()
+                    .foregroundStyle(alert && (value ?? 0) > 0 ? Color.statusDanger : Color.orvyaInk)
+                Text(label)
+                    .font(.orvya(.footnote, weight: .medium))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
+            .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+        }
+        .buttonStyle(PressDimStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label): \(value.map { BR.integer($0) } ?? "sem dado")")
+    }
+}
+
+private extension View {
+    /// Linha do Início sem separador nem fundo, com a margem das telas.
+    func workspaceRow() -> some View {
+        listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
     }
 }

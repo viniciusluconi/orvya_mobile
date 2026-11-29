@@ -166,8 +166,8 @@ struct ChargeDetailView: View {
         return List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(r.customerName).font(.headline)
-                    Text(BR.money(r.value)).font(.title2.monospacedDigit().weight(.semibold))
+                    Text(r.customerName).font(.orvya(.headline))
+                    Text(BR.money(r.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
                     StatusBadge(text: r.stateLabel, tone: .finChargeGroup(r.group))
                 }
                 .accessibilityElement(children: .combine)
@@ -188,7 +188,7 @@ struct ChargeDetailView: View {
                 if let contactId = r.contactId {
                     NavigationLink(value: AppRoute.contact(id: contactId)) { Label("Abrir o contato", systemImage: "person") }
                 } else if provider?.contactLinks == true {
-                    Text("Sem contato vinculado").font(.footnote).foregroundStyle(.secondary)
+                    Text("Sem contato vinculado").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
             if let link {
@@ -238,7 +238,7 @@ struct ChargeDetailView: View {
             ForEach(h.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(h[i].message)
-                    Text(FinFormat.providerDateTime(h[i].at)).font(.caption).foregroundStyle(.secondary)
+                    Text(FinFormat.providerDateTime(h[i].at)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -251,10 +251,10 @@ struct ChargeDetailView: View {
                 HStack {
                     VStack(alignment: .leading) {
                         Text(it.name)
-                        Text("\(it.amount.raw) × \(BR.money(it.value.double))").font(.caption).foregroundStyle(.secondary)
+                        Text("\(it.amount.raw) × \(BR.money(it.value.double))").font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Text(BR.money(it.value.double * it.amount.double)).font(.body.monospacedDigit())
+                    Text(BR.money(it.value.double * it.amount.double)).font(.orvya(.body).monospacedDigit())
                 }
             }
             FinTotalRow(label: "Valor total", value: total, bold: true)
@@ -282,7 +282,7 @@ struct ChargeDetailView: View {
                         Button { editing = true } label: { Label("Editar cobrança", systemImage: "pencil") }
                             .accessibilityIdentifier("financial.editar")
                     } else if r.origin != nil {
-                        Text("Edite pelo lançamento ou fatura de origem.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Edite pelo lançamento ou fatura de origem.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                     if provider?.capabilities?.allowsInvoices ?? true {
                         Button { invoicing = true } label: { Label(r.invoice != nil ? "Nota fiscal" : "Emitir nota fiscal", systemImage: "doc.text") }
@@ -313,8 +313,8 @@ struct ChargeDetailView: View {
         return List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(c.customer?.name ?? row?.customerName ?? "").font(.headline)
-                    Text(BR.money(c.value)).font(.title2.monospacedDigit().weight(.semibold))
+                    Text(c.customer?.name ?? row?.customerName ?? "").font(.orvya(.headline))
+                    Text(BR.money(c.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
                     StatusBadge(text: c.statusLabel, tone: .finCarnet(c.status))
                 }
                 .accessibilityElement(children: .combine)
@@ -352,11 +352,11 @@ struct ChargeDetailView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Parcela \(p.installmentNumber?.raw ?? "—")")
-                                Text("Vencimento \(BR.date(p.due)) · Nº \(p.id)").font(.caption).foregroundStyle(.secondary)
+                                Text("Vencimento \(BR.date(p.due)) · Nº \(p.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 2) {
-                                Text(BR.money(p.value)).font(.body.monospacedDigit())
+                                Text(BR.money(p.value)).font(.orvya(.body).monospacedDigit())
                                 StatusBadge(text: p.stateLabel, tone: p.canceled == true ? .neutral : .finChargeGroup(p.group))
                             }
                         }

@@ -113,6 +113,7 @@ private struct MattersListContent: View {
     var body: some View {
         content
             .navigationTitle("Processos")
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar processos")
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)
@@ -174,17 +175,16 @@ private struct MattersListContent: View {
         } else if let error = loader.error, loader.items.isEmpty {
             ErrorStateView(error: error) { await loader.reload() }
         } else if loader.loadedOnce, loader.items.isEmpty, model.grandTotal == 0, !model.effectiveFilters.isFiltering {
-            ContentUnavailableView {
-                Label("Nenhum processo", systemImage: "briefcase")
-            } description: {
-                Text("Busque nos tribunais ou adicione manualmente.")
-            } actions: {
+            StateMessageView(title: "Nenhum processo", message: "Busque nos tribunais ou adicione manualmente.", systemImage: "folder") {
                 if !readOnly {
                     Button("Adicionar processo") { showNewMatter = true }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.orvyaPrimary)
+                        .frame(maxWidth: 260)
+                        .padding(.top, 6)
                         .accessibilityIdentifier("matters.empty.add")
                 }
             }
+            .background(Color.orvyaCanvas)
             .refreshable { await loader.reload() }
         } else {
             list
@@ -196,35 +196,15 @@ private struct MattersListContent: View {
             if !chips.isEmpty || model.effectiveFilters.isFiltering {
                 Section {
                     if !chips.isEmpty {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 8) {
-                                ForEach(chips) { chip in
-                                    Button {
-                                        chip.clear()
-                                        selection = []
-                                        Task { await loader.reload() }
-                                    } label: {
-                                        HStack(spacing: 4) {
-                                            Text(chip.label).lineLimit(1)
-                                            Image(systemName: "xmark").font(.caption2)
-                                        }
-                                        .font(.footnote)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 6)
-                                        .background(Color(.secondarySystemFill), in: Capsule())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel("Remover filtro \(chip.label)")
-                                }
-                            }
-                        }
-                        .scrollIndicators(.hidden)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                        chipsBar
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                            .listRowSeparator(.hidden)
                     }
                     if model.effectiveFilters.isFiltering, let total = loader.total {
                         Text("\(BR.integer(total)) de \(BR.integer(model.grandTotal ?? total)) processos")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(Color.graphite)
+                            .listRowSeparator(.hidden)
                             .accessibilityIdentifier("matters.count")
                     }
                 }
@@ -249,11 +229,48 @@ private struct MattersListContent: View {
         .accessibilityIdentifier("matters.lista")
     }
 
+    /// Etiquetas dos filtros em vigor, em cápsulas cinza névoa; o toque remove o filtro.
+    private var chipsBar: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(chips) { chip in
+                    Button {
+                        chip.clear()
+                        selection = []
+                        Task { await loader.reload() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text(chip.label).lineLimit(1)
+                            Image(systemName: "xmark")
+                                .font(.orvya(.caption2, weight: .semibold))
+                                .foregroundStyle(Color.orvyaIcon)
+                        }
+                        .font(.orvya(.footnote, weight: .medium))
+                        .foregroundStyle(Color.orvyaInk)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(Color.orvyaSoft, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Remover filtro \(chip.label)")
+                }
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    /// Linha sem seta, com o toque na largura toda e a divisória fina entre as margens da tela.
     private func row(_ item: MatterListItem) -> some View {
-        NavigationLink(value: AppRoute.matter(id: item.id)) {
+        RouteLink(.matter(id: item.id)) {
             MatterListRow(item: item)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 14)
         }
         .accessibilityIdentifier("matters.row.\(item.id)")
+        .listRowInsets(EdgeInsets())
+        .listRowSeparatorTint(Color.orvyaLine)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
+        .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] - 16 }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !readOnly, canEdit(item) {
                 Button {
@@ -293,26 +310,36 @@ private struct MattersListContent: View {
 
     // MARK: - Barra de ferramentas
 
+    /// Topo no padrão do Astrea: a seleção em círculo à esquerda (vira "OK" durante a seleção) e, à direita, a cápsula
+    /// com os filtros, as demais opções e o +.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            // À esquerda fica só o botão do menu lateral; os filtros vêm antes das demais ações.
-            if !isSelecting {
+        if !readOnly {
+            ToolbarItem(placement: .topBarLeading) {
+                if isSelecting {
+                    Button("OK") {
+                        editMode = .inactive
+                        selection = []
+                    }
+                    .accessibilityIdentifier("matters.selecionar.ok")
+                } else {
+                    Button { editMode = .active } label: {
+                        Image(systemName: "checkmark.circle")
+                    }
+                    .accessibilityLabel("Selecionar")
+                    .accessibilityIdentifier("matters.selecionar")
+                }
+            }
+        }
+        if !isSelecting {
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
                     showFilters = true
                 } label: {
-                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
+                    Image(systemName: "line.3.horizontal.decrease")
                 }
                 .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
                 .accessibilityIdentifier("matters.filtros")
-            }
-            if isSelecting {
-                Button("OK") {
-                    editMode = .inactive
-                    selection = []
-                }
-                .accessibilityIdentifier("matters.selecionar.ok")
-            } else {
                 Menu {
                     Picker("Ordenar", selection: Binding(get: { model.sort }, set: { value in
                         model.sort = value
@@ -322,10 +349,6 @@ private struct MattersListContent: View {
                         ForEach(MatterSort.allCases) { sort in Text(sort.label).tag(sort) }
                     }
                     .pickerStyle(.menu)
-                    if !readOnly {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
-                            .accessibilityIdentifier("matters.selecionar")
-                    }
                     Button { showHistory = true } label: { Label("Andamentos", systemImage: "clock.arrow.circlepath") }
                         .accessibilityIdentifier("matters.andamentos")
                     Section("Exportar") {
@@ -343,8 +366,9 @@ private struct MattersListContent: View {
                         }
                     }
                 } label: {
-                    Label("Mais opções", systemImage: "ellipsis")
+                    Image(systemName: "ellipsis")
                 }
+                .accessibilityLabel("Mais opções")
                 .accessibilityIdentifier("matters.mais")
                 if !readOnly {
                     Menu {
@@ -354,8 +378,9 @@ private struct MattersListContent: View {
                             Button { router.push(.module("lawsuitSearch")) } label: { Label("Busca de processos automática", systemImage: "magnifyingglass") }
                         }
                     } label: {
-                        Label("Adicionar", systemImage: "plus")
+                        Image(systemName: "plus")
                     }
+                    .accessibilityLabel("Adicionar")
                     .accessibilityIdentifier("matters.novo")
                 }
             }
@@ -364,53 +389,67 @@ private struct MattersListContent: View {
 
     // MARK: - Lote
 
+    /// Barra opaca do lote (progresso ou ações da seleção), com a linha fina por cima, sobre a barra de abas.
     @ViewBuilder
     private var bulkBar: some View {
         if let progress = model.bulkProgress {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(model.bulkMessage ?? "Processando…").font(.footnote)
-                ProgressView(value: progress)
+            VStack(spacing: 0) {
+                OrvyaDivider()
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(model.bulkMessage ?? "Processando…").font(.orvya(.footnote))
+                    ProgressView(value: progress)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 12)
+                .accessibilityIdentifier("matters.lote.progresso")
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            .background(.bar)
-            .accessibilityIdentifier("matters.lote.progresso")
+            .background(Color.orvyaCanvas)
         } else if isSelecting {
-            HStack {
-                Menu {
-                    Button { bulkSheet = .client } label: { Label("Alterar clientes", systemImage: "person.crop.circle") }
-                    Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
-                    Divider()
-                    Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark") }
-                    Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark") }
-                    Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
-                    Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
-                    Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }
-                    Button { Task { await bulk(.unlink) } } label: { Label("Desvincular do tribunal", systemImage: "wifi.slash") }
-                    Divider()
-                    Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
-                } label: {
-                    Label("Ações", systemImage: "ellipsis")
-                }
-                .disabled(selection.isEmpty || model.isBulkRunning)
-                .accessibilityIdentifier("matters.lote.acoes")
-                Spacer()
-                Text(matterSelectionText(selection.count))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                if let total = loader.total, total > selection.count {
-                    Button(selectingAll ? "Selecionando…" : "Todos (\(total))") {
-                        Task { await selectAll() }
-                    }
-                    .disabled(selectingAll)
-                    .accessibilityIdentifier("matters.lote.todos")
-                }
+            VStack(spacing: 0) {
+                OrvyaDivider()
+                bulkActions
             }
-            .padding(.horizontal)
-            .padding(.vertical, 12)
-            .background(.bar)
+            .background(Color.orvyaCanvas)
         }
+    }
+
+    /// Ações da seleção em lote: o menu de ações, a contagem e "Todos".
+    private var bulkActions: some View {
+        HStack {
+            Menu {
+                Button { bulkSheet = .client } label: { Label("Alterar clientes", systemImage: "person.crop.circle") }
+                Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
+                Divider()
+                Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark") }
+                Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark") }
+                Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
+                Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
+                Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }
+                Button { Task { await bulk(.unlink) } } label: { Label("Desvincular do tribunal", systemImage: "wifi.slash") }
+                Divider()
+                Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+            } label: {
+                Label("Ações", systemImage: "ellipsis.circle")
+                    .font(.orvya(.body, weight: .medium))
+            }
+            .disabled(selection.isEmpty || model.isBulkRunning)
+            .accessibilityIdentifier("matters.lote.acoes")
+            Spacer()
+            Text(matterSelectionText(selection.count))
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+            Spacer()
+            if let total = loader.total, total > selection.count {
+                Button(selectingAll ? "Selecionando…" : "Todos (\(total))") {
+                    Task { await selectAll() }
+                }
+                .font(.orvya(.body, weight: .medium))
+                .disabled(selectingAll)
+                .accessibilityIdentifier("matters.lote.todos")
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 12)
     }
 
     private func bulk(_ action: MatterBulkAction, clientId: String? = nil, responsibleId: String? = nil) async {
@@ -528,54 +567,42 @@ private struct MattersListContent: View {
     }
 }
 
-/// Linha da lista: número (ou ficha), vínculo com o tribunal, partes, classe/assunto, juízo e último andamento.
+/// Linha da lista no padrão do Astrea: as partes em seminegrito e, embaixo, em grafite, o número do processo (com o
+/// ícone do monitoramento: verde ativo, âmbar com problema), a classe e o juízo; cada linha some quando falta o dado.
 struct MatterListRow: View {
     let item: MatterListItem
 
     var body: some View {
+        let classe = item.actionType ?? (item.isCase ? "Extrajudicial" : nil)
+        let juizo = item.forum.map { MatterCourtText.format($0.components(separatedBy: " / ")) }
         VStack(alignment: .leading, spacing: 4) {
+            Text(item.title)
+                .font(.orvya(.body, weight: .semibold))
+                .foregroundStyle(Color.orvyaInk)
+                .lineLimit(2)
             HStack(spacing: 6) {
-                Text(item.displayNumber)
-                    .font(.subheadline.weight(.semibold))
-                    .monospacedDigit()
-                    .lineLimit(1)
-                if !item.isCase {
+                detail(Text(item.displayNumber).monospacedDigit())
+                if item.isMonitored {
                     MatterMonitorIcon(monitored: item.isMonitored, status: item.monitorStatus)
                 }
-                if item.isImportant {
-                    Image(systemName: "exclamationmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(Color.statusDanger)
-                        .accessibilityLabel("Importante")
-                }
-                if item.status == "CLOSED" { StatusBadge(text: "Encerrado") }
-                Spacer(minLength: 0)
             }
-            Text(item.title)
-                .font(.body)
-                .lineLimit(2)
-            let classe = item.actionType ?? (item.isCase ? "Extrajudicial" : nil)
-            if let classe {
-                Text([classe, item.subject].compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+            if let classe, !classe.isEmpty {
+                detail(Text(classe))
             }
-            HStack(spacing: 8) {
-                if let forum = item.forum, !forum.isEmpty {
-                    Text(MatterCourtText.format(forum.components(separatedBy: " / ")))
-                        .lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let last = item.lastMovementAt {
-                    Text("Últ. andamento \(BR.date(last, timeZone: .saoPaulo))")
-                        .monospacedDigit()
-                }
+            if let juizo, !juizo.isEmpty {
+                detail(Text(juizo))
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Linha de detalhe em grafite, numa linha só.
+    private func detail(_ text: Text) -> some View {
+        text
+            .font(.orvya(.subheadline))
+            .foregroundStyle(Color.graphite)
+            .lineLimit(1)
     }
 }
 
@@ -650,7 +677,7 @@ struct MattersBulkParamsSheet: View {
             .navigationTitle(kind == .client ? "Alterar clientes" : "Alterar responsáveis")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") { onApply(client?.id, responsible) }
                         .disabled(kind == .client ? client == nil : responsible == nil)

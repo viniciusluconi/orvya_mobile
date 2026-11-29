@@ -92,7 +92,7 @@ struct LawsuitNewSearchView: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("lawsuit.nova.tipo")
-                Text(kind.description).font(.footnote).foregroundStyle(.secondary)
+                Text(kind.description).font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
             switch kind {
             case .cnj: cnjSections
@@ -112,7 +112,7 @@ struct LawsuitNewSearchView: View {
                     localErrors["courtIds"] = nil
                     pickingCourt = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { pickingCourt = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingCourt = false } } }
             }
         }
     }
@@ -139,14 +139,14 @@ struct LawsuitNewSearchView: View {
                 .accessibilityIdentifier("lawsuit.nova.cnj")
             if !cnjList.isEmpty {
                 Text("\(cnjList.count) de \(LawsuitSearchLimits.maxCnjPerSearch) número(s)" + (invalidCnj > 0 ? " · \(invalidCnj) inválido(s)" : ""))
-                    .font(.footnote).foregroundStyle(invalidCnj > 0 ? Color.statusDanger : Color.secondary)
+                    .font(.orvya(.footnote)).foregroundStyle(invalidCnj > 0 ? Color.statusDanger : Color.secondary)
             }
             FieldErrorText(message: error("cnjNumbers"))
-        } header: {
+        } header: { Group {
             Text("Número do processo CNJ")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Até \(LawsuitSearchLimits.maxCnjPerSearch) números, um por linha ou separados por vírgula.")
-        }
+        }.orvyaSectionFooter() }
     }
 
     // MARK: OAB
@@ -173,9 +173,9 @@ struct LawsuitNewSearchView: View {
             .onChange(of: oabUf) { _, _ in localErrors["oabUf"] = nil }
             .accessibilityIdentifier("lawsuit.nova.uf")
             FieldErrorText(message: error("oabUf"))
-        } header: {
+        } header: { Group {
             Text("Inscrição OAB")
-        }
+        }.orvyaSectionHeader() }
         Section {
             if courts.isEmpty {
                 Text("Todos os tribunais").foregroundStyle(.secondary)
@@ -183,7 +183,7 @@ struct LawsuitNewSearchView: View {
             ForEach(courts) { c in
                 VStack(alignment: .leading) {
                     Text(c.label)
-                    if let sub = c.sublabel { Text(sub).font(.caption).foregroundStyle(.secondary) }
+                    if let sub = c.sublabel { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary) }
                 }
             }
             .onDelete { offsets in courts.remove(atOffsets: offsets) }
@@ -194,11 +194,11 @@ struct LawsuitNewSearchView: View {
             }
             .disabled(courts.count >= LawsuitSearchLimits.maxCourtsPerOabSearch)
             FieldErrorText(message: error("courtIds"))
-        } header: {
+        } header: { Group {
             Text("Tribunais")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             if courts.count > 1 { Text("Uma busca por tribunal (até \(LawsuitSearchLimits.maxCourtsPerOabSearch)).") }
-        }
+        }.orvyaSectionFooter() }
     }
 
     // MARK: Fonte
@@ -206,8 +206,8 @@ struct LawsuitNewSearchView: View {
     @ViewBuilder private var sourceSections: some View {
         if let catalogError, catalog == nil {
             Section {
-                Text("Não foi possível carregar as fontes de busca.").font(.subheadline)
-                Text((catalogError as? LocalizedError)?.errorDescription ?? APIError.genericMessage).font(.footnote).foregroundStyle(.secondary)
+                Text("Não foi possível carregar as fontes de busca.").font(.orvya(.subheadline))
+                Text((catalogError as? LocalizedError)?.errorDescription ?? APIError.genericMessage).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 Button("Tentar novamente") { Task { await loadCatalog() } }
             }
         } else if catalog == nil {
@@ -239,7 +239,7 @@ struct LawsuitNewSearchView: View {
                         ForEach(warnings, id: \.code) { n in LawsuitNotice(text: n.text, tone: .warning) }
                         if !infos.isEmpty {
                             DisclosureGroup("Como esta fonte funciona") {
-                                ForEach(infos, id: \.code) { n in Text(n.text).font(.footnote).foregroundStyle(.secondary) }
+                                ForEach(infos, id: \.code) { n in Text(n.text).font(.orvya(.footnote)).foregroundStyle(.secondary) }
                             }
                         }
                     }
@@ -248,9 +248,9 @@ struct LawsuitNewSearchView: View {
                     ForEach(m.fields) { field in
                         fieldView(field)
                     }
-                } header: {
+                } header: { Group {
                     Text("Dados da busca")
-                }
+                }.orvyaSectionHeader() }
             }
         }
     }
@@ -269,14 +269,14 @@ struct LawsuitNewSearchView: View {
                     ForEach(field.options ?? [], id: \.value) { o in Text(o.label).tag(o.value) }
                 }
             } else {
-                Text(field.label + (field.required ? " *" : "")).font(.footnote).foregroundStyle(.secondary)
+                Text(field.label + (field.required ? " *" : "")).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 TextField(field.type == "cnj" ? "0000000-00.0000.0.00.0000" : (field.placeholder ?? field.label), text: binding)
                     .keyboardType(field.type == "cnj" || field.inputMode == "numeric" ? UIKeyboardType.numbersAndPunctuation : UIKeyboardType.default)
                     .textInputAutocapitalization(field.uppercase == true ? TextInputAutocapitalization.characters : TextInputAutocapitalization.never)
                     .autocorrectionDisabled()
             }
-            if let hint = field.hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
-            if field.type == "cnj", let accepts = field.acceptsMessage { Text(accepts).font(.caption).foregroundStyle(.secondary) }
+            if let hint = field.hint { Text(hint).font(.orvya(.caption)).foregroundStyle(.secondary) }
+            if field.type == "cnj", let accepts = field.acceptsMessage { Text(accepts).font(.orvya(.caption)).foregroundStyle(.secondary) }
             FieldErrorText(message: error("parameters.\(field.name)"))
         }
     }
@@ -287,25 +287,25 @@ struct LawsuitNewSearchView: View {
         Section {
             if let quota {
                 Text(quota.remainingCount == 1 ? "1 vaga livre" : "\(BR.integer(quota.remainingCount)) vagas livres")
-                    .font(.headline)
+                    .font(.orvya(.headline))
                     .foregroundStyle(Color.brandPrimary)
                 ProgressView(value: quota.usage)
                     .tint(quota.remainingCount == 0 ? Color.statusWarning : Color.brandPrimary)
                     .accessibilityLabel("Vagas de monitoramento em uso")
                 Text("\(BR.integer(quota.activeCount)) de \(BR.integer(quota.limitCount)) processos monitorados" + (quota.suspendedCount > 0 ? "; \(BR.integer(quota.suspendedCount)) suspensos" : "") + ". Pesquisar não consome vagas.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 if quota.isDemo {
-                    Text("Ambiente de demonstração: os resultados são fictícios.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Ambiente de demonstração: os resultados são fictícios.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             } else if let quotaError {
-                Text((quotaError as? LocalizedError)?.errorDescription ?? APIError.genericMessage).font(.footnote).foregroundStyle(Color.statusDanger)
+                Text((quotaError as? LocalizedError)?.errorDescription ?? APIError.genericMessage).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
                 Button("Tentar novamente") { Task { await loadQuota() } }
             } else {
                 ProgressView()
             }
-        } header: {
+        } header: { Group {
             Text("Vagas de monitoramento")
-        }
+        }.orvyaSectionHeader() }
         .accessibilityIdentifier("lawsuit.vagas")
     }
 

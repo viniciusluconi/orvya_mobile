@@ -63,7 +63,7 @@ struct FinEntriesSection: View {
     var body: some View {
         Group {
             if hasAny == false && list.items.isEmpty && filters.q.isEmpty && filters.activeCount == 0 && list.loadedOnce && list.error == nil {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Organize o financeiro do escritório", systemImage: "banknote")
                 } description: {
                     Text("Registre entradas, saídas e transferências e acompanhe o fluxo de caixa.")
@@ -176,9 +176,9 @@ struct FinEntriesSection: View {
                         .task { await list.loadMore(after: e) }
                     }
                     if list.loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: {
+                } header: { Group {
                     Text("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "lançamento" : "lançamentos")")
-                }
+                }.orvyaSectionHeader() }
             }
         }
         .orvyaCanvas()
@@ -239,7 +239,7 @@ struct FinEntriesSection: View {
         if let label {
             Button(action: clear) {
                 Label(label, systemImage: "xmark.circle.fill")
-                    .font(.caption)
+                    .font(.orvya(.caption))
                     .padding(.horizontal, 10)
                     .frame(minHeight: 32)
                     .background(Color(.secondarySystemFill), in: Capsule())
@@ -446,11 +446,11 @@ struct FinEntryRow: View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    if entry.transfer { Image(systemName: "arrow.left.arrow.right").font(.caption).accessibilityLabel("Transferência") }
-                    if entry.recurrenceGroupId != nil { Image(systemName: "repeat").font(.caption).accessibilityLabel("Lançamento mensal") }
-                    Text(entry.description).font(.body.weight(.medium)).lineLimit(2)
+                    if entry.transfer { Image(systemName: "arrow.left.arrow.right").font(.orvya(.caption)).accessibilityLabel("Transferência") }
+                    if entry.recurrenceGroupId != nil { Image(systemName: "repeat").font(.orvya(.caption)).accessibilityLabel("Lançamento mensal") }
+                    Text(entry.description).font(.orvya(.body, weight: .medium)).lineLimit(2)
                 }
-                Text(meta).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(meta).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                 HStack(spacing: 6) {
                     StatusBadge(text: entry.statusLabel, tone: .finEntry(entry.status))
                     if let cs = entry.chargeStatus { StatusBadge(text: "Boleto: \(FinChargeLabels.status(cs))", tone: .info) }
@@ -459,11 +459,11 @@ struct FinEntryRow: View {
             Spacer(minLength: 8)
             VStack(alignment: .trailing, spacing: 4) {
                 Text(FinFormat.signedMoney(entry.value, direction: entry.direction))
-                    .font(.body.monospacedDigit().weight(.semibold))
+                    .font(.orvya(.body).monospacedDigit().weight(.semibold))
                     .foregroundStyle(entry.isIn ? Color.statusSuccess : Color.statusDanger)
-                Text(BR.date(entry.dueDate)).font(.caption).foregroundStyle(.secondary)
+                Text(BR.date(entry.dueDate)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 if entry.settled, let s = entry.settledAt, s != entry.dueDate {
-                    Text("\(entry.isIn ? "Recebida" : "Paga") em \(BR.date(s))").font(.caption2).foregroundStyle(.secondary)
+                    Text("\(entry.isIn ? "Recebida" : "Paga") em \(BR.date(s))").font(.orvya(.caption2)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -531,7 +531,7 @@ struct FinEntryFiltersSheet: View {
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar")
                 }
@@ -570,7 +570,7 @@ struct FinSettleSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(running) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(confirmLabel) {
                         running = true

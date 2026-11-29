@@ -172,7 +172,7 @@ struct PickedFilesList: View {
                 Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading) {
                     Text(f.name).lineLimit(1).truncationMode(.middle)
-                    Text(BR.fileSize(f.size)).font(.caption).foregroundStyle(.secondary)
+                    Text(BR.fileSize(f.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(role: .destructive) { files.removeAll { $0.id == f.id } } label: { Image(systemName: "xmark.circle.fill") }

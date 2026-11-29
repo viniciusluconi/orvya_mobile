@@ -56,12 +56,12 @@ struct FinToBillListView: View {
                             } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(r.clientName).font(.body.weight(.medium))
+                                        Text(r.clientName).font(.orvya(.body, weight: .medium))
                                         Text("\(r.itemsCount) \(r.itemsCount == 1 ? "item" : "itens") · honorários \(BR.money(r.honoraries)) · despesas \(BR.money(r.expenses))")
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
-                                    Text(BR.money(r.total)).font(.body.monospacedDigit().weight(.semibold))
+                                    Text(BR.money(r.total)).font(.orvya(.body).monospacedDigit().weight(.semibold))
                                 }
                             }
                         }
@@ -139,16 +139,16 @@ struct FinToBillClientView: View {
                         selectableRow(selected: honoraries.contains(h.id), title: h.description, sub: [BR.date(h.dueDate), h.matter?.label ?? h.consultation?.label ?? ""],
                                       value: h.value) { honoraries = toggled(honoraries, h.id) }
                     }
-                } header: {
+                } header: { Group {
                     HStack {
                         Text("Honorários")
                         Spacer()
                         Button(honoraries.count == d.honoraries.count ? "Limpar" : "Todos") {
                             honoraries = honoraries.count == d.honoraries.count ? [] : Set(d.honoraries.map(\.id))
                         }
-                        .font(.caption)
+                        .font(.orvya(.caption))
                     }
-                }
+                }.orvyaSectionHeader() }
             }
             if !d.expenses.isEmpty {
                 Section {
@@ -156,16 +156,16 @@ struct FinToBillClientView: View {
                         selectableRow(selected: expenses.contains(e.id), title: e.description, sub: [BR.date(e.date), e.matter?.label ?? e.consultation?.label ?? ""],
                                       value: e.value) { expenses = toggled(expenses, e.id) }
                     }
-                } header: {
+                } header: { Group {
                     HStack {
                         Text("Despesas (reembolso)")
                         Spacer()
                         Button(expenses.count == d.expenses.count ? "Limpar" : "Todas") {
                             expenses = expenses.count == d.expenses.count ? [] : Set(d.expenses.map(\.id))
                         }
-                        .font(.caption)
+                        .font(.orvya(.caption))
                     }
-                }
+                }.orvyaSectionHeader() }
             }
         }
         .orvyaCanvas()
@@ -173,8 +173,8 @@ struct FinToBillClientView: View {
         .safeAreaInset(edge: .bottom) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text("\(count) \(count == 1 ? "item" : "itens")").font(.caption).foregroundStyle(.secondary)
-                    Text("\(BR.money(sum)) bruto").font(.headline.monospacedDigit())
+                    Text("\(count) \(count == 1 ? "item" : "itens")").font(.orvya(.caption)).foregroundStyle(.secondary)
+                    Text("\(BR.money(sum)) bruto").font(.orvya(.headline).monospacedDigit())
                 }
                 Spacer()
                 Button("Gerar fatura") { generating = true }
@@ -197,10 +197,10 @@ struct FinToBillClientView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
-                    Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                    Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Text(BR.money(value)).font(.body.monospacedDigit()).foregroundStyle(.primary)
+                Text(BR.money(value)).font(.orvya(.body).monospacedDigit()).foregroundStyle(.primary)
             }
         }
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -246,9 +246,9 @@ struct FinGenerateBillSheet: View {
                     DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
                     TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
                         .lineLimit(2...5)
-                } header: {
+                } header: { Group {
                     Text("Cliente: \(clientName)")
-                }
+                }.orvyaSectionHeader() }
                 Section {
                     if let p = preview.value {
                         FinTotalRow(label: "Honorários", value: p.honoraries)
@@ -258,25 +258,25 @@ struct FinGenerateBillSheet: View {
                             FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)\(t.applied ? "" : " — não aplicada")",
                                         value: t.applied ? t.value.raw : "0", negative: t.applied)
                         }
-                        if p.taxes.simplesNacional == true { Text("Isento de retenções (Simples Nacional)").font(.footnote).foregroundStyle(.secondary) }
+                        if p.taxes.simplesNacional == true { Text("Isento de retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                         FinTotalRow(label: "Valor líquido", value: p.net, bold: true)
                     } else if let error = preview.error {
                         ErrorStateView(error: error) { await loadPreview() }
                     } else {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
-                } header: {
+                } header: { Group {
                     Text("Resumo da fatura")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Gera um lançamento \"A receber\" na conta padrão.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Gerar fatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Gerar") { Task { await create() } }
                         .disabled(runner.isRunning || preview.value == nil)
@@ -315,9 +315,9 @@ struct FinTotalRow: View {
 
     var body: some View {
         HStack {
-            Text(label).font(bold ? .body.weight(.semibold) : .body)
+            Text(label).font(.orvya(.body, weight: bold ? .semibold : .regular))
             Spacer()
-            Text((negative ? "− " : "") + BR.money(value)).font((bold ? Font.body.weight(.semibold) : .body).monospacedDigit())
+            Text((negative ? "− " : "") + BR.money(value)).font(.orvya(.body, weight: bold ? .semibold : .regular).monospacedDigit())
         }
         .accessibilityElement(children: .combine)
     }
@@ -359,7 +359,7 @@ struct FinIssuedBills: View {
                 FinMonthNav(year: $year, month: $month)
                 if let t = state.value {
                     Text("\(t.count) \(t.count == 1 ? "fatura" : "faturas") · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
             .selectionDisabled()
@@ -560,8 +560,8 @@ struct FinBillRow: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Nº \(bill.number) · \(bill.client?.name ?? "")").font(.body.weight(.medium)).lineLimit(2)
-                Text(dates).font(.caption).foregroundStyle(.secondary)
+                Text("Nº \(bill.number) · \(bill.client?.name ?? "")").font(.orvya(.body, weight: .medium)).lineLimit(2)
+                Text(dates).font(.orvya(.caption)).foregroundStyle(.secondary)
                 HStack(spacing: 6) {
                     StatusBadge(text: bill.label, tone: .finBill(bill.status))
                     if let cs = bill.chargeStatus { StatusBadge(text: "Cobrança: \(FinChargeLabels.status(cs))", tone: .info) }
@@ -569,9 +569,9 @@ struct FinBillRow: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(BR.money(bill.netValue)).font(.body.monospacedDigit().weight(.semibold))
+                Text(BR.money(bill.netValue)).font(.orvya(.body).monospacedDigit().weight(.semibold))
                 if Decimal(finAPI: bill.netValue) != Decimal(finAPI: bill.grossValue) {
-                    Text("bruto \(BR.money(bill.grossValue))").font(.caption2).foregroundStyle(.secondary)
+                    Text("bruto \(BR.money(bill.grossValue))").font(.orvya(.caption2)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -658,10 +658,10 @@ struct FinBillDetailView: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(it.description)
-                            Text([it.type, it.date, it.matter].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                            Text([it.type, it.date, it.matter].filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        Text(BR.money(it.value)).font(.body.monospacedDigit())
+                        Text(BR.money(it.value)).font(.orvya(.body).monospacedDigit())
                     }
                 }
             }
@@ -670,7 +670,7 @@ struct FinBillDetailView: View {
                 ForEach((b.taxes?.items ?? []).filter(\.applied), id: \.name) { t in
                     FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)", value: t.value.raw, negative: true)
                 }
-                if b.taxes?.simplesNacional == true { Text("Sem retenções (Simples Nacional)").font(.footnote).foregroundStyle(.secondary) }
+                if b.taxes?.simplesNacional == true { Text("Sem retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 FinTotalRow(label: "Valor líquido", value: b.netValue, bold: true)
             }
             if let notes = b.notes, !notes.isEmpty {
@@ -678,7 +678,7 @@ struct FinBillDetailView: View {
             }
             if let c = b.charge { FinChargeInfoSection(charge: c) }
             if b.isOpen && b.charge == nil, let acc = b.entry?.account, acc.chargeEnabled != true {
-                Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.footnote).foregroundStyle(.secondary) }
+                Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
             }
             if canWrite {
                 Section {

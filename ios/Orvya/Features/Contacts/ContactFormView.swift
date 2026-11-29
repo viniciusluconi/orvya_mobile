@@ -1,8 +1,10 @@
 import OrvyaKit
 import SwiftUI
 
-/// Formulário de contato PF/PJ (`ContactFormPage` do web), em sheet: identificação, telefones, e-mails, sites, endereços
-/// com CEP pelo ViaCEP, dados complementares, outros documentos, conta bancária, comentários e "não usar IA".
+/// Formulário de contato PF/PJ (`ContactFormPage` do web), em folha, no padrão do Astrea: o nome em destaque, Tipo e
+/// Perfil lado a lado e as seções com o ícone azul separadas por divisórias grossas (identificação, telefones, e-mails,
+/// sites, endereços com CEP pelo ViaCEP, dados complementares, outros documentos, conta bancária, comentários e "não usar
+/// IA"). Fecha pelo X à esquerda e salva pelo botão azul fixo embaixo.
 struct ContactFormView: View {
     let contactId: String?
     let initialName: String?
@@ -32,10 +34,13 @@ struct ContactFormView: View {
     @State private var runner = ActionRunner()
     @State private var localErrors: [String: String] = [:]
     @State private var showDiscard = false
+    @State private var showAddresses = false
     @State private var showComplementary = false
     @State private var showOtherDocs = false
     @State private var showBank = false
     @State private var showComments = false
+    /// Largura do seletor de UF ao lado da cidade (acompanha o Dynamic Type).
+    @ScaledMetric(relativeTo: .body) private var stateFieldWidth: CGFloat = 112
 
     private static let cepLookup = ContactsCEPLookup()
     private var service: ContactsService { ContactsService(client: session.client) }
@@ -56,20 +61,14 @@ struct ContactFormView: View {
             .navigationTitle(contactId == nil ? "Adicionar contato" : "Editar contato")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Fechar só com o ícone, como nas folhas do Astrea; o "Salvar" fica fixo embaixo.
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if dirty { showDiscard = true } else { dismiss() } }
+                    SheetCloseButton("Fechar") { if dirty { showDiscard = true } else { dismiss() } }
                         .disabled(runner.isRunning)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(loading || loadError != nil || session.contactsReadOnly)
-                            .accessibilityIdentifier("contacts.salvar")
-                    }
+                        .accessibilityIdentifier("contacts.cancelar")
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
             .confirmationDialog("Descartar alterações?", isPresented: $showDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
                 Button("Continuar editando", role: .cancel) {}
@@ -80,313 +79,469 @@ struct ContactFormView: View {
         }
     }
 
+    /// "Salvar" azul em largura total, fixo embaixo, com o indicador enquanto salva.
+    private var saveBar: some View {
+        Button {
+            Task { await save() }
+        } label: {
+            HStack(spacing: 8) {
+                if runner.isRunning { ProgressView() }
+                Text(runner.isRunning ? "Salvando…" : "Salvar")
+            }
+        }
+        .buttonStyle(.orvyaPrimary)
+        .disabled(runner.isRunning || loading || loadError != nil || session.contactsReadOnly)
+        .accessibilityIdentifier("contacts.salvar")
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Color.orvyaCanvas, ignoresSafeAreaEdges: .bottom)
+    }
+
     // MARK: Formulário
 
     private var form: some View {
-        Form {
-            if hasErrors {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if hasErrors {
                     BannerView(text: "Revise os campos indicados", tone: .danger, systemImage: "exclamationmark.triangle")
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .padding(.top, 12)
+                }
+                header
+                sectionDivider
+                identification
+                if !isPerson {
+                    sectionDivider
+                    contactPerson
+                }
+                sectionDivider
+                phones
+                sectionDivider
+                emails
+                sectionDivider
+                websites
+                sectionDivider
+                collapsible("Endereços", systemImage: "mappin.and.ellipse", isExpanded: $showAddresses) { addresses }
+                if isPerson {
+                    sectionDivider
+                    collapsible("Dados complementares", systemImage: "person.crop.rectangle", isExpanded: $showComplementary) { complementary }
+                    sectionDivider
+                    collapsible("Outros documentos", systemImage: "doc.text", isExpanded: $showOtherDocs) { otherDocuments }
+                }
+                sectionDivider
+                collapsible("Conta bancária", systemImage: "building.columns", isExpanded: $showBank) { bankAccount }
+                sectionDivider
+                collapsible("Comentários", systemImage: "text.bubble", isExpanded: $showComments) { comments }
+                if session.me?.flag("aiAnalysisSetup") == true {
+                    sectionDivider
+                    aiSection
                 }
             }
-            Section {
-                Picker("Tipo de pessoa", selection: $input.kind) {
-                    Text("Pessoa física").tag("PERSON")
-                    Text("Pessoa jurídica").tag("COMPANY")
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("contacts.form.kind")
-            }
-            identification
-            if !isPerson {
-                Section("Contato") {
-                    ContactsTextField(title: "Pessoa de contato", text: $input.contactPerson, capitalization: .words)
-                    ContactsTextField(title: "Cargo", text: $input.contactRole)
-                }
-            }
-            phones
-            emails
-            websites
-            addresses
-            if isPerson {
-                Section {
-                    DisclosureGroup("Dados complementares", isExpanded: $showComplementary) { complementary }
-                }
-                Section {
-                    DisclosureGroup("Outros documentos", isExpanded: $showOtherDocs) { otherDocuments }
-                }
-            }
-            Section {
-                DisclosureGroup("Conta bancária", isExpanded: $showBank) {
-                    Picker("Tipo de conta", selection: $input.bankAccount.type) {
-                        Text("Não informado").tag(String?.none)
-                        Text("Conta corrente").tag(Optional("CHECKING"))
-                        Text("Conta poupança").tag(Optional("SAVINGS"))
-                    }
-                    ContactsTextField(title: "Banco", text: $input.bankAccount.bank, prompt: "Código ou nome")
-                    ContactsTextField(title: "Agência", text: $input.bankAccount.agency, keyboard: .numbersAndPunctuation)
-                    ContactsTextField(title: "Conta", text: $input.bankAccount.account, prompt: "Com dígito", keyboard: .numbersAndPunctuation)
-                    ContactsTextField(title: "Chave PIX", text: $input.bankAccount.pix, capitalization: .never)
-                }
-            }
-            Section {
-                DisclosureGroup("Comentários", isExpanded: $showComments) {
-                    TextField("Comentários", text: Binding(get: { input.comments ?? "" }, set: { input.comments = $0 }), axis: .vertical)
-                        .lineLimit(3...10)
-                        .accessibilityIdentifier("contacts.form.comments")
-                    FieldErrorText(message: err("comments"))
-                }
-            }
-            if session.me?.flag("aiAnalysisSetup") == true {
-                Section {
-                    Toggle("O cliente pediu para não usar IA nos dados dele", isOn: Binding(get: { input.aiOptOut ?? false }, set: { input.aiOptOut = $0 }))
-                } header: {
-                    Text("Análise com IA")
-                } footer: {
-                    Text("Marcado, a análise com IA fica desligada nos processos, publicações, andamentos e documentos deste cliente.")
-                }
-            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
     }
 
-    @ViewBuilder
-    private var identification: some View {
-        Section("Identificação") {
-            TextField(isPerson ? "Nome" : "Empresa", text: $input.name,
-                      prompt: Text(isPerson ? "Digite o nome do contato" : "Digite o nome da empresa"))
+    /// Divisória grossa entre as seções.
+    private var sectionDivider: some View {
+        OrvyaDivider(thickness: 6)
+    }
+
+    /// O nome em destaque e, lado a lado, Tipo (pessoa física ou jurídica) e Perfil (contato ou cliente).
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            // Uma linha só, como o campo do web: a quebra de linha do teclado não entra no nome.
+            TitleField(label: isPerson ? "Nome" : "Empresa",
+                       placeholder: isPerson ? "Digite o nome do contato" : "Digite o nome da empresa",
+                       text: Binding(get: { input.name }, set: { input.name = $0.components(separatedBy: .newlines).joined() }),
+                       error: err("name"))
                 .textInputAutocapitalization(.words)
                 .textContentType(isPerson ? UITextContentType.name : UITextContentType.organizationName)
                 .accessibilityIdentifier("contacts.form.name")
-            FieldErrorText(message: err("name"))
-            ContactsTextField(title: isPerson ? "Apelido" : "Nome fantasia", text: $input.nickname, capitalization: .words, identifier: "contacts.form.nickname")
-            Picker("Perfil", selection: $input.isClient) {
-                Text("Contato").tag(false)
-                Text("Cliente").tag(true)
-            }
-            .accessibilityIdentifier("contacts.form.profile")
-            if isPerson {
-                Picker("Documento", selection: Binding(get: { docKind }, set: { docKind = $0 })) {
-                    Text("CPF").tag(DocKind.cpf)
-                    Text("CNPJ").tag(DocKind.cnpj)
+            HStack(alignment: .top, spacing: 12) {
+                ContactMenuPicker(title: "Tipo", selection: $input.kind, valueText: isPerson ? "Pessoa física" : "Pessoa jurídica",
+                                  identifier: "contacts.form.kind") {
+                    Text("Pessoa física").tag("PERSON")
+                    Text("Pessoa jurídica").tag("COMPANY")
                 }
-                .pickerStyle(.segmented)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ContactMenuPicker(title: "Perfil", selection: $input.isClient, valueText: input.isClient ? "Cliente" : "Contato",
+                                  identifier: "contacts.form.profile") {
+                    Text("Contato").tag(false)
+                    Text("Cliente").tag(true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.top, 16)
+        .padding(.bottom, 28)
+    }
+
+    /// Apelido ou nome fantasia, documento e, na pessoa física, RG, nascimento e dados pessoais; na jurídica, inscrição
+    /// estadual, atividade, código, origem e Simples Nacional.
+    private var identification: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            ContactSectionHeader(title: "Identificação", systemImage: "person.text.rectangle")
+            ContactOptionalField(title: isPerson ? "Apelido" : "Nome fantasia", text: $input.nickname, capitalization: .words,
+                                 identifier: "contacts.form.nickname")
+            if isPerson {
+                FieldBlock(label: "Documento") {
+                    SegmentedChoice(options: [ChoiceOption(value: DocKind.cpf, title: "CPF"), ChoiceOption(value: DocKind.cnpj, title: "CNPJ")],
+                                    selection: $docKind)
+                }
             }
             if docKind == .cpf && isPerson {
-                ContactsTextField(title: "CPF", text: $input.documents.cpf, prompt: "000.000.000-00", mask: ContactsMasks.cpf, keyboard: .numberPad, identifier: "contacts.form.cpf")
-                FieldErrorText(message: err("documents.cpf"))
+                ContactOptionalField(title: "CPF", text: $input.documents.cpf, prompt: "000.000.000-00", error: err("documents.cpf"),
+                                     mask: ContactsMasks.cpf, keyboard: .numberPad, identifier: "contacts.form.cpf")
             } else {
-                ContactsTextField(title: "CNPJ", text: $input.documents.cnpj, prompt: "00.000.000/0000-00", mask: ContactsMasks.cnpj, keyboard: .numberPad, identifier: "contacts.form.cnpj")
-                FieldErrorText(message: err("documents.cnpj"))
+                ContactOptionalField(title: "CNPJ", text: $input.documents.cnpj, prompt: "00.000.000/0000-00", error: err("documents.cnpj"),
+                                     mask: ContactsMasks.cnpj, keyboard: .numberPad, identifier: "contacts.form.cnpj")
             }
             if isPerson {
-                ContactsTextField(title: "RG", text: doc(\.rg, \.number, empty: ContactDocuments.RG()))
-                ContactsTextField(title: "Órgão emissor", text: doc(\.rg, \.issuer, empty: ContactDocuments.RG()), prompt: "Ex.: SSP/SP", capitalization: .characters)
-                ContactsOptionalDateField(title: "Emissão do RG", date: doc(\.rg, \.issuedAt, empty: ContactDocuments.RG()).contactsLocalDate)
-                ContactsOptionalDateField(title: "Nascimento", date: $input.birthDate)
+                HStack(alignment: .top, spacing: 12) {
+                    ContactOptionalField(title: "RG", text: doc(\.rg, \.number, empty: ContactDocuments.RG()))
+                    ContactOptionalField(title: "Órgão emissor", text: doc(\.rg, \.issuer, empty: ContactDocuments.RG()), prompt: "Ex.: SSP/SP",
+                                         capitalization: .characters)
+                }
+                ContactDateField(title: "Emissão do RG", date: doc(\.rg, \.issuedAt, empty: ContactDocuments.RG()).contactsLocalDate)
+                ContactDateField(title: "Nascimento", date: $input.birthDate, error: err("birthDate"))
                 optionalPicker("Tratamento", selection: $input.treatment, options: ContactLabels.treatments)
                 optionalPicker("Gênero", selection: $input.gender, options: ContactLabels.genders)
                 optionalPicker("Estado civil", selection: $input.maritalStatus, options: ContactLabels.maritalStatuses)
             } else {
-                ContactsTextField(title: "Inscrição estadual", text: $input.documents.stateRegistration, prompt: "Ou ISENTO", capitalization: .characters)
-                ContactsTextField(title: "Atividade econômica", text: $input.economicActivity, prompt: "Código CNAE")
-                ContactsTextField(title: "Código", text: $input.code, prompt: "Código interno")
-                ContactsTextField(title: "Origem", text: $input.origin, prompt: "Ex.: indicação, site")
+                ContactOptionalField(title: "Inscrição estadual", text: $input.documents.stateRegistration, prompt: "Ou ISENTO",
+                                     capitalization: .characters)
+                ContactOptionalField(title: "Atividade econômica", text: $input.economicActivity, prompt: "Código CNAE")
+                ContactOptionalField(title: "Código", text: $input.code, prompt: "Código interno")
+                ContactOptionalField(title: "Origem", text: $input.origin, prompt: "Ex.: indicação, site")
                 Toggle("Optante pelo Simples Nacional", isOn: $input.simplesNacional)
             }
         }
+        .padding(.vertical, 24)
+    }
+
+    /// Pessoa de contato da empresa (só na pessoa jurídica).
+    private var contactPerson: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            ContactSectionHeader(title: "Contato", systemImage: "person.crop.circle")
+            ContactOptionalField(title: "Pessoa de contato", text: $input.contactPerson, capitalization: .words)
+            ContactOptionalField(title: "Cargo", text: $input.contactRole)
+        }
+        .padding(.vertical, 24)
     }
 
     private var phones: some View {
-        Section("Telefones") {
-            ForEach(Array(input.phones.indices), id: \.self) { i in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Picker("Tipo", selection: phoneBinding(i, \.type, fallback: "MOBILE_BUSINESS")) {
-                            ForEach(ContactsOption.list(ContactLabels.phoneTypes)) { Text($0.label).tag(Optional($0.value)) }
-                        }
-                        .labelsHidden()
-                        Spacer()
-                        removeButton("Remover telefone") { if i < input.phones.count { input.phones.remove(at: i) } }
-                    }
-                    TextField("Número", text: Binding(get: { i < input.phones.count ? input.phones[i].number : "" },
-                                                      set: { v in if i < input.phones.count { input.phones[i].number = ContactsMasks.phone(v) } }),
-                              prompt: Text("(00) 00000-0000"))
-                        .keyboardType(.phonePad)
-                        .textContentType(.telephoneNumber)
-                        .accessibilityIdentifier("contacts.form.phone.\(i)")
-                    FieldErrorText(message: err("phones.\(i).number"))
-                    TextField("Operadora", text: Binding(get: { i < input.phones.count ? (input.phones[i].carrier ?? "") : "" },
-                                                         set: { v in if i < input.phones.count { input.phones[i].carrier = v.isEmpty ? nil : v } }))
+        VStack(alignment: .leading, spacing: 20) {
+            ContactSectionHeader(title: "Telefones", systemImage: "phone") {
+                addButton("Adicionar telefone", identifier: "contacts.form.addPhone", enabled: input.phones.count < 20) {
+                    input.phones.append(ContactPhone())
                 }
             }
-            Button {
-                input.phones.append(ContactPhone())
-            } label: { Label("Adicionar telefone", systemImage: "plus") }
-            .disabled(input.phones.count >= 20)
-            .accessibilityIdentifier("contacts.form.addPhone")
+            ForEach(Array(input.phones.indices), id: \.self) { i in
+                if i > 0 { OrvyaDivider() }
+                phoneItem(i)
+            }
+        }
+        .padding(.vertical, 24)
+    }
+
+    /// Um telefone: tipo (com o remover ao lado), número com máscara e operadora.
+    private func phoneItem(_ i: Int) -> some View {
+        let phoneType = phoneBinding(i, \.type, fallback: "MOBILE_BUSINESS")
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 8) {
+                ContactMenuPicker(title: "Tipo", selection: phoneType, valueText: ContactLabels.label(ContactLabels.phoneTypes, phoneType.wrappedValue)) {
+                    ForEach(ContactsOption.list(ContactLabels.phoneTypes)) { Text($0.label).tag(Optional($0.value)) }
+                }
+                removeButton("Remover telefone") { if i < input.phones.count { input.phones.remove(at: i) } }
+                    .padding(.bottom, 4)
+            }
+            ContactPlainField(title: "Número",
+                              text: Binding(get: { i < input.phones.count ? input.phones[i].number : "" },
+                                            set: { v in if i < input.phones.count { input.phones[i].number = ContactsMasks.phone(v) } }),
+                              prompt: "(00) 00000-0000", required: true, error: err("phones.\(i).number"),
+                              keyboard: .phonePad, contentType: .telephoneNumber, identifier: "contacts.form.phone.\(i)")
+            ContactPlainField(title: "Operadora",
+                              text: Binding(get: { i < input.phones.count ? (input.phones[i].carrier ?? "") : "" },
+                                            set: { v in if i < input.phones.count { input.phones[i].carrier = v.isEmpty ? nil : v } }))
         }
     }
 
     private var emails: some View {
-        Section("E-mails") {
-            ForEach(Array(input.emails.indices), id: \.self) { i in
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Picker("Tipo", selection: Binding(get: { i < input.emails.count ? (input.emails[i].type ?? "BUSINESS") : "BUSINESS" },
-                                                          set: { v in if i < input.emails.count { input.emails[i].type = v } })) {
-                            ForEach(ContactsOption.list(ContactLabels.emailTypes)) { Text($0.label).tag($0.value) }
-                        }
-                        .labelsHidden()
-                        Spacer()
-                        removeButton("Remover e-mail") { if i < input.emails.count { input.emails.remove(at: i) } }
-                    }
-                    TextField("E-mail", text: Binding(get: { i < input.emails.count ? input.emails[i].address : "" },
-                                                      set: { v in if i < input.emails.count { input.emails[i].address = v } }),
-                              prompt: Text("email@exemplo.com.br"))
-                        .keyboardType(.emailAddress)
-                        .textContentType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("contacts.form.email.\(i)")
-                    FieldErrorText(message: err("emails.\(i).address"))
+        VStack(alignment: .leading, spacing: 20) {
+            ContactSectionHeader(title: "E-mails", systemImage: "envelope") {
+                addButton("Adicionar e-mail", identifier: "contacts.form.addEmail", enabled: input.emails.count < 20) {
+                    input.emails.append(ContactEmail())
                 }
             }
-            Button {
-                input.emails.append(ContactEmail())
-            } label: { Label("Adicionar e-mail", systemImage: "plus") }
-            .disabled(input.emails.count >= 20)
-            .accessibilityIdentifier("contacts.form.addEmail")
+            ForEach(Array(input.emails.indices), id: \.self) { i in
+                if i > 0 { OrvyaDivider() }
+                emailItem(i)
+            }
+        }
+        .padding(.vertical, 24)
+    }
+
+    /// Um e-mail: tipo (com o remover ao lado) e endereço.
+    private func emailItem(_ i: Int) -> some View {
+        let emailType = Binding<String>(get: { i < input.emails.count ? (input.emails[i].type ?? "BUSINESS") : "BUSINESS" },
+                                        set: { v in if i < input.emails.count { input.emails[i].type = v } })
+        return VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .bottom, spacing: 8) {
+                ContactMenuPicker(title: "Tipo", selection: emailType, valueText: ContactLabels.label(ContactLabels.emailTypes, emailType.wrappedValue)) {
+                    ForEach(ContactsOption.list(ContactLabels.emailTypes)) { Text($0.label).tag($0.value) }
+                }
+                removeButton("Remover e-mail") { if i < input.emails.count { input.emails.remove(at: i) } }
+                    .padding(.bottom, 4)
+            }
+            ContactPlainField(title: "E-mail",
+                              text: Binding(get: { i < input.emails.count ? input.emails[i].address : "" },
+                                            set: { v in if i < input.emails.count { input.emails[i].address = v } }),
+                              prompt: "email@exemplo.com.br", required: true, error: err("emails.\(i).address"),
+                              keyboard: .emailAddress, capitalization: .never, contentType: .emailAddress, autocorrection: false,
+                              identifier: "contacts.form.email.\(i)")
         }
     }
 
     private var websites: some View {
-        Section("Sites") {
-            ForEach(Array(input.websites.indices), id: \.self) { i in
-                HStack {
-                    TextField("Site", text: Binding(get: { i < input.websites.count ? input.websites[i].url : "" },
-                                                    set: { v in if i < input.websites.count { input.websites[i].url = v } }),
-                              prompt: Text("www.exemplo.com.br"))
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    removeButton("Remover site") { if i < input.websites.count { input.websites.remove(at: i) } }
+        VStack(alignment: .leading, spacing: 20) {
+            ContactSectionHeader(title: "Sites", systemImage: "globe") {
+                addButton("Adicionar site", identifier: "contacts.form.addWebsite", enabled: input.websites.count < 10) {
+                    input.websites.append(ContactWebsite())
                 }
-                FieldErrorText(message: err("websites.\(i).url"))
             }
-            Button {
-                input.websites.append(ContactWebsite())
-            } label: { Label("Adicionar site", systemImage: "plus") }
-            .disabled(input.websites.count >= 10)
+            ForEach(Array(input.websites.indices), id: \.self) { i in
+                websiteItem(i)
+            }
+        }
+        .padding(.vertical, 24)
+    }
+
+    /// Um site, com o remover ao lado do campo.
+    private func websiteItem(_ i: Int) -> some View {
+        FieldBlock(label: "Site", required: true, error: err("websites.\(i).url")) {
+            HStack(spacing: 8) {
+                TextField("Site", text: Binding(get: { i < input.websites.count ? input.websites[i].url : "" },
+                                                set: { v in if i < input.websites.count { input.websites[i].url = v } }),
+                          prompt: Text("www.exemplo.com.br"))
+                    .font(.orvya(.body))
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .orvyaFieldBackground(error: err("websites.\(i).url") != nil)
+                removeButton("Remover site") { if i < input.websites.count { input.websites.remove(at: i) } }
+            }
         }
     }
 
+    /// Endereços (na seção recolhível), cada um com o CEP que preenche o resto pelo ViaCEP.
     @ViewBuilder
     private var addresses: some View {
         ForEach(Array(input.addresses.indices), id: \.self) { i in
-            Section(input.addresses.count > 1 ? "Endereço \(i + 1)" : "Endereço") {
-                Picker("Tipo", selection: addressBinding(i, \.type, fallback: "BUSINESS")) {
-                    ForEach(ContactsOption.list(ContactLabels.emailTypes)) { Text($0.label).tag(Optional($0.value)) }
-                }
-                TextField("CEP", text: cepBinding(i), prompt: Text("00000-000"))
-                    .keyboardType(.numberPad)
-                    .textContentType(.postalCode)
-                    .accessibilityIdentifier("contacts.form.cep.\(i)")
-                FieldErrorText(message: err("addresses.\(i).zipCode"))
-                addressField(i, "Rua", \.street, "street")
+            if i > 0 { OrvyaDivider() }
+            addressBlock(i)
+        }
+        Button {
+            input.addresses.append(ContactAddress())
+        } label: {
+            Label("Adicionar endereço", systemImage: "plus")
+        }
+        .buttonStyle(.orvyaSecondary)
+        .disabled(input.addresses.count >= 10)
+        .opacity(input.addresses.count >= 10 ? 0.5 : 1)
+        .accessibilityIdentifier("contacts.form.addAddress")
+    }
+
+    /// Um endereço: tipo, CEP, rua, número e complemento, bairro, cidade e UF, país e o remover.
+    private func addressBlock(_ i: Int) -> some View {
+        let addressType = addressBinding(i, \.type, fallback: "BUSINESS")
+        let state = Binding<String>(get: { i < input.addresses.count ? input.addresses[i].state : "" },
+                                    set: { v in if i < input.addresses.count { input.addresses[i].state = v } })
+        let heading = input.addresses.count > 1 ? "Endereço \(i + 1)" : "Endereço"
+        return VStack(alignment: .leading, spacing: 16) {
+            Text(heading)
+                .font(.orvya(.body, weight: .semibold))
+                .foregroundStyle(Color.orvyaInk)
+                .accessibilityAddTraits(.isHeader)
+            ContactMenuPicker(title: "Tipo", selection: addressType, valueText: ContactLabels.label(ContactLabels.emailTypes, addressType.wrappedValue)) {
+                ForEach(ContactsOption.list(ContactLabels.emailTypes)) { Text($0.label).tag(Optional($0.value)) }
+            }
+            ContactPlainField(title: "CEP", text: cepBinding(i), prompt: "00000-000", required: true, error: err("addresses.\(i).zipCode"),
+                              keyboard: .numberPad, contentType: .postalCode, identifier: "contacts.form.cep.\(i)")
+            addressField(i, "Rua", \.street, "street")
+            HStack(alignment: .top, spacing: 12) {
                 addressField(i, "Número", \.number, "number")
-                addressField(i, "Bairro", \.district, "district")
-                TextField("Complemento", text: Binding(get: { i < input.addresses.count ? (input.addresses[i].complement ?? "") : "" },
-                                                       set: { v in if i < input.addresses.count { input.addresses[i].complement = v.isEmpty ? nil : v } }))
+                ContactPlainField(title: "Complemento",
+                                  text: Binding(get: { i < input.addresses.count ? (input.addresses[i].complement ?? "") : "" },
+                                                set: { v in if i < input.addresses.count { input.addresses[i].complement = v.isEmpty ? nil : v } }))
+            }
+            addressField(i, "Bairro", \.district, "district")
+            HStack(alignment: .top, spacing: 12) {
                 addressField(i, "Cidade", \.city, "city")
-                Picker("Estado", selection: Binding(get: { i < input.addresses.count ? input.addresses[i].state : "" },
-                                                    set: { v in if i < input.addresses.count { input.addresses[i].state = v } })) {
+                ContactMenuPicker(title: "Estado", selection: state, valueText: state.wrappedValue.isEmpty ? nil : state.wrappedValue,
+                                  placeholder: "UF", required: true, error: err("addresses.\(i).state")) {
                     Text("UF").tag("")
                     ForEach(ContactLabels.ufs, id: \.self) { Text($0).tag($0) }
                 }
-                FieldErrorText(message: err("addresses.\(i).state"))
-                addressField(i, "País", \.country, "country")
-                Button(role: .destructive) {
-                    if i < input.addresses.count { input.addresses.remove(at: i) }
-                } label: { DestructiveLabel("Remover endereço", systemImage: "trash") }
+                .frame(width: stateFieldWidth)
             }
-        }
-        Section {
-            Button {
-                input.addresses.append(ContactAddress())
-            } label: { Label("Adicionar endereço", systemImage: "plus") }
-            .disabled(input.addresses.count >= 10)
-            .accessibilityIdentifier("contacts.form.addAddress")
+            addressField(i, "País", \.country, "country")
+            Button(role: .destructive) {
+                if i < input.addresses.count { input.addresses.remove(at: i) }
+            } label: {
+                Label("Remover endereço", systemImage: "trash")
+                    .font(.orvya(.body))
+                    .foregroundStyle(Color.statusDanger)
+            }
+            .buttonStyle(.borderless)
         }
     }
 
     @ViewBuilder
     private var complementary: some View {
-        ContactsTextField(title: "Nome do pai", text: $input.fatherName, capitalization: .words)
-        ContactsTextField(title: "Nome da mãe", text: $input.motherName, capitalization: .words)
-        ContactsTextField(title: "Nacionalidade", text: $input.nationality, prompt: "Ex.: brasileira")
-        ContactsTextField(title: "Naturalidade (cidade)", text: $input.birthplaceCity, capitalization: .words)
-        ContactsTextField(title: "Naturalidade (país)", text: $input.birthplaceCountry, capitalization: .words)
-        ContactsTextField(title: "Origem", text: $input.origin, prompt: "Ex.: indicação, site")
-        ContactsTextField(title: "Empresa", text: $input.company)
-        ContactsTextField(title: "Profissão", text: $input.profession)
-        ContactsTextField(title: "Atividade econômica", text: $input.economicActivity, prompt: "Código CNAE")
-        ContactsTextField(title: "Código", text: $input.code, prompt: "Código interno")
+        ContactOptionalField(title: "Nome do pai", text: $input.fatherName, capitalization: .words)
+        ContactOptionalField(title: "Nome da mãe", text: $input.motherName, capitalization: .words)
+        ContactOptionalField(title: "Nacionalidade", text: $input.nationality, prompt: "Ex.: brasileira")
+        ContactOptionalField(title: "Naturalidade (cidade)", text: $input.birthplaceCity, capitalization: .words)
+        ContactOptionalField(title: "Naturalidade (país)", text: $input.birthplaceCountry, capitalization: .words)
+        ContactOptionalField(title: "Origem", text: $input.origin, prompt: "Ex.: indicação, site")
+        ContactOptionalField(title: "Empresa", text: $input.company)
+        ContactOptionalField(title: "Profissão", text: $input.profession)
+        ContactOptionalField(title: "Atividade econômica", text: $input.economicActivity, prompt: "Código CNAE")
+        ContactOptionalField(title: "Código", text: $input.code, prompt: "Código interno")
         Toggle("Falecido", isOn: $input.isDeceased)
         if input.isDeceased {
-            ContactsOptionalDateField(title: "Data do óbito", date: $input.deathDate)
-            FieldErrorText(message: err("deathDate"))
+            ContactDateField(title: "Data do óbito", date: $input.deathDate, error: err("deathDate"))
         }
     }
 
     @ViewBuilder
     private var otherDocuments: some View {
-        Text("CTPS").font(.subheadline.weight(.semibold))
-        ContactsTextField(title: "Número da CTPS", text: doc(\.ctps, \.number, empty: ContactDocuments.CTPS()))
-        ContactsTextField(title: "Série", text: doc(\.ctps, \.series, empty: ContactDocuments.CTPS()))
-        ContactsOptionalDateField(title: "Emissão da CTPS", date: doc(\.ctps, \.issuedAt, empty: ContactDocuments.CTPS()).contactsLocalDate)
-        Picker("UF da CTPS", selection: doc(\.ctps, \.uf, empty: ContactDocuments.CTPS())) {
+        docTitle("CTPS")
+        ContactOptionalField(title: "Número da CTPS", text: doc(\.ctps, \.number, empty: ContactDocuments.CTPS()))
+        ContactOptionalField(title: "Série", text: doc(\.ctps, \.series, empty: ContactDocuments.CTPS()))
+        ContactDateField(title: "Emissão da CTPS", date: doc(\.ctps, \.issuedAt, empty: ContactDocuments.CTPS()).contactsLocalDate)
+        ContactMenuPicker(title: "UF da CTPS", selection: doc(\.ctps, \.uf, empty: ContactDocuments.CTPS()), valueText: input.documents.ctps?.uf,
+                          placeholder: "UF") {
             Text("UF").tag(String?.none)
             ForEach(ContactLabels.ufs, id: \.self) { Text($0).tag(Optional($0)) }
         }
-        Text("Título de eleitor").font(.subheadline.weight(.semibold))
-        ContactsTextField(title: "Número do título", text: doc(\.voter, \.number, empty: ContactDocuments.Voter()), keyboard: .numberPad)
-        ContactsTextField(title: "Zona", text: doc(\.voter, \.zone, empty: ContactDocuments.Voter()), keyboard: .numberPad)
-        ContactsTextField(title: "Seção", text: doc(\.voter, \.section, empty: ContactDocuments.Voter()), keyboard: .numberPad)
-        ContactsTextField(title: "PIS", text: $input.documents.pis, keyboard: .numbersAndPunctuation)
-        Text("CNH").font(.subheadline.weight(.semibold))
-        ContactsTextField(title: "Número da CNH", text: doc(\.cnh, \.number, empty: ContactDocuments.CNH()), keyboard: .numberPad)
-        ContactsTextField(title: "Categoria", text: doc(\.cnh, \.category, empty: ContactDocuments.CNH()), prompt: "Ex.: AB", capitalization: .characters)
-        ContactsOptionalDateField(title: "Vencimento da CNH", date: doc(\.cnh, \.expiresAt, empty: ContactDocuments.CNH()).contactsLocalDate)
-        Text("Certidão de reservista").font(.subheadline.weight(.semibold))
-        ContactsTextField(title: "Número da certidão", text: doc(\.reservist, \.number, empty: ContactDocuments.Reservist()))
-        ContactsTextField(title: "Espécie", text: doc(\.reservist, \.kind, empty: ContactDocuments.Reservist()))
-        ContactsTextField(title: "Categoria da certidão", text: doc(\.reservist, \.category, empty: ContactDocuments.Reservist()))
-        Text("Passaporte").font(.subheadline.weight(.semibold))
-        ContactsTextField(title: "Número do passaporte", text: doc(\.passport, \.number, empty: ContactDocuments.Passport()), capitalization: .characters)
-        ContactsTextField(title: "Tipo", text: doc(\.passport, \.type, empty: ContactDocuments.Passport()))
-        ContactsTextField(title: "País emissor", text: doc(\.passport, \.issuer, empty: ContactDocuments.Passport()))
-        ContactsTextField(title: "Autoridade", text: doc(\.passport, \.authority, empty: ContactDocuments.Passport()))
-        ContactsOptionalDateField(title: "Vencimento do passaporte", date: doc(\.passport, \.expiresAt, empty: ContactDocuments.Passport()).contactsLocalDate)
+        docTitle("Título de eleitor")
+        ContactOptionalField(title: "Número do título", text: doc(\.voter, \.number, empty: ContactDocuments.Voter()), keyboard: .numberPad)
+        ContactOptionalField(title: "Zona", text: doc(\.voter, \.zone, empty: ContactDocuments.Voter()), keyboard: .numberPad)
+        ContactOptionalField(title: "Seção", text: doc(\.voter, \.section, empty: ContactDocuments.Voter()), keyboard: .numberPad)
+        ContactOptionalField(title: "PIS", text: $input.documents.pis, keyboard: .numbersAndPunctuation)
+        docTitle("CNH")
+        ContactOptionalField(title: "Número da CNH", text: doc(\.cnh, \.number, empty: ContactDocuments.CNH()), keyboard: .numberPad)
+        ContactOptionalField(title: "Categoria", text: doc(\.cnh, \.category, empty: ContactDocuments.CNH()), prompt: "Ex.: AB", capitalization: .characters)
+        ContactDateField(title: "Vencimento da CNH", date: doc(\.cnh, \.expiresAt, empty: ContactDocuments.CNH()).contactsLocalDate)
+        docTitle("Certidão de reservista")
+        ContactOptionalField(title: "Número da certidão", text: doc(\.reservist, \.number, empty: ContactDocuments.Reservist()))
+        ContactOptionalField(title: "Espécie", text: doc(\.reservist, \.kind, empty: ContactDocuments.Reservist()))
+        ContactOptionalField(title: "Categoria da certidão", text: doc(\.reservist, \.category, empty: ContactDocuments.Reservist()))
+        docTitle("Passaporte")
+        ContactOptionalField(title: "Número do passaporte", text: doc(\.passport, \.number, empty: ContactDocuments.Passport()), capitalization: .characters)
+        ContactOptionalField(title: "Tipo", text: doc(\.passport, \.type, empty: ContactDocuments.Passport()))
+        ContactOptionalField(title: "País emissor", text: doc(\.passport, \.issuer, empty: ContactDocuments.Passport()))
+        ContactOptionalField(title: "Autoridade", text: doc(\.passport, \.authority, empty: ContactDocuments.Passport()))
+        ContactDateField(title: "Vencimento do passaporte", date: doc(\.passport, \.expiresAt, empty: ContactDocuments.Passport()).contactsLocalDate)
+    }
+
+    @ViewBuilder
+    private var bankAccount: some View {
+        ContactMenuPicker(title: "Tipo de conta", selection: $input.bankAccount.type, valueText: input.bankAccount.typeLabel,
+                          placeholder: "Não informado") {
+            Text("Não informado").tag(String?.none)
+            Text("Conta corrente").tag(Optional("CHECKING"))
+            Text("Conta poupança").tag(Optional("SAVINGS"))
+        }
+        ContactOptionalField(title: "Banco", text: $input.bankAccount.bank, prompt: "Código ou nome")
+        HStack(alignment: .top, spacing: 12) {
+            ContactOptionalField(title: "Agência", text: $input.bankAccount.agency, keyboard: .numbersAndPunctuation)
+            ContactOptionalField(title: "Conta", text: $input.bankAccount.account, prompt: "Com dígito", keyboard: .numbersAndPunctuation)
+        }
+        ContactOptionalField(title: "Chave PIX", text: $input.bankAccount.pix, capitalization: .never)
+    }
+
+    @ViewBuilder
+    private var comments: some View {
+        TextField("Comentários", text: Binding(get: { input.comments ?? "" }, set: { input.comments = $0 }), axis: .vertical)
+            .lineLimit(3...10)
+            .font(.orvya(.body))
+            .padding(.vertical, 14)
+            .orvyaFieldBackground(error: err("comments") != nil)
+            .accessibilityIdentifier("contacts.form.comments")
+        FieldErrorText(message: err("comments"))
+    }
+
+    /// "Não usar IA" (quando o escritório tem a análise com IA configurada).
+    private var aiSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            ContactSectionHeader(title: "Análise com IA", systemImage: "sparkles")
+            Toggle("O cliente pediu para não usar IA nos dados dele", isOn: Binding(get: { input.aiOptOut ?? false }, set: { input.aiOptOut = $0 }))
+            Text("Marcado, a análise com IA fica desligada nos processos, publicações, andamentos e documentos deste cliente.")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+        }
+        .padding(.vertical, 24)
     }
 
     // MARK: Apoio
 
+    /// Seção recolhível do Astrea: o cabeçalho com o chevron azul abre e fecha o conteúdo.
+    private func collapsible<Content: View>(_ title: String, systemImage: String, isExpanded: Binding<Bool>,
+                                            @ViewBuilder content: () -> Content) -> some View {
+        let inner = content()
+        return VStack(alignment: .leading, spacing: 20) {
+            ContactCollapsibleHeader(title: title, systemImage: systemImage, isExpanded: isExpanded)
+            if isExpanded.wrappedValue {
+                inner
+            }
+        }
+        .padding(.vertical, 24)
+    }
+
+    /// Subtítulo dos blocos de "Outros documentos".
+    private func docTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.orvya(.body, weight: .semibold))
+            .foregroundStyle(Color.orvyaInk)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     private func optionalPicker(_ title: String, selection: Binding<String?>, options: [(String, String)]) -> some View {
-        Picker(title, selection: selection) {
+        ContactMenuPicker(title: title, selection: selection, valueText: ContactLabels.label(options, selection.wrappedValue)) {
             Text("Selecione").tag(String?.none)
             ForEach(ContactsOption.list(options)) { Text($0.label).tag(Optional($0.value)) }
         }
     }
 
+    /// "+" azul do cabeçalho das seções com itens (telefones, e-mails e sites).
+    private func addButton(_ label: String, identifier: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "plus")
+                .font(.orvya(.title2))
+                .foregroundStyle(enabled ? Color.brandPrimary : Color.orvyaIcon.opacity(0.4))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressDimStyle())
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+
     private func removeButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(role: .destructive, action: action) {
             Image(systemName: "minus.circle.fill")
+                .font(.orvya(.title3))
+                .foregroundStyle(Color.statusDanger)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
@@ -411,12 +566,10 @@ struct ContactFormView: View {
     }
 
     private func addressField(_ i: Int, _ title: String, _ field: WritableKeyPath<ContactAddress, String>, _ path: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TextField(title, text: Binding(get: { i < input.addresses.count ? input.addresses[i][keyPath: field] : "" },
-                                           set: { v in if i < input.addresses.count { input.addresses[i][keyPath: field] = v } }))
-                .accessibilityIdentifier("contacts.form.\(path).\(i)")
-            FieldErrorText(message: err("addresses.\(i).\(path)"))
-        }
+        ContactPlainField(title: title,
+                          text: Binding(get: { i < input.addresses.count ? input.addresses[i][keyPath: field] : "" },
+                                        set: { v in if i < input.addresses.count { input.addresses[i][keyPath: field] = v } }),
+                          required: true, error: err("addresses.\(i).\(path)"), identifier: "contacts.form.\(path).\(i)")
     }
 
     /// CEP com máscara; com 8 dígitos, preenche rua, bairro, cidade e estado vazios pelo ViaCEP (falha silenciosa).
@@ -466,6 +619,7 @@ struct ContactFormView: View {
             input = ContactInput(c)
             original = input
             docKind = (c.documents.cnpj ?? "").isEmpty || !(c.documents.cpf ?? "").isEmpty ? (c.isPerson ? .cpf : .cnpj) : .cnpj
+            showAddresses = !c.addresses.isEmpty
             showComments = !(c.comments ?? "").isEmpty
             didInit = true
             loadError = nil
@@ -491,6 +645,7 @@ struct ContactFormView: View {
     /// Abre as seções recolhidas que têm campo inválido.
     private func revealErrors() {
         let keys = Array(localErrors.keys) + Array((runner.error?.fieldMessages ?? [:]).keys)
+        if keys.contains(where: { $0.hasPrefix("addresses.") }) { showAddresses = true }
         if keys.contains(where: { $0.hasPrefix("documents.") && !$0.hasPrefix("documents.cpf") && !$0.hasPrefix("documents.cnpj") && !$0.hasPrefix("documents.rg") }) { showOtherDocs = true }
         if keys.contains(where: { $0 == "deathDate" || $0 == "birthDate" }) { showComplementary = true }
         if keys.contains(where: { $0.hasPrefix("bankAccount") }) { showBank = true }
@@ -524,6 +679,191 @@ struct ContactFormView: View {
         } else if let error = runner.error {
             revealErrors()
             toasts.error(error.fieldMessages.isEmpty ? error.userMessage : APIError.validationMessage)
+        }
+    }
+}
+
+// MARK: - Componentes do formulário
+
+/// Cabeçalho de seção no padrão do Astrea: ícone azul, título em seminegrito e, à direita, o "+" azul das seções com
+/// itens ou o chevron das recolhíveis.
+private struct ContactSectionHeader<Trailing: View>: View {
+    let title: String
+    let systemImage: String
+    @ViewBuilder var trailing: () -> Trailing
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: systemImage)
+                .font(.orvya(.title3))
+                .foregroundStyle(Color.brandPrimary)
+                .frame(minWidth: 28)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.orvya(.title3, weight: .semibold))
+                .foregroundStyle(Color.orvyaInk)
+                .multilineTextAlignment(.leading)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 8)
+            trailing()
+        }
+        .frame(minHeight: 44)
+    }
+}
+
+extension ContactSectionHeader where Trailing == EmptyView {
+    init(title: String, systemImage: String) {
+        self.init(title: title, systemImage: systemImage) { EmptyView() }
+    }
+}
+
+/// Cabeçalho das seções recolhíveis (Endereços, Dados complementares...): tocar nele abre ou fecha a seção.
+private struct ContactCollapsibleHeader: View {
+    let title: String
+    let systemImage: String
+    @Binding var isExpanded: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
+        } label: {
+            ContactSectionHeader(title: title, systemImage: systemImage) {
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .font(.orvya(.body, weight: .semibold))
+                    .foregroundStyle(Color.brandPrimary)
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressDimStyle())
+        .accessibilityValue(isExpanded ? "Expandida" : "Recolhida")
+    }
+}
+
+/// Seletor rotulado no padrão do Astrea: o valor no campo preenchido, com o triângulo, abre o menu com as opções.
+private struct ContactMenuPicker<Value: Hashable, Options: View>: View {
+    let title: String
+    @Binding var selection: Value
+    let valueText: String?
+    var placeholder = "Selecione"
+    var required = false
+    var error: String?
+    var identifier: String?
+    @ViewBuilder var options: () -> Options
+
+    var body: some View {
+        FieldBlock(label: title, required: required, error: error) {
+            Menu {
+                Picker(title, selection: $selection) {
+                    options()
+                }
+            } label: {
+                FilledValueLabel(text: valueText, placeholder: placeholder)
+                    .overlay {
+                        if error != nil {
+                            RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous)
+                                .strokeBorder(Color.statusDanger, lineWidth: 1)
+                        }
+                    }
+            }
+            .accessibilityLabel(title)
+            .accessibilityValue(valueText ?? placeholder)
+            .accessibilityIdentifier(identifier ?? title)
+        }
+    }
+}
+
+/// Campo de texto rotulado e preenchido: o rótulo em cima, o fundo cinza névoa e o erro do campo embaixo.
+private struct ContactPlainField: View {
+    let title: String
+    @Binding var text: String
+    var prompt: String?
+    var required = false
+    var error: String?
+    var keyboard: UIKeyboardType = .default
+    var capitalization: TextInputAutocapitalization = .sentences
+    var contentType: UITextContentType?
+    var autocorrection = true
+    var identifier: String?
+
+    var body: some View {
+        FieldBlock(label: title, required: required, error: error) {
+            TextField(title, text: $text, prompt: prompt.map { Text($0) })
+                .font(.orvya(.body))
+                .keyboardType(keyboard)
+                .textContentType(contentType)
+                .textInputAutocapitalization(capitalization)
+                .autocorrectionDisabled(!autocorrection)
+                .orvyaFieldBackground(error: error != nil)
+                .accessibilityIdentifier(identifier ?? title)
+        }
+    }
+}
+
+/// Campo de texto opcional (`String?`): vazio vira `nil`, com a máscara de dígitos quando houver.
+private struct ContactOptionalField: View {
+    let title: String
+    @Binding var text: String?
+    var prompt: String?
+    var error: String?
+    var mask: ((String) -> String)?
+    var keyboard: UIKeyboardType = .default
+    var capitalization: TextInputAutocapitalization = .sentences
+    var contentType: UITextContentType?
+    var identifier: String?
+
+    var body: some View {
+        ContactPlainField(title: title, text: Binding(get: { text ?? "" }, set: { value in
+            let masked = mask?(value) ?? value
+            text = masked.isEmpty ? nil : masked
+        }), prompt: prompt, error: error, keyboard: keyboard, capitalization: capitalization, contentType: contentType, identifier: identifier)
+    }
+}
+
+/// Data civil opcional no campo preenchido: "Adicionar" quando vazia; o seletor e o limpar quando preenchida.
+private struct ContactDateField: View {
+    let title: String
+    @Binding var date: LocalDate?
+    var error: String?
+
+    var body: some View {
+        FieldBlock(label: title, error: error) {
+            if let current = date {
+                HStack(spacing: 8) {
+                    DatePicker(title, selection: Binding(get: { current.localDate }, set: { date = LocalDate($0) }), displayedComponents: .date)
+                        .labelsHidden()
+                        .environment(\.locale, BR.locale)
+                    Spacer(minLength: 0)
+                    Button {
+                        date = nil
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.orvyaIcon)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Limpar \(title.lowercased())")
+                }
+                .padding(.trailing, -10)
+                .orvyaFieldBackground(error: error != nil)
+            } else {
+                Button {
+                    date = LocalDate.today
+                } label: {
+                    FilledValueLabel(text: nil, placeholder: "Adicionar", systemImage: "calendar", showsDisclosure: false)
+                        .overlay {
+                            if error != nil {
+                                RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous)
+                                    .strokeBorder(Color.statusDanger, lineWidth: 1)
+                            }
+                        }
+                }
+                .buttonStyle(PressDimStyle())
+                .accessibilityLabel(title)
+                .accessibilityValue("Adicionar")
+            }
         }
     }
 }

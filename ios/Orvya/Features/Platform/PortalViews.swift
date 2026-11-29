@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-// Portal do Cliente: o app inteiro da sessão PORTAL (Meus processos, Pagamentos, Novidades e Meu perfil).
+// Portal do Cliente: o app inteiro da sessão PORTAL (Meus processos, Pagamentos, Novidades e Meu perfil), em abas.
 
 enum PortalTab: String, Hashable, CaseIterable {
     case matters, payments, news, profile
@@ -15,34 +15,22 @@ enum PortalTab: String, Hashable, CaseIterable {
         }
     }
 
-    var icon: SideMenuIcon {
+    var systemImage: String {
         switch self {
-        case .matters: .symbol("briefcase")
-        case .payments: .symbol("creditcard")
-        case .news: .symbol("megaphone")
-        case .profile: .symbol("person.crop.circle")
-        }
-    }
-
-    /// Identificador de teste (mantido das abas: `portal.tab.processos`).
-    var testId: String {
-        switch self {
-        case .matters: "portal.tab.processos"
-        case .payments: "portal.tab.pagamentos"
-        case .news: "portal.tab.novidades"
-        case .profile: "portal.tab.perfil"
+        case .matters: "folder"
+        case .payments: "creditcard"
+        case .news: "megaphone"
+        case .profile: "person.crop.circle"
         }
     }
 }
 
-/// Raiz do Portal do Cliente para sessões `PORTAL`, com o mesmo menu lateral do escritório (padrão do app do Claude).
+/// Raiz do Portal do Cliente para sessões `PORTAL`, com a barra de abas do escritório (padrão do Astrea): Meus
+/// processos, Pagamentos, Novidades e Meu perfil.
 struct PortalRootView: View {
     @Environment(SessionStore.self) private var session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: PortalTab = .matters
     @State private var header: Loader<PortalMe>?
-    @State private var menuOpen = false
-    @State private var visibleRoot: PortalTab?
 
     init() {}
 
@@ -53,16 +41,11 @@ struct PortalRootView: View {
             } else if case .some(.failed(let error)) = header?.state, let api = error as? APIError, api.code == "FEATURE_DISABLED" || api.code == "TENANT_BLOCKED" {
                 PortalBlockedView(title: "Portal indisponível", message: api.userMessage)
             } else {
-                SideMenuContainer(isOpen: $menuOpen, edgeSwipeEnabled: visibleRoot == tab) {
-                    PortalMenuView(selection: tab, office: header?.value?.office?.name) { chosen in
-                        withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) {
-                            tab = chosen
-                            menuOpen = false
-                        }
-                    }
-                } content: {
-                    NavigationStack { root(tab) }
-                        .id(tab)
+                TabView(selection: $tab) {
+                    Tab(value: PortalTab.matters) { stack(.matters) } label: { label(.matters) }
+                    Tab(value: PortalTab.payments) { stack(.payments) } label: { label(.payments) }
+                    Tab(value: PortalTab.news) { stack(.news) } label: { label(.news) }
+                    Tab(value: PortalTab.profile) { stack(.profile) } label: { label(.profile) }
                 }
             }
         }
@@ -75,21 +58,15 @@ struct PortalRootView: View {
         }
     }
 
-    private func root(_ t: PortalTab) -> some View {
-        screen(t)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) { menuOpen = true }
-                    } label: {
-                        SideMenuGlyph()
-                    }
-                    .accessibilityLabel("Menu")
-                    .accessibilityIdentifier("shell.menu")
-                }
-            }
-            .onAppear { visibleRoot = t }
-            .onDisappear { if visibleRoot == t { visibleRoot = nil } }
+    private func stack(_ t: PortalTab) -> some View {
+        NavigationStack {
+            screen(t)
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private func label(_ t: PortalTab) -> some View {
+        TabLabel(title: t.title, systemImage: t.systemImage)
     }
 
     @ViewBuilder
@@ -103,79 +80,6 @@ struct PortalRootView: View {
     }
 }
 
-/// Menu lateral do Portal do Cliente: o logo e o escritório, os três módulos e, no rodapé, o perfil.
-private struct PortalMenuView: View {
-    let selection: PortalTab
-    let office: String?
-    let choose: (PortalTab) -> Void
-
-    @Environment(SessionStore.self) private var session
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                OrvyaLogo(height: 26)
-                if let office = office?.nilIfBlank {
-                    Text(office)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.graphite)
-                        .lineLimit(2)
-                }
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 14)
-            .padding(.bottom, 18)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach([PortalTab.matters, .payments, .news], id: \.self) { t in
-                        SideMenuRow(title: t.title, icon: t.icon, selected: selection == t) { choose(t) }
-                            .accessibilityIdentifier(t.testId)
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 120)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .overlay(alignment: .bottom) {
-            HStack(spacing: 12) {
-                Button { choose(.profile) } label: {
-                    HStack(spacing: 12) {
-                        AvatarView(name: session.me?.user.name ?? "", size: 40)
-                            .padding(4)
-                            .background(Color.orvyaCard, in: Circle())
-                            .overlay { Circle().strokeBorder(Color.orvyaLine, lineWidth: 0.5) }
-                            .shadow(color: .black.opacity(0.06), radius: 6, x: 0, y: 2)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(session.me?.user.displayName ?? "")
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(selection == .profile ? Color.brandPrimary : Color.orvyaInk)
-                                .lineLimit(1)
-                            Text("Meu perfil")
-                                .font(.caption)
-                                .foregroundStyle(Color.graphite)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(selection == .profile ? .isSelected : [])
-                .accessibilityIdentifier(PortalTab.profile.testId)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 40)
-            .padding(.bottom, 8)
-            .background {
-                LinearGradient(colors: [Color.orvyaMenu.opacity(0), Color.orvyaMenu], startPoint: .top, endPoint: .center)
-                    .ignoresSafeArea(edges: .bottom)
-                    .allowsHitTesting(false)
-            }
-        }
-    }
-}
-
 /// Portal bloqueado (função fora do plano, escritório suspenso): só sair.
 private struct PortalBlockedView: View {
     let title: String
@@ -184,13 +88,11 @@ private struct PortalBlockedView: View {
 
     var body: some View {
         NavigationStack {
-            ContentUnavailableView {
-                Label(title, systemImage: "lock")
-            } description: {
-                Text(message)
-            } actions: {
+            StateMessageView(title: title, message: message, systemImage: "lock") {
                 Button("Sair") { Task { await session.logout() } }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.orvyaSecondary)
+                    .frame(maxWidth: 260)
+                    .padding(.top, 6)
                     .accessibilityIdentifier("portal.sair")
             }
             .navigationTitle("Portal do Cliente")
@@ -218,7 +120,7 @@ struct PortalMattersView: View {
         PlatformLoadView(loader: loader) { data in
             let matters = filtered(data.matters)
             List {
-                if let office { Section { Text("Portal do Cliente · \(office)").font(.subheadline).foregroundStyle(.secondary) } }
+                if let office { Section { Text("Portal do Cliente · \(office)").font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
                 if data.matters.isEmpty {
                     EmptyStateView(title: "Nenhum processo disponível", message: "Aparecem aqui quando o escritório vinculá-los ao seu cadastro.", systemImage: "briefcase")
                         .listRowBackground(Color.clear)
@@ -233,11 +135,11 @@ struct PortalMattersView: View {
                 if !data.documents.isEmpty {
                     Section {
                         ForEach(data.documents) { d in PortalDocumentRow(document: d, previewer: previewer) }
-                    } header: {
+                    } header: { Group {
                         Text("Outros documentos")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("Sem ligação com um processo.")
-                    }
+                    }.orvyaSectionFooter() }
                 }
             }
             .orvyaCanvas()
@@ -277,12 +179,12 @@ private struct PortalMatterRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(matter.title).font(.headline).lineLimit(2)
+                Text(matter.title).font(.orvya(.headline)).lineLimit(2)
                 Spacer(minLength: 8)
                 StatusBadge(text: PortalLabels.matterStatus(matter.status), tone: matter.isActive ? .success : .neutral)
             }
-            Text(line).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-            Text(last).font(.footnote).foregroundStyle(.secondary)
+            Text(line).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+            Text(last).font(.orvya(.footnote)).foregroundStyle(.secondary)
         }
     }
 
@@ -325,7 +227,7 @@ private struct PortalDocumentRow: View {
                 Image(systemName: document.isLink ? "link" : "arrow.down.doc").foregroundStyle(Color.brandPrimary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(document.description).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                    Text(BR.date(document.createdAt, timeZone: .saoPaulo)).font(.caption).foregroundStyle(.secondary)
+                    Text(BR.date(document.createdAt, timeZone: .saoPaulo)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -370,9 +272,9 @@ struct PortalMatterDetailView: View {
                     if d.hearings.isEmpty { Text("Nenhuma audiência agendada").foregroundStyle(.secondary) }
                     ForEach(d.hearings) { h in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(h.title).font(.headline)
-                            Text(BR.dateTime(h.startAt, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.subheadline).foregroundStyle(.secondary)
-                            if !h.place.isEmpty { Text(h.place).font(.footnote).foregroundStyle(.secondary) }
+                            Text(h.title).font(.orvya(.headline))
+                            Text(BR.dateTime(h.startAt, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                            if !h.place.isEmpty { Text(h.place).font(.orvya(.footnote)).foregroundStyle(.secondary) }
                             if let raw = h.meetingUrl, let url = URL(string: raw) {
                                 Button("Acessar sala virtual") { openURL(url) }
                                     .buttonStyle(.borderless)
@@ -410,15 +312,15 @@ private struct PortalMovementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(BR.dateTime(movement.occurredAt, timeZone: .saoPaulo)).font(.caption).foregroundStyle(.secondary)
+            Text(BR.dateTime(movement.occurredAt, timeZone: .saoPaulo)).font(.orvya(.caption)).foregroundStyle(.secondary)
             if let explanation = movement.explanation {
                 Text(explanation.text)
-                Text("Explicação do escritório").font(.caption).foregroundStyle(.secondary)
+                Text("Explicação do escritório").font(.orvya(.caption)).foregroundStyle(.secondary)
                 if let html = movement.contentHtml {
                     DisclosureGroup("Ver o texto do andamento", isExpanded: $showText) {
-                        Text(PlatformHTML.plainText(html)).font(.subheadline).textSelection(.enabled)
+                        Text(PlatformHTML.plainText(html)).font(.orvya(.subheadline)).textSelection(.enabled)
                     }
-                    .font(.subheadline)
+                    .font(.orvya(.subheadline))
                 }
             } else if let html = movement.contentHtml {
                 Text(PlatformHTML.plainText(html)).textSelection(.enabled)
@@ -471,13 +373,13 @@ private struct PortalInvoiceRow: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Fatura nº \(invoice.number.map(String.init) ?? "—")").font(.headline)
-                Text("Emissão \(BR.date(invoice.issueDate)) · Vencimento \(BR.date(invoice.dueDate))").font(.footnote).foregroundStyle(.secondary)
-                if !invoice.isPaid { Text("Ver opções de pagamento").font(.footnote).foregroundStyle(Color.brandPrimary) }
+                Text("Fatura nº \(invoice.number.map(String.init) ?? "—")").font(.orvya(.headline))
+                Text("Emissão \(BR.date(invoice.issueDate)) · Vencimento \(BR.date(invoice.dueDate))").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                if !invoice.isPaid { Text("Ver opções de pagamento").font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary) }
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 6) {
-                Text(BR.money(invoice.netValue)).font(.body.monospacedDigit())
+                Text(BR.money(invoice.netValue)).font(.orvya(.body).monospacedDigit())
                 badge
             }
         }
@@ -533,7 +435,7 @@ private struct PortalPaymentSheet: View {
             .orvyaCanvas()
             .navigationTitle("Fatura nº \(invoice.number.map(String.init) ?? "—")")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
     }
@@ -553,8 +455,8 @@ struct PortalNewsView: View {
             } else {
                 List(items) { n in
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(n.title).font(.headline)
-                        if let d = n.localDate { Text(BR.date(d)).font(.caption).foregroundStyle(.secondary) }
+                        Text(n.title).font(.orvya(.headline))
+                        if let d = n.localDate { Text(BR.date(d)).font(.orvya(.caption)).foregroundStyle(.secondary) }
                         if let body = n.body { Text(body) }
                         if let raw = n.link, let url = URL(string: raw) {
                             Button("Saiba mais") { openURL(url) }.buttonStyle(.borderless)
@@ -594,8 +496,8 @@ struct PortalProfileView: View {
                     HStack(spacing: 12) {
                         AvatarView(name: p.name, size: 44)
                         VStack(alignment: .leading) {
-                            Text(p.name).font(.headline)
-                            Text("Acesso com \(session.me?.user.email ?? "")").font(.subheadline).foregroundStyle(.secondary)
+                            Text(p.name).font(.orvya(.headline))
+                            Text("Acesso com \(session.me?.user.email ?? "")").font(.orvya(.subheadline)).foregroundStyle(.secondary)
                         }
                     }
                     if let office = header?.office?.name { InfoRow(label: "Escritório", value: office) }
@@ -617,7 +519,7 @@ struct PortalProfileView: View {
                     ForEach(Array(p.addresses.enumerated()), id: \.offset) { _, a in
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(a.street), \(a.number)\(a.complement?.nilIfBlank.map { " — \($0)" } ?? "")")
-                            Text("\(a.district) · \(a.city)/\(a.state) · \(a.zipCode)").font(.footnote).foregroundStyle(.secondary)
+                            Text("\(a.district) · \(a.city)/\(a.state) · \(a.zipCode)").font(.orvya(.footnote)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -733,16 +635,16 @@ private struct PortalProfileForm: View {
                         FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
                         field("País", $addresses[i].country, "addresses.\(i).country")
                         Button("Remover endereço", role: .destructive) { addresses.remove(at: i) }
-                    } header: {
+                    } header: { Group {
                         Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
-                    }
+                    }.orvyaSectionHeader() }
                 }
                 if addresses.count < PortalProfileUpdate.maxAddresses {
                     Section {
                         Button { addresses.append(PortalAddress()) } label: { Label("Adicionar endereço", systemImage: "plus") }
-                    } header: {
+                    } header: { Group {
                         if addresses.isEmpty { Text("Endereços") }
-                    }
+                    }.orvyaSectionHeader() }
                 }
             }
             .orvyaCanvas()
@@ -751,7 +653,7 @@ private struct PortalProfileForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }

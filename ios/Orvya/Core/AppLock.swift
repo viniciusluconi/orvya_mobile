@@ -72,7 +72,7 @@ struct AppLockOverlay: View {
         if lock.isLocked {
             VStack(spacing: 24) {
                 Image("Symbol").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
-                Text("O Orvya está bloqueado").font(.title3.weight(.semibold))
+                Text("O Orvya está bloqueado").font(.orvya(.title3, weight: .semibold))
                 Button("Desbloquear com \(lock.biometryName)") { Task { await lock.unlock() } }
                     .buttonStyle(.orvyaPrimary)
                     .padding(.horizontal, 40)
@@ -104,7 +104,7 @@ struct AppLockToggle: View {
         })) {
             VStack(alignment: .leading) {
                 Text("Bloquear com \(lock.biometryName)")
-                Text("Pede a autenticação do aparelho ao abrir o app.").font(.caption).foregroundStyle(.secondary)
+                Text("Pede a autenticação do aparelho ao abrir o app.").font(.orvya(.caption)).foregroundStyle(.secondary)
             }
         }
         .disabled(!lock.isAvailable)

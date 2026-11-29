@@ -80,7 +80,7 @@ struct DocumentFormSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -105,11 +105,11 @@ struct DocumentFormSheet: View {
                     PickedFilesList(files: $files)
                     AttachmentPicker(files: $files, label: files.isEmpty ? "Escolher arquivos" : "Adicionar mais arquivos")
                     FieldErrorText(message: err("files"))
-                } header: {
+                } header: { Group {
                     Text("Arquivos")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("Até \(MultipartForm.maxFiles) arquivos de até 25 MB cada (29 MB por envio).")
-                }
+                }.orvyaSectionFooter() }
             } else if editId != nil, !isLinkKind, !isStandardHTML {
                 Section {
                     if let name = existing?.fileName { Label(name, systemImage: "doc") }
@@ -117,9 +117,9 @@ struct DocumentFormSheet: View {
                     if files.isEmpty {
                         AttachmentPicker(files: $files, maxFiles: 1, label: "Substituir arquivo")
                     }
-                } header: {
+                } header: { Group {
                     Text("Arquivo")
-                }
+                }.orvyaSectionHeader() }
             }
             if isLinkKind {
                 Section {
@@ -130,9 +130,9 @@ struct DocumentFormSheet: View {
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("documents.form.url")
                     FieldErrorText(message: err("url"))
-                } header: {
+                } header: { Group {
                     Text("Link")
-                }
+                }.orvyaSectionHeader() }
             }
             Section {
                 TextField(isStandardHTML ? "Título" : "Descrição", text: $description, prompt: Text("Ex.: Contrato de honorários assinado"), axis: .vertical)
@@ -140,11 +140,11 @@ struct DocumentFormSheet: View {
                     .accessibilityIdentifier("documents.form.description")
                     .onChange(of: description) { _, v in if v.count > DocumentLabels.descriptionMax { description = String(v.prefix(DocumentLabels.descriptionMax)) } }
                 FieldErrorText(message: err("description") ?? err("title"))
-            } header: {
+            } header: { Group {
                 Text(isStandardHTML ? "Título" : "Descrição")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("\(description.count)/\(DocumentLabels.descriptionMax)")
-            }
+            }.orvyaSectionFooter() }
             Section("Vínculos") {
                 EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
                 FieldErrorText(message: err("matterId") ?? err("consultationId"))
@@ -156,18 +156,18 @@ struct DocumentFormSheet: View {
             if editId == nil {
                 Section {
                     Toggle("Compartilhar com o cliente", isOn: $shareWithClient)
-                } footer: {
+                } footer: { Group {
                     Text("Publica o documento no portal do cliente.")
-                }
+                }.orvyaSectionFooter() }
             }
             if isStandardHTML, let html = existing?.contentHtml, !html.isEmpty {
                 Section {
                     ContactsHTMLText(html: html)
-                } header: {
+                } header: { Group {
                     Text("Conteúdo")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("O texto é editado no Orvya para computador. Aqui você altera o título e os vínculos.")
-                }
+                }.orvyaSectionFooter() }
             }
         }
         .orvyaCanvas()
@@ -362,11 +362,11 @@ struct DocumentGenerateSheet: View {
                     Text("PDF").tag(DocumentGenerateInput.Format.pdf)
                 }
                 .pickerStyle(.segmented)
-            } header: {
+            } header: { Group {
                 Text("Documento")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 if !pdfEnabled { Text("PDF indisponível no momento.") }
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -380,9 +380,9 @@ struct DocumentGenerateSheet: View {
                     TextField(v.label, text: Binding(get: { customValues[v.name] ?? "" }, set: { customValues[v.name] = String($0.prefix(2000)) }), axis: .vertical)
                         .lineLimit(1...4)
                 }
-            } footer: {
+            } footer: { Group {
                 Text("Campos vazios ficam em branco no documento.")
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

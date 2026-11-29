@@ -150,7 +150,7 @@ struct DebtCalculationEditorView: View {
             }
             .accessibilityIdentifier("calculations.indice")
             if let hint = coverageHint {
-                Text(hint).font(.footnote).foregroundStyle(.secondary)
+                Text(hint).font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
             Toggle("Aplicar deflação", isOn: $input.deflate)
         }
@@ -208,9 +208,9 @@ struct DebtCalculationEditorView: View {
             CalcDecimalField("Valor do ajuste livre", value: Binding(
                 get: { input.freeField?.value },
                 set: { v in input.freeField = v.map { CalcFreeField(description: input.freeField?.description ?? "", value: $0) } }), allowNegative: true)
-        } header: {
+        } header: { Group {
             Text("Multas, honorários e ajustes")
-        }
+        }.orvyaSectionHeader() }
         .disabled(!editable)
     }
 
@@ -254,11 +254,11 @@ struct DebtCalculationEditorView: View {
                 Button("Gerar parcelas mensais") { input = input.generatingMonthlyItems(count: generateCount) }
                     .disabled(input.items.first?.date == nil)
             }
-        } header: {
+        } header: { Group {
             Text("Parcelas, pagamentos e custas")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("\(input.items.count) de \(CalcCatalog.maxItems) parcelas. Pagamentos e abatimentos em valor negativo. Custas só têm correção monetária.")
-        }
+        }.orvyaSectionFooter() }
     }
 
     private func itemRow(_ item: CalcItemInput) -> some View {
@@ -268,12 +268,12 @@ struct DebtCalculationEditorView: View {
                 Text("\(n). \(item.description.isEmpty ? (item.kind == "COST" ? "Custas" : "Parcela") : item.description)")
                     .foregroundStyle(.primary)
                 Text([item.date.map { BR.date($0) } ?? "Sem data", item.kind == "COST" ? "Custas" : nil, item.interestFrom.map { "juros desde \(BR.date($0))" }].compactMap { $0 }.joined(separator: " · "))
-                    .font(.caption)
+                    .font(.orvya(.caption))
                     .foregroundStyle(item.date == nil ? Color.statusWarning : .secondary)
             }
             Spacer()
             Text(item.value.map { BR.money($0) } ?? "—")
-                .font(.subheadline.monospacedDigit())
+                .font(.orvya(.subheadline).monospacedDigit())
                 .foregroundStyle(CalcDecimal.isNegative(item.value ?? "0") ? Color.statusSuccess : .primary)
         }
     }
@@ -282,7 +282,7 @@ struct DebtCalculationEditorView: View {
     private var toolbar: some ToolbarContent {
         if dirty && editable {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancelar") { confirmLeave = true }
+                SheetCloseButton("Cancelar") { confirmLeave = true }
             }
         }
         ToolbarItem(placement: .confirmationAction) {
@@ -456,9 +456,9 @@ struct CalcItemEditorSheet: View {
                     Picker("Tipo", selection: $item.kind) {
                         ForEach(CalcCatalog.itemKinds, id: \.value) { k in Text(k.label).tag(k.value) }
                     }
-                } footer: {
+                } footer: { Group {
                     Text("Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa. Preencha “Juros a partir de” só se os juros começarem em data diferente da parcela. Custas recebem só correção monetária.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .disabled(!editable)
@@ -466,7 +466,7 @@ struct CalcItemEditorSheet: View {
             .navigationTitle("Parcela")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("OK") {
                         onSave(item)

@@ -3,7 +3,7 @@ import Observation
 import SwiftUI
 
 /// Registros abertos por último (processos, contatos, atividades, publicações, documentos e atendimentos), para a seção
-/// Recentes do menu lateral, como as conversas recentes do app do Claude. Ficam só neste iPhone, por pessoa e escritório,
+/// Recentes da aba Menu. Ficam só neste iPhone, por pessoa e escritório,
 /// e são apagados ao sair da conta.
 @MainActor
 @Observable
@@ -35,9 +35,9 @@ final class RecentsStore {
             }
         }
 
-        var icon: SideMenuIcon {
+        var icon: MenuIcon {
             switch kind {
-            case .matter: .symbol("briefcase")
+            case .matter: .symbol("folder")
             case .contact: .symbol("person")
             case .activity: .symbol("checklist")
             case .publication: .symbol("newspaper")
@@ -84,7 +84,7 @@ final class RecentsStore {
 }
 
 extension View {
-    /// Guarda o registro aberto nos Recentes do menu lateral assim que o título carrega.
+    /// Guarda o registro aberto nos Recentes da aba Menu assim que o título carrega.
     @MainActor
     func recordsRecent(_ kind: RecentsStore.Item.Kind, id: String, title: String?) -> some View {
         onChange(of: title, initial: true) { _, value in

@@ -61,7 +61,7 @@ struct PublicationDetailView: View {
                 detail(p)
             } else if let loadError {
                 if (loadError as? APIError)?.isNotFound == true || (loadError as? APIError)?.isForbidden == true {
-                    ContentUnavailableView {
+                    OrvyaUnavailableView {
                         Label("Publicação não encontrada", systemImage: "questionmark.folder")
                     } description: {
                         Text("Ela pode ter sido excluída do aplicativo ou você não tem acesso a ela.")
@@ -141,19 +141,19 @@ struct PublicationDetailView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    if let j = p.journal, !j.isEmpty { Text(j).font(.subheadline).foregroundStyle(.secondary) }
+                    if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(.secondary) }
                     Spacer(minLength: 0)
                     if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
                 }
                 if let number = p.processNumber {
-                    Text(number).font(.body.monospacedDigit()).textSelection(.enabled)
+                    Text(number).font(.orvya(.body).monospacedDigit()).textSelection(.enabled)
                 }
             }
-        } footer: {
+        } footer: { Group {
             if let n = neighbors, let position = n.position, n.total > 0 {
                 Text("\(position) de \(n.total) na lista de \(listStatus(p).tabLabel.lowercased())")
             }
-        }
+        }.orvyaSectionFooter() }
     }
 
     @ViewBuilder private func treatedSection(_ action: PublicationBulkAction) -> some View {
@@ -193,10 +193,10 @@ struct PublicationDetailView: View {
                 }
                 .accessibilityIdentifier("publications.detalhe.processo")
                 if p.statusValue == .received {
-                    Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.footnote).foregroundStyle(.secondary)
+                    Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 } else if p.statusValue == .assigned {
                     NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) {
-                        Text("A publicação está nos andamentos do processo. Ver andamentos").font(.footnote)
+                        Text("A publicação está nos andamentos do processo. Ver andamentos").font(.orvya(.footnote))
                     }
                 }
                 if canLink {
@@ -225,7 +225,7 @@ struct PublicationDetailView: View {
             if choosing {
                 if p.matter == nil, suggestion == nil {
                     Text("Vincule a publicação ao processo dela: ao concluir, ela entra nos andamentos do processo.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
                 EntityPicker(title: p.matter == nil ? "Processo" : "Novo processo", type: .matter, selection: $matterChoice, placeholder: "Título ou número")
                 FieldErrorText(message: matterError)
@@ -241,12 +241,12 @@ struct PublicationDetailView: View {
                         .disabled(linking)
                 }
                 if let number = p.processNumber, p.matter == nil, suggestion == nil {
-                    Text("Nenhum processo cadastrado com o número \(number).").font(.footnote).foregroundStyle(.secondary)
+                    Text("Nenhum processo cadastrado com o número \(number).").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
-        } header: {
+        } header: { Group {
             Text("Processo")
-        }
+        }.orvyaSectionHeader() }
     }
 
     // MARK: Atividades
@@ -259,17 +259,17 @@ struct PublicationDetailView: View {
         Section {
             if received {
                 if suggestionsLoading {
-                    HStack { ProgressView(); Text("Lendo prazos e datas do texto…").font(.footnote).foregroundStyle(.secondary) }
+                    HStack { ProgressView(); Text("Lendo prazos e datas do texto…").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 } else if let list = suggestions, !list.isEmpty {
                     ForEach(Array(list.enumerated()), id: \.offset) { _, s in
                         HStack(alignment: .top, spacing: 10) {
                             PubActivityTypeIcon(type: s.activityType)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(s.title).font(.subheadline)
+                                Text(s.title).font(.orvya(.subheadline))
                                 Text("\(s.activityType?.label ?? s.type) · \(PubDates.when(type: s.type, dueDate: s.dueDate, startAt: s.startAt, allDay: false, tz: tz))")
-                                    .font(.caption.monospacedDigit())
+                                    .font(.orvya(.caption).monospacedDigit())
                                     .foregroundStyle(s.type == ActivityType.deadline.rawValue ? Color.statusDanger : Color.secondary)
-                                if let r = s.reason, !r.isEmpty { Text(r).font(.caption).foregroundStyle(.secondary).lineLimit(3) }
+                                if let r = s.reason, !r.isEmpty { Text(r).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(3) }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -292,9 +292,9 @@ struct PublicationDetailView: View {
                     HStack(alignment: .top, spacing: 10) {
                         PubActivityTypeIcon(type: a.activityType)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(a.title).font(.subheadline).strikethrough(a.status != "OPEN")
+                            Text(a.title).font(.orvya(.subheadline)).strikethrough(a.status != "OPEN")
                             Text([PubDates.when(type: a.type, dueDate: a.dueDate, startAt: a.startAt, allDay: a.allDay, tz: tz), a.responsibleName].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                                .font(.orvya(.caption).monospacedDigit()).foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
                         if a.status == "DONE" { StatusBadge(text: "Concluída", tone: .success) }
@@ -308,7 +308,7 @@ struct PublicationDetailView: View {
             }
             if hidden > 0 {
                 Text(hidden == 1 ? "Mais 1 atividade que você não tem acesso para ver." : "Mais \(hidden) atividades que você não tem acesso para ver.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.orvya(.caption)).foregroundStyle(.secondary)
             }
             if !types.isEmpty {
                 Menu {
@@ -321,11 +321,11 @@ struct PublicationDetailView: View {
                 .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
                 .accessibilityIdentifier("publications.adicionarAtividade")
             }
-        } header: {
+        } header: { Group {
             Text(received && !(suggestions ?? []).isEmpty ? "Sugestões a partir do texto" : "Atividades")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             if received, !visible.isEmpty { Text("As atividades já criadas aparecem acima; concluir registra a publicação no processo.") }
-        }
+        }.orvyaSectionFooter() }
     }
 
     // MARK: Texto
@@ -352,14 +352,14 @@ struct PublicationDetailView: View {
                         .accessibilityIdentifier("publications.destacar")
                 }
                 Text(PubText.highlighted(text, query: context?.query, rules: highlight))
-                    .font(.body)
+                    .font(.orvya(.body))
                     .lineSpacing(4)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("publications.texto")
             }
-        } header: {
+        } header: { Group {
             Text("Texto da publicação")
-        }
+        }.orvyaSectionHeader() }
     }
 
     // MARK: Tratamento

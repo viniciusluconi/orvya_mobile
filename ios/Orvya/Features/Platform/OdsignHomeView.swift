@@ -134,7 +134,7 @@ struct OdsignHomeView: View {
                     matter = option
                     pickingMatter = false
                 }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { pickingMatter = false } } }
+                .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingMatter = false } } }
             }
         }
     }
@@ -185,13 +185,13 @@ struct OdsignHomeView: View {
                     }
                     if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
                 }
-            } header: {
+            } header: { Group {
                 HStack {
                     Text("\(loader?.total ?? 0) \((loader?.total ?? 0) == 1 ? "envelope" : "envelopes")")
                     Spacer()
                     if let at = c.lastSyncAt { Text("Atualizado \(BR.relative(at))") }
                 }
-            }
+            }.orvyaSectionHeader() }
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -483,23 +483,23 @@ struct OdsignEnvelopeRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(envelope.subject).font(.headline).lineLimit(2)
+                Text(envelope.subject).font(.orvya(.headline)).lineLimit(2)
                 Spacer(minLength: 8)
                 if let date = envelope.deletedAt ?? envelope.updatedAt {
-                    Text(BR.date(date, timeZone: .saoPaulo)).font(.caption).foregroundStyle(.secondary)
+                    Text(BR.date(date, timeZone: .saoPaulo)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
             }
             Text(envelope.recipientsText.isEmpty ? "Sem destinatários" : "Para: \(envelope.recipientsText)")
-                .font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                .font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
             if envelope.inProgress {
                 ProgressView(value: Double(max(4, envelope.progress)), total: 100)
                     .accessibilityLabel("Progresso das assinaturas: \(envelope.progress)%")
-                Text(envelope.waitingText).font(.caption).foregroundStyle(.secondary)
+                Text(envelope.waitingText).font(.orvya(.caption)).foregroundStyle(.secondary)
             } else {
                 StatusBadge(text: envelope.label, tone: PlatformTone.envelope(envelope.status))
             }
             let links = [envelope.contact?.name.map { "Contato: \($0)" }, envelope.matter.map { "Processo: \($0.title)" }, envelope.deletedBy?.name.map { "Excluído por \($0)" }].compactMap { $0 }
-            if !links.isEmpty { Text(links.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
+            if !links.isEmpty { Text(links.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -531,7 +531,7 @@ struct OdsignNotConnectedView: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        ContentUnavailableView {
+        OrvyaUnavailableView {
             Label("Conecte a conta ODSign do escritório", systemImage: "signature")
         } description: {
             Text(connection.canManage
@@ -544,7 +544,7 @@ struct OdsignNotConnectedView: View {
                     .disabled(!connection.oauthAvailable)
                     .accessibilityIdentifier("odsign.conectarWeb")
                 if !connection.oauthAvailable {
-                    Text("A conexão com o ODSign não está disponível no momento. Fale com o suporte do Orvya.").font(.footnote).foregroundStyle(.secondary)
+                    Text("A conexão com o ODSign não está disponível no momento. Fale com o suporte do Orvya.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
         }
@@ -567,15 +567,15 @@ struct OdsignBulkLinkSheet: View {
                 Section {
                     EntityPicker(title: "Contato", type: .contact, selection: $contact)
                     EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: {
+                } footer: { Group {
                     Text("O campo em branco mantém o vínculo atual de cada envelope.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") {
                         saving = true

@@ -38,7 +38,7 @@ struct PublicationImportSheet: View {
             Form {
                 Section {
                     Text("CSV com as colunas data; diário; conteúdo; número CNJ ou JSON com a lista de publicações.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
                     Picker("Forma de importação", selection: $mode) {
                         ForEach(Mode.allCases) { Text($0.label).tag($0) }
                     }
@@ -75,13 +75,13 @@ struct PublicationImportSheet: View {
                 if !errors.isEmpty {
                     Section {
                         Text(saved ? "As demais já foram salvas. Corrija o conteúdo acima e reimporte." : "Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                         ForEach(errors, id: \.line) { e in
-                            Text("Linha \(e.line): \(e.message)").font(.footnote).foregroundStyle(Color.statusDanger)
+                            Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
                         }
-                    } header: {
+                    } header: { Group {
                         Text("Linhas não importadas")
-                    }
+                    }.orvyaSectionHeader() }
                     .accessibilityIdentifier("publications.importar.erros")
                 }
             }

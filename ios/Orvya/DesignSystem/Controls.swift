@@ -1,0 +1,353 @@
+import SwiftUI
+
+// Controles do layout no padrão do Astrea, com a paleta e a fonte do Orvya: cartões de filtro, legendas de tipo,
+// campos preenchidos com rótulo em cima, escolha segmentada, botão flutuante, linhas de detalhe e divisórias.
+
+/// Contador vermelho dos cartões de filtro e das abas (até 99+).
+struct CountBadge: View {
+    let count: Int
+
+    var body: some View {
+        Text(count > 99 ? "99+" : "\(count)")
+            .font(.orvya(.caption2, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(.white)
+            .padding(.horizontal, 5)
+            .frame(minWidth: 20, minHeight: 20)
+            .background(Color.statusDanger, in: Capsule())
+            .accessibilityHidden(true)
+    }
+}
+
+/// Cartão de filtro do Astrea: ícone em cima, rótulo embaixo (até duas linhas) e o contador no canto do ícone. O
+/// escolhido fica no Azul Profundo com texto branco; os demais, no cinza névoa.
+struct FilterCard: View {
+    let title: String
+    let systemImage: String
+    var badge = 0
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.orvya(.title3))
+                    .frame(height: 26, alignment: .leading)
+                    .overlay(alignment: .topTrailing) {
+                        if badge > 0 {
+                            CountBadge(count: badge)
+                                .fixedSize()
+                                .offset(x: 16, y: -8)
+                        }
+                    }
+                Spacer(minLength: 0)
+                Text(title)
+                    .font(.orvya(.subheadline, weight: .medium))
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(selected ? Color.white : Color.orvyaInk)
+            .padding(14)
+            .frame(width: 116, alignment: .topLeading)
+            .frame(minHeight: 92, alignment: .topLeading)
+            .background(selected ? Color.buttonPrimary : Color.orvyaSoft,
+                        in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+        }
+        .buttonStyle(PressDimStyle())
+        .accessibilityLabel(badge > 0 ? "\(title), \(badge)" : title)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// Faixa rolável de cartões de filtro, com a margem das telas.
+struct FilterCardBar<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(alignment: .top, spacing: 8) {
+                content()
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 4)
+        }
+        .scrollIndicators(.hidden)
+    }
+}
+
+/// Legenda do tipo em caixa alta e espaçada ("TAREFA"), na cor do tipo.
+struct TypeCaption: View {
+    let text: String
+    var tint: Color = .brandPrimary
+
+    var body: some View {
+        Text(text.uppercased(with: Locale(identifier: "pt_BR")))
+            .font(.orvya(.caption, weight: .semibold))
+            .tracking(0.8)
+            .foregroundStyle(tint)
+    }
+}
+
+/// Bloco de campo do Astrea: rótulo em grafite em cima (com * quando obrigatório), o controle e o erro do servidor.
+struct FieldBlock<Content: View>: View {
+    let label: String
+    var required = false
+    var error: String?
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(required ? label + "*" : label)
+                .font(.orvya(.subheadline))
+                .foregroundStyle(Color.graphite)
+            content()
+            FieldErrorText(message: error)
+        }
+    }
+}
+
+/// Campo de texto preenchido (cinza névoa, sem borda), com ícone opcional à esquerda.
+struct FilledTextField: View {
+    let placeholder: String
+    @Binding var text: String
+    var systemImage: String?
+    var axis: Axis = .horizontal
+    var error = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(Color.orvyaIcon)
+                    .accessibilityHidden(true)
+            }
+            TextField(placeholder, text: $text, axis: axis)
+                .font(.orvya(.body))
+                .padding(.vertical, axis == .vertical ? 14 : 0)
+        }
+        .orvyaFieldBackground(error: error)
+    }
+}
+
+/// Valor de seleção preenchido (abre um seletor): ícone, texto (ou o espaço reservado em grafite) e o triângulo.
+struct FilledValueLabel: View {
+    let text: String?
+    let placeholder: String
+    var systemImage: String?
+    var showsDisclosure = true
+
+    var body: some View {
+        HStack(spacing: 12) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .foregroundStyle(Color.orvyaIcon)
+                    .accessibilityHidden(true)
+            }
+            Text(text?.isEmpty == false ? text ?? "" : placeholder)
+                .font(.orvya(.body))
+                .foregroundStyle(text?.isEmpty == false ? Color.orvyaInk : Color.graphite)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if showsDisclosure {
+                Image(systemName: "chevron.down")
+                    .font(.orvya(.footnote, weight: .semibold))
+                    .foregroundStyle(Color.orvyaIcon)
+                    .accessibilityHidden(true)
+            }
+        }
+        .orvyaFieldBackground()
+        .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+    }
+}
+
+/// Campo de título do Astrea ("Descrição da tarefa*", "Nome*"): rótulo em cima, texto grande e a linha embaixo.
+struct TitleField: View {
+    let label: String
+    let placeholder: String
+    @Binding var text: String
+    var required = true
+    var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(required ? label + "*" : label)
+                .font(.orvya(.subheadline))
+                .foregroundStyle(Color.graphite)
+                .accessibilityHidden(true)
+            TextField(placeholder, text: $text, axis: .vertical)
+                .font(.orvya(.title, weight: .semibold))
+                .lineLimit(1...4)
+                .accessibilityLabel(label)
+            Rectangle()
+                .fill(error == nil ? Color.orvyaLine : Color.statusDanger)
+                .frame(height: 2)
+            FieldErrorText(message: error)
+        }
+    }
+}
+
+/// Opção da escolha segmentada.
+struct ChoiceOption<Value: Hashable>: Identifiable {
+    let value: Value
+    let title: String
+    var systemImage: String?
+    var id: Value { value }
+}
+
+/// Escolha segmentada do Astrea (a prioridade do formulário): segmentos colados em cinza, o escolhido em azul.
+struct SegmentedChoice<Value: Hashable>: View {
+    let options: [ChoiceOption<Value>]
+    @Binding var selection: Value
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let selected = option.value == selection
+                Button {
+                    selection = option.value
+                } label: {
+                    HStack(spacing: 6) {
+                        if let image = option.systemImage {
+                            Image(systemName: image).accessibilityHidden(true)
+                        }
+                        Text(option.title)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
+                    .font(.orvya(.subheadline, weight: .medium))
+                    .foregroundStyle(selected ? Color.white : Color.orvyaInk)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(selected ? Color.buttonPrimary : Color.orvyaSoft)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressDimStyle())
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+    }
+}
+
+/// Botão flutuante em cápsula branca com sombra (o "Hoje" da agenda do Astrea).
+struct FloatingPill: View {
+    let title: String
+    let systemImage: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: systemImage)
+                    .font(.orvya(.body, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(.orvya(.body, weight: .medium))
+            }
+            .foregroundStyle(Color.brandPrimary)
+            .padding(.horizontal, 18)
+            .frame(minHeight: 44)
+            .background(Color.orvyaCard, in: Capsule())
+            .shadow(color: .black.opacity(0.14), radius: 10, x: 0, y: 3)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(PressDimStyle())
+    }
+}
+
+/// Linha de detalhe do Astrea: ícone cinza à esquerda e, ao lado, o rótulo em grafite sobre o valor.
+struct MetaRow<Value: View>: View {
+    let systemImage: String
+    var label: String?
+    var tint: Color = .orvyaIcon
+    @ViewBuilder var value: () -> Value
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            Image(systemName: systemImage)
+                .font(.orvya(.title3))
+                .foregroundStyle(tint)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                if let label {
+                    Text(label)
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.graphite)
+                }
+                value()
+                    .font(.orvya(.body))
+                    .foregroundStyle(Color.orvyaInk)
+            }
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Selo de data preenchido do Astrea ("Quarta, 25 de nov"), em vermelho quando atrasado.
+struct DateChip: View {
+    let text: String
+    var late = false
+
+    var body: some View {
+        Text(text)
+            .font(.orvya(.body))
+            .foregroundStyle(late ? Color.statusDanger : Color.orvyaInk)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+    }
+}
+
+/// Divisória entre blocos (fina nas listas, grossa entre seções do menu e dos formulários).
+struct OrvyaDivider: View {
+    var thickness: CGFloat = 1
+
+    var body: some View {
+        Rectangle()
+            .fill(thickness > 1 ? Color.orvyaDivider : Color.orvyaLine)
+            .frame(height: thickness)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Toque com leve esmaecimento (cartões, segmentos e botões flutuantes).
+struct PressDimStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+/// Linha de lista tocável sem a seta do sistema: o fundo fica cinza névoa enquanto o dedo está nela.
+struct RowPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .background(configuration.isPressed ? Color.orvyaSoft : Color.clear)
+    }
+}
+
+/// Fechar ou cancelar uma folha: o X à esquerda da barra (como no Astrea e nas folhas do iOS 26, onde vira o círculo de
+/// vidro), com o texto antigo ("Cancelar", "Fechar") como rótulo de acessibilidade.
+struct SheetCloseButton: View {
+    let label: String
+    let action: () -> Void
+
+    init(_ label: String, action: @escaping () -> Void) {
+        self.label = label
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark")
+                .fontWeight(.semibold)
+        }
+        .accessibilityLabel(label)
+    }
+}

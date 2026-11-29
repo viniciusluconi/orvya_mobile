@@ -145,7 +145,7 @@ struct LawsuitSearchView: View {
                     }
                     .accessibilityIdentifier("lawsuit.situacao")
                 } else if let total = loader?.total {
-                    Text("\(total) processo(s) em monitoramento").font(.footnote).foregroundStyle(.secondary)
+                    Text("\(total) processo(s) em monitoramento").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
             }
             rows
@@ -196,7 +196,7 @@ struct LawsuitSearchView: View {
         } else if group == .links {
             EmptyStateView(title: "Nenhum processo em monitoramento", message: "Vincule um processo ao tribunal para acompanhá-lo aqui.", systemImage: "dot.radiowaves.left.and.right")
         } else {
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Nenhuma consulta feita", systemImage: "magnifyingglass")
             } actions: {
                 Button("Buscar processos") { showNew = true }
@@ -345,19 +345,19 @@ struct LawsuitSearchRow: View {
         let situation = s.situation
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(s.title).font(.subheadline.weight(.semibold).monospacedDigit()).lineLimit(2)
+                Text(s.title).font(.orvya(.subheadline, weight: .semibold).monospacedDigit()).lineLimit(2)
                 Spacer(minLength: 8)
                 StatusBadge(text: situation.label, tone: situation.tone.statusTone)
             }
             Text(s.isLink ? (s.matterTitle ?? "Processo cadastrado") : s.kindLabel)
-                .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                .font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(2)
             HStack(spacing: 6) {
                 if let source = s.sourceLabel { Text(source).lineLimit(1) }
                 if let at = s.createdAt { Text("· \(s.isLink ? "desde " : "")\(BR.dateTime(at, timeZone: timeZone))") }
             }
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.orvya(.caption)).foregroundStyle(.secondary)
             HStack(spacing: 6) {
-                Text(s.resultSummary).font(.caption)
+                Text(s.resultSummary).font(.orvya(.caption))
                 if s.isPending { ProgressView().controlSize(.small) }
             }
         }

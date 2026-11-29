@@ -162,7 +162,7 @@ struct PublicationsListView: View {
     }
 
     private var emptyOffice: some View {
-        ContentUnavailableView {
+        OrvyaUnavailableView {
             Label("Receba e trate as publicações do seu escritório", systemImage: "newspaper")
         } description: {
             Text("Cadastre os nomes a acompanhar nos diários oficiais.")
@@ -195,10 +195,10 @@ struct PublicationsListView: View {
                 if period != .all {
                     HStack {
                         Label(period.label, systemImage: "calendar")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                         Spacer()
                         Button("Limpar") { period = .all }
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Remover filtro de período")
                     }
@@ -207,18 +207,18 @@ struct PublicationsListView: View {
                 if editMode.isEditing, selectable, let total = loader?.total, total > 0 {
                     HStack {
                         Text(selection.isEmpty ? "Nenhuma selecionada" : "\(selection.count) selecionada(s)")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
                         Spacer()
                         if selectingAll {
                             ProgressView()
                         } else if selection.count < total {
                             Button("Selecionar todas (\(total))") { Task { await selectAll() } }
-                                .font(.footnote)
+                                .font(.orvya(.footnote))
                                 .buttonStyle(.borderless)
                                 .accessibilityIdentifier("publications.selecionarTodas")
                         } else {
                             Button("Limpar seleção") { selection = [] }
-                                .font(.footnote)
+                                .font(.orvya(.footnote))
                                 .buttonStyle(.borderless)
                         }
                     }
@@ -518,8 +518,8 @@ struct PublicationRow: View {
         let p = publication
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(BR.date(p.publishedAt, timeZone: timeZone)).font(.subheadline.weight(.semibold))
-                if let j = p.journal, !j.isEmpty { Text(j).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                Text(BR.date(p.publishedAt, timeZone: timeZone)).font(.orvya(.subheadline, weight: .semibold))
+                if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1) }
                 Spacer(minLength: 0)
                 if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
             }
@@ -531,14 +531,14 @@ struct PublicationRow: View {
                         Text(number)
                     }
                 }
-                .font(.footnote.monospacedDigit())
+                .font(.orvya(.footnote).monospacedDigit())
                 .lineLimit(2)
             } else if let m = p.matter {
-                Text(m.fullTitle()).font(.footnote).foregroundStyle(Color.brandPrimary).lineLimit(2)
+                Text(m.fullTitle()).font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary).lineLimit(2)
             }
             let excerpt = PubText.excerpt(p.content)
             Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
-                .font(.subheadline)
+                .font(.orvya(.subheadline))
                 .foregroundStyle(excerpt.isEmpty ? .secondary : .primary)
                 .lineLimit(3)
             VStack(alignment: .leading, spacing: 2) {
@@ -557,7 +557,7 @@ struct PublicationRow: View {
                     Text("\(p.statusValue == .assigned ? "Concluída" : "Dispensada") por \(who) em \(BR.dateTime(at, timeZone: timeZone))")
                 }
             }
-            .font(.caption)
+            .font(.orvya(.caption))
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)

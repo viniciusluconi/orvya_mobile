@@ -36,16 +36,16 @@ Abreviações das colunas: **DT** = teste de decodificação/unidade; **IT** = t
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Entrada pelo menu (Assinaturas eletrônicas) | membros com `features.odsign` | Mais › Assinaturas eletrônicas | `GET odsign/connection` | `OdsignHomeView` | IT; UI `testOdsignOpens…` | `OdsignHomeView.swift` | implementado |
+| Entrada pelo menu (Assinaturas eletrônicas) | membros com `features.odsign` | Menu › Assinaturas eletrônicas | `GET odsign/connection` | `OdsignHomeView` | IT; UI `testOdsignOpens…` | `OdsignHomeView.swift` | implementado |
 | Sem conta conectada: convite para conectar (admin) ou pedir ao admin | admin / demais | `OdsignNotConnectedView` com "Conectar pelo navegador" | `connection.canManage`, `oauthAvailable` | — | UI | `OdsignHomeView.swift` | implementado |
 | Conectar com ODSign / Criar conta / Trocar de conta (OAuth 2.0 + PKCE, janela e espera da tentativa, confirmação de troca) | admin | abre `/app/odsign/settings` no Safari | `POST odsign/oauth/start`, `GET odsign/oauth/callback`, `GET/POST odsign/oauth/attempts/{id}[/confirm\|/cancel]` | serviço completo em `OdsignService.oauth*`; a tela usa o navegador | IT `testOAuthStart…` | `OdsignOAuthService::callback` exige que o cookie `orvya_sid` da volta seja o da sessão que começou (`$c->sessionId !== $attempt->sessionId` → `sessao`); o app guarda a sessão no Keychain e não compartilha cookies com o `ASWebAuthenticationSession` | adaptado: conectar pelo navegador (a volta do OAuth depende do cookie da sessão do navegador); o app mostra a situação da conexão |
 | Aviso de conexão parada (reconectar, desfeita no ODSign, conta parada) | todos | `OdsignConnectionBanner` na lista | `connection.status/reason` | — | DT | `OdsignHomeView.swift` | implementado |
 | Importando envelopes na primeira conexão | todos | faixa "Importando…" | `lastSyncAt == nil` | — | — | `OdsignHomeView.swift` | implementado |
 | Lista de envelopes (assunto, destinatários, contato, processo, excluído por, estado/progresso, quem está na vez, data) | todos | lista com rolagem infinita | `GET odsign/envelopes` | `OdsignEnvelopeRow` | DT `testEnvelopePageAndCounts`; IT | `OdsignHomeView.swift` | implementado |
 | Busca | todos | `.searchable` | `q` | — | IT | idem | implementado |
-| Filtro de situação com contadores (Em curso, Expiram, Concluídos, Rascunhos, Recusados…, Excluídos) | todos | menu Mais › Situação | `folder`, `GET odsign/envelopes/counts` | — | DT; IT | idem | implementado |
+| Filtro de situação com contadores (Em curso, Expiram, Concluídos, Rascunhos, Recusados…, Excluídos) | todos | menu Menu › Situação | `folder`, `GET odsign/envelopes/counts` | — | DT; IT | idem | implementado |
 | Filtro Enviados por mim e por processo; Limpar filtros | todos | menu Mais (processo pela busca de processos) | `sender`, `matterId` | — | IT | idem | implementado |
-| Ordenação por nome, estado e última alteração | todos | menu Mais › Ordenar | `sort`, `dir` | — | IT | idem | implementado |
+| Ordenação por nome, estado e última alteração | todos | menu Menu › Ordenar | `sort`, `dir` | — | IT | idem | implementado |
 | Atualizar (conferência com o ODSign) e "Atualizado há…" | todos (também leitura) | puxar para atualizar e menu "Atualizar com o ODSign" | `POST odsign/sync` | — | IT (409 sem conexão) | idem | implementado |
 | Exportar CSV | todos | menu › Exportar CSV (Quick Look/compartilhar) | `GET odsign/envelopes/export` | `OdsignService.exportCSV` | IT | idem | implementado |
 | Botão principal da linha (Enviar, Reenviar, Baixar, Copiar, Restaurar) | conforme situação e leitura | arrasto à esquerda | ações abaixo | `OdsignActionCenter.primary` | — | idem | implementado |
@@ -87,7 +87,7 @@ Abreviações das colunas: **DT** = teste de decodificação/unidade; **IT** = t
 
 ## Super Admin
 
-Entrada: `SuperAdminRootView` (só plataforma, com Sair) e `SuperAdminHomeView` (menu Mais › Super Admin). Áreas e papel por
+Entrada: `SuperAdminRootView` (só plataforma, com Sair) e `SuperAdminHomeView` (menu Menu › Super Admin). Áreas e papel por
 `SAAccess` (`Me.User.platformRole/platformAreas/isPrimarySuperAdmin`): SUPPORT só lê (e responde no Atendimento), escrita de
 cobrança pede BILLING. A allowlist de IP (`403 IP_NOT_ALLOWED`) e a Operação sem allowlist (`OPERATIONS_IP_ALLOWLIST_REQUIRED`)
 aparecem pelo `ErrorStateView` com a mensagem do servidor (DT `testIpAllowlistErrorKeepsServerMessage`).

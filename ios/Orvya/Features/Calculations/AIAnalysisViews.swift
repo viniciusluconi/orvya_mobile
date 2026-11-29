@@ -12,7 +12,7 @@ struct AISubjectRef: Hashable, Sendable {
     let title: String
 }
 
-/// Entrada da Análise com IA no app (menu Mais).
+/// Entrada da Análise com IA no app (aba Menu).
 struct AIAnalysisListView: View {
     @Environment(SessionStore.self) private var session
     @State private var subjectKind: AISubjectKind = .matter
@@ -30,7 +30,7 @@ struct AIAnalysisListView: View {
     var body: some View {
         Group {
             if !enabled {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Análise com IA indisponível", systemImage: "sparkles")
                 } description: {
                     Text("A análise com IA ainda não está disponível para este escritório.")
@@ -67,11 +67,11 @@ struct AIAnalysisListView: View {
                             .foregroundStyle(.primary)
                             .accessibilityIdentifier("ai.item")
                         }
-                    } footer: {
+                    } footer: { Group {
                         if let settings, settings.offered {
                             Text("Ao pedir uma análise, os dados são enviados para \(settings.providerText). Confira o resultado antes de usá-lo.")
                         }
-                    }
+                    }.orvyaSectionFooter() }
                     if let subject {
                         Section("Tarefas") {
                             ForEach(subject.kind.kinds) { kind in
@@ -104,7 +104,7 @@ struct AIAnalysisListView: View {
                             subject = AISubjectRef(kind: item.kind, id: item.id, title: item.title)
                             pickingSubject = false
                         }
-                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { pickingSubject = false } } }
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { pickingSubject = false } } }
                     }
                 }
             }
@@ -205,8 +205,8 @@ struct AISubjectSearchView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).foregroundStyle(item.readable ? .primary : .secondary)
-                        if let s = item.subtitle { Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(2) }
-                        if !item.readable { Text("A IA lê PDF, Word, texto e documentos do Orvya.").font(.caption2).foregroundStyle(.secondary) }
+                        if let s = item.subtitle { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
+                        if !item.readable { Text("A IA lê PDF, Word, texto e documentos do Orvya.").font(.orvya(.caption2)).foregroundStyle(.secondary) }
                     }
                 }
                 .disabled(!item.readable)
@@ -284,7 +284,7 @@ struct AITaskView: View {
 
     var body: some View {
         List {
-            Section { Text(subject.title).font(.headline) } header: { Text(subject.kind.label) }
+            Section { Text(subject.title).font(.orvya(.headline)) } header: { Group { Text(subject.kind.label) }.orvyaSectionHeader() }
             if let loadError, latest == nil {
                 ErrorStateView(error: loadError) { await load() }
             } else if latest == nil {
@@ -338,9 +338,9 @@ struct AITaskView: View {
             }
         default:
             Section {
-                Text(intro).font(.subheadline).foregroundStyle(.secondary)
-                Text("Costuma levar de alguns segundos a um minuto.").font(.footnote).foregroundStyle(.secondary)
-                if let costText { Text(costText).font(.footnote).foregroundStyle(.secondary) }
+                Text(intro).font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                Text("Costuma levar de alguns segundos a um minuto.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                if let costText { Text(costText).font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 Button {
                     Task { await start(refresh: false, options: nil) }
                 } label: {
@@ -428,7 +428,7 @@ struct AIAnalysisDetailView: View {
     var body: some View {
         Group {
             if session.me?.flag("aiAnalysis") != true {
-                ContentUnavailableView("Análise com IA indisponível", systemImage: "sparkles", description: Text("A análise com IA ainda não está disponível para este escritório."))
+                EmptyStateView(title: "Análise com IA indisponível", message: "A análise com IA ainda não está disponível para este escritório.", systemImage: "sparkles")
             } else if let analysis {
                 List {
                     AIAnalysisContent(analysis: analysis, blockedReason: nil, onChange: { self.analysis = $0 }, onRefresh: nil, onNew: nil)
@@ -502,8 +502,8 @@ struct AIAnalysisContent: View {
                 HStack(spacing: 12) {
                     ProgressView().tint(Color.aiViolet)
                     VStack(alignment: .leading) {
-                        Text("\(pendingLabel)…").font(.subheadline.weight(.semibold)).foregroundStyle(Color.aiViolet)
-                        Text("Costuma levar de alguns segundos a um minuto.").font(.footnote).foregroundStyle(.secondary)
+                        Text("\(pendingLabel)…").font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.aiViolet)
+                        Text("Costuma levar de alguns segundos a um minuto.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -517,9 +517,9 @@ struct AIAnalysisContent: View {
                 } else if let onNew {
                     Button("Tentar de novo") { onNew() }
                 }
-            } header: {
+            } header: { Group {
                 Text("A análise não foi concluída")
-            }
+            }.orvyaSectionHeader() }
         case .done:
             if analysis.stale {
                 Section {
@@ -532,7 +532,7 @@ struct AIAnalysisContent: View {
             Section {
                 HStack {
                     Label("Gerado por IA\(analysis.finishedAt.map { " em \(BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo))" } ?? "").\(analysis.creditsCharged > 0 ? " Usou \(AICredits.text(analysis.creditsCharged))." : "")", systemImage: "sparkles")
-                        .font(.caption)
+                        .font(.orvya(.caption))
                         .foregroundStyle(.secondary)
                     Spacer()
                     feedbackButton("UP", "hand.thumbsup", "A análise foi útil")
@@ -625,15 +625,15 @@ struct AIAnalysisContent: View {
             if !r.action.isEmpty { Text("**Providência:** \(r.action)") }
             if let d = r.deadlineText { InfoRow(label: "Prazo sugerido", value: d) }
             if let h = r.hearingText { InfoRow(label: "Audiência", value: h) }
-        } header: {
+        } header: { Group {
             Text(r.actLabel.isEmpty ? "Análise com IA" : r.actLabel)
-        }
+        }.orvyaSectionHeader() }
         if !r.suggestions.isEmpty {
             Section("Sugestões para a agenda") {
                 ForEach(Array(r.suggestions.enumerated()), id: \.offset) { _, s in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(s.title)\(s.dueDate.map { " · vence em \(BR.date($0))" } ?? s.startAt.map { " · \(BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo))" } ?? "")")
-                        if let reason = s.reason { Text(reason).font(.caption).foregroundStyle(.secondary) }
+                        if let reason = s.reason { Text(reason).font(.orvya(.caption)).foregroundStyle(.secondary) }
                     }
                 }
             }
@@ -652,7 +652,7 @@ struct AIAnalysisContent: View {
             Section("Linha do tempo") {
                 ForEach(Array(r.timeline.enumerated()), id: \.offset) { _, t in
                     HStack(alignment: .firstTextBaseline) {
-                        Text(t.date.map { BR.date($0) } ?? "Sem data").font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
+                        Text(t.date.map { BR.date($0) } ?? "Sem data").font(.orvya(.caption).monospacedDigit()).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
                         Text(t.event)
                     }
                 }
@@ -672,7 +672,7 @@ struct AIAnalysisContent: View {
             Section {
                 Label("Publicada no Portal do Cliente em \(BR.dateTime(at, timeZone: session.me?.timeZone ?? .saoPaulo))\(analysis.publishedByName.map { ", por \($0)" } ?? ""). As alterações salvas aparecem para o cliente.", systemImage: "checkmark.seal")
                     .foregroundStyle(Color.statusSuccess)
-                    .font(.footnote)
+                    .font(.orvya(.footnote))
             }
         }
         if let note = r?.internalNote, !note.isEmpty {
@@ -697,11 +697,11 @@ struct AIAnalysisContent: View {
                     Button("Tirar do portal", role: .destructive) { Task { await unpublish() } }
                 }
             }
-        } header: {
+        } header: { Group {
             Text("Explicação para o cliente")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text(analysis.canPublish ? "O cliente vê exatamente este texto. \(BR.integer(value.count)) de 3.000 caracteres." : "Só quem pode editar o processo publica a explicação no portal.")
-        }
+        }.orvyaSectionFooter() }
         .confirmationDialog("Publicar no Portal do Cliente?", isPresented: $confirmPublish, titleVisibility: .visible) {
             Button("Publicar") { Task { await saveClientText(value, publish: true) } }
             Button("Cancelar", role: .cancel) {}
@@ -729,7 +729,7 @@ struct AIAnalysisContent: View {
             }
         }
         if r.citedParts == 0 && analysis.kind != .caseLaw {
-            Section { Text("A análise não trouxe citações: confira cada informação no documento.").font(.footnote).foregroundStyle(.secondary) }
+            Section { Text("A análise não trouxe citações: confira cada informação no documento.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
         }
         flagsSection(r.flags)
         if !r.sources.isEmpty {
@@ -746,10 +746,10 @@ struct AIAnalysisContent: View {
     private func citation(_ c: AICitation) -> some View {
         if let s = c.url, let url = URL(string: s) {
             Link(destination: url) {
-                Label("\(c.title.map { "\($0): " } ?? "")“\(c.quote)”", systemImage: "link").font(.caption)
+                Label("\(c.title.map { "\($0): " } ?? "")“\(c.quote)”", systemImage: "link").font(.orvya(.caption))
             }
         } else {
-            Label("\(c.label): “\(c.quote)”", systemImage: "quote.opening").font(.caption).foregroundStyle(.secondary)
+            Label("\(c.label): “\(c.quote)”", systemImage: "quote.opening").font(.orvya(.caption)).foregroundStyle(.secondary)
         }
     }
 
@@ -790,15 +790,15 @@ struct AIAnalysisContent: View {
                 ForEach(flags, id: \.text) { f in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(f.text)
-                        Text("\(f.kindLabel)\(f.court.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(.secondary)
-                        if let s = f.searchURL, let url = URL(string: s) { Link("Pesquisar no tribunal", destination: url).font(.caption) }
+                        Text("\(f.kindLabel)\(f.court.map { " · \($0)" } ?? "")").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        if let s = f.searchURL, let url = URL(string: s) { Link("Pesquisar no tribunal", destination: url).font(.orvya(.caption)) }
                     }
                 }
-            } header: {
+            } header: { Group {
                 Text("Citações a conferir")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("O formato certo não garante que o julgado exista ou diga o que o texto afirma: confira cada um no inteiro teor.")
-            }
+            }.orvyaSectionFooter() }
         }
     }
 
@@ -812,7 +812,7 @@ struct AIAnalysisContent: View {
     @ViewBuilder
     private func notesSection(_ notes: [String]) -> some View {
         if !notes.isEmpty {
-            Section("Limites desta análise") { ForEach(notes, id: \.self) { Text($0).font(.footnote) } }
+            Section("Limites desta análise") { ForEach(notes, id: \.self) { Text($0).font(.orvya(.footnote)) } }
         }
     }
 
@@ -900,11 +900,11 @@ struct AIDraftForm: View {
                 Text("Nenhum").tag("")
                 ForEach(templates) { t in Text(t.title).tag(t.id) }
             }
-        } header: {
+        } header: { Group {
             Text("Minuta com IA")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Teses, pedidos, fatos a destacar, o que rebater. A IA não cita jurisprudência: deixa [inserir precedente] no lugar.")
-        }
+        }.orvyaSectionFooter() }
         Section {
             if let documents {
                 let readable = documents.filter(\.readable)
@@ -920,11 +920,11 @@ struct AIDraftForm: View {
             } else {
                 ProgressView()
             }
-        } header: {
+        } header: { Group {
             Text("Documentos do processo para a IA ler (até \(AIDraftTypes.maxDocuments))")
-        }
+        }.orvyaSectionHeader() }
         Section {
-            if let costText { Text(costText).font(.footnote).foregroundStyle(.secondary) }
+            if let costText { Text(costText).font(.orvya(.footnote)).foregroundStyle(.secondary) }
             Button {
                 guard !type.isEmpty else { typeError = "Escolha o tipo de documento."; return }
                 typeError = nil
@@ -975,7 +975,7 @@ struct AICaseLawForm: View {
                 .lineLimit(3...8)
                 .accessibilityIdentifier("ai.jurisprudencia.pergunta")
             if let error { FieldErrorText(message: error) }
-            if let costText { Text(costText).font(.footnote).foregroundStyle(.secondary) }
+            if let costText { Text(costText).font(.orvya(.footnote)).foregroundStyle(.secondary) }
             Button {
                 guard question.trimmingCharacters(in: .whitespaces).count >= 10 else { error = "Escreva a pergunta com ao menos 10 caracteres."; return }
                 error = nil
@@ -985,11 +985,11 @@ struct AICaseLawForm: View {
             }
             .tint(Color.aiViolet)
             .disabled(running)
-        } header: {
+        } header: { Group {
             Text("Pesquisa de jurisprudência com IA")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Sem nomes nem dados do cliente. Ex.: prescrição intercorrente na execução fiscal no STJ. A busca roda só em sites oficiais, com a fonte de cada julgado.")
-        }
+        }.orvyaSectionFooter() }
         .task {
             guard !loaded else { return }
             loaded = true
@@ -1036,7 +1036,7 @@ struct AICreditsView: View {
         List {
             Section {
                 LabeledContent("Saldo", value: AICredits.text(s.balance))
-                    .font(.headline)
+                    .font(.orvya(.headline))
                     .accessibilityIdentifier("ai.creditos.saldo")
                 LabeledContent("Franquia do plano", value: s.monthly > 0 ? "\(AICredits.text(s.monthly)) por mês\(s.planName.map { " (\($0))" } ?? "")\(s.renewsAt.map { ", renova em \(BR.date($0, timeZone: .saoPaulo))" } ?? "")" : "Sem franquia mensal")
                 LabeledContent("Usados neste mês", value: AICredits.text(s.usedThisMonth))
@@ -1050,38 +1050,38 @@ struct AICreditsView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(b.sourceLabel)\(b.note.flatMap { b.source != "PLAN" ? " · \($0)" : nil } ?? "")")
                             Text("\(BR.integer(b.remaining)) de \(AICredits.text(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: .saoPaulo))" } ?? "")")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
-                } header: {
+                } header: { Group {
                     Text("De onde vêm os créditos")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
-                }
+                }.orvyaSectionFooter() }
             }
             if !s.costs.isEmpty {
                 Section {
                     ForEach(s.costs, id: \.kind) { c in LabeledContent(c.label, value: c.text) }
-                } header: {
+                } header: { Group {
                     Text("Quanto cada tarefa usa")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                }
+                }.orvyaSectionFooter() }
             }
             if !s.movements.isEmpty {
                 Section("Extrato") {
                     ForEach(s.movements) { m in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(m.kindLabel)\(m.taskLabel.map { " · \($0)" } ?? "")").font(.subheadline.weight(.semibold))
+                                Text("\(m.kindLabel)\(m.taskLabel.map { " · \($0)" } ?? "")").font(.orvya(.subheadline, weight: .semibold))
                                 let extra = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0 }
-                                if !extra.isEmpty { Text(extra.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-                                if let at = m.createdAt { Text(BR.dateTime(at, timeZone: .saoPaulo)).font(.caption2).foregroundStyle(.secondary) }
+                                if !extra.isEmpty { Text(extra.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                                if let at = m.createdAt { Text(BR.dateTime(at, timeZone: .saoPaulo)).font(.orvya(.caption2)).foregroundStyle(.secondary) }
                             }
                             Spacer()
                             VStack(alignment: .trailing) {
                                 Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)").monospacedDigit().foregroundStyle(m.amount > 0 ? Color.statusSuccess : .primary)
-                                Text("saldo \(BR.integer(m.balanceAfter))").font(.caption2).foregroundStyle(.secondary)
+                                Text("saldo \(BR.integer(m.balanceAfter))").font(.orvya(.caption2)).foregroundStyle(.secondary)
                             }
                         }
                     }

@@ -87,7 +87,7 @@ struct AccountStatusLine: View {
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(tone.color).frame(width: 8, height: 8).accessibilityHidden(true)
-            Text(text).font(.subheadline).foregroundStyle(.secondary)
+            Text(text).font(.orvya(.subheadline)).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
     }
@@ -194,9 +194,9 @@ struct AccountTypeToConfirmSheet: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("account.confirmText")
-                } header: {
+                } header: { Group {
                     Text("Digite \(expected) para confirmar")
-                }
+                }.orvyaSectionHeader() }
                 Section {
                     Button(role: .destructive) {
                         Task {
@@ -219,7 +219,7 @@ struct AccountTypeToConfirmSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

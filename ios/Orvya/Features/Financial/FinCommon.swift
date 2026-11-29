@@ -307,14 +307,14 @@ struct FinFormError: View {
             Section {
                 Label(e.userMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Color.statusDanger)
-                    .font(.footnote)
+                    .font(.orvya(.footnote))
                     .accessibilityIdentifier("financial.erro")
             }
         } else if let e = runner.error, !e.fieldMessages.isEmpty {
             Section {
                 Label(APIError.validationMessage, systemImage: "exclamationmark.triangle")
                     .foregroundStyle(Color.statusDanger)
-                    .font(.footnote)
+                    .font(.orvya(.footnote))
                     .accessibilityIdentifier("financial.erro")
             }
         }
@@ -331,13 +331,13 @@ struct FinKpi: View {
 
     var body: some View {
         let content = VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            Text(value).font(.headline.monospacedDigit()).foregroundStyle(tone == .neutral ? Color.primary : tone.color).lineLimit(1).minimumScaleFactor(0.7)
-            if let hint { Text(hint).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            Text(label).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
+            Text(value).font(.orvya(.headline).monospacedDigit()).foregroundStyle(tone == .neutral ? Color.primary : tone.color).lineLimit(1).minimumScaleFactor(0.7)
+            if let hint { Text(hint).font(.orvya(.caption2)).foregroundStyle(.secondary).lineLimit(1) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
+        .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
         .accessibilityElement(children: .combine)
         if let action {
             Button(action: action) { content }.buttonStyle(.plain)
@@ -365,7 +365,7 @@ struct FinMonthNav: View {
             Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("Mês anterior")
             Spacer()
-            Text(FinFormat.monthTitle(year, month)).font(.headline)
+            Text(FinFormat.monthTitle(year, month)).font(.orvya(.headline))
             Spacer()
             Button { shift(1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("Próximo mês")
@@ -499,7 +499,7 @@ struct FinCopyRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.orvya(.caption)).foregroundStyle(.secondary)
             Text(value).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(4)
             HStack(spacing: 16) {
                 Button {
@@ -513,7 +513,7 @@ struct FinCopyRow: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("\(identifier).compartilhar")
             }
-            .font(.subheadline)
+            .font(.orvya(.subheadline))
         }
     }
 }
@@ -532,7 +532,7 @@ struct FinChargeInfoSection: View {
                 VStack(alignment: .center, spacing: 8) {
                     FinQRCode(payload: pix)
                     if let exp = charge.pix?.expiresAt {
-                        Text("Válido até \(BR.dateTime(exp, timeZone: .saoPaulo))").font(.caption).foregroundStyle(.secondary)
+                        Text("Válido até \(BR.dateTime(exp, timeZone: .saoPaulo))").font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -594,15 +594,15 @@ struct FinFilesSheet: View, Identifiable {
                     ForEach(urls, id: \.self) { url in
                         ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc") }
                     }
-                } footer: {
+                } footer: { Group {
                     Text("Toque num arquivo para compartilhar, imprimir ou salvar em Arquivos.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     ShareLink(items: urls) { Label("Compartilhar todos", systemImage: "square.and.arrow.up") }
                         .accessibilityLabel("Compartilhar todos")
@@ -642,7 +642,7 @@ struct FinLockedView: View {
     let message: String
 
     var body: some View {
-        ContentUnavailableView {
+        OrvyaUnavailableView {
             Label(title, systemImage: "lock")
         } description: {
             Text(message)

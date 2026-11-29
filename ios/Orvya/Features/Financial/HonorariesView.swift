@@ -44,7 +44,7 @@ struct FinHonorariesContent: View {
             .padding(.vertical, 8)
             .accessibilityIdentifier("financial.honorarios.aba")
             if let s = summary.value, s.isEmpty, reloadToken == 0 {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Aprimore sua gestão de honorários", systemImage: "briefcase")
                 } description: {
                     Text("Lance honorários e despesas, acompanhe o que falta faturar e gere faturas para os clientes.")
@@ -244,20 +244,20 @@ struct FinHonoraryRow: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(honorary.description).font(.body.weight(.medium)).lineLimit(2)
+                Text(honorary.description).font(.orvya(.body, weight: .medium)).lineLimit(2)
                 if honorary.isSuccess, let pct = honorary.successPct {
-                    Text("\(FinFormat.numberInput(Decimal(finAPI: pct).finDouble))% no êxito").font(.caption).foregroundStyle(.secondary)
+                    Text("\(FinFormat.numberInput(Decimal(finAPI: pct).finDouble))% no êxito").font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Text([honorary.matter?.label ?? honorary.consultation?.label, honorary.client?.label, responsible.isEmpty ? nil : responsible]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                 StatusBadge(text: honorary.statusLabel, tone: .finBilling(honorary.status))
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(honorary.value.map { BR.money($0) } ?? "—").font(.body.monospacedDigit())
-                if let d = honorary.dueDate { Text(BR.date(d)).font(.caption).foregroundStyle(.secondary) }
-                if let r = honorary.receivedValue { Text("Recebido \(BR.money(r))").font(.caption2).foregroundStyle(Color.statusSuccess) }
+                Text(honorary.value.map { BR.money($0) } ?? "—").font(.orvya(.body).monospacedDigit())
+                if let d = honorary.dueDate { Text(BR.date(d)).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                if let r = honorary.receivedValue { Text("Recebido \(BR.money(r))").font(.orvya(.caption2)).foregroundStyle(Color.statusSuccess) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -395,20 +395,20 @@ struct FinExpenseRow: View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(expense.description).font(.body.weight(.medium)).lineLimit(2)
+                    Text(expense.description).font(.orvya(.body, weight: .medium)).lineLimit(2)
                     if !(expense.attachments ?? []).isEmpty {
-                        Image(systemName: "paperclip").font(.caption).accessibilityLabel("\(expense.attachments?.count ?? 0) anexo(s)")
+                        Image(systemName: "paperclip").font(.orvya(.caption)).accessibilityLabel("\(expense.attachments?.count ?? 0) anexo(s)")
                     }
                 }
                 Text([expense.matter?.label ?? expense.consultation?.label, expense.client?.label, responsible.isEmpty ? nil : responsible]
                     .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    .font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                 StatusBadge(text: expense.statusLabel, tone: .finBilling(expense.status))
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(BR.money(expense.value)).font(.body.monospacedDigit())
-                Text(BR.date(expense.date)).font(.caption).foregroundStyle(.secondary)
+                Text(BR.money(expense.value)).font(.orvya(.body).monospacedDigit())
+                Text(BR.date(expense.date)).font(.orvya(.caption)).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -515,9 +515,9 @@ struct FinHonoraryFormView: View {
                             if rows.count > 1 {
                                 Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
                             }
-                        } header: {
+                        } header: { Group {
                             if rows.count > 1 { Text("Linha \(i + 1)") }
-                        }
+                        }.orvyaSectionHeader() }
                     }
                     if editing == nil {
                         Section {
@@ -525,9 +525,9 @@ struct FinHonoraryFormView: View {
                             Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
                                 .disabled(rows.count >= 60)
                             FieldErrorText(message: runner.message(for: "items"))
-                        } footer: {
+                        } footer: { Group {
                             if rows.contains(where: \.recurring) { Text("Linhas com \"Repetir mensalmente\" geram 12 parcelas mensais.") }
-                        }
+                        }.orvyaSectionFooter() }
                     }
                 }
             }
@@ -536,7 +536,7 @@ struct FinHonoraryFormView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || locked || session.finAccess.readOnly)
@@ -690,9 +690,9 @@ struct FinExpenseFormView: View {
                         if rows.count > 1 {
                             Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
                         }
-                    } header: {
+                    } header: { Group {
                         if rows.count > 1 { Text("Linha \(i + 1)") }
-                    }
+                    }.orvyaSectionHeader() }
                 }
                 if editing == nil {
                     Section {
@@ -707,7 +707,7 @@ struct FinExpenseFormView: View {
             .navigationTitle(editing == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || locked || session.finAccess.readOnly)

@@ -24,7 +24,7 @@ struct SupportView: View {
         List {
             Section {
                 Text("Olá, \(firstName)! Como podemos ajudar?")
-                    .font(.headline)
+                    .font(.orvya(.headline))
                     .accessibilityAddTraits(.isHeader)
             }
             if me?.flag("supportChat") == true {
@@ -33,9 +33,9 @@ struct SupportView: View {
                         Label("Conversar com o suporte", systemImage: "bubble.left.and.bubble.right")
                     }
                     .accessibilityIdentifier("support.chat")
-                } footer: {
+                } footer: { Group {
                     Text("Atendimento pela equipe do Orvya, com o assistente virtual identificado como IA.")
-                }
+                }.orvyaSectionFooter() }
             }
             Section {
                 Button {
@@ -43,7 +43,7 @@ struct SupportView: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Label("Central de ajuda", systemImage: "book")
-                        Text("Guias passo a passo e soluções para problemas comuns.").font(.caption).foregroundStyle(.secondary)
+                        Text("Guias passo a passo e soluções para problemas comuns.").font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 .accessibilityIdentifier("support.helpCenter")
@@ -58,7 +58,7 @@ struct SupportView: View {
                     NavigationLink(value: AppRoute.module(g.module)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Label(g.title, systemImage: g.icon)
-                            Text(g.tip).font(.caption).foregroundStyle(.secondary)
+                            Text(g.tip).font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -81,7 +81,7 @@ struct SupportView: View {
                                 AsyncImage(url: v.thumbnail.flatMap(URL.init(string:))) { image in
                                     image.resizable().scaledToFill()
                                 } placeholder: {
-                                    Image(systemName: "play.rectangle.fill").font(.title2).foregroundStyle(Color.brandPrimary)
+                                    Image(systemName: "play.rectangle.fill").font(.orvya(.title2)).foregroundStyle(Color.brandPrimary)
                                 }
                                 .frame(width: 80, height: 45)
                                 .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -290,7 +290,7 @@ struct SupportChatView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 0) {
-                    Text("Suporte Orvya").font(.headline)
+                    Text("Suporte Orvya").font(.orvya(.headline))
                     if let line = model?.status?.line {
                         AccountStatusLine(text: line.text, tone: line.online ? .success : .neutral)
                     }
@@ -313,7 +313,7 @@ struct SupportChatView: View {
         case .loading:
             LoadingStateView()
         case let .failed(message):
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Não foi possível abrir o chat", systemImage: "exclamationmark.bubble")
             } description: {
                 Text(message)
@@ -321,7 +321,7 @@ struct SupportChatView: View {
                 Button("Tentar novamente") { Task { await model.load() } }.buttonStyle(.bordered)
             }
         case .off:
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Atendimento por e-mail", systemImage: "envelope")
             } description: {
                 Text("O chat está fora do ar no momento. Escreva para \(SupportChatRules.supportEmail) que respondemos por lá.")
@@ -351,26 +351,26 @@ struct SupportChatView: View {
                         }
                         ForEach(model.messages) { m in
                             if m.isNotice {
-                                Text(m.text).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                                Text(m.text).font(.orvya(.footnote)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                             } else {
                                 SupportChatBubble(text: m.text, mine: m.isMine, author: m.authorLabel, at: m.at)
                             }
                         }
                         if let pending = model.pending {
                             SupportChatBubble(text: pending, mine: true, author: nil, at: nil).opacity(0.6)
-                            Text("Enviando…").font(.caption2).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                            Text("Enviando…").font(.orvya(.caption2)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                         }
                         if let received = model.received {
-                            Text(received).font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                            Text(received).font(.orvya(.footnote)).foregroundStyle(.secondary).frame(maxWidth: .infinity).multilineTextAlignment(.center)
                         }
                         if model.typing {
-                            Text("digitando…").font(.caption).foregroundStyle(.secondary).accessibilityLabel("A equipe está digitando")
+                            Text("digitando…").font(.orvya(.caption)).foregroundStyle(.secondary).accessibilityLabel("A equipe está digitando")
                         }
                         if model.closed {
-                            Text("Atendimento encerrado. Escreva para reabrir.").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                            Text("Atendimento encerrado. Escreva para reabrir.").font(.orvya(.footnote)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
                         }
                         if model.status?.preview == true {
-                            Text(SupportChatRules.previewNotice).font(.footnote).foregroundStyle(Color.statusWarning).frame(maxWidth: .infinity)
+                            Text(SupportChatRules.previewNotice).font(.orvya(.footnote)).foregroundStyle(Color.statusWarning).frame(maxWidth: .infinity)
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
@@ -384,7 +384,7 @@ struct SupportChatView: View {
             .task(id: model.phase == .talk) { if model.phase == .talk { await model.poll() } }
             Divider()
             if let error {
-                Text(error).font(.footnote).foregroundStyle(Color.statusDanger).padding(.horizontal).padding(.top, 6)
+                Text(error).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger).padding(.horizontal).padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             composer(model, guided: guided)
@@ -418,7 +418,7 @@ struct SupportChatView: View {
                     .accessibilityIdentifier("support.message")
                 if guided {
                     Button("Trocar telefone") { model.phone = nil }
-                        .font(.caption)
+                        .font(.orvya(.caption))
                         .buttonStyle(.borderless)
                 }
                 Button {
@@ -467,7 +467,7 @@ struct SupportChatBubble: View {
         HStack {
             if mine { Spacer(minLength: 40) }
             VStack(alignment: mine ? .trailing : .leading, spacing: 3) {
-                if let author { Text(author).font(.caption2.weight(.semibold)).foregroundStyle(author.contains("IA") ? Color.aiViolet : .secondary) }
+                if let author { Text(author).font(.orvya(.caption2, weight: .semibold)).foregroundStyle(author.contains("IA") ? Color.aiViolet : .secondary) }
                 Text(Self.attributed(text))
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
@@ -475,7 +475,7 @@ struct SupportChatBubble: View {
                     .tint(mine ? Color.white : Color.brandPrimary)
                     .background(mine ? Color.buttonPrimary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
                     .textSelection(.enabled)
-                if let at { Text(BR.time(at, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.caption2).foregroundStyle(.secondary) }
+                if let at { Text(BR.time(at, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.caption2)).foregroundStyle(.secondary) }
             }
             if !mine { Spacer(minLength: 40) }
         }

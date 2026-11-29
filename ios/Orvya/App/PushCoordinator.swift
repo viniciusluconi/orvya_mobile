@@ -107,15 +107,15 @@ final class PushCoordinator: NSObject {
         if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
             router?.open(link: link)
         } else if let matterId = payload.movementMatterId {
-            router?.push(.matter(id: matterId, tab: "events"), on: .matters)
+            router?.navigate(to: .matter(id: matterId, tab: "events"))
         } else {
-            router?.push(.module("alerts"), on: .home)
+            router?.navigate(to: .module("alerts"))
         }
     }
 }
 
 extension PushCoordinator: UNUserNotificationCenterDelegate {
-    /// Com o app aberto o aviso também aparece como banner, e o sino do Início é atualizado na hora.
+    /// Com o app aberto o aviso também aparece como banner, e o contador da aba Notificações é atualizado na hora.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         await refreshBadge()
         return [.banner, .list, .sound, .badge]

@@ -1,8 +1,8 @@
 import XCTest
 
-/// Capturas do layout sem servidor, para conferir o visual no CI: sessão local de demonstração do modo de prévia (só em
-/// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão". Percorre o
-/// menu lateral, a pesquisa, a conta, as telas raiz e o formulário de nova atividade, nos temas claro e escuro.
+/// Capturas do layout sem servidor, para conferir o visual: sessão local de demonstração do modo de prévia (só em
+/// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão". Percorre as
+/// abas, o Menu, a pesquisa, a conta, módulos abertos em folha e o formulário de nova atividade, nos temas claro e escuro.
 /// Só roda com ORVYA_LAYOUT_PREVIEW=1 (no Xcode: TEST_RUNNER_ORVYA_LAYOUT_PREVIEW=1 no esquema de testes).
 final class LayoutPreviewTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
@@ -24,29 +24,16 @@ final class LayoutPreviewTests: XCTestCase {
         app.launchArguments = ["-ui-testing", "-reset-session", "-ui-layout-preview", "-UIUserInterfaceStyle", style]
         app.launchEnvironment["ORVYA_BASE_URL"] = "http://127.0.0.1:9"
         app.launch()
-        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com o botão do menu")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
         sleep(2)
         shot(app, "\(prefix)-01-inicio")
 
-        Shell.openMenu(app)
-        sleep(1)
-        shot(app, "\(prefix)-02-menu")
+        for (module, name) in [("agenda", "02-agenda"), ("matters", "03-processos"), ("alerts", "04-notificacoes"), ("menu", "05-menu")] {
+            Shell.open(app, module)
+            sleep(2)
+            shot(app, "\(prefix)-\(name)")
+        }
         guard style == "light" else { return }
-
-        tapIfExists(app, "menu.search")
-        sleep(2)
-        shot(app, "\(prefix)-03-pesquisa")
-        tapIfExists(app, "search.close")
-        sleep(1)
-
-        tapIfExists(app, "more.profile")
-        sleep(2)
-        shot(app, "\(prefix)-04-conta")
-        app.swipeUp()
-        sleep(1)
-        shot(app, "\(prefix)-05-conta-fim")
-        tapIfExists(app, "account.close")
-        sleep(1)
 
         app.swipeUp()
         sleep(1)
@@ -54,19 +41,30 @@ final class LayoutPreviewTests: XCTestCase {
         app.swipeDown()
         sleep(1)
 
-        for (module, name) in [("matters", "07-processos"), ("agenda", "08-agenda"), ("contacts", "09-contatos"), ("financial", "10-financeiro")] {
-            if !app.descendants(matching: .any)["more.\(module)"].firstMatch.exists { Shell.openMenu(app); sleep(1) }
-            guard tapIfExists(app, "more.\(module)") else { continue }
+        if tapIfExists(app, "menu.search") {
             sleep(2)
-            shot(app, "\(prefix)-\(name)")
+            shot(app, "\(prefix)-07-pesquisa")
+            Shell.closeSheets(app)
         }
 
-        Shell.openMenu(app)
+        Shell.openAccount(app)
+        sleep(2)
+        shot(app, "\(prefix)-08-conta")
+        Shell.closeSheets(app)
+
+        for (module, name) in [("contacts", "09-contatos"), ("financial", "10-financeiro")] {
+            guard Shell.open(app, module, required: false) else { continue }
+            sleep(2)
+            shot(app, "\(prefix)-\(name)")
+            Shell.closeSheets(app)
+        }
+
+        Shell.open(app, "home")
         sleep(1)
-        if tapIfExists(app, "menu.novo") {
+        if tapIfExists(app, "activities.novo") {
             sleep(1)
             shot(app, "\(prefix)-11-nova-atividade")
-            if tapIfExists(app, "menu.novo.TASK") {
+            if tapIfExists(app, "activities.novo.TASK") {
                 sleep(2)
                 shot(app, "\(prefix)-12-formulario")
             }

@@ -42,7 +42,7 @@ struct ContactMergeView: View {
         .navigationTitle("Mesclar contatos")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+            ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
             ToolbarItem(placement: .confirmationAction) {
                 if runner.isRunning {
                     ProgressView()
@@ -69,11 +69,11 @@ struct ContactMergeView: View {
                 ForEach(list) { c in
                     choiceRow(selected: keepId == c.id, title: c.name, subtitle: c.kindLabel) { keepId = c.id }
                 }
-            } header: {
+            } header: { Group {
                 Text("Contato mantido")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Processos, atendimentos, documentos, honorários e despesas passam para o contato mantido; os demais são excluídos.")
-            }
+            }.orvyaSectionFooter() }
             ForEach(ContactsOption.list(ContactLabels.mergeFields).filter { f in list.contains { !$0.mergeDisplay(f.value).isEmpty } }) { field in
                 Section(field.label) {
                     ForEach(list) { c in
@@ -87,17 +87,17 @@ struct ContactMergeView: View {
             Section {
                 ForEach(list) { c in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(c.name).font(.subheadline.weight(.semibold))
-                        Text(c.phones.map(\.number).joined(separator: ", ").nilIfBlank ?? "—").font(.caption)
-                        Text(c.emails.map(\.address).joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+                        Text(c.name).font(.orvya(.subheadline, weight: .semibold))
+                        Text(c.phones.map(\.number).joined(separator: ", ").nilIfBlank ?? "—").font(.orvya(.caption))
+                        Text(c.emails.map(\.address).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                     .accessibilityElement(children: .combine)
                 }
-            } header: {
+            } header: { Group {
                 Text("Telefones e e-mails")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .disabled(runner.isRunning)
@@ -108,7 +108,7 @@ struct ContactMergeView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).foregroundStyle(.primary)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                    Text(subtitle).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 if selected {
@@ -192,7 +192,7 @@ struct ContactImportView: View {
                     if !result.errors.isEmpty {
                         Section("\(Self.lines(result.errors.count))") {
                             ForEach(result.errors, id: \.line) { e in
-                                Text("Linha \(e.line): \(e.message)").font(.footnote).foregroundStyle(Color.statusDanger)
+                                Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
                             }
                         }
                         Section {
@@ -204,16 +204,16 @@ struct ContactImportView: View {
                             if let rejectedURL {
                                 ShareLink(item: rejectedURL) { Label("Baixar linhas rejeitadas", systemImage: "square.and.arrow.down") }
                             }
-                        } header: {
+                        } header: { Group {
                             Text("Corrigir linhas rejeitadas (CSV)")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             Text("Só estas linhas são reenviadas.")
-                        }
+                        }.orvyaSectionFooter() }
                     }
                 } else {
                     Section {
                         Text("Arquivo .csv no formato da planilha modelo, com até 5.000 contatos (nome, tipo, cliente, cpf_cnpj, email, telefone).")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                         if let templateURL {
                             ShareLink(item: templateURL) { Label("Baixar planilha modelo", systemImage: "tablecells") }
                                 .accessibilityIdentifier("contacts.import.modelo")
@@ -224,7 +224,7 @@ struct ContactImportView: View {
                             HStack {
                                 Label(file.name, systemImage: "doc.text")
                                 Spacer()
-                                Text(BR.fileSize(file.size)).font(.caption).foregroundStyle(.secondary)
+                                Text(BR.fileSize(file.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
                         Button { showImporter = true } label: {

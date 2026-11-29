@@ -24,11 +24,11 @@ enum PublicationsUITest {
         field.tap()
         field.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "a sessão abre com o menu lateral do escritório")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "a sessão abre com a barra de abas do escritório")
         return app
     }
 
-    /// Abre um destino do menu lateral (`more.<módulo>`).
+    /// Abre um módulo pela aba Menu (`more.<módulo>`).
     @MainActor
     static func openMore(_ app: XCUIApplication, module: String) {
         Shell.open(app, module)

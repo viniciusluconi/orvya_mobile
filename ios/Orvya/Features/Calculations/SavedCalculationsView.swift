@@ -117,19 +117,19 @@ struct SavedCalculationsView: View {
     private func row(_ item: SavedCalcItem) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(item.title).font(.headline).lineLimit(2)
+                Text(item.title).font(.orvya(.headline)).lineLimit(2)
                 Spacer()
-                if let v = item.summaryValue { Text(BR.money(v)).font(.subheadline.monospacedDigit()) }
+                if let v = item.summaryValue { Text(BR.money(v)).font(.orvya(.subheadline).monospacedDigit()) }
             }
             if let links = [item.matter?.title, item.contact?.name].compactMap({ $0 }).calcNonEmpty {
-                Text(links.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                Text(links.joined(separator: " · ")).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
             }
             HStack(spacing: 8) {
                 StatusBadge(text: item.typeName, tone: item.isDebt ? .neutral : item.type == "BENEFICIOS" ? .info : .warning)
                 CalcStatusBadge(status: item.status, rgps: !item.isDebt)
-                if let label = item.summaryLabel { Text(label).font(.caption).foregroundStyle(.secondary) }
+                if let label = item.summaryLabel { Text(label).font(.orvya(.caption)).foregroundStyle(.secondary) }
                 Spacer()
-                if let d = item.updatedAt { Text(BR.date(d, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.caption).foregroundStyle(.secondary) }
+                if let d = item.updatedAt { Text(BR.date(d, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.caption)).foregroundStyle(.secondary) }
             }
         }
     }

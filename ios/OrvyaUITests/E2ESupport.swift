@@ -37,7 +37,7 @@ enum E2E {
         app.buttons["login.submit"].tap()
     }
 
-    /// Sessão aberta: o botão do menu lateral aparece na barra da tela inicial.
+    /// Sessão aberta: a barra de abas aparece.
     @MainActor
     static func waitForTabs(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
         Shell.waitForShell(app, timeout: timeout)
@@ -63,22 +63,55 @@ enum E2E {
     }
 }
 
-/// Navegação pelo menu lateral (no padrão do app do Claude), no lugar da barra de abas: o botão `shell.menu` fica à
-/// esquerda da barra das telas raiz; os destinos usam `more.<módulo>`; o avatar (`more.profile`) abre a conta.
+/// Navegação pela barra de abas (padrão do Astrea): Início, Agenda, Processos e Notificações são abas; os demais módulos
+/// ficam na aba Menu (`more.<módulo>`) e abrem em folha, que fecha pelo botão `sheet.close`. A conta abre pela pessoa no
+/// topo do Menu (`more.profile`). No Portal do Cliente, as abas são Meus processos, Pagamentos, Novidades e Meu perfil.
 enum Shell {
+    /// Rótulo da aba de cada módulo ou identificador (as abas do sistema são encontradas pelo rótulo).
+    static let tabs: [String: String] = [
+        "home": "Início", "agenda": "Agenda", "matters": "Processos", "alerts": "Notificações", "menu": "Menu",
+        "portal.tab.processos": "Meus processos", "portal.tab.pagamentos": "Pagamentos",
+        "portal.tab.novidades": "Novidades", "portal.tab.perfil": "Meu perfil",
+    ]
+
     static func waitForShell(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
-        app.buttons["shell.menu"].waitForExistence(timeout: timeout)
+        app.tabBars.firstMatch.waitForExistence(timeout: timeout)
+    }
+
+    /// Fecha as folhas abertas (registros e módulos do Menu) até a barra de abas voltar a responder.
+    static func closeSheets(_ app: XCUIApplication) {
+        var tries = 0
+        while app.tabBars.firstMatch.exists && !app.tabBars.firstMatch.isHittable && tries < 6 {
+            let close = app.buttons["sheet.close"].firstMatch
+            if close.exists && close.isHittable {
+                close.tap()
+            } else if let back = app.navigationBars.buttons.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+                back.tap()
+            }
+            tries += 1
+            _ = app.tabBars.firstMatch.waitForExistence(timeout: 1)
+        }
+    }
+
+    static func openTab(_ app: XCUIApplication, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
+        closeSheets(app)
+        let tab = app.tabBars.buttons[label]
+        XCTAssertTrue(tab.waitForExistence(timeout: 15), "aba \(label)", file: file, line: line)
+        tab.tap()
     }
 
     static func openMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        let menu = app.buttons["shell.menu"]
-        XCTAssertTrue(menu.waitForExistence(timeout: 15), "botão do menu lateral", file: file, line: line)
-        menu.tap()
+        openTab(app, "Menu", file: file, line: line)
     }
 
-    /// Abre o menu e toca no item (rola o menu até ele quando a lista é longa); `false` se o item não existir.
+    /// Abre a aba do identificador ou, para os demais, a aba Menu e toca no item (rola até ele quando a lista é longa);
+    /// `false` se o item não existir.
     @discardableResult
     static func tap(_ app: XCUIApplication, id: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+        if let label = tabs[id] {
+            openTab(app, label, file: file, line: line)
+            return true
+        }
         openMenu(app, file: file, line: line)
         let item = app.descendants(matching: .any)[id].firstMatch
         _ = item.waitForExistence(timeout: 5)
@@ -88,20 +121,24 @@ enum Shell {
             tries += 1
         }
         guard item.waitForExistence(timeout: 3) else {
-            if required { XCTFail("item \(id) do menu lateral", file: file, line: line) }
+            if required { XCTFail("item \(id) do Menu", file: file, line: line) }
             return false
         }
         item.tap()
         return true
     }
 
-    /// Destino do escritório (`home`, `matters`, `agenda`, `publications`, `contacts`, `financial`...).
+    /// Módulo do escritório (`home`, `matters`, `agenda`, `alerts`, `publications`, `contacts`, `financial`...).
     @discardableResult
     static func open(_ app: XCUIApplication, _ module: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
-        tap(app, id: "more.\(module)", required: required, file: file, line: line)
+        if let label = tabs[module] {
+            openTab(app, label, file: file, line: line)
+            return true
+        }
+        return tap(app, id: "more.\(module)", required: required, file: file, line: line)
     }
 
-    /// Conta (avatar do rodapé do menu) e, se informado, um item dela (rola até ele).
+    /// Conta (a pessoa no topo do Menu) e, se informado, um item dela (rola até ele).
     static func openAccount(_ app: XCUIApplication, item: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(app, id: "more.profile", file: file, line: line)
         guard let item else { return }

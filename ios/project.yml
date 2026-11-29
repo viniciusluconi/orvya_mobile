@@ -67,6 +67,8 @@ targets:
         NSPhotoLibraryAddUsageDescription: "O Orvya salva na sua fototeca as imagens que você baixar dos documentos do escritório."
         NSFaceIDUsageDescription: "O Orvya usa o Face ID para desbloquear o app sem digitar a senha."
         UIBackgroundModes: [remote-notification]
+        # Commissioner 1.012.5, a fonte do web (faces estáticas geradas por scripts/commissioner-instances.py).
+        UIAppFonts: [Commissioner-Regular.ttf, Commissioner-Medium.ttf, Commissioner-SemiBold.ttf, Commissioner-Bold.ttf]
         CFBundleURLTypes:
           - CFBundleURLName: net.orvya.ios
             CFBundleURLSchemes: [orvya]

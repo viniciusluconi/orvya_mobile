@@ -42,7 +42,7 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista de escritórios (o atual marcado) no menu do avatar, com mais de um vínculo | quem tem 2+ vínculos; bloqueado em impersonação | Mais › Trocar de escritório (e em Meu perfil) | `/auth/me` (`memberships`) | ProfileView.swift (`SwitchTenantView`) | testIdentityMatchesWebFormat (base) | | implementado |
+| Lista de escritórios (o atual marcado) no menu do avatar, com mais de um vínculo | quem tem 2+ vínculos; bloqueado em impersonação | Menu › Trocar de escritório (e em Meu perfil) | `/auth/me` (`memberships`) | ProfileView.swift (`SwitchTenantView`) | testIdentityMatchesWebFormat (base) | | implementado |
 | Trocar de escritório e recarregar a sessão | idem | toque no escritório → `session.switchTenant` | `POST /auth/switch-tenant` | `SwitchTenantView.choose` | testSwitchTenantToForeignOfficeIsNotFound | | implementado |
 
 ## Configurações do escritório (`admin.access`)
@@ -108,7 +108,7 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sua assinatura: situação, plano, ciclo, cortesia, renovação/fim do teste/acesso até, período | admin | Mais › Plano de uso | `GET /subscription` | PlanUsageView.swift, `PlanService.overview` | testSubscriptionOverviewAndInvoices; testOverviewAndInvoicesForAdmin; AccountFlowTests.testPlanUsageShowsSubscriptionWithoutPurchase | | implementado |
+| Sua assinatura: situação, plano, ciclo, cortesia, renovação/fim do teste/acesso até, período | admin | Menu › Plano de uso | `GET /subscription` | PlanUsageView.swift, `PlanService.overview` | testSubscriptionOverviewAndInvoices; testOverviewAndInvoicesForAdmin; AccountFlowTests.testPlanUsageShowsSubscriptionWithoutPurchase | | implementado |
 | Valor da assinatura, forma de pagamento escolhida | admin | não mostra valores | `GET /subscription` | — | — | | adaptado: sem preço no iOS (App Review 3.1.1; CONVENCOES.md › Compras) |
 | Limites e uso (usuários, processos monitorados, suspensos, nomes de publicação) | admin | seção "Limites e uso" com barras | `GET /subscription` (`limits`, `usage`) | `PlanUsageView.usageSection` | testSubscriptionOverviewAndInvoices | | implementado |
 | Faixas: demonstração/sandbox, fatura vencida, falta concluir pagamento, cancelamento agendado, mudança agendada, modo leitura | admin | faixas e textos no topo e na assinatura, sem botões de pagamento | `GET /subscription` | `PlanUsageView` | testSubscriptionOverviewAndInvoices | | implementado |
@@ -146,7 +146,7 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Resultados com abas (Todos, Tarefas, Prazos, Audiências, Eventos, Judiciais, Extrajudiciais, Recursos, Desdobramentos, Atendimentos, Contatos) | todos (visibilidade do membro) | Mais › Pesquisa, `.searchable` + chips por tipo | `GET /search?q&type&limit` | GlobalSearchView.swift, `GlobalSearchService` | testSearchResultsAndRecents; testGlobalSearchFindsMatterAndIsolatesOffices; AccountFlowTests.testSupportAndGlobalSearch | | implementado |
+| Resultados com abas (Todos, Tarefas, Prazos, Audiências, Eventos, Judiciais, Extrajudiciais, Recursos, Desdobramentos, Atendimentos, Contatos) | todos (visibilidade do membro) | Menu › Pesquisa, `.searchable` + chips por tipo | `GET /search?q&type&limit` | GlobalSearchView.swift, `GlobalSearchService` | testSearchResultsAndRecents; testGlobalSearchFindsMatterAndIsolatesOffices; AccountFlowTests.testSupportAndGlobalSearch | | implementado |
 | Mínimo de 2 caracteres ou o número da ficha | todos | estado "Digite ao menos 2 caracteres" | — | `GlobalSearchRules.canSearch` | testSearchResultsAndRecents; AccountFlowTests.testSupportAndGlobalSearch | | implementado |
 | Abrir o resultado (link da SPA → tela nativa) | todos | `NavigationLink(value: AppRoute)` via `AppRouter.route(fromPath:query:)` | `link` | `GlobalSearchView.route(for:)` | testGlobalSearchFindsMatterAndIsolatesOffices | | implementado |
 | Itens recentes por usuário e escritório (até 5) e "Excluir item recente" | todos | seção Recentes com swipe para excluir (UserDefaults) | — | `GlobalSearchRules.remember`, `GlobalSearchView` | testSearchResultsAndRecents | | implementado |

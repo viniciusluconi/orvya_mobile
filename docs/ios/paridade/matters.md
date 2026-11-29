@@ -10,7 +10,7 @@ Legenda das colunas de teste: **U** = `MattersDecodingTests` (unidade, roda no L
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista com número/ficha, partes, classe/assunto, juízo e último andamento | todos | Aba Processos | `POST /matters/search` | `MattersListView`, `MatterListRow`, `MattersService.search` | U `testDecodesSearchPageWithGrandTotal`, I `testCreateReadEditActionsAndDelete`, UI `testListSearchAndFilters` | — | implementado |
+| Lista com número/ficha, partes, classe/assunto, juízo e último andamento | todos | Aba Processos; cada linha só com as partes em negrito, o número (com o ícone de monitoramento), a classe e o juízo | `POST /matters/search` | `MattersListView`, `MatterListRow`, `MattersService.search` | U `testDecodesSearchPageWithGrandTotal`, I `testCreateReadEditActionsAndDelete`, UI `testListSearchAndFilters` | — | adaptado: assunto, clientes e último andamento ficam no detalhe (decisão do dono do produto, 29/11/2026) |
 | Ícone do vínculo com o tribunal (ativo, com problema, desligado) | todos | Ícone de Wi-Fi na linha e no detalhe | `isMonitored`/`monitorStatus` | `MatterMonitorIcon`, `MatterLabels.monitorState` | U `testDecodesSearchPageWithGrandTotal` | — | implementado |
 | Copiar o número do processo na linha | todos | Menu de contexto › Copiar número | — | `MattersListContent.row` | — | — | implementado |
 | Pesquisa (título, ficha, CNJ, classe, juízo, assunto, pasta, partes) com espera de 350 ms | todos | Campo de busca da barra | `q` no corpo de `/matters/search` | `MattersListModel.query` | I `testCreateReadEditActionsAndDelete`, UI `testListSearchAndFilters` | — | implementado |

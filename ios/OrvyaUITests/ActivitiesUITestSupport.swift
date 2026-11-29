@@ -24,7 +24,7 @@ enum ActivitiesUI {
         secret.tap()
         secret.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "a sessão abre com o menu lateral", file: file, line: line)
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "a sessão abre com a barra de abas", file: file, line: line)
         return app
     }
 

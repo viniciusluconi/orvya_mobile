@@ -59,7 +59,7 @@ struct MatterMovementsTab: View {
                     if loadingMore {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
-                } header: {
+                } header: { Group {
                     // Mesmo padrão das abas Atividades e Documentos: total no título e "+" à direita.
                     MatterSectionHeader(title: headerTitle) {
                         if !session.matterReadOnly {
@@ -72,7 +72,7 @@ struct MatterMovementsTab: View {
                             .accessibilityIdentifier("matters.andamentos.adicionar")
                         }
                     }
-                }
+                }.orvyaSectionHeader() }
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
@@ -187,11 +187,11 @@ struct MatterMovementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(dateText).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Text(dateText).font(.orvya(.caption)).foregroundStyle(.secondary).monospacedDigit()
             if showMatter, let mm = movement.matter {
                 // Link dentro da linha: .borderless deixa só o texto tocável (sem disputar o toque com "Ler mais").
                 NavigationLink(value: AppRoute.matter(id: mm.id, tab: "events", movementId: movement.id)) {
-                    Text(mm.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(mm.title).font(.orvya(.subheadline, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.borderless)
             }
@@ -199,7 +199,7 @@ struct MatterMovementRow: View {
                 MatterExpandableText(text: MatterHTML.plainText(movement.contentHtml))
             } else {
                 if !parsed.title.isEmpty {
-                    Text(parsed.title).font(.subheadline.weight(.semibold))
+                    Text(parsed.title).font(.orvya(.subheadline, weight: .semibold))
                 }
                 if !parsed.body.isEmpty {
                     MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? .primary : .secondary, expanded: !query.isEmpty)
@@ -210,7 +210,7 @@ struct MatterMovementRow: View {
                 NavigationLink(value: AppRoute.activity(id: a.id)) {
                     Label([a.title, a.startAt.map { BR.dateTime($0, timeZone: tz) }, a.status != "OPEN" ? MatterActivityLabels.status(a.status) : nil]
                         .compactMap { $0 }.joined(separator: " · "), systemImage: "calendar.badge.checkmark")
-                        .font(.caption)
+                        .font(.orvya(.caption))
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -253,7 +253,7 @@ struct MatterMovementRow: View {
             }
             if let by { Text("Movimentado por \(by)").lineLimit(1) }
         }
-        .font(.caption)
+        .font(.orvya(.caption))
         .foregroundStyle(.secondary)
     }
 

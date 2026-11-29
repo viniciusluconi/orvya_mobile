@@ -74,24 +74,24 @@ struct PublicationActivitySheet: View {
                 Section {
                     EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: type == .hearing ? "Obrigatório" : "Opcional")
                     FieldErrorText(message: runner.message(for: "matterId"))
-                } footer: {
+                } footer: { Group {
                     if type == .hearing { Text("A audiência precisa de um processo.") }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     TextField("Descrição", text: $descriptionText, axis: .vertical)
                         .lineLimit(2...6)
-                } header: {
+                } header: { Group {
                     Text("Descrição")
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar \(type.label.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()

@@ -85,7 +85,7 @@ struct ConsultationsListView: View {
         } else if let error = loader.error, loader.items.isEmpty {
             ErrorStateView(error: error) { await loader.reload() }
         } else if loader.loadedOnce, loader.items.isEmpty, !model.filters.isFiltering, (model.grandTotal ?? 0) == 0 {
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Agilize e organize seus atendimentos", systemImage: "bubble.left.and.text.bubble.right")
             } description: {
                 Text("Registre as conversas com clientes e vincule documentos e atividades.")
@@ -99,14 +99,14 @@ struct ConsultationsListView: View {
                         Text(editMode.isEditing && !selection.isEmpty
                              ? "\(ContactsPlural.consultations(selection.count)) selecionados"
                              : "\(loader.total ?? loader.items.count) de \(model.grandTotal ?? 0) atendimentos")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
                         Spacer()
                         if model.filters.isFiltering {
                             Button("Limpar filtros") {
                                 model.filters = ConsultationFilters()
                                 model.clientFilter = nil
                             }
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .buttonStyle(.borderless)
                         }
                     }
@@ -251,19 +251,19 @@ struct ConsultationRow: View {
     var body: some View {
         let c = consultation
         VStack(alignment: .leading, spacing: 4) {
-            Text(c.subject).font(.body.weight(.semibold)).lineLimit(2)
+            Text(c.subject).font(.orvya(.body, weight: .semibold)).lineLimit(2)
             Text([c.isActive ? "Ativo" : "Encerrado em \(BR.date(c.closedAt, timeZone: timeZone))", c.matter?.title].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption)
+                .font(.orvya(.caption))
                 .foregroundStyle(c.isActive ? Color.statusSuccess : Color.secondary)
             if !c.clients.isEmpty {
-                Label(c.clientNames, systemImage: "person").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Label(c.clientNames, systemImage: "person").font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             HStack {
                 if let last = c.lastNoteAt { Text("Último registro \(BR.relative(last))") }
                 Spacer()
                 if let r = c.responsibleName { Text(r) }
             }
-            .font(.caption)
+            .font(.orvya(.caption))
             .foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -298,7 +298,7 @@ private struct ConsultationsFiltersSheet: View {
             .navigationTitle("Filtros dos atendimentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") {
                         var next = draft

@@ -62,14 +62,14 @@ struct CalculationsHomeView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: icon)
-                    .font(.body.weight(.medium))
+                    .font(.orvya(.body, weight: .medium))
                     .foregroundStyle(tint)
                     .frame(width: 32, height: 32)
                     .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title)
-                    Text(subtitle).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(subtitle).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(2)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -191,7 +191,7 @@ struct DebtCalculationsListView: View {
             } else if let error = loader.error, loader.items.isEmpty {
                 ErrorStateView(error: error) { await loader.reload() }
             } else if loader.items.isEmpty && !model.filtering && model.grandTotal == 0 {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Faça cálculos de débitos no Orvya", systemImage: "function")
                 } description: {
                     Text("Corrija valores, aplique juros e gere a memória de cálculo.")
@@ -208,7 +208,7 @@ struct DebtCalculationsListView: View {
                 List(selection: $selection) {
                     if model.filtering, let total = loader.total {
                         Text("\(total) de \(model.grandTotal ?? total) cálculos")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .foregroundStyle(.secondary)
                             .listRowSeparator(.hidden)
                             .selectionDisabled()
@@ -237,18 +237,18 @@ struct DebtCalculationsListView: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).font(.headline).foregroundStyle(.primary).lineLimit(2)
+                    Text(item.title).font(.orvya(.headline)).foregroundStyle(.primary).lineLimit(2)
                     Spacer()
                     Text(item.grandTotalDisplay.map { BR.money($0) } ?? "—")
-                        .font(.subheadline.monospacedDigit())
+                        .font(.orvya(.subheadline).monospacedDigit())
                         .foregroundStyle(.primary)
                 }
                 if !item.links.isEmpty {
-                    Text(item.links).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    Text(item.links).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 HStack(spacing: 8) {
                     CalcStatusBadge(status: item.status)
-                    if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.caption).foregroundStyle(.secondary) }
+                    if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.orvya(.caption)).foregroundStyle(.secondary) }
                 }
             }
         }

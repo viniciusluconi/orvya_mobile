@@ -97,7 +97,7 @@ struct MatterFormView: View {
                     Section { FieldErrorText(message: error.userMessage) }
                 }
                 if !localErrors.isEmpty || !(runner.error?.fieldMessages.isEmpty ?? true) {
-                    Section { Text(APIError.validationMessage).font(.footnote).foregroundStyle(Color.statusDanger) }
+                    Section { Text(APIError.validationMessage).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
                 }
                 if shows(.process) { processSection }
                 if group == .values && !isCase { valuesSection }
@@ -112,7 +112,7 @@ struct MatterFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning {
                         ProgressView()
@@ -187,9 +187,9 @@ struct MatterFormView: View {
                     FieldErrorText(message: err("convictionValue"))
                 }
             }
-        } header: {
+        } header: { Group {
             if !isEditing { Text("Dados do processo") }
-        }
+        }.orvyaSectionHeader() }
     }
 
     private var valuesSection: some View {
@@ -236,13 +236,13 @@ struct MatterFormView: View {
                         }
                         .accessibilityIdentifier("matters.form.parte.\(pole.lowercased())")
                     }
-                } header: {
+                } header: { Group {
                     Text(MatterLabels.poles.first { $0.value == pole }?.label ?? pole)
-                } footer: {
+                }.orvyaSectionHeader() } footer: { Group {
                     if pole == "PASSIVE", group == nil || group == .parties {
                         Text("O título do processo é formado pelas partes: \(previewTitle).")
                     }
-                }
+                }.orvyaSectionFooter() }
             }
         }
     }
@@ -255,9 +255,9 @@ struct MatterFormView: View {
             TextField("Observações", text: optionalText(\.notes), axis: .vertical)
                 .lineLimit(2...8)
                 .accessibilityIdentifier("matters.form.observacoes")
-        } header: {
+        } header: { Group {
             if group == nil { Text(isCase ? "Descrição e observações" : "Assunto e observações") }
-        }
+        }.orvyaSectionHeader() }
     }
 
     private var accessSection: some View {
@@ -273,11 +273,11 @@ struct MatterFormView: View {
             }
             Toggle("Processo em segredo de justiça", isOn: $input.judicialSecrecy)
             if input.judicialSecrecy, session.me?.feature("aiAnalysis") == true {
-                Text("A análise com IA fica desligada para este processo.").font(.footnote).foregroundStyle(.secondary)
+                Text("A análise com IA fica desligada para este processo.").font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
-        } header: {
+        } header: { Group {
             if group == nil { Text("Responsável e acesso") }
-        }
+        }.orvyaSectionHeader() }
     }
 
     // MARK: - Partes

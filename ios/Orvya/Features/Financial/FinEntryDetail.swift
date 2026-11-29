@@ -77,9 +77,9 @@ struct FinEntryDetailView: View {
     private func content(_ e: FinEntry) -> some View {
         List {
             Section {
-                Text(e.description).font(.headline).lineLimit(3)
+                Text(e.description).font(.orvya(.headline)).lineLimit(3)
                 LabeledContent("Valor") {
-                    Text(BR.money(e.value)).font(.title3.monospacedDigit().weight(.semibold))
+                    Text(BR.money(e.value)).font(.orvya(.title3).monospacedDigit().weight(.semibold))
                         .foregroundStyle(e.isIn ? Color.statusSuccess : Color.statusDanger)
                 }
                 LabeledContent("Situação") { StatusBadge(text: e.statusLabel, tone: .finEntry(e.status)) }
@@ -125,11 +125,11 @@ struct FinEntryDetailView: View {
                         AttachmentPicker(files: $files, label: "Anexar documentos")
                     }
                 }
-            } header: {
+            } header: { Group {
                 Text("Anexos do lançamento")
-            } footer: {
+            }.orvyaSectionHeader() } footer: { Group {
                 if access.canWrite { Text("Os anexos são salvos na hora.") }
-            }
+            }.orvyaSectionFooter() }
 
             if access.canWrite {
                 Section {

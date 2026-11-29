@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Campo de formulário das telas públicas, com rótulo e erro do servidor.
+/// Campo de formulário das telas públicas, no padrão do Astrea: rótulo cinza em cima, campo preenchido e erro do servidor.
 struct LabeledField: View {
     let label: String
     @Binding var text: String
@@ -13,8 +13,8 @@ struct LabeledField: View {
     var identifier: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(label).font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
             Group {
                 if secure {
                     SecureField(placeholder, text: $text)
@@ -24,11 +24,10 @@ struct LabeledField: View {
                         .textInputAutocapitalization(capitalization)
                 }
             }
+            .font(.orvya(.body))
             .textContentType(contentType)
             .autocorrectionDisabled(secure || keyboard == .emailAddress)
-            .padding(12)
-            .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
-            .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(error == nil ? Color.orvyaLine : Color.statusDanger, lineWidth: 1) }
+            .orvyaFieldBackground(error: error != nil)
             .accessibilityLabel(label)
             .accessibilityIdentifier(identifier ?? label)
             FieldErrorText(message: error)

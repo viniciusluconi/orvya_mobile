@@ -24,7 +24,7 @@ extension XCTestCase {
         secret.tap()
         secret.typeText(password)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "menu lateral do escritório", file: file, line: line)
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "barra de abas do escritório", file: file, line: line)
         return app
     }
 

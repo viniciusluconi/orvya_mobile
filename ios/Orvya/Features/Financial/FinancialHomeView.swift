@@ -85,7 +85,7 @@ struct FinancialHomeView: View {
                         section = s
                     } label: {
                         Text(s.title)
-                            .font(.subheadline.weight(section == s ? .semibold : .regular))
+                            .font(.orvya(.subheadline, weight: section == s ? .semibold : .regular))
                             .padding(.horizontal, 14)
                             .frame(minHeight: 32)
                             .contentShape(Capsule())

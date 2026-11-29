@@ -22,11 +22,11 @@ enum ContactsUITest {
         secure.tap()
         secure.typeText(pw)
         app.buttons["login.submit"].tap()
-        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "menu lateral do escritório depois do login")
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 45), "barra de abas do escritório depois do login")
         return app
     }
 
-    /// Abre um módulo pelo menu lateral (`more.<módulo>`).
+    /// Abre um módulo pela aba Menu (`more.<módulo>`).
     @MainActor
     static func openModule(_ app: XCUIApplication, _ module: String) {
         Shell.open(app, module)

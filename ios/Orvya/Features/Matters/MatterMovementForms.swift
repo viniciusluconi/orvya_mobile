@@ -80,7 +80,7 @@ struct MatterMovementFormView: View {
                     FieldErrorText(message: localErrors["contentHtml"] ?? runner.message(for: "contentHtml"))
                     if movement != nil, movement.map({ $0.contentHtml.contains("<strong") || $0.contentHtml.contains("<em") || $0.contentHtml.contains("<ul") }) == true {
                         Text("A formatação (negrito, listas) é substituída por texto simples ao salvar pelo app.")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -113,7 +113,7 @@ struct MatterMovementFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.andamento.salvar")
@@ -285,7 +285,7 @@ private struct MattersHistoryContent: View {
         .safeAreaInset(edge: .bottom) {
             if editMode == .active {
                 HStack {
-                    Text(matterSelectionText(selection.count)).font(.footnote).foregroundStyle(.secondary)
+                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
                     Spacer()
                     Button("Excluir", role: .destructive) { askDelete = true }
                         .disabled(selection.isEmpty || deleting)

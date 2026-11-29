@@ -29,7 +29,7 @@ struct EntityPicker: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
                     if allowsClear, selection != nil {
                         ToolbarItem(placement: .destructiveAction) { Button("Limpar") { selection = nil; presented = false } }
                     }
@@ -61,7 +61,7 @@ struct SuggestSearchList: View {
                 } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(option.label).foregroundStyle(.primary).lineLimit(2)
-                        if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                        if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -125,7 +125,7 @@ struct MemberPicker: View {
                         AvatarView(name: m.name, size: 28)
                         VStack(alignment: .leading) {
                             Text(m.name).foregroundStyle(.primary).lineLimit(1)
-                            if let e = m.email { Text(e).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            if let e = m.email { Text(e).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
                         }
                         Spacer()
                         if selection.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityHidden(true) }

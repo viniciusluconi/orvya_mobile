@@ -11,7 +11,7 @@ struct GlobalSearchView: View {
     @State private var state: LoadState<[GlobalSearchResult]> = .idle
     @State private var recents: [GlobalSearchResult] = []
     @State private var searching = false
-    /// Na folha de pesquisa do menu lateral: o resultado escolhido sai da folha e abre no destino de origem.
+    /// Quem abre a pesquisa pode tratar o resultado escolhido (sem isso, o resultado é empilhado na folha da pesquisa).
     private let onOpen: ((AppRoute) -> Void)?
 
     init(onOpen: ((AppRoute) -> Void)? = nil) {
@@ -52,11 +52,11 @@ struct GlobalSearchView: View {
                                     Button("Excluir", role: .destructive) { forget(r) }
                                 }
                         }
-                    } header: {
+                    } header: { Group {
                         Text("Recentes")
-                    } footer: {
+                    }.orvyaSectionHeader() } footer: { Group {
                         Text("Deslize para excluir um item recente.")
-                    }
+                    }.orvyaSectionFooter() }
                 } else {
                     Section {
                         EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
@@ -76,11 +76,11 @@ struct GlobalSearchView: View {
                                 .listRowBackground(Color.clear)
                         }
                         ForEach(results, id: \.key) { r in resultLink(r) }
-                    } header: {
+                    } header: { Group {
                         if !results.isEmpty {
                             Text("\(results.count) \(results.count == 1 ? "resultado" : "resultados") para “\(trimmed)”").textCase(nil)
                         }
-                    }
+                    }.orvyaSectionHeader() }
                 }
             }
         }
@@ -99,7 +99,7 @@ struct GlobalSearchView: View {
         }
         .onAppear(perform: loadRecents)
         .task {
-            // Na folha do menu, o campo já abre com o teclado, como a pesquisa do app do Claude.
+            // Com `onOpen`, o campo já abre com o teclado.
             guard onOpen != nil else { return }
             try? await Task.sleep(nanoseconds: 450_000_000)
             searching = true
@@ -113,7 +113,7 @@ struct GlobalSearchView: View {
         let row = HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(r.title).foregroundStyle(.primary).lineLimit(2)
-                if let s = r.subtitle?.nilIfBlank { Text(s).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                if let s = r.subtitle?.nilIfBlank { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
             }
             Spacer()
             StatusBadge(text: r.typeLabel, tone: Self.tone(r.searchType ?? .all))

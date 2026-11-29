@@ -28,7 +28,7 @@ final class AppStoreScreenshots: XCTestCase {
         sleep(4)
         E2E.attach(self, app, "04-publicacoes")
 
-        // Demais módulos pelo menu lateral (identificador `more.<módulo>` em qualquer tipo de elemento).
+        // Demais módulos pela aba Menu (identificador `more.<módulo>` em qualquer tipo de elemento).
         for (module, name) in [("financial", "05-financeiro"), ("contacts", "06-contatos"), ("documents", "07-documentos")] {
             guard Shell.open(app, module, required: false) else { continue }
             sleep(5)

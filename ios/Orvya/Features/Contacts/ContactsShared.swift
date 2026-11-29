@@ -100,7 +100,7 @@ struct ContactsHTMLText: View {
 
     var body: some View {
         Text(ContactsRichText.attributed(html))
-            .font(.body)
+            .font(.orvya(.body))
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -116,29 +116,6 @@ struct ContactsOption: Identifiable, Hashable {
 
     static func list(_ table: [(String, String)]) -> [ContactsOption] {
         table.map { ContactsOption(value: $0.0, label: $0.1) }
-    }
-}
-
-/// Campo de texto opcional (`String?`), com máscara opcional de dígitos.
-struct ContactsTextField: View {
-    let title: String
-    @Binding var text: String?
-    var prompt: String?
-    var mask: ((String) -> String)?
-    var keyboard: UIKeyboardType = .default
-    var capitalization: TextInputAutocapitalization = .sentences
-    var identifier: String?
-    var contentType: UITextContentType?
-
-    var body: some View {
-        TextField(title, text: Binding(get: { text ?? "" }, set: { value in
-            let masked = mask?(value) ?? value
-            text = masked.isEmpty ? nil : masked
-        }), prompt: prompt.map { Text($0) })
-        .keyboardType(keyboard)
-        .textContentType(contentType)
-        .textInputAutocapitalization(capitalization)
-        .accessibilityIdentifier(identifier ?? title)
     }
 }
 
@@ -251,7 +228,7 @@ struct ContactsMultiContactPicker: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
                 }
             }
         }

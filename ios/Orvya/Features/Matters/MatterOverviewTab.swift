@@ -68,7 +68,7 @@ struct MatterOverviewTab: View {
                                     .foregroundStyle(hint?.late == true ? Color.statusDanger : Color.secondary)
                                 if let hint { StatusBadge(text: hint.label, tone: hint.late ? .danger : hint.soon ? .warning : .neutral) }
                             }
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                             .monospacedDigit()
                         }
                         Spacer(minLength: 0)
@@ -80,7 +80,7 @@ struct MatterOverviewTab: View {
             if overview.nextActivities.open > 0 {
                 Button("Ver todas (\(overview.nextActivities.open))") { select(.activities, nil) }
             }
-        } header: {
+        } header: { Group {
             MatterSectionHeader(title: "Próximas atividades") {
                 if !createTypes.isEmpty {
                     Menu {
@@ -93,7 +93,7 @@ struct MatterOverviewTab: View {
                     .accessibilityLabel("Adicionar atividade")
                 }
             }
-        }
+        }.orvyaSectionHeader() }
     }
 
     private func activityWhen(_ a: MatterNextActivity) -> String {
@@ -147,11 +147,11 @@ struct MatterOverviewTab: View {
                     LabeledContent("Atendimento de origem", value: origin.subject)
                 }
             }
-        } header: {
+        } header: { Group {
             MatterSectionHeader(title: "Dados processuais") {
                 if canChange { MatterEditButton(label: "Editar dados processuais") { open(.edit(.process)) } }
             }
-        }
+        }.orvyaSectionHeader() }
     }
 
     // MARK: - Partes
@@ -167,7 +167,7 @@ struct MatterOverviewTab: View {
                 }
             }
             Text([role, documents[p.contactId]?.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
-                .font(.footnote)
+                .font(.orvya(.footnote))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -216,10 +216,10 @@ struct MatterOverviewTab: View {
                 || groups(pole: nil).contains(where: { $0.parties.count > 4 }) {
                 Button(showAllParties ? "Mostrar menos partes" : "Ver todas as partes (\(m.parties.count))") { showAllParties.toggle() }
             }
-        } header: {
+        } header: { Group {
             MatterSectionHeader(title: "Partes e envolvidos") {
                 if canChange { MatterEditButton(label: "Editar partes e envolvidos") { open(.edit(.parties)) } }
             }
-        }
+        }.orvyaSectionHeader() }
     }
 }

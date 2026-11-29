@@ -49,7 +49,7 @@ struct MatterMonitorIcon: View {
     var body: some View {
         let state = MatterLabels.monitorState(monitored: monitored, status: status)
         Image(systemName: state == .active ? "wifi" : state == .problem ? "wifi.exclamationmark" : "wifi.slash")
-            .font(.caption)
+            .font(.orvya(.subheadline, weight: .semibold))
             .foregroundStyle(state == .active ? Color.statusSuccess : state == .problem ? Color.statusWarning : Color.secondary)
             .accessibilityLabel(MatterLabels.monitorDescription(monitored: monitored, status: status))
     }
@@ -88,7 +88,7 @@ struct MatterSectionHeader<Trailing: View>: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
             trailing()
-                .font(.subheadline.weight(.semibold))
+                .font(.orvya(.subheadline, weight: .semibold))
                 .textCase(nil)
         }
     }
@@ -173,7 +173,7 @@ struct MatterSuggestField: View {
                     presented = false
                 }
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { presented = false } }
+                    ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { presented = false } }
                     if selection != nil {
                         ToolbarItem(placement: .destructiveAction) {
                             Button("Limpar") {
@@ -229,7 +229,7 @@ struct MatterSuggestList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(option.label).foregroundStyle(.primary)
                         if let sub = option.sublabel, !sub.isEmpty {
-                            Text(sub).font(.caption).foregroundStyle(.secondary)
+                            Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -355,7 +355,7 @@ struct MatterStatusBadges: View {
 /// Texto do andamento/registro com "Ler mais" a partir de 4 linhas.
 struct MatterExpandableText: View {
     let text: String
-    var font: Font = .subheadline
+    var font: Font = .orvya(.subheadline)
     var color: Color = .primary
     var expanded = false
 
@@ -371,7 +371,7 @@ struct MatterExpandableText: View {
                 .fixedSize(horizontal: false, vertical: true)
             if !expanded, text.count > 220 || text.split(separator: "\n").count > 4 {
                 Button(open ? "Ler menos" : "Ler mais") { open.toggle() }
-                    .font(.footnote)
+                    .font(.orvya(.footnote))
                     .buttonStyle(.borderless)
             }
         }

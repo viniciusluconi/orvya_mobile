@@ -125,7 +125,7 @@ struct DocumentsListView: View {
         } else if let error = loader.error, loader.items.isEmpty {
             ErrorStateView(error: error) { await loader.reload() }
         } else if loader.loadedOnce, loader.items.isEmpty, !model.filters.isFiltering {
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Crie, padronize e gerencie seus documentos", systemImage: "doc.on.doc")
             } description: {
                 Text("Envie arquivos e gere documentos a partir de modelos.")
@@ -141,7 +141,7 @@ struct DocumentsListView: View {
                     Section {
                         HStack {
                             Text(editMode.isEditing ? "\(ContactsPlural.documents(selection.count)) selecionados" : ContactsPlural.documents(loader.total ?? loader.items.count))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
                             Spacer()
                             if model.filters.isFiltering {
                                 Button("Limpar filtros") {
@@ -151,7 +151,7 @@ struct DocumentsListView: View {
                                     model.clientFilter = nil
                                     model.linkFilter = nil
                                 }
-                                .font(.footnote)
+                                .font(.orvya(.footnote))
                                 .buttonStyle(.borderless)
                             }
                         }
@@ -417,15 +417,15 @@ private struct DocumentsResponsibleSheet: View {
             Form {
                 Section {
                     ContactsMemberSelect(title: "Novo responsável", selection: $responsibleId, noneLabel: "Escolha o responsável")
-                } footer: {
+                } footer: { Group {
                     Text("\(ContactsPlural.documents(count)) \(count == 1 ? "selecionado" : "selecionados").")
-                }
+                }.orvyaSectionFooter() }
             }
             .orvyaCanvas()
             .navigationTitle("Alterar responsável")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") {
                         if let responsibleId { onApply(responsibleId) }
@@ -462,20 +462,20 @@ struct DocumentRow: View {
                 .frame(width: 28)
                 .accessibilityLabel(d.kindLabel)
             VStack(alignment: .leading, spacing: 3) {
-                Text(d.description).font(.body.weight(.semibold)).lineLimit(2)
+                Text(d.description).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                 if !d.subtitle.isEmpty {
-                    Text(d.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(d.subtitle).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 let link = d.matter?.title ?? d.consultation?.subject
                 if link != nil || d.contact != nil {
                     Text([link, d.contact?.name].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        .font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 HStack(spacing: 6) {
                     Text([responsible, d.updatedAt.map { BR.date($0, timeZone: timeZone) }].compactMap { $0 }.joined(separator: " · "))
                     if d.shareWithClient { StatusBadge(text: "Compartilhado", tone: .info) }
                 }
-                .font(.caption)
+                .font(.orvya(.caption))
                 .foregroundStyle(.secondary)
             }
         }
@@ -522,7 +522,7 @@ private struct DocumentsFiltersSheet: View {
             .navigationTitle("Filtros dos documentos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") {
                         var next = draft

@@ -1,285 +1,99 @@
 import OrvyaKit
 import SwiftUI
 
-/// Navegação principal do escritório no iPhone, no padrão do app do Claude: o menu lateral reúne os módulos (como o
-/// menu da web), os Recentes, a pesquisa, as notificações, a conta e a nova atividade; a tela do destino escolhido fica
-/// por cima, com o botão de menu na barra.
+/// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Início, Agenda, Processos,
+/// Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a folha da
+/// rota aberta por cima (módulos do Menu, registros, links, notificações e Recentes).
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var center = ActivityActionCenter()
-    @State private var showSearch = false
-    @State private var showAccount = false
-    @State private var visibleRoot: AppDestination?
 
     var body: some View {
         @Bindable var router = router
-        SideMenuContainer(isOpen: $router.menuOpen, edgeSwipeEnabled: visibleRoot == router.destination && router.path.isEmpty) {
-            OfficeMenuView(center: center, onSearch: { showSearch = true }, onAccount: { showAccount = true })
-        } content: {
-            NavigationStack(path: $router.path) {
-                root(router.destination)
-            }
-            .id(router.destination)
+        TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
+            Tab(value: AppTab.home) {
+                stack(.home) { WorkspaceView() }
+            } label: { TabLabel(tab: .home) }
+            Tab(value: AppTab.agenda) {
+                stack(.agenda) { AgendaView() }
+            } label: { TabLabel(tab: .agenda) }
+            Tab(value: AppTab.matters) {
+                stack(.matters) { MattersListView() }
+            } label: { TabLabel(tab: .matters) }
+            Tab(value: AppTab.alerts) {
+                stack(.alerts) { AlertsView() }
+            } label: { TabLabel(tab: .alerts) }
+            .badge(AlertsBadge.shared.unread)
+            Tab(value: AppTab.menu) {
+                stack(.menu) { OfficeMenuView() }
+            } label: { TabLabel(tab: .menu) }
         }
-        .activityActions(center)
-        .sheet(isPresented: $showSearch) { SearchSheet() }
-        .sheet(isPresented: $showAccount) { AccountSheet() }
+        .sheet(item: $router.sheet) { sheet in
+            RouteSheetView(sheet: sheet)
+        }
         .task { await AlertsBadge.shared.start(client: session.client) }
         .onAppear {
             if let me = session.me { RecentsStore.shared.activate(userId: me.user.id, tenantId: me.tenant?.id) }
         }
     }
 
-    /// Tela raiz do destino, com o botão de menu à esquerda da barra (só na raiz; as telas empilhadas mostram Voltar).
-    private func root(_ destination: AppDestination) -> some View {
-        AppDestinationView(destination: destination)
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    Button {
-                        withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) { router.menuOpen = true }
-                    } label: {
-                        SideMenuGlyph(badge: AlertsBadge.shared.unread > 0)
-                    }
-                    .accessibilityLabel(AlertsBadge.shared.unread > 0 ? "Menu, há notificações não lidas" : "Menu")
-                    .accessibilityIdentifier("shell.menu")
-                }
-            }
-            .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
-            .onAppear { visibleRoot = destination }
-            .onDisappear { if visibleRoot == destination { visibleRoot = nil } }
-    }
-}
-
-/// Tela de cada destino do menu lateral.
-struct AppDestinationView: View {
-    let destination: AppDestination
-
-    var body: some View {
-        switch destination {
-        case .home: WorkspaceView()
-        default: ModuleView(name: destination.module)
-        }
-    }
-}
-
-/// Conteúdo do menu lateral do escritório: logo, pesquisa e notificações no topo; Início, Processos, Agenda e
-/// Publicações; as seções Escritório, Financeiro, Ferramentas e Administração (recolhíveis, como "Fixados" no Claude);
-/// os Recentes; e, no rodapé, a conta e o botão de nova atividade.
-struct OfficeMenuView: View {
-    let center: ActivityActionCenter
-    let onSearch: () -> Void
-    let onAccount: () -> Void
-
-    @Environment(SessionStore.self) private var session
-    @Environment(AppRouter.self) private var router
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AppStorage("orvya.menu.office") private var officeOpen = true
-    @AppStorage("orvya.menu.financial") private var financialOpen = true
-    @AppStorage("orvya.menu.tools") private var toolsOpen = true
-    @AppStorage("orvya.menu.admin") private var adminOpen = true
-    @AppStorage("orvya.menu.recents") private var recentsOpen = true
-
-    var body: some View {
-        let me = session.me
-        let member = session.member
-        VStack(spacing: 0) {
-            header
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    row(.home)
-                    row(.matters)
-                    row(.agenda)
-                    if me?.feature("publications") == true && member?.can(.publicationsAccess) == true {
-                        row(.publications)
-                    }
-                    group("Escritório", $officeOpen) {
-                        row(.contacts)
-                        row(.consultations)
-                        row(.documents)
-                        if me?.feature("lawsuitSearch") == true { row(.lawsuitSearch) }
-                        if me?.feature("odsign") == true { row(.odsign) }
-                    }
-                    if member?.can(.financialAccess) == true {
-                        group("Financeiro", $financialOpen) {
-                            row(.financial)
-                            row(.charges)
-                        }
-                    } else if member?.can(.honorariesAccess) == true && me?.feature("billing") == true {
-                        group("Financeiro", $financialOpen) {
-                            row(.honoraries)
-                        }
-                    }
-                    group("Ferramentas", $toolsOpen) {
-                        if me?.feature("calculations") == true { row(.calculations) }
-                        if me?.feature("aiAnalysis") == true { row(.aiAnalysis) }
-                        if me?.feature("reports") == true { row(.reports) }
-                        row(.dashboards)
-                    }
-                    if member?.can(.adminAccess) == true || member?.can(.planManage) == true {
-                        group("Administração", $adminOpen) {
-                            if member?.can(.adminAccess) == true { row(.admin) }
-                            if member?.can(.planManage) == true { row(.plan) }
-                        }
-                    }
-                    if !RecentsStore.shared.items.isEmpty {
-                        group("Recentes", $recentsOpen) {
-                            ForEach(RecentsStore.shared.items) { item in
-                                SideMenuRow(title: item.title, icon: item.icon) {
-                                    withAnimation(animation) { router.navigate(to: item.route) }
-                                }
-                                .accessibilityIdentifier("menu.recent.\(item.id)")
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 12)
-                .padding(.top, 4)
-                .padding(.bottom, 128)
-            }
-            .scrollIndicators(.hidden)
-        }
-        .overlay(alignment: .bottom) { footer }
-    }
-
-    private var animation: Animation { SideMenuMetrics.animation(reduceMotion: reduceMotion) }
-
-    private var header: some View {
-        HStack(spacing: 12) {
-            OrvyaLogo(height: 26)
-            Spacer(minLength: 8)
-            SideMenuCircleButton(systemImage: "magnifyingglass", label: "Pesquisar", action: onSearch)
-                .accessibilityIdentifier("menu.search")
-            SideMenuCircleButton(systemImage: "bell", label: "Notificações", badge: AlertsBadge.shared.unread) {
-                withAnimation(animation) { router.push(.module("alerts")) }
-            }
-            .accessibilityIdentifier("menu.alerts")
-        }
-        .padding(.leading, 20)
-        .padding(.trailing, 14)
-        .padding(.top, 6)
-        .padding(.bottom, 14)
-    }
-
-    private func row(_ destination: AppDestination) -> some View {
-        SideMenuRow(title: destination.title, icon: destination.icon, selected: router.destination == destination) {
-            withAnimation(animation) { router.select(destination) }
-        }
-        .accessibilityIdentifier("more.\(destination.module)")
-    }
-
-    @ViewBuilder
-    private func group<Content: View>(_ title: String, _ expanded: Binding<Bool>, @ViewBuilder content: () -> Content) -> some View {
-        SideMenuSectionHeader(title: title, expanded: expanded)
-            .padding(.top, 14)
-        if expanded.wrappedValue {
+    /// Pilha da aba: título centralizado e compacto (como os do Astrea) e os registros abertos em folha.
+    private func stack<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
+        NavigationStack(path: router.path(for: tab)) {
             content()
-        }
-    }
-
-    private var footer: some View {
-        let me = session.me
-        return HStack(spacing: 12) {
-            Button(action: onAccount) {
-                AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 40)
-                    .padding(4)
-                    .background(Color.orvyaCard, in: Circle())
-                    .overlay { Circle().strokeBorder(Color.orvyaLine, lineWidth: 0.5) }
-                    .shadow(color: .black.opacity(0.06), radius: 6, x: 0, y: 2)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Conta de \(me?.user.displayName ?? "")")
-            .accessibilityHint("Perfil, notificações, segurança, ajuda e sair")
-            .accessibilityIdentifier("more.profile")
-            Spacer(minLength: 8)
-            newActivity
-        }
-        .padding(.horizontal, 16)
-        .padding(.top, 40)
-        .padding(.bottom, 8)
-        .background {
-            LinearGradient(colors: [Color.orvyaMenu.opacity(0), Color.orvyaMenu], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-        }
-    }
-
-    /// Botão principal do menu, como o "Nova sessão" do Claude: escolhe o tipo e abre o formulário da atividade.
-    @ViewBuilder
-    private var newActivity: some View {
-        let types = session.creatableActivityTypes
-        if !types.isEmpty {
-            Menu {
-                ForEach(types, id: \.self) { type in
-                    Button {
-                        withAnimation(animation) { router.menuOpen = false }
-                        center.create(type)
-                    } label: {
-                        Label(type.label, systemImage: type.systemImage)
-                    }
-                    .accessibilityIdentifier("menu.novo.\(type.rawValue)")
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.body.weight(.medium))
-                    Text("Nova atividade")
-                        .font(.body.weight(.semibold))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .frame(minHeight: 48)
-                .background(Color.buttonPrimary, in: Capsule())
-                .shadow(color: Color.buttonPrimary.opacity(0.25), radius: 8, x: 0, y: 3)
-                .contentShape(Capsule())
-            }
-            .accessibilityIdentifier("menu.novo")
+                .navigationBarTitleDisplayMode(.inline)
+                .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
         }
     }
 }
 
-/// Pesquisa global em folha, como a do app do Claude: o resultado escolhido fecha a folha e abre no destino de origem.
-struct SearchSheet: View {
+/// Rótulo das abas com o ícone em contorno (a barra do iOS aplica `.fill` aos SF Symbols por padrão).
+struct TabLabel: View {
+    let title: String
+    let systemImage: String
+
+    init(tab: AppTab) {
+        title = tab.title
+        systemImage = tab.systemImage
+    }
+
+    init(title: String, systemImage: String) {
+        self.title = title
+        self.systemImage = systemImage
+    }
+
+    var body: some View {
+        Label(title, systemImage: systemImage)
+            .environment(\.symbolVariants, .none)
+    }
+}
+
+/// Folha de uma rota, como as telas internas do Astrea: sobe sobre as abas com os cantos arredondados, tem a própria
+/// pilha e fecha pelo botão de voltar em círculo à esquerda (no iOS 26, o vidro do sistema) ou arrastando para baixo.
+struct RouteSheetView: View {
+    let sheet: RouteSheet
+
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        NavigationStack {
-            GlobalSearchView(onOpen: { route in
-                dismiss()
-                withAnimation(SideMenuMetrics.animation(reduceMotion: reduceMotion)) { router.navigate(to: route) }
-            })
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { dismiss() } label: { Image(systemName: "xmark") }
-                        .accessibilityLabel("Fechar")
-                        .accessibilityIdentifier("search.close")
-                }
-            }
-        }
-    }
-}
-
-/// Conta, aberta pelo avatar do menu (como as Configurações do app do Claude).
-struct AccountSheet: View {
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        NavigationStack {
-            ProfileView()
+        @Bindable var router = router
+        NavigationStack(path: $router.sheetPath) {
+            RouteDestination(route: sheet.route)
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .topBarLeading) {
-                        Button { dismiss() } label: { Image(systemName: "xmark") }
-                            .accessibilityLabel("Fechar")
-                            .accessibilityIdentifier("account.close")
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel("Voltar")
+                        .accessibilityIdentifier("sheet.close")
                     }
                 }
                 .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
         }
+        .environment(\.routePresentation, .push)
     }
 }
 

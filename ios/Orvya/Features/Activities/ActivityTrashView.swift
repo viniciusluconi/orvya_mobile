@@ -21,7 +21,7 @@ struct ActivityTrashView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.title).lineLimit(2)
                         Text("\(a.type.label) · Exclusão definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                     .swipeActions {
                         if !readOnly {
@@ -35,11 +35,11 @@ struct ActivityTrashView: View {
                         }
                     }
                 }
-            } footer: {
+            } footer: { Group {
                 if !items.isEmpty {
                     Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
                 }
-            }
+            }.orvyaSectionFooter() }
         }
         .orvyaCanvas()
         .overlay {

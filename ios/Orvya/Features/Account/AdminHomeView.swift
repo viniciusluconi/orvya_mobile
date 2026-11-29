@@ -46,9 +46,9 @@ struct AdminHomeView: View {
                     if me?.feature("publications") == true {
                         NavigationLink(value: AppRoute.module("publications")) { Label("Publicações", systemImage: "newspaper") }
                     }
-                } header: {
+                } header: { Group {
                     Text("Outras configurações")
-                }
+                }.orvyaSectionHeader() }
             }
             .orvyaCanvas()
             .navigationTitle("Configurações")
@@ -94,16 +94,16 @@ struct AdminOfficeView: View {
                     if let s = o.deadlineRecessSuspension {
                         InfoRow(label: "Prazos no fim do ano", value: s ? "Suspensos de 20/12 a 20/01" : "Correm normalmente")
                     }
-                } header: {
+                } header: { Group {
                     Text("Dados do escritório")
-                }
+                }.orvyaSectionHeader() }
                 if let hasLogo = o.hasLogo {
                     logoSection(hasLogo: hasLogo)
                 }
                 if session.me?.flag("aiAnalysisSetup") == true, let ai {
                     Section("Análise com IA") {
                         Text("Incluída no plano. Ao pedir uma análise, os dados são enviados para \(ai.providerText). Confira o resultado antes de usá-lo.")
-                            .font(.footnote)
+                            .font(.orvya(.footnote))
                     }
                 }
                 if session.me?.flag("aiCredits") == true {
@@ -114,9 +114,9 @@ struct AdminOfficeView: View {
                 Section {
                     dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
                     dangerRow(detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
-                } header: {
+                } header: { Group {
                     Text("Zona de perigo")
-                }
+                }.orvyaSectionHeader() }
             }
             .orvyaCanvas()
             .refreshable { await load() }
@@ -175,7 +175,7 @@ struct AdminOfficeView: View {
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 6))
                         .accessibilityLabel("Logotipo do escritório")
                 } else {
-                    Image(systemName: "photo").font(.title2).foregroundStyle(.secondary).accessibilityLabel("Sem logotipo")
+                    Image(systemName: "photo").font(.orvya(.title2)).foregroundStyle(.secondary).accessibilityLabel("Sem logotipo")
                 }
                 Spacer()
             }
@@ -187,11 +187,11 @@ struct AdminOfficeView: View {
                 Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: "trash") }
                     .disabled(readOnly || runner.isRunning)
             }
-        } header: {
+        } header: { Group {
             Text("Logotipo")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             Text("Entra no lugar de ${Logo_escritório} nos modelos em Word. PNG, JPG ou GIF de até 1 MB.")
-        }
+        }.orvyaSectionFooter() }
     }
 
     /// Ação destrutiva como linha simples da lista (texto vermelho), com a explicação logo abaixo.
@@ -199,7 +199,7 @@ struct AdminOfficeView: View {
         Button(role: .destructive, action: action) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(button)
-                Text(detail).font(.footnote).foregroundStyle(.secondary)
+                Text(detail).font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
         }
         .disabled(readOnly || runner.isRunning)
@@ -289,7 +289,7 @@ struct AdminOfficeFormSheet: View {
             .navigationTitle("Editar escritório")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).count < 2)
@@ -378,44 +378,44 @@ struct AdminAiCreditsView: View {
                         LabeledContent("Saldo", value: OfficeAiCredits.credits(s.balance ?? 0))
                         LabeledContent("Franquia do plano", value: s.monthly.map { "\(OfficeAiCredits.credits($0)) por mês\(s.planName.map { " (\($0))" } ?? ""), renova em \(BR.date(s.renewsAt, timeZone: tz))" } ?? "Sem franquia mensal")
                         LabeledContent("Usados neste mês", value: OfficeAiCredits.credits(s.usedThisMonth ?? 0))
-                    } footer: {
+                    } footer: { Group {
                         if (s.balance ?? 0) == 0 {
                             Text("O escritório está sem créditos. A franquia do plano renova na data indicada.")
                         }
-                    }
+                    }.orvyaSectionFooter() }
                     if let buckets = s.buckets, !buckets.isEmpty {
                         Section {
                             ForEach(buckets) { b in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.sourceLabel + ((b.note?.nilIfBlank != nil && b.source != "PLAN") ? " · \(b.note!)" : ""))
                                     Text("\(BR.integer(b.remaining)) de \(OfficeAiCredits.credits(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: tz))" } ?? "")")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .font(.orvya(.caption)).foregroundStyle(.secondary)
                                 }
                             }
-                        } header: {
+                        } header: { Group {
                             Text("De onde vêm os créditos")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
-                        }
+                        }.orvyaSectionFooter() }
                     }
                     if let costs = s.costs, !costs.isEmpty {
                         Section {
                             ForEach(costs) { c in LabeledContent(c.label, value: c.text) }
-                        } header: {
+                        } header: { Group {
                             Text("Quanto cada tarefa usa")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                        }
+                        }.orvyaSectionFooter() }
                     }
                     if let movements = s.movements, !movements.isEmpty {
                         Section("Extrato") {
                             ForEach(movements) { m in
                                 HStack(alignment: .top) {
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.subheadline.weight(.semibold))
+                                        Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.orvya(.subheadline, weight: .semibold))
                                         let sub = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
-                                        if !sub.isEmpty { Text(sub).font(.caption).foregroundStyle(.secondary) }
-                                        Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.caption).foregroundStyle(.secondary)
+                                        if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                                        Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(.secondary)
                                     }
                                     Spacer()
                                     Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)")
@@ -460,9 +460,9 @@ struct AdminSecurityView: View {
                     }
                     .disabled(runner.isRunning)
                     .accessibilityIdentifier("admin.logoutAll")
-                } footer: {
+                } footer: { Group {
                     Text("Encerra as sessões de todos os usuários do escritório, menos a sua. Cada pessoa precisa entrar de novo.")
-                }
+                }.orvyaSectionFooter() }
                 Section("Sessões ativas (\(sessions.count))") {
                     if sessions.isEmpty {
                         Text("Nenhuma sessão ativa.").foregroundStyle(.secondary)
@@ -470,11 +470,11 @@ struct AdminSecurityView: View {
                     ForEach(sessions) { s in
                         VStack(alignment: .leading, spacing: 2) {
                             HStack {
-                                Text(s.userName ?? s.email ?? "—").font(.subheadline.weight(.semibold)).lineLimit(1)
+                                Text(s.userName ?? s.email ?? "—").font(.orvya(.subheadline, weight: .semibold)).lineLimit(1)
                                 if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
                             }
-                            Text(ProfileRules.describeUserAgent(s.userAgent)).font(.caption)
-                            Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.caption).foregroundStyle(.secondary)
+                            Text(ProfileRules.describeUserAgent(s.userAgent)).font(.orvya(.caption))
+                            Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
                     }

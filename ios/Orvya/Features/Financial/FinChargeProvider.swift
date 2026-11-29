@@ -116,7 +116,7 @@ struct FinChargeProviderView: View {
                     .disabled(!canEdit)
                     .onChange(of: env) { _, _ in test = nil }
                     if env == "SIMULATED" {
-                        Text("A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do \(label).").font(.footnote).foregroundStyle(.secondary)
+                        Text("A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do \(label).").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     } else if efi {
                         TextField("Client_Id", text: $clientId).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(!canEdit)
                             .onChange(of: clientId) { _, _ in test = nil }
@@ -125,12 +125,12 @@ struct FinChargeProviderView: View {
                             .onChange(of: clientSecret) { _, _ in test = nil }
                         FieldErrorText(message: runner.message(for: "clientSecret"))
                         Text("Na conta Efí: API › Aplicações › sua aplicação (credenciais de \(env == "PRODUCTION" ? "produção" : "homologação")), com os escopos da API Cobranças. Para o boleto sair com QR Code Pix (Bolix), ative o Bolix nas configurações de boletos da conta Efí.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
                     } else {
                         SecureField("Chave de API", text: $apiKey).disabled(!canEdit)
                             .onChange(of: apiKey) { _, _ in test = nil }
                         FieldErrorText(message: runner.message(for: "apiKey") ?? keyProblem)
-                        Text("No Asaas: Integrações › Chaves de API. A chave começa com \(env == "PRODUCTION" ? "$aact_prod_" : "$aact_hmlg_").").font(.footnote).foregroundStyle(.secondary)
+                        Text("No Asaas: Integrações › Chaves de API. A chave começa com \(env == "PRODUCTION" ? "$aact_prod_" : "$aact_hmlg_").").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 if env != "SIMULATED" {
@@ -140,7 +140,7 @@ struct FinChargeProviderView: View {
                         if let t = test {
                             if t.ok {
                                 Label(efi ? "Conectado — credenciais válidas" : "Conectado — Wallet \(t.walletId ?? "—")", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
-                                if let b = t.balance { Text("Saldo disponível \(BR.money(b))").font(.footnote).foregroundStyle(.secondary) }
+                                if let b = t.balance { Text("Saldo disponível \(BR.money(b))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                             } else {
                                 Label(t.error ?? "Falha na conexão.", systemImage: "xmark").foregroundStyle(Color.statusDanger)
                             }
@@ -152,9 +152,9 @@ struct FinChargeProviderView: View {
             Section(efi ? "Notificações" : "Webhook") {
                 if efi {
                     Text("A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a cadastrar no painel da Efí.")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                 } else {
-                    Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e Pix.").font(.footnote)
+                    Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e Pix.").font(.orvya(.footnote))
                     if let url = data.webhookUrl {
                         FinCopyRow(label: "Endereço do webhook", value: url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook")
                     }
@@ -172,9 +172,9 @@ struct FinChargeProviderView: View {
                         .disabled(!(env == "SIMULATED" || (test?.ok == true && credentialsFilled)) || runner.isRunning)
                         .accessibilityIdentifier("financial.credenciar")
                     if replacing { Button("Cancelar troca", role: .cancel) { replacing = false; clearSecrets() } }
-                } footer: {
+                } footer: { Group {
                     if env != "SIMULATED" && test?.ok != true { Text("Teste a conexão antes de salvar.") }
-                }
+                }.orvyaSectionFooter() }
             }
             if !canEdit {
                 Section { BannerView(text: "Somente administradores com acesso ao financeiro podem alterar o credenciamento.", tone: .neutral, systemImage: "lock") }
@@ -214,11 +214,11 @@ struct FinChargeProviderView: View {
             if !wizard && canEdit {
                 Button("Salvar padrões") { Task { await saveSettings() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
             }
-        } header: {
+        } header: { Group {
             Text(wizard ? "3. Padrões de cobrança" : "Padrões de cobrança")
-        } footer: {
+        }.orvyaSectionHeader() } footer: { Group {
             if efi { Text("A Efí aplica juros diários: o valor é convertido (1% ao mês ≈ 0,033% ao dia).") }
-        }
+        }.orvyaSectionFooter() }
         .disabled(!canEdit)
     }
 
@@ -359,7 +359,7 @@ struct FinWebhookManualSheet: View {
             Form {
                 Section {
                     Text("Não foi possível cadastrar o webhook automaticamente (por exemplo, limite de 10 webhooks na conta). No painel do Asaas, em Integrações › Webhooks, crie um webhook com os dados abaixo. O token é exibido somente agora.")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                 }
                 Section {
                     FinCopyRow(label: "URL", value: manual.url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook.url")
@@ -370,7 +370,7 @@ struct FinWebhookManualSheet: View {
             .navigationTitle("Cadastrar webhook")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Fechar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Verificar") { dismiss(); onVerify() } }
             }
         }
@@ -399,13 +399,13 @@ struct FinEfiCertificateSection: View {
             if let c = state.value {
                 if !c.present {
                     Text("Para gerar o extrato da conta Efí, envie o certificado da sua aplicação. Na Efí: API › Meus certificados, gere o certificado do mesmo ambiente desta conta (\(c.environment == "PRODUCTION" ? "produção" : "homologação")) e baixe o arquivo .p12.")
-                        .font(.footnote)
+                        .font(.orvya(.footnote))
                     if canEdit {
                         Button { importing = true } label: { Label("Enviar certificado (.p12)", systemImage: "doc.badge.plus") }
                             .disabled(running)
                             .accessibilityIdentifier("financial.certificado.enviar")
                     } else {
-                        Text("Somente administradores podem enviar o certificado.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Somente administradores podem enviar o certificado.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 } else {
                     InfoRow(label: "Impressão digital", value: c.fingerprint)
@@ -429,7 +429,7 @@ struct FinEfiCertificateSection: View {
                             .accessibilityLabel("\(p.label): \(p.ok ? "autorizado" : "recusado")")
                     }
                     if probes.contains(where: { !$0.ok }) {
-                        Text("Escopos recusados: ative-os na aplicação da Efí (API › Aplicações › editar escopos) e toque em Testar.").font(.footnote).foregroundStyle(.secondary)
+                        Text("Escopos recusados: ative-os na aplicação da Efí (API › Aplicações › editar escopos) e toque em Testar.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                     }
                 }
                 if running { ProgressView() }
@@ -438,9 +438,9 @@ struct FinEfiCertificateSection: View {
             } else {
                 ProgressView()
             }
-        } header: {
+        } header: { Group {
             Text("Certificado da API Pix (extrato)")
-        }
+        }.orvyaSectionHeader() }
         .task { await load() }
         .fileImporter(isPresented: $importing, allowedContentTypes: Self.types) { result in
             switch result {
@@ -543,13 +543,13 @@ struct FinEfiStatementView: View {
                 if let b = balance.value {
                     InfoRow(label: "Saldo disponível", value: BR.money(b.available))
                     if let blocked = b.blocked { InfoRow(label: "Bloqueado", value: BR.money(blocked)) }
-                    if let at = b.at { Text("Consultado \(BR.relative(at))").font(.caption).foregroundStyle(.secondary) }
+                    if let at = b.at { Text("Consultado \(BR.relative(at))").font(.orvya(.caption)).foregroundStyle(.secondary) }
                 } else if let e = balance.error {
-                    Text((e as? APIError)?.userMessage ?? APIError.genericMessage).font(.footnote).foregroundStyle(.secondary)
+                    Text((e as? APIError)?.userMessage ?? APIError.genericMessage).font(.orvya(.footnote)).foregroundStyle(.secondary)
                 } else {
                     ProgressView()
                 }
-            } header: { Text("Saldo") }
+            } header: { Group { Text("Saldo") }.orvyaSectionHeader() }
             Section {
                 Picker("Período", selection: $period) { ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) } }
                 Picker("Tipo", selection: $direction) {
@@ -579,11 +579,11 @@ struct FinEfiStatementView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(l.counterpartName ?? l.sourceLabel ?? "Movimentação").foregroundStyle(.primary)
                                 Text([l.sourceLabel, l.date.flatMap { LocalDate(iso: $0) }.map { BR.date($0) }, l.statusLabel].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
+                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                             Spacer()
                             Text((l.direction == "OUT" ? "− " : "") + BR.money(l.amount))
-                                .font(.body.monospacedDigit())
+                                .font(.orvya(.body).monospacedDigit())
                                 .foregroundStyle(l.direction == "IN" ? Color.statusSuccess : Color.statusDanger)
                         }
                     }

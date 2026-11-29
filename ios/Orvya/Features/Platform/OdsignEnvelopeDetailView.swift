@@ -47,7 +47,7 @@ struct OdsignEnvelopeDetailView: View {
         let e = d.summary
         List {
             Section {
-                Text(e.subject).font(.headline).lineLimit(3)
+                Text(e.subject).font(.orvya(.headline)).lineLimit(3)
                 HStack {
                     StatusBadge(text: e.label, tone: PlatformTone.envelope(e.status))
                     if e.deletedAt != nil { StatusBadge(text: "Excluído do Orvya", tone: .neutral) }
@@ -55,7 +55,7 @@ struct OdsignEnvelopeDetailView: View {
                 InfoRow(label: "De", value: d.sender?.name ?? e.senderName ?? "—")
                 PlatformCopyRow(label: "Identificador", value: e.odsignId, copiedMessage: "Identificador copiado.", identifier: "odsign.copiarId")
                 if e.inProgress, let at = e.expiresAt { InfoRow(label: "Expira em", value: BR.date(at, timeZone: .saoPaulo)) }
-                if e.inProgress, e.waitingFor != nil { Text("\(e.waitingText) · \(e.progress)% concluído").font(.subheadline).foregroundStyle(.secondary) }
+                if e.inProgress, e.waitingFor != nil { Text("\(e.waitingText) · \(e.progress)% concluído").font(.orvya(.subheadline)).foregroundStyle(.secondary) }
             }
             banners(d)
             Section {
@@ -148,27 +148,27 @@ struct OdsignEnvelopeDetailView: View {
                 let st = recipientStatus(r)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
-                        Text(r.name).font(.headline)
+                        Text(r.name).font(.orvya(.headline))
                         if d.signingOrder { StatusBadge(text: "Ordem \(r.routingOrder)") }
                         if r.current { StatusBadge(text: "Atual", tone: .info, filled: true) }
                     }
-                    if r.type != "signer" { Text(r.typeLabel ?? r.type).font(.caption).foregroundStyle(.secondary) }
+                    if r.type != "signer" { Text(r.typeLabel ?? r.type).font(.orvya(.caption)).foregroundStyle(.secondary) }
                     if let phone = r.phone, r.channel != "email" {
-                        Label("\(OdsignCatalog.formatPhone(phone)) · \(OdsignCatalog.channelLabel(r.channel) ?? "")", systemImage: "message").font(.subheadline)
+                        Label("\(OdsignCatalog.formatPhone(phone)) · \(OdsignCatalog.channelLabel(r.channel) ?? "")", systemImage: "message").font(.orvya(.subheadline))
                     } else if let email = r.email {
-                        Label(email, systemImage: "envelope").font(.subheadline)
+                        Label(email, systemImage: "envelope").font(.orvya(.subheadline))
                     }
-                    if let auth = r.authLabel ?? OdsignCatalog.authLabel(r.authMethod) { Label(auth, systemImage: "checkmark.shield").font(.subheadline) }
+                    if let auth = r.authLabel ?? OdsignCatalog.authLabel(r.authMethod) { Label(auth, systemImage: "checkmark.shield").font(.orvya(.subheadline)) }
                     let codes = [r.hasAccessCode ? "Código de acesso para abrir" : nil, r.smsAuth ? "código por SMS para abrir" : nil, r.whatsappAuth ? "código pelo WhatsApp para abrir" : nil].compactMap { $0 }
-                    if !codes.isEmpty { Text(codes.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary) }
-                    if let role = r.signAsText { Text("Papel: \(role)").font(.caption).foregroundStyle(.secondary) }
-                    if let tax = r.taxId { Text("CPF/CNPJ informado: \(tax)").font(.caption).foregroundStyle(.secondary) }
-                    if r.requireTaxId == true, r.taxId == nil, r.status != "signed" { Text("Vai informar o CPF ou o CNPJ antes de assinar").font(.caption).foregroundStyle(.secondary) }
-                    if let reason = r.declineReason { Text("Motivo da recusa: \(reason)").font(.caption).foregroundStyle(Color.statusDanger) }
-                    if let msg = r.privateMessage { Text("Mensagem privada: \(msg)").font(.caption).foregroundStyle(.secondary) }
-                    if !r.attachmentRequests.isEmpty { Text("Documentos pedidos: \(r.attachmentRequests.map(\.name).joined(separator: ", "))").font(.caption).foregroundStyle(.secondary) }
+                    if !codes.isEmpty { Text(codes.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if let role = r.signAsText { Text("Papel: \(role)").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if let tax = r.taxId { Text("CPF/CNPJ informado: \(tax)").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if r.requireTaxId == true, r.taxId == nil, r.status != "signed" { Text("Vai informar o CPF ou o CNPJ antes de assinar").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if let reason = r.declineReason { Text("Motivo da recusa: \(reason)").font(.orvya(.caption)).foregroundStyle(Color.statusDanger) }
+                    if let msg = r.privateMessage { Text("Mensagem privada: \(msg)").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if !r.attachmentRequests.isEmpty { Text("Documentos pedidos: \(r.attachmentRequests.map(\.name).joined(separator: ", "))").font(.orvya(.caption)).foregroundStyle(.secondary) }
                     if let contact = r.contact {
-                        NavigationLink(value: AppRoute.contact(id: contact.id)) { Label(contact.name ?? "Contato", systemImage: "person") }.font(.caption)
+                        NavigationLink(value: AppRoute.contact(id: contact.id)) { Label(contact.name ?? "Contato", systemImage: "person") }.font(.orvya(.caption))
                     }
                     StatusBadge(text: st.0, tone: st.1)
                 }
@@ -228,11 +228,11 @@ struct OdsignEnvelopeDetailView: View {
                 } else {
                     StatusBadge(text: p.status == "failed" ? "Falhou" : "Pendente", tone: p.status == "failed" ? .danger : .warning)
                 }
-                if let a = p.authority { Text("\(a)\(p.issuerName.map { " · \($0)" } ?? "")").font(.caption).foregroundStyle(.secondary) }
-                if let s = p.serial { Text("Série \(s)").font(.caption).foregroundStyle(.secondary) }
-                if let err = p.lastError { Text(err).font(.caption).foregroundStyle(Color.statusDanger) }
+                if let a = p.authority { Text("\(a)\(p.issuerName.map { " · \($0)" } ?? "")").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                if let s = p.serial { Text("Série \(s)").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                if let err = p.lastError { Text(err).font(.orvya(.caption)).foregroundStyle(Color.statusDanger) }
             } else {
-                Text("Não emitido").font(.subheadline)
+                Text("Não emitido").font(.orvya(.subheadline))
             }
         }
     }
@@ -247,11 +247,11 @@ struct OdsignEnvelopeDetailView: View {
                     if list.isEmpty { Text("Nenhum evento registrado").foregroundStyle(.secondary) }
                     ForEach(list) { ev in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(ev.actionLabel ?? ev.action ?? "Evento").font(.headline)
-                            if let desc = ev.description { Text(desc).font(.subheadline) }
+                            Text(ev.actionLabel ?? ev.action ?? "Evento").font(.orvya(.headline))
+                            if let desc = ev.description { Text(desc).font(.orvya(.subheadline)) }
                             Text([BR.dateTime(ev.createdAt, timeZone: .saoPaulo), ev.actorName, ev.actorEmail, ev.source.map { OdsignCatalog.sourceLabel[$0] ?? $0 }, ev.ip]
                                 .compactMap { $0?.nilIfBlank }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                         .contextMenu {
                             Button { UIPasteboard.general.string = eventText(ev); toasts.success("Evento copiado.") } label: { Label("Copiar evento", systemImage: "doc.on.doc") }
@@ -290,7 +290,7 @@ struct OdsignEnvelopeDetailView: View {
                     } label: {
                         VStack(alignment: .leading) {
                             Label(item.label, systemImage: "arrow.down.doc")
-                            if let hint = item.hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+                            if let hint = item.hint { Text(hint).font(.orvya(.caption)).foregroundStyle(.secondary) }
                         }
                     }
                     .accessibilityIdentifier("odsign.baixar.\(item.kind)")
@@ -301,11 +301,11 @@ struct OdsignEnvelopeDetailView: View {
                         Label(doc.name, systemImage: "doc")
                         Spacer()
                         Text([doc.pages.map { "\($0) pág." }, doc.size.map { BR.fileSize($0) }].compactMap { $0 }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 Text(["declined", "voided", "expired"].contains(e.status) ? "Este envelope não terá documento assinado." : "O documento assinado fica disponível quando todos concluírem.")
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.orvya(.footnote)).foregroundStyle(.secondary)
             }
         }
     }
@@ -423,9 +423,9 @@ struct OdsignLinkSheet: View {
                 Section {
                     EntityPicker(title: "Contato", type: .contact, selection: $contact)
                     EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: {
+                } footer: { Group {
                     if detail.summary.matterRestricted { Text("O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.") }
-                }
+                }.orvyaSectionFooter() }
                 Section {
                     Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: $autoArchive)
                 }
@@ -438,7 +438,7 @@ struct OdsignLinkSheet: View {
             .navigationTitle("Vincular no Orvya")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save() } }
                         .disabled(runner.isRunning)
@@ -520,11 +520,11 @@ struct OdsignSettingsView: View {
                                 .disabled(busy)
                             InfoRow(label: "Última sincronização", value: c.lastSyncAt.map { "\(BR.dateTime($0, timeZone: .saoPaulo)) (\(BR.relative($0)))" } ?? "Importando os envelopes da conta…")
                             Button { Task { await sync() } } label: { Label("Sincronizar agora", systemImage: "arrow.triangle.2.circlepath") }.disabled(!c.connected || busy)
-                        } header: {
+                        } header: { Group {
                             Text("Documentos assinados e sincronização")
-                        } footer: {
+                        }.orvyaSectionHeader() } footer: { Group {
                             Text("Cada envelope pode mudar essa escolha.")
-                        }
+                        }.orvyaSectionFooter() }
                     }
                     if let plan = c.plan, c.status != nil {
                         Section("Plano no ODSign") {
@@ -538,7 +538,7 @@ struct OdsignSettingsView: View {
                                     }
                                 }
                             }
-                            if !plan.unavailable.isEmpty { Text("Fora do plano: \(plan.unavailable.joined(separator: " · "))").font(.footnote).foregroundStyle(.secondary) }
+                            if !plan.unavailable.isEmpty { Text("Fora do plano: \(plan.unavailable.joined(separator: " · "))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                             if let url = plan.planLink { Button("Mudar de plano no ODSign") { openURL(url) } }
                         }
                     }

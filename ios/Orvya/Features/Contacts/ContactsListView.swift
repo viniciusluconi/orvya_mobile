@@ -24,7 +24,8 @@ private final class ContactsListModel {
     }
 }
 
-/// Lista de contatos (`/app/contacts`): busca, filtros, seleção com lote, mesclagem, importação e exportação.
+/// Lista de contatos (`/app/contacts`) no padrão do Astrea: cartões do perfil e índice alfabético logo abaixo do topo,
+/// linhas com o nome e os dados em cinza; busca, filtros, seleção com lote, mesclagem, importação e exportação.
 struct ContactsListView: View {
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
@@ -44,6 +45,10 @@ struct ContactsListView: View {
     @State private var selectingAll = false
     @State private var previewer = FilePreviewer()
     @State private var appeared = false
+    @ScaledMetric(relativeTo: .body) private var letterSize: CGFloat = 34
+
+    /// Letras do índice (o filtro `letter` do servidor: A a Z, sem acento).
+    private static let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
 
     private var service: ContactsService { ContactsService(client: session.client) }
     private var readOnly: Bool { session.contactsReadOnly }
@@ -52,6 +57,7 @@ struct ContactsListView: View {
     var body: some View {
         content
             .navigationTitle("Contatos")
+            .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar contatos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
@@ -116,16 +122,22 @@ struct ContactsListView: View {
         } else if let error = loader.error, loader.items.isEmpty {
             ErrorStateView(error: error) { await loader.reload() }
         } else if loader.loadedOnce, loader.items.isEmpty, !model.filters.isFiltering, (model.totalAll ?? 0) == 0 {
-            ContentUnavailableView {
+            OrvyaUnavailableView {
                 Label("Organize seus clientes e contatos", systemImage: "person.2")
             } description: {
                 Text("Cadastre clientes, partes contrárias e parceiros.")
             } actions: {
                 if !readOnly {
-                    Button("Adicionar contato") { showForm = true }.buttonStyle(.borderedProminent)
-                    Button("Importar planilha") { showImport = true }.buttonStyle(.bordered)
+                    VStack(spacing: 10) {
+                        Button("Adicionar contato") { showForm = true }
+                            .buttonStyle(.orvyaPrimary)
+                        Button("Importar planilha") { showImport = true }
+                            .buttonStyle(.orvyaSecondary)
+                    }
+                    .frame(maxWidth: 280)
                 }
             }
+            .background(Color.orvyaCanvas)
             .refreshable { await loader.reload() }
         } else {
             list
@@ -134,14 +146,17 @@ struct ContactsListView: View {
 
     private var list: some View {
         List(selection: $selection) {
+            if !editMode.isEditing {
+                filtersHeader
+            }
             if model.filters.isFiltering || editMode.isEditing {
                 Section {
                     HStack {
-                        Text(countText).font(.footnote).foregroundStyle(.secondary)
+                        Text(countText).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                         Spacer()
                         if model.filters.isFiltering {
                             Button("Limpar filtros") { model.filters = ContactFilters() }
-                                .font(.footnote)
+                                .font(.orvya(.footnote))
                                 .buttonStyle(.borderless)
                                 .accessibilityIdentifier("contacts.limparFiltros")
                         }
@@ -153,34 +168,34 @@ struct ContactsListView: View {
                     .listRowSeparator(.hidden)
             }
             ForEach(loader.items) { c in
-                NavigationLink(value: AppRoute.contact(id: c.id)) {
-                    ContactListRow(contact: c)
-                }
-                .tag(c.id)
-                .accessibilityIdentifier("contacts.row.\(c.id)")
-                .task { await loader.loadMoreIfNeeded(current: c) }
-                .swipeActions(edge: .trailing) {
-                    if !readOnly, c.canDelete == true {
-                        Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
+                ContactRowLink(contact: c)
+                    .tag(c.id)
+                    .accessibilityIdentifier("contacts.row.\(c.id)")
+                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                    .listRowSeparatorTint(Color.orvyaLine)
+                    .task { await loader.loadMoreIfNeeded(current: c) }
+                    .swipeActions(edge: .trailing) {
+                        if !readOnly, c.canDelete == true {
+                            Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
+                        }
+                        if !readOnly, c.canEdit == true {
+                            Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
+                                .tint(Color.brandPrimary)
+                        }
                     }
-                    if !readOnly, c.canEdit == true {
-                        Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
-                            .tint(Color.brandPrimary)
+                    .contextMenu {
+                        if !readOnly, c.canEdit == true {
+                            Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
+                        }
+                        Button {
+                            router.push(.contact(id: c.id))
+                        } label: {
+                            Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
+                        }
+                        if !readOnly, c.canDelete == true {
+                            Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                        }
                     }
-                }
-                .contextMenu {
-                    if !readOnly, c.canEdit == true {
-                        Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
-                    }
-                    Button {
-                        router.push(.contact(id: c.id))
-                    } label: {
-                        Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
-                    }
-                    if !readOnly, c.canDelete == true {
-                        Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: "trash") }
-                    }
-                }
             }
             if loader.isLoadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
@@ -190,6 +205,58 @@ struct ContactsListView: View {
         .listStyle(.plain)
         .refreshable { await loader.reload() }
         .accessibilityIdentifier("contacts.lista")
+    }
+
+    /// Cartões do perfil e índice alfabético, logo abaixo do topo. Somem durante a seleção, como o botão de filtros.
+    private var filtersHeader: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                FilterCardBar {
+                    ForEach(ContactsProfileCard.allCases) { card in
+                        FilterCard(title: card.title, systemImage: card.systemImage, selected: model.filters.isClient == card.filter) {
+                            model.filters.isClient = card.filter
+                        }
+                        .accessibilityIdentifier("contacts.perfil.\(card.identifier)")
+                    }
+                }
+                letterIndex
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// Índice alfabético do Astrea: a letra escolhida mostra os contatos cujo nome começa com ela (o filtro `letter` do
+    /// servidor, sem acento) e tocar nela de novo volta a todos. Filtrar no servidor mantém a paginação por cursor, que
+    /// rolar até a letra só alcançaria nas páginas já carregadas.
+    private var letterIndex: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 2) {
+                ForEach(Self.letters, id: \.self) { letter in
+                    let selected = model.filters.letter == letter
+                    Button {
+                        model.filters.letter = selected ? "" : letter
+                    } label: {
+                        Text(letter)
+                            .font(.orvya(.body, weight: .semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(selected ? Color.white : Color.orvyaInk)
+                            .frame(width: letterSize, height: letterSize)
+                            .background(selected ? Color.buttonPrimary : Color.clear, in: Circle())
+                            .frame(minWidth: letterSize + 2, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressDimStyle())
+                    .accessibilityLabel("Letra \(letter)")
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("contacts.letra.\(letter)")
+                }
+            }
+            .padding(.horizontal, 10)
+        }
+        .scrollIndicators(.hidden)
     }
 
     private var countText: String {
@@ -208,9 +275,11 @@ struct ContactsListView: View {
                 Button("OK") { editMode = .inactive; selection = [] }
                     .accessibilityIdentifier("contacts.selecaoFim")
             } else {
+                // Só ícones: no iOS 26, os dois viram a cápsula de vidro do Astrea.
                 Button { showFilters = true } label: {
-                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
+                    Image(systemName: "line.3.horizontal.decrease")
                 }
+                .accessibilityLabel("Filtros")
                 .accessibilityIdentifier("contacts.filtros")
                 Menu {
                     if !readOnly {
@@ -229,8 +298,9 @@ struct ContactsListView: View {
                             .accessibilityIdentifier("contacts.selecionar")
                     }
                 } label: {
-                    Label("Adicionar", systemImage: "plus")
+                    Image(systemName: "plus")
                 }
+                .accessibilityLabel("Adicionar")
                 .accessibilityIdentifier("contacts.menu")
             }
         }
@@ -310,42 +380,116 @@ struct ContactsMergeRequest: Identifiable {
     let ids: [String]
 }
 
-/// Linha da lista: tipo (PF/PJ), nome, apelido, primeiro telefone e e-mail.
+/// Linha da lista no padrão do Astrea: o nome em peso médio (com o selo de cliente) e, em cinza embaixo, o apelido, o
+/// primeiro telefone e o primeiro e-mail; o sino azul quando o contato recebe notificações.
 struct ContactListRow: View {
     let contact: Contact
 
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: contact.isPerson ? "person.fill" : "building.2.fill")
-                .font(.subheadline)
-                .foregroundStyle(contact.isClient ? Color.brandPrimary : Color.secondary)
-                .frame(width: 32, height: 32)
-                .background(Color(.secondarySystemFill), in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(contact.name).font(.body.weight(.semibold)).lineLimit(2)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(contact.name)
+                        .font(.orvya(.body, weight: .medium))
+                        .foregroundStyle(Color.orvyaInk)
+                        .lineLimit(2)
                     if contact.isClient { StatusBadge(text: "Cliente", tone: .info) }
                 }
                 if let nickname = contact.nickname, !nickname.isEmpty {
-                    Text(nickname).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    detail(nickname)
                 }
                 if let phone = contact.phones.first {
-                    Text(phone.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    detail(phone.label)
                 }
                 if let email = contact.emails.first?.address, !email.isEmpty {
-                    Text(email).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    detail(email)
                 }
             }
             Spacer(minLength: 0)
             if (contact.notificationsCount ?? 0) > 0 {
                 Image(systemName: "bell.fill")
-                    .font(.caption)
+                    .font(.orvya(.footnote))
                     .foregroundStyle(Color.brandPrimary)
+                    .padding(.top, 3)
                     .accessibilityLabel("Com notificação")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+    }
+
+    private func detail(_ text: String) -> some View {
+        Text(text)
+            .font(.orvya(.subheadline))
+            .foregroundStyle(Color.graphite)
+            .lineLimit(1)
+    }
+}
+
+/// Linha que abre o contato sem a seta do sistema, como as do Astrea. Dentro da folha, empilha pelo link escondido atrás
+/// da linha (a lista o aciona ao toque fora da seleção, como antes); na raiz de uma aba, abre em folha (`RouteLink`).
+private struct ContactRowLink: View {
+    let contact: Contact
+
+    @Environment(\.routePresentation) private var presentation
+
+    var body: some View {
+        switch presentation {
+        case .push:
+            ZStack(alignment: .leading) {
+                NavigationLink(value: AppRoute.contact(id: contact.id)) {
+                    EmptyView()
+                }
+                .opacity(0)
+                ContactListRow(contact: contact)
+            }
+            .accessibilityElement(children: .combine)
+        case .sheet:
+            RouteLink(.contact(id: contact.id)) {
+                ContactListRow(contact: contact)
+            }
+        }
+    }
+}
+
+/// Cartões do perfil no alto da lista (o filtro "Tipo" do web: Todos, Cliente e Contato).
+private enum ContactsProfileCard: CaseIterable, Identifiable {
+    case all, clients, contacts
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: "Todos"
+        case .clients: "Clientes"
+        case .contacts: "Contatos"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .all: "person.2"
+        case .clients: "person.crop.circle.badge.checkmark"
+        case .contacts: "person.crop.circle"
+        }
+    }
+
+    /// Final do identificador de teste (`contacts.perfil.<final>`).
+    var identifier: String {
+        switch self {
+        case .all: "todos"
+        case .clients: "clientes"
+        case .contacts: "contatos"
+        }
+    }
+
+    var filter: ContactFilters.ClientFilter {
+        switch self {
+        case .all: .all
+        case .clients: .client
+        case .contacts: .contact
+        }
     }
 }
 
@@ -379,11 +523,13 @@ private struct ContactsFiltersSheet: View {
             .navigationTitle("Filtros dos contatos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Aplicar") {
+                        // A busca e a letra do índice ficam na lista; a folha cuida só dos filtros que mostra.
                         var next = draft
                         next.q = filters.q
+                        next.letter = filters.letter
                         filters = next
                         dismiss()
                     }

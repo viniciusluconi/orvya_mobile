@@ -44,7 +44,7 @@ struct FinEntryFormView: View {
                     Section {
                         Text("O lançamento \(saved.description) foi salvo. Tentar de novo emite só a cobrança, sem duplicar o lançamento.")
                         Label(chargeError.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger)
-                    } header: { Text("Lançamento salvo; cobrança pendente") }
+                    } header: { Group { Text("Lançamento salvo; cobrança pendente") }.orvyaSectionHeader() }
                 } else {
                     fields
                 }
@@ -136,9 +136,9 @@ struct FinEntryFormView: View {
         if editing == nil {
             Section {
                 Toggle("Repetir lançamento mensalmente", isOn: $recurring)
-            } footer: {
+            } footer: { Group {
                 if recurring { Text("Serão criadas 12 ocorrências mensais; as próximas são geradas automaticamente.") }
-            }
+            }.orvyaSectionFooter() }
         } else if editing?.recurrenceGroupId != nil {
             Section("Aplicar alteração a") {
                 Picker("Aplicar alteração a", selection: $scope) {
@@ -158,9 +158,9 @@ struct FinEntryFormView: View {
                 }
                 .disabled(runner.isRunning || account?.isChargeEnabled != true)
                 .accessibilityIdentifier("financial.salvarBoleto")
-            } footer: {
+            } footer: { Group {
                 if account?.isChargeEnabled != true { Text("Credencie esta conta para emitir boletos.") }
-            }
+            }.orvyaSectionFooter() }
         }
     }
 
@@ -293,7 +293,7 @@ struct FinTransferFormView: View {
             .navigationTitle("Adicionar transferência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() }.disabled(runner.isRunning) }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Salvar") { Task { await save(another: false) } }
                         .disabled(runner.isRunning)

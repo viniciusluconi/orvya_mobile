@@ -82,7 +82,7 @@ struct ChargesListView: View {
             } else if accounts.value == nil {
                 LoadingStateView()
             } else if credentialed.isEmpty {
-                ContentUnavailableView {
+                OrvyaUnavailableView {
                     Label("Credencie uma conta para emitir cobranças", systemImage: "qrcode")
                 } description: {
                     Text("Conecte uma conta financeira ao Asaas ou à Efí Bank.")
@@ -172,7 +172,7 @@ struct ChargesListView: View {
             } else if rows.isEmpty {
                 Group {
                     if existing == 0 && q.isEmpty && filters.status.isEmpty && filters.billingType.isEmpty && filters.source.isEmpty {
-                        ContentUnavailableView {
+                        OrvyaUnavailableView {
                             Label("Nenhuma cobrança emitida", systemImage: "qrcode")
                         } actions: {
                             if access.canWrite { Button("Adicionar cobrança") { creating = true }.buttonStyle(.borderedProminent) }
@@ -203,9 +203,9 @@ struct ChargesListView: View {
                         .task { if r.id == rows.last?.id { await loadMore() } }
                     }
                     if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: {
+                } header: { Group {
                     Text("\(total) \(total == 1 ? "cobrança" : "cobranças") · \(BR.money(totalValue))")
-                }
+                }.orvyaSectionHeader() }
             }
         }
         .orvyaCanvas()
@@ -600,9 +600,9 @@ struct FinChargeRowView: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.customerName).font(.body.weight(.medium)).lineLimit(1)
-                if let d = row.description, !d.isEmpty { Text(d).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
-                Text(meta).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(row.customerName).font(.orvya(.body, weight: .medium)).lineLimit(1)
+                if let d = row.description, !d.isEmpty { Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+                Text(meta).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                 HStack(spacing: 6) {
                     StatusBadge(text: row.stateLabel, tone: row.isCarnet ? .finCarnet(row.status ?? "") : .finChargeGroup(row.group))
                     if let inv = row.invoice { StatusBadge(text: "NFS-e: \(FinChargeLabels.invoiceStatuses[inv.status] ?? inv.status)", tone: .info) }
@@ -610,9 +610,9 @@ struct FinChargeRowView: View {
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
-                Text(BR.money(row.value)).font(.body.monospacedDigit().weight(.semibold))
-                Text(BR.date(row.due)).font(.caption).foregroundStyle(.secondary)
-                if let c = row.carnet { Text("\(c.paid)/\(c.parcels) pagas").font(.caption2).foregroundStyle(.secondary) }
+                Text(BR.money(row.value)).font(.orvya(.body).monospacedDigit().weight(.semibold))
+                Text(BR.date(row.due)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                if let c = row.carnet { Text("\(c.paid)/\(c.parcels) pagas").font(.orvya(.caption2)).foregroundStyle(.secondary) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -665,7 +665,7 @@ struct FinChargeFiltersSheet: View {
             .navigationTitle("Filtros")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { SheetCloseButton("Cancelar") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar") }
             }
             .onAppear { draft = filters }
