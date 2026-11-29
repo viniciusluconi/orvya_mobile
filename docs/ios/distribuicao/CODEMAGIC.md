@@ -5,16 +5,12 @@ O Codemagic compila o app num Mac da nuvem dele, assina com certificado e perfil
 ## Configuração única (cerca de 10 minutos, pelo navegador)
 
 1. **Conta e repositório.** Entre em [codemagic.io](https://codemagic.io) com a conta do GitHub. Em **Add application**, escolha GitHub › `viniciusluconi/orvya`; ao autorizar o app do Codemagic no GitHub, marque só esse repositório. Em tipo de projeto, escolha **iOS App** e depois **codemagic.yaml**.
-2. **Chave da API da Apple.** Em Teams › **Integrations** › **Developer Portal** › Connect, preencha:
+2. **Chave da API da Apple.** Em Settings › **Integrations** › **Developer Portal** › Connect, preencha:
    - **API key name:** `Orvya ASC` (exatamente assim, é o nome usado no `codemagic.yaml`)
    - **Issuer ID:** `f4d45ea1-8355-483f-9ffe-9a49620b4a8a`
    - **Key ID:** `SQ37FASYY2`
    - **API key:** o arquivo `AuthKey_SQ37FASYY2.p8`, o mesmo que você já enviou antes.
-3. **Chave do certificado.** No seu computador, gere uma chave só para o Codemagic:
-   ```bash
-   ssh-keygen -t rsa -b 2048 -m PEM -f orvya_codemagic_cert_key -q -N ""
-   ```
-   No app do Orvya no Codemagic, vá em **Environment variables** e crie a variável `CERTIFICATE_PRIVATE_KEY` no grupo `orvya_ios`, marcada como **Secure**. O valor é o conteúdo do arquivo `orvya_codemagic_cert_key`, o que não termina em `.pub`. Guarde esse arquivo num lugar seguro. No primeiro build, o Codemagic cria com ele um certificado Apple Distribution novo na equipe e um perfil App Store do `net.orvya.ios` com push e Sign in with Apple. O certificado atual não é alterado.
+3. **Certificado e perfil**, sem chave para colar. Em Settings › **Code signing identities** › iOS certificates, clique em **Generate certificate** (Apple Distribution). O Codemagic cria o certificado na equipe pela integração e guarda a chave privada. O perfil App Store do `net.orvya.ios`, com push e Sign in with Apple, é refeito pela API para incluir esse certificado. Depois, em iOS provisioning profiles › **Fetch profiles**, escolha o perfil "Orvya iOS App Store".
 4. **Primeiro build.** Clique em **Start new build**, branch `feat/ios-app` (ou `main` depois do merge), workflow **iOS – TestFlight**.
 
 ## Uso no dia a dia
