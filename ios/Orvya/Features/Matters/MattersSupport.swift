@@ -1,3 +1,4 @@
+import Observation
 import OrvyaKit
 import SwiftUI
 
@@ -41,6 +42,17 @@ func matterPerform(_ toasts: ToastCenter, success: String? = nil, _ work: () asy
     }
 }
 
+/// Avisa a lista de processos que um processo mudou no detalhe (edição, importante, encerramento, vínculo com o
+/// tribunal, apensos, andamentos, exclusão): a lista aberta por baixo da folha se atualiza, como a invalidação do web.
+@MainActor
+@Observable
+final class MatterEvents {
+    static let shared = MatterEvents()
+    private(set) var revision = 0
+
+    func changed() { revision += 1 }
+}
+
 /// Ícone do vínculo com o tribunal: ativo (verde), com problema (âmbar) ou desligado.
 struct MatterMonitorIcon: View {
     let monitored: Bool
@@ -50,7 +62,7 @@ struct MatterMonitorIcon: View {
         let state = MatterLabels.monitorState(monitored: monitored, status: status)
         Image(systemName: state == .active ? "wifi" : state == .problem ? "wifi.exclamationmark" : "wifi.slash")
             .font(.orvya(.subheadline, weight: .semibold))
-            .foregroundStyle(state == .active ? Color.statusSuccess : state == .problem ? Color.statusWarning : Color.secondary)
+            .foregroundStyle(state == .active ? Color.statusSuccess : state == .problem ? Color.statusWarning : Color.orvyaIcon)
             .accessibilityLabel(MatterLabels.monitorDescription(monitored: monitored, status: status))
     }
 }
@@ -68,8 +80,9 @@ struct MatterCopyButton: View {
             UIPasteboard.general.string = text
             toasts.success(message)
         } label: {
-            Image(systemName: "doc.on.doc")
-                .frame(minWidth: 28, minHeight: 28)
+            Image(systemName: OrvyaIcon.copy)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
@@ -132,7 +145,7 @@ struct MatterEditButton: View {
 
     var body: some View {
         Button(action: action) {
-            MatterHeaderIcon("pencil")
+            MatterHeaderIcon(OrvyaIcon.edit)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(label)
@@ -157,7 +170,7 @@ struct MatterSuggestField: View {
         } label: {
             LabeledContent(title) {
                 Text(selection?.label ?? placeholder)
-                    .foregroundStyle(selection == nil ? Color.secondary : Color.orvyaInk)
+                    .foregroundStyle(selection == nil ? Color.graphite : Color.orvyaInk)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)
             }
@@ -229,7 +242,7 @@ struct MatterSuggestList: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(option.label).foregroundStyle(Color.orvyaInk)
                         if let sub = option.sublabel, !sub.isEmpty {
-                            Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                         }
                     }
                 }
@@ -277,7 +290,7 @@ struct MatterMemberField: View {
         } label: {
             LabeledContent(title) {
                 Text(name ?? "Selecionar")
-                    .foregroundStyle(name == nil ? Color.secondary : Color.orvyaInk)
+                    .foregroundStyle(name == nil ? Color.graphite : Color.orvyaInk)
             }
         }
         .accessibilityIdentifier(identifier)
@@ -352,7 +365,10 @@ struct MatterStatusBadges: View {
     }
 }
 
-/// Texto do andamento/registro com "Ler mais" a partir de 4 linhas.
+/// Texto do andamento/registro com "Ler mais" quando passa de 4 linhas. O corte é medido na largura e no tamanho de letra
+/// da tela (Dynamic Type), não só pela contagem de caracteres: texto cortado sempre tem o botão, e texto que cabe não
+/// mostra um "Ler mais" que não abre nada. A estimativa pelo tamanho vale só até a primeira medida (evita que a linha
+/// mude de altura logo depois de aparecer na rolagem).
 struct MatterExpandableText: View {
     let text: String
     var font: Font = .orvya(.subheadline)
@@ -360,6 +376,14 @@ struct MatterExpandableText: View {
     var expanded = false
 
     @State var open = false
+    /// Altura do texto exibido (com o limite de 4 linhas) e do texto inteiro, na mesma largura.
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    private var truncated: Bool {
+        guard shownHeight > 0, fullHeight > 0 else { return text.count > 180 || text.split(separator: "\n").count > 4 }
+        return fullHeight > shownHeight + 1
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -369,10 +393,39 @@ struct MatterExpandableText: View {
                 .lineLimit(open || expanded ? nil : 4)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
-            if !expanded, text.count > 220 || text.split(separator: "\n").count > 4 {
-                Button(open ? "Ler menos" : "Ler mais") { open.toggle() }
-                    .font(.orvya(.footnote))
-                    .buttonStyle(.borderless)
+                // Largura da linha inteira: o texto escondido abaixo é medido exatamente na mesma largura.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background {
+                    GeometryReader { shown in
+                        Color.clear
+                            .onChange(of: shown.size.height, initial: true) { _, height in shownHeight = height }
+                    }
+                }
+                .background(alignment: .topLeading) {
+                    // O mesmo texto sem limite de linhas, invisível (não aparece nem recebe toques): a altura dele diz se
+                    // as 4 linhas cortam o texto.
+                    Text(text)
+                        .font(font)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .hidden()
+                        .accessibilityHidden(true)
+                        .background {
+                            GeometryReader { full in
+                                Color.clear
+                                    .onChange(of: full.size.height, initial: true) { _, height in fullHeight = height }
+                            }
+                        }
+                }
+            if !expanded, open || truncated {
+                // .borderless: só o botão responde ao toque, sem disputar com a linha da lista.
+                Button { open.toggle() } label: {
+                    Text(open ? "Ler menos" : "Ler mais")
+                        .font(.orvya(.footnote, weight: .medium))
+                        .padding(.vertical, 4)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
             }
         }
     }

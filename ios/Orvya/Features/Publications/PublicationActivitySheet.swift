@@ -43,7 +43,7 @@ struct PublicationActivitySheet: View {
                     } label: {
                         LabeledContent("Título") {
                             Text(titleItem?.name ?? "Selecione um título")
-                                .foregroundStyle(titleItem == nil ? Color.secondary : Color.orvyaInk)
+                                .foregroundStyle(titleItem == nil ? Color.graphite : Color.orvyaInk)
                                 .lineLimit(2)
                         }
                     }

@@ -15,8 +15,8 @@ Legenda de perfil/plano: **calc** = plano `calculations`; **rgps** = `calculatio
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Página inicial com as calculadoras em cartões | rgps | Menu › Cálculos: cartões Atualização judicial, Utilidades, RGPS Benefícios, RGPS Atrasados, Meus cálculos | `GET /rgps/status` | `CalculationsHomeView` | UI `testTimeSumUtilityRunsOnTheDevice` | CalculationsHomeView.swift | implementado |
-| Sem `rgpsCalculations`: a lista de atualização direto | calc | Menu › Cálculos abre a lista | `GET /calculations` | `CalculationsHomeView` → `DebtCalculationsListView` | UI `testCreateCalculate…` | CalculationsHomeView.swift | implementado |
+| Página inicial com as calculadoras em cartões | rgps | Link `/app/calculations`: cartões Atualização judicial, Utilidades, RGPS Benefícios, RGPS Atrasados, Meus cálculos | `GET /rgps/status` | `CalculationsHomeView` | UI `testTimeSumUtilityRunsOnTheDevice` | CalculationsHomeView.swift | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
+| Sem `rgpsCalculations`: a lista de atualização direto | calc | Link `/app/calculations` abre a lista | `GET /calculations` | `CalculationsHomeView` → `DebtCalculationsListView` | UI `testCreateCalculate…` | CalculationsHomeView.swift | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
 | Aviso de integração da Fábrica sem chave | rgps | Faixa no topo da página inicial | `GET /rgps/status` (`active`, `message`) | `CalculationsHomeView` | CalcDec `testDecodesReadingsSpecialTimeAndStatus` | CalculationsHomeView.swift | implementado |
 | Plano sem Cálculos | — | Estado "Indisponível no seu plano" | 403 `FEATURE_DISABLED` | `CalcPlanUnavailable` | — | CalcComponents.swift | implementado |
 | Lista: busca pela descrição | calc | `.searchable` com espera de 350 ms | `GET /calculations?q=` | `DebtCalculationsListModel` | CalcIT `testDebtCalculationFullFlow` | CalculationsHomeView.swift | implementado |
@@ -129,7 +129,7 @@ Legenda de perfil/plano: **calc** = plano `calculations`; **rgps** = `calculatio
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Seletor agrupado (Rotina do escritório, Processos e partes, Financeiro) com permissões | rep; financeiros com fin; fluxo de caixa com plano `financial` | Menu › Relatórios | — | `ReportsView` | RepIT `testFinancialReportsNeedFinancialAccess` | ReportsView.swift | implementado |
+| Seletor agrupado (Rotina do escritório, Processos e partes, Financeiro) com permissões | rep; financeiros com fin; fluxo de caixa com plano `financial` | Link `/app/reports` | — | `ReportsView` | RepIT `testFinancialReportsNeedFinancialAccess` | ReportsView.swift | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
 | Filtros de Atividades (pesquisa, situação, tipos, pessoas, período; mais: atribuições, processo, atendimento, lista, prioridade, ordenação, atrasadas) | rep | Formulário do relatório | `filters` JSON | `activityFilters` | RepDec `testJsonAndFlatQueryAndExportTargets` | ReportsView.swift | implementado |
 | Filtros de Processos (modelo, processo no relatório completo, pesquisa, situação, tipo, clientes, responsáveis, data; mais: equipe, importância, vínculo, grau, ordenação) | rep | idem | `filters` JSON | `matterFilters` | RepDec `testDefaultsSelectionAndEffectiveFilters` | ReportsView.swift | implementado |
 | Filtros de Contatos (pesquisa, perfil; mais: inicial, notificações, tipo, contatos específicos) | rep | idem | `filters` JSON | `contactFilters` | RepIT | ReportsView.swift | implementado |
@@ -148,7 +148,7 @@ Legenda de perfil/plano: **calc** = plano `calculations`; **rgps** = `calculatio
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Visão geral: atividades atrasadas por tipo e responsável | todos (visibilidade do membro) | Menu › Painéis › Visão geral (Swift Charts, barras empilhadas) | `GET /dashboards/overview` | `DashboardOverviewTab`, `DashboardByResponsibleChart` | DashDec `testDecodesOverview`, DashIT | DashboardsView.swift | implementado |
+| Visão geral: atividades atrasadas por tipo e responsável | todos (visibilidade do membro) | Link `/app/dashboards` › Visão geral (Swift Charts, barras empilhadas) | `GET /dashboards/overview` | `DashboardOverviewTab`, `DashboardByResponsibleChart` | DashDec `testDecodesOverview`, DashIT | DashboardsView.swift | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
 | Visão geral: movimentação 30/60/90 dias por semana ou mês | todos | Seletor de período e agrupamento | `period=30\|60\|90` | `DashboardOverviewTab` | DashIT `testEveryDashboardDecodes…` | DashboardsView.swift | implementado |
 | Visão geral: processos ativos por mês com variação; judiciais e casos | todos | Lista de meses com variação colorida | `matters.months` | `DashboardOverviewTab` | DashDec | DashboardsView.swift | implementado |
 | Visão geral: filtro por cliente | todos | `EntityPicker` de cliente | `clientId` | `DashboardOverviewTab` | DashIT `testFiltersByPeopleAndClient`, `testOtherOfficeSeesNoSilvaNumbers` | DashboardsView.swift | implementado |

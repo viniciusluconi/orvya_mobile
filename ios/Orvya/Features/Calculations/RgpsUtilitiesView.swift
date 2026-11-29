@@ -79,9 +79,11 @@ struct RgpsSpecialTimeView: View {
                 }
                 if let error {
                     ErrorStateView(error: error) { await search() }
+                        .listRowBackground(Color.clear)
                 } else if let result {
                     if result.items.isEmpty {
                         EmptyStateView(title: "Nenhum trecho encontrado", systemImage: "line.3.horizontal.decrease")
+                            .listRowBackground(Color.clear)
                     } else {
                         let items = result.items.compactMap(RgpsSpecialItem.init)
                         Section {
@@ -167,6 +169,7 @@ struct RgpsSpecialTimeView: View {
 // MARK: - Soma de tempo
 
 struct RgpsTimeSumView: View {
+    @Environment(ToastCenter.self) private var toasts
     @State private var expression = ""
     @State private var history: [(expr: String, result: String, days: Int)] = []
     @State private var error: String?
@@ -218,7 +221,14 @@ struct RgpsTimeSumView: View {
                             Text(h.expr).font(.orvya(.caption)).foregroundStyle(.secondary)
                             Text("= \(h.result) · \(RgpsTime.formatDayCount(h.days))").monospacedDigit()
                         }
-                        .contextMenu { Button("Copiar") { UIPasteboard.general.string = "\(h.result) (\(RgpsTime.formatDayCount(h.days)))" } }
+                        .contextMenu {
+                            Button {
+                                UIPasteboard.general.string = "\(h.result) (\(RgpsTime.formatDayCount(h.days)))"
+                                toasts.success("Resultado copiado.")
+                            } label: {
+                                Label("Copiar", systemImage: OrvyaIcon.copy)
+                            }
+                        }
                     }
                 }
             }
@@ -277,6 +287,7 @@ struct RgpsTimeSumView: View {
 // MARK: - Conversor especial
 
 struct RgpsConverterView: View {
+    @Environment(ToastCenter.self) private var toasts
     @State private var from: RgpsCountKind = .comum
     @State private var to: RgpsCountKind = .especial25
     @State private var sex: RgpsSex = .male
@@ -308,7 +319,8 @@ struct RgpsConverterView: View {
                     .accessibilityIdentifier("calculations.conversor.resultado")
                 Button {
                     UIPasteboard.general.string = "\(RgpsTime.formatDuration(converted, full: true)) (\(RgpsTime.formatDayCount(converted)))"
-                } label: { Label("Copiar resultado", systemImage: "doc.on.doc") }
+                    toasts.success("Resultado copiado.")
+                } label: { Label("Copiar resultado", systemImage: OrvyaIcon.copy) }
             } footer: {
                 Text("Fator com duas casas; dias convertidos truncados.")
             }
@@ -323,6 +335,7 @@ struct RgpsConverterView: View {
 // MARK: - Prescrição e intervalo
 
 struct RgpsPrescriptionView: View {
+    @Environment(ToastCenter.self) private var toasts
     @State private var mode = 0
     @State private var start: LocalDate?
     @State private var end: LocalDate?
@@ -415,7 +428,10 @@ struct RgpsPrescriptionView: View {
                     }
                     .accessibilityIdentifier("calculations.prescricao.resultado")
                     ForEach(r.memory, id: \.self) { Text("• \($0)").font(.orvya(.footnote)) }
-                    Button { UIPasteboard.general.string = r.memory.joined(separator: "\n") } label: { Label("Copiar memória", systemImage: "doc.on.doc") }
+                    Button {
+                        UIPasteboard.general.string = r.memory.joined(separator: "\n")
+                        toasts.success("Memória copiada.")
+                    } label: { Label("Copiar memória", systemImage: OrvyaIcon.copy) }
                 }
             } else {
                 Text("Informe a primeira parcela, a última parcela e o ajuizamento.").foregroundStyle(.secondary)
@@ -471,9 +487,11 @@ struct RgpsTcSimulatorView: View {
                         }
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("Remover", role: .destructive) {
+                        Button(role: .destructive) {
                             periods.removeAll { $0.id == p.id }
                             if periods.isEmpty { periods = [RgpsTcPeriod()] }
+                        } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
                         }
                     }
                 }
@@ -676,6 +694,7 @@ struct RgpsPdfSplitterView: View {
 // MARK: - Extrator de padrões
 
 struct RgpsPatternExtractorView: View {
+    @Environment(ToastCenter.self) private var toasts
     @State private var pattern = "nb"
     @State private var custom = ""
     @State private var text = ""
@@ -712,9 +731,12 @@ struct RgpsPatternExtractorView: View {
                     HStack {
                         Text("\(matches.count) \(matches.count == 1 ? "ocorrência" : "ocorrências")")
                         Spacer()
-                        Button("Copiar") { UIPasteboard.general.string = matches.joined(separator: "\n") }
-                            .font(.orvya(.footnote))
-                            .textCase(nil)
+                        Button("Copiar") {
+                            UIPasteboard.general.string = matches.joined(separator: "\n")
+                            toasts.success(matches.count == 1 ? "Ocorrência copiada." : "Ocorrências copiadas.")
+                        }
+                        .font(.orvya(.footnote))
+                        .textCase(nil)
                     }
                 }
             }

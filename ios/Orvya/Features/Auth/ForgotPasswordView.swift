@@ -18,7 +18,8 @@ struct ForgotPasswordView: View {
             VStack(alignment: .leading, spacing: 20) {
                 if challenge == nil {
                     Text("Informe o e-mail da sua conta. Enviaremos um código para criar uma nova senha.")
-                        .foregroundStyle(.secondary)
+                        .font(.orvya(.body))
+                        .foregroundStyle(Color.graphite)
                     LabeledField(label: "E-mail", text: $email, contentType: .username, keyboard: .emailAddress, capitalization: .never,
                                  error: runner.message(for: "email"), identifier: "forgot.email")
                     errorBanner
@@ -28,12 +29,13 @@ struct ForgotPasswordView: View {
                         .accessibilityIdentifier("forgot.submit")
                 } else {
                     Text("Se houver uma conta com \(email), você receberá um código de seis dígitos por e-mail.")
-                        .foregroundStyle(.secondary)
+                        .font(.orvya(.body))
+                        .foregroundStyle(Color.graphite)
                     LabeledField(label: "Código", text: $code, placeholder: "000000", contentType: .oneTimeCode, keyboard: .numberPad,
                                  error: runner.message(for: "code"), identifier: "forgot.code")
                     LabeledField(label: "Nova senha", text: $password, secure: true, contentType: .newPassword,
                                  error: runner.message(for: "password"), identifier: "forgot.password")
-                    Text("Use pelo menos 6 caracteres.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    Text("Use pelo menos 6 caracteres.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     errorBanner
                     Button { Task { await reset() } } label: { progressLabel("Salvar nova senha") }
                         .buttonStyle(.orvyaPrimary)
@@ -64,13 +66,18 @@ struct ForgotPasswordView: View {
 
     @ViewBuilder private var resendButton: some View {
         let wait = max(0, Int((challenge?.resendAt ?? now).timeIntervalSince(now).rounded(.up)))
-        Button(wait > 0 ? "Reenviar código em \(wait) s" : "Reenviar código") { Task { await request() } }
-            .disabled(wait > 0 || runner.isRunning)
-            .frame(maxWidth: .infinity)
+        Button { Task { await request() } } label: {
+            Text(wait > 0 ? "Reenviar código em \(wait) s" : "Reenviar código")
+                .font(.orvya(.body))
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .disabled(wait > 0 || runner.isRunning)
     }
 
+    /// Enquanto envia, o botão fica desabilitado (cinza): o indicador no tom padrão aparece sobre ele (o branco sumia).
     private func progressLabel(_ title: String) -> some View {
-        Group { if runner.isRunning { ProgressView().tint(.white) } else { Text(title) } }
+        Group { if runner.isRunning { ProgressView() } else { Text(title) } }
     }
 
     private func request() async {

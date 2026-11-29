@@ -213,9 +213,13 @@ enum FinFormat {
         return BR.parseMoney(t)
     }
 
-    /// Percentual digitado ("2,5") → 2.5.
+    /// Percentual digitado ("2,5" ou "2.5") → 2.5. Com vírgula, o ponto é separador de milhar (como `BR.parseMoney`);
+    /// sem vírgula, o ponto é a casa decimal: o teclado decimal de um iPhone fora da região Brasil mostra o ponto, e
+    /// "2.5" virava 25.
     static func number(_ text: String) -> Double {
-        Double(text.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)) ?? 0
+        var t = text.trimmingCharacters(in: .whitespaces)
+        if t.contains(",") { t = t.replacingOccurrences(of: ".", with: "").replacingOccurrences(of: ",", with: ".") }
+        return Double(t) ?? 0
     }
 
     static func numberInput(_ value: Double?) -> String {
@@ -500,12 +504,12 @@ struct FinCopyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.orvya(.caption)).foregroundStyle(.secondary)
-            Text(value).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(4)
+            Text(value).font(.orvya(.footnote).monospaced()).textSelection(.enabled).lineLimit(4)
             HStack(spacing: 16) {
                 Button {
                     FinClipboard.copy(value, toasts: toasts, message: copiedMessage)
                 } label: {
-                    Label("Copiar", systemImage: "doc.on.doc")
+                    Label("Copiar", systemImage: OrvyaIcon.copy)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("\(identifier).copiar")

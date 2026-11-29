@@ -122,26 +122,40 @@ struct FinHonorariesList: View {
             }
             .selectionDisabled()
             if !list.loadedOnce && list.loading {
-                HStack { Spacer(); ProgressView(); Spacer() }.selectionDisabled()
+                HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if let error = list.error, list.items.isEmpty {
-                ErrorStateView(error: error) { await list.reload() }.selectionDisabled()
+                ErrorStateView(error: error) { await list.reload() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if list.items.isEmpty {
-                EmptyStateView(title: "Nenhum honorário encontrado", systemImage: "briefcase").selectionDisabled()
+                EmptyStateView(title: "Nenhum honorário encontrado", systemImage: "briefcase")
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else {
                 Section("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "honorário" : "honorários")") {
                     ForEach(list.items) { h in
-                        Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
-                            .foregroundStyle(Color.orvyaInk)
+                        // Na seleção em lote, a linha sem o botão (como em Configurações › Acesso): o toque marca a
+                        // linha em vez de abrir a edição.
+                        Group {
+                            if editMode.isEditing {
+                                FinHonoraryRow(honorary: h, responsible: name(h.responsibleId))
+                            } else {
+                                Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
+                                    .foregroundStyle(Color.orvyaInk)
+                            }
+                        }
                             .tag(h.id)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && h.isEditable {
-                                    Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                             .contextMenu {
-                                Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: h.isEditable ? "pencil" : "eye") }
+                                Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: h.isEditable ? OrvyaIcon.edit : "eye") }
                                 if session.finAccess.canWrite && h.isEditable {
-                                    Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                             .task { await list.loadMore(after: h) }
@@ -154,32 +168,46 @@ struct FinHonorariesList: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.honorarios.lista")
         .environment(\.editMode, $editMode)
-        .searchable(text: $q, prompt: "Buscar honorários")
+        .orvyaSearch(text: $q, prompt: "Buscar honorários")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                Menu {
-                    Picker("Status", selection: $status) {
-                        Text("Todos os status").tag("")
-                        ForEach(["TO_BILL", "BILLED", "RECEIVED", "PENDING_SUCCESS"], id: \.self) { Text(FinHonorary.statusLabels[$0] ?? $0).tag($0) }
+                if editMode.isEditing {
+                    // A seleção termina pelo topo (antes, só reabrindo o menu de filtros).
+                    Button("OK") {
+                        editMode = .inactive
+                        selection = []
                     }
-                    if session.finAccess.canWrite {
-                        Button(editMode.isEditing ? "Concluir seleção" : "Selecionar") {
-                            editMode = editMode.isEditing ? .inactive : .active
-                            if !editMode.isEditing { selection = [] }
+                    .accessibilityIdentifier("financial.honorarios.selecaoFim")
+                } else {
+                    Menu {
+                        Picker("Status", selection: $status) {
+                            Text("Todos os status").tag("")
+                            ForEach(["TO_BILL", "BILLED", "RECEIVED", "PENDING_SUCCESS"], id: \.self) { Text(FinHonorary.statusLabels[$0] ?? $0).tag($0) }
                         }
-                    }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
+                        if session.finAccess.canWrite && !list.items.isEmpty {
+                            Divider()
+                            Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                        }
+                    } label: { Label(status.isEmpty ? "Filtros" : "Filtros (1)", systemImage: OrvyaIcon.filter) }
+                }
             }.orvyaHeaderTint() }
         }
         .safeAreaInset(edge: .bottom) {
             if editMode.isEditing {
+                let allSelected = !list.items.isEmpty && selection.count >= list.items.count
                 HStack {
+                    Button(allSelected ? "Limpar seleção" : "Selecionar todos") {
+                        selection = allSelected ? [] : Set(list.items.map(\.id))
+                    }
+                    .disabled(list.items.isEmpty)
                     Spacer()
                     Button("Excluir honorários (\(selection.count))", role: .destructive) { bulkDelete = true }.disabled(selection.isEmpty)
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(.bar)
+                // Barra opaca com a linha fina do web por cima (sem o material translúcido).
+                .background(Color.orvyaCanvas)
+                .overlay(alignment: .top) { OrvyaDivider() }
             }
         }
         .task(id: key) {
@@ -311,10 +339,13 @@ struct FinExpensesList: View {
             }
             if !list.loadedOnce && list.loading {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             } else if let error = list.error, list.items.isEmpty {
                 ErrorStateView(error: error) { await list.reload() }
+                    .listRowBackground(Color.clear)
             } else if list.items.isEmpty {
                 EmptyStateView(title: advance ? "Nenhum adiantamento encontrado" : "Nenhuma despesa encontrada", systemImage: "creditcard")
+                    .listRowBackground(Color.clear)
             } else {
                 Section("\(list.total ?? list.items.count) \(advance ? ((list.total ?? list.items.count) == 1 ? "adiantamento" : "adiantamentos") : ((list.total ?? list.items.count) == 1 ? "despesa" : "despesas"))") {
                     ForEach(list.items) { e in
@@ -322,13 +353,13 @@ struct FinExpensesList: View {
                             .foregroundStyle(Color.orvyaInk)
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if session.finAccess.canWrite && e.isEditable {
-                                    Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                             .contextMenu {
-                                Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: e.isEditable ? "pencil" : "eye") }
+                                Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: e.isEditable ? OrvyaIcon.edit : "eye") }
                                 if session.finAccess.canWrite && e.isEditable {
-                                    Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                             .task { await list.loadMore(after: e) }
@@ -340,7 +371,7 @@ struct FinExpensesList: View {
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.despesas.lista")
-        .searchable(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
+        .orvyaSearch(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
@@ -348,7 +379,7 @@ struct FinExpensesList: View {
                         Text("Todos os status").tag("")
                         ForEach(advance ? ["ADVANCED"] : ["TO_REIMBURSE", "BILLED", "REIMBURSED"], id: \.self) { Text(FinExpense.statusLabels[$0] ?? $0).tag($0) }
                     }
-                } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
+                } label: { Label(status.isEmpty ? "Filtros" : "Filtros (1)", systemImage: OrvyaIcon.filter) }
             }.orvyaHeaderTint() }
         }
         .task(id: key) {
@@ -681,7 +712,7 @@ struct FinExpenseFormView: View {
                                     }
                                 } label: { Label(a.name, systemImage: "paperclip") }
                                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        if !locked { Button(role: .destructive) { removing = a } label: { Label("Remover", systemImage: "trash") } }
+                                        if !locked { Button(role: .destructive) { removing = a } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
                                     }
                             }
                         }

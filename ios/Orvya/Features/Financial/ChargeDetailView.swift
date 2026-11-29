@@ -97,7 +97,8 @@ struct ChargeDetailView: View {
             }
         }
         .sheet(isPresented: $invoicing) {
-            if let accountId, let row { FinChargeInvoiceSheet(accountId: accountId, charge: row) { onChange() } }
+            // Recarrega a cobrança depois de emitir: a tela seguia com "Emitir nota fiscal" e sem a situação da nota.
+            if let accountId, let row { FinChargeInvoiceSheet(accountId: accountId, charge: row) { Task { await refreshAfterAction() } } }
         }
         .sheet(isPresented: $linkingEntry) {
             if let accountId, let row { FinLinkEntrySheet(accountId: accountId, charge: row) { Task { await refreshAfterAction() } } }
@@ -267,19 +268,19 @@ struct ChargeDetailView: View {
             Section("Ações") {
                 if efi {
                     if r.isOpen {
-                        Button { confirmSettle = true } label: { Label("Marcar como paga", systemImage: "checkmark") }
-                        Button { action = .dueDate } label: { Label("Alterar vencimento", systemImage: "calendar") }
+                        Button { confirmSettle = true } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
+                        Button { action = .dueDate } label: { Label("Alterar vencimento", systemImage: OrvyaIcon.reschedule) }
                         if r.billingType != "CREDIT_CARD" {
                             Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
                         }
                     }
-                    Button { noting = true } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") }
+                    Button { noting = true } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) }
                     if r.source == "PROVIDER" && r.installment == nil && (r.isRemovable || r.group == "RECEIVED" || r.group == "CONFIRMED") {
                         Button { linkingEntry = true } label: { Label("Vincular a lançamento", systemImage: "link") }
                     }
                 } else {
                     if r.isEditable {
-                        Button { editing = true } label: { Label("Editar cobrança", systemImage: "pencil") }
+                        Button { editing = true } label: { Label("Editar cobrança", systemImage: OrvyaIcon.edit) }
                             .accessibilityIdentifier("financial.editar")
                     } else if r.origin != nil {
                         Text("Edite pelo lançamento ou fatura de origem.").font(.orvya(.footnote)).foregroundStyle(.secondary)
@@ -296,7 +297,7 @@ struct ChargeDetailView: View {
                     Button { linkingContact = true } label: { Label(r.contactId != nil ? "Trocar o contato vinculado" : "Vincular ao cadastro de contatos", systemImage: "person.crop.circle.badge.plus") }
                 }
                 if (efi && r.isOpen) || (!efi && r.isRemovable) {
-                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel(efi ? (detail?.carnet != nil ? "Cancelar parcela" : "Cancelar cobrança") : "Remover cobrança", systemImage: "trash") }
+                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel(efi ? (detail?.carnet != nil ? "Cancelar parcela" : "Cancelar cobrança") : "Remover cobrança", systemImage: OrvyaIcon.delete) }
                         .accessibilityIdentifier("financial.excluir")
                 }
             }
@@ -334,12 +335,12 @@ struct ChargeDetailView: View {
                 Section("Ações do carnê") {
                     Button {
                         replicating = FinChargeTemplate(billingType: "CARNET", value: c.value, installmentCount: c.parcelsCount, description: c.items?.first?.name)
-                    } label: { Label("Replicar carnê", systemImage: "doc.on.doc") }
+                    } label: { Label("Replicar carnê", systemImage: OrvyaIcon.duplicate) }
                     if hasOpen {
                         if row != nil { Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") } }
                         Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark") }
                     }
-                    if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") } }
+                    if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) } }
                     if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") } }
                 }
             }

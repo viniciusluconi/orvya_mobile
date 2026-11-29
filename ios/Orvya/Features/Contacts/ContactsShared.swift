@@ -121,14 +121,23 @@ struct ContactsOption: Identifiable, Hashable {
 
 enum ContactsMasks {
     static func digits(_ s: String) -> String { s.filter(\.isNumber) }
-    static func cpf(_ s: String) -> String { BR.mask(String(digits(s).prefix(11)), "###.###.###-##") }
-    static func cnpj(_ s: String) -> String { BR.mask(String(digits(s).prefix(14)), "##.###.###/####-##") }
-    static func cep(_ s: String) -> String { BR.mask(String(digits(s).prefix(8)), "#####-###") }
+    static func cpf(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(11)), "###.###.###-##")) }
+    static func cnpj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(14)), "##.###.###/####-##")) }
+    static func cep(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(8)), "#####-###")) }
     static func phone(_ s: String) -> String {
         let d = String(digits(s).prefix(11))
-        return BR.mask(d, d.count > 10 ? "(##) #####-####" : "(##) ####-####")
+        return trimmed(BR.mask(d, d.count > 10 ? "(##) #####-####" : "(##) ####-####"))
     }
-    static func cnj(_ s: String) -> String { BR.mask(String(digits(s).prefix(20)), "#######-##.####.#.##.####") }
+    static func cnj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(20)), "#######-##.####.#.##.####")) }
+
+    /// Tira a pontuação do fim, como a máscara do CNJ dos processos: `BR.mask` escreve o separador seguinte antes do
+    /// próximo dígito. Sem isso, o telefone apagado ficava "(" (e passava pelo "Obrigatório") e apagar parava no
+    /// separador que a máscara repunha.
+    private static func trimmed(_ masked: String) -> String {
+        var out = masked
+        while let last = out.last, !last.isNumber { out.removeLast() }
+        return out
+    }
 }
 
 /// Data civil opcional: "Adicionar" quando vazia; seletor e "Limpar" quando preenchida.

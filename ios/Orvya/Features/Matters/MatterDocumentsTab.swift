@@ -26,6 +26,7 @@ struct MatterDocumentsTab: View {
     @State var askDelete: [MatterDocumentRow] = []
     @State var previewer = FilePreviewer()
     @State var deleting = false
+    @State var appeared = false
 
     private var linked: MattersLinkedService { MattersLinkedService(client: session.client) }
     private var readOnly: Bool { session.matterReadOnly }
@@ -36,17 +37,31 @@ struct MatterDocumentsTab: View {
                 // Campo de busca da própria aba (o .searchable ficaria na barra do processo, comum a todas as abas).
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.orvyaIcon)
                         .accessibilityHidden(true)
                     TextField("Pesquisar documentos", text: $term)
                         .submitLabel(.search)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("matters.documentos.busca")
+                    if !term.isEmpty {
+                        // .borderless: só o X responde, sem o toque na linha limpar o campo.
+                        Button { term = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .foregroundStyle(Color.orvyaIcon)
+                                .frame(width: 32, height: 32)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Limpar pesquisa")
+                    }
                 }
+                // Busca e tipo não entram na seleção em lote.
+                .selectionDisabled()
                 Picker("Tipo de documento", selection: $kind) {
                     Text("Todos os tipos").tag(String?.none)
                     ForEach(MatterDocumentLabels.kinds, id: \.value) { k in Text(k.label).tag(String?.some(k.value)) }
                 }
+                .selectionDisabled()
             }
             Section {
                 if loading && items.isEmpty {
@@ -94,6 +109,10 @@ struct MatterDocumentsTab: View {
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await reload() }
         .task(id: "\(q)|\(kind ?? "")|\(refreshToken)") { await reload() }
+        .onAppear {
+            // De volta de "Detalhes e edição" (empilhado nesta folha): a lista mostra o que foi editado ou excluído lá.
+            if appeared { Task { await reload() } } else { appeared = true }
+        }
         .task(id: term) {
             guard term != q else { return }
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -101,19 +120,24 @@ struct MatterDocumentsTab: View {
             q = term
         }
         .safeAreaInset(edge: .bottom) {
+            // Barra opaca da seleção, com a linha fina por cima (como a da lista de processos).
             if editMode == .active {
-                HStack {
-                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Excluir", role: .destructive) {
-                        askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
-                        if askDelete.isEmpty { toasts.info("Você não pode excluir os documentos selecionados.") }
+                VStack(spacing: 0) {
+                    OrvyaDivider()
+                    HStack {
+                        Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        Spacer()
+                        Button("Excluir", role: .destructive) {
+                            askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
+                            if askDelete.isEmpty { toasts.info("Você não pode excluir os documentos selecionados.") }
+                        }
+                        .font(.orvya(.body, weight: .medium))
+                        .disabled(selection.isEmpty || deleting)
                     }
-                    .disabled(selection.isEmpty || deleting)
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
-                .background(.bar)
+                .background(Color.orvyaCanvas)
             }
         }
         .confirmDelete(askDelete.count == 1 ? "Excluir documento?" : "Excluir \(askDelete.count) documentos?",
@@ -127,36 +151,56 @@ struct MatterDocumentsTab: View {
     }
 
     private func row(_ d: MatterDocumentRow) -> some View {
-        Button {
-            openDocument(d)
-        } label: {
-            HStack(spacing: 10) {
-                Image(systemName: d.isLink ? "link" : d.kind == "STANDARD" ? "doc.text" : "doc")
-                    .foregroundStyle(Color.brandPrimary)
-                    .frame(width: 24)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(d.description).foregroundStyle(Color.orvyaInk).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(detail(d)).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if d.shareWithClient == true {
-                    Image(systemName: "person.crop.circle.badge.checkmark").foregroundStyle(.secondary).accessibilityLabel("Compartilhado com o cliente")
+        rowContent(d)
+            .accessibilityIdentifier("matters.documento.\(d.id)")
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                if !readOnly, d.canEdit == true {
+                    Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                 }
             }
-        }
-        .accessibilityIdentifier("matters.documento.\(d.id)")
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            if !readOnly, d.canEdit == true {
-                Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: "trash") }
+            .contextMenu {
+                Button { openDocument(d) } label: { Label(d.isLink ? "Abrir link" : "Abrir", systemImage: "eye") }
+                Button { router.push(.document(id: d.id)) } label: { Label("Detalhes e edição", systemImage: OrvyaIcon.details) }
+                if !readOnly, d.canEdit == true {
+                    Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                }
+            }
+    }
+
+    /// Fora da seleção, o toque abre o documento; na seleção, só marca a linha (sem abrir o arquivo no meio dela).
+    @ViewBuilder
+    private func rowContent(_ d: MatterDocumentRow) -> some View {
+        if editMode == .active {
+            rowLabel(d)
+                .contentShape(Rectangle())
+        } else {
+            Button {
+                openDocument(d)
+            } label: {
+                rowLabel(d)
             }
         }
-        .contextMenu {
-            Button { openDocument(d) } label: { Label(d.isLink ? "Abrir link" : "Abrir", systemImage: "eye") }
-            Button { router.push(.document(id: d.id)) } label: { Label("Detalhes e edição", systemImage: "info") }
-            if !readOnly, d.canEdit == true {
-                Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+    }
+
+    /// Ícone do tipo, descrição e, em grafite, o tipo, o arquivo ou link, o tamanho, a data e o selo de compartilhado
+    /// (o mesmo da lista de documentos).
+    private func rowLabel(_ d: MatterDocumentRow) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: d.isLink ? "link" : d.kind == "STANDARD" ? "doc.text" : "doc")
+                .foregroundStyle(Color.brandPrimary)
+                .frame(width: 24)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.description).foregroundStyle(Color.orvyaInk).lineLimit(2).multilineTextAlignment(.leading)
+                HStack(spacing: 6) {
+                    Text(detail(d)).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(1)
+                    if d.shareWithClient == true {
+                        StatusBadge(text: "Compartilhado", tone: .info)
+                            .accessibilityLabel("Compartilhado com o cliente")
+                    }
+                }
             }
+            Spacer(minLength: 0)
         }
     }
 

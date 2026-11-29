@@ -107,7 +107,9 @@ struct LoginView: View {
                 Button {
                     Task { await submit() }
                 } label: {
-                    if runner.isRunning { ProgressView().tint(.white) } else { Text("Entrar") }
+                    // Enquanto entra, o botão fica desabilitado (cinza): o indicador no tom padrão aparece sobre ele; o
+                    // branco sumia no cinza claro.
+                    if runner.isRunning { ProgressView() } else { Text("Entrar") }
                 }
                 .buttonStyle(.orvyaPrimary)
                 .disabled(email.isEmpty || password.isEmpty || runner.isRunning || googleBusy || appleBusy)
@@ -138,8 +140,9 @@ struct LoginView: View {
                         } else {
                             Image("GoogleG").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
                         }
-                        // Texto escuro, como pede a identidade do botão do Google (e com contraste AA no tema claro e no escuro).
-                        Text("Entrar com o Google").foregroundStyle(Color.primary)
+                        // Texto escuro, como pede a identidade do botão do Google (e com contraste AA no tema claro e no
+                        // escuro), no cinza escuro do app no lugar do preto do sistema.
+                        Text("Entrar com o Google").foregroundStyle(Color.orvyaInk)
                     }
                 }
                 .buttonStyle(.orvyaSecondary)

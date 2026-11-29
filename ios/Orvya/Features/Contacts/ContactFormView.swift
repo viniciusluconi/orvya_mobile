@@ -21,6 +21,11 @@ struct ContactFormView: View {
 
     private enum DocKind: String { case cpf, cnpj }
 
+    /// Seções do formulário, na ordem da tela (o erro abre a seção recolhida e a rolagem vai até a primeira com erro).
+    private enum FormSection: Int {
+        case header, identification, contactPerson, phones, emails, websites, addresses, complementary, otherDocuments, bank, comments, ai
+    }
+
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
@@ -39,6 +44,8 @@ struct ContactFormView: View {
     @State private var showOtherDocs = false
     @State private var showBank = false
     @State private var showComments = false
+    /// Seção com o primeiro erro depois de "Salvar", para a rolagem ir até ela.
+    @State private var scrollTarget: FormSection?
     /// Largura do seletor de UF ao lado da cidade (acompanha o Dynamic Type).
     @ScaledMetric(relativeTo: .body) private var stateFieldWidth: CGFloat = 112
 
@@ -68,7 +75,10 @@ struct ContactFormView: View {
                         .accessibilityIdentifier("contacts.cancelar")
                 }.orvyaHeaderTint() }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { saveBar }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                // Carregando ou com erro de carga, o "Salvar" (desabilitado) não aparece.
+                if !loading && loadError == nil { saveBar }
+            }
             .confirmationDialog("Descartar alterações?", isPresented: $showDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
                 Button("Continuar editando", role: .cancel) {}
@@ -100,48 +110,70 @@ struct ContactFormView: View {
     // MARK: Formulário
 
     private var form: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if hasErrors {
-                    BannerView(text: "Revise os campos indicados", tone: .danger, systemImage: "exclamationmark.triangle")
-                        .padding(.top, 12)
-                }
-                header
-                sectionDivider
-                identification
-                if !isPerson {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        if hasErrors {
+                            BannerView(text: "Revise os campos indicados", tone: .danger, systemImage: "exclamationmark.triangle")
+                                .padding(.top, 12)
+                        }
+                        header
+                    }
+                    .id(FormSection.header)
                     sectionDivider
-                    contactPerson
-                }
-                sectionDivider
-                phones
-                sectionDivider
-                emails
-                sectionDivider
-                websites
-                sectionDivider
-                collapsible("Endereços", systemImage: "mappin.and.ellipse", isExpanded: $showAddresses) { addresses }
-                if isPerson {
+                    identification
+                        .id(FormSection.identification)
+                    if !isPerson {
+                        sectionDivider
+                        contactPerson
+                            .id(FormSection.contactPerson)
+                    }
                     sectionDivider
-                    collapsible("Dados complementares", systemImage: "person.crop.rectangle", isExpanded: $showComplementary) { complementary }
+                    phones
+                        .id(FormSection.phones)
                     sectionDivider
-                    collapsible("Outros documentos", systemImage: "doc.text", isExpanded: $showOtherDocs) { otherDocuments }
-                }
-                sectionDivider
-                collapsible("Conta bancária", systemImage: "building.columns", isExpanded: $showBank) { bankAccount }
-                sectionDivider
-                collapsible("Comentários", systemImage: "text.bubble", isExpanded: $showComments) { comments }
-                if session.me?.flag("aiAnalysisSetup") == true {
+                    emails
+                        .id(FormSection.emails)
                     sectionDivider
-                    aiSection
+                    websites
+                        .id(FormSection.websites)
+                    sectionDivider
+                    collapsible("Endereços", systemImage: "mappin.and.ellipse", isExpanded: $showAddresses) { addresses }
+                        .id(FormSection.addresses)
+                    if isPerson {
+                        sectionDivider
+                        collapsible("Dados complementares", systemImage: "person.crop.rectangle", isExpanded: $showComplementary) { complementary }
+                            .id(FormSection.complementary)
+                        sectionDivider
+                        collapsible("Outros documentos", systemImage: "doc.text", isExpanded: $showOtherDocs) { otherDocuments }
+                            .id(FormSection.otherDocuments)
+                    }
+                    sectionDivider
+                    collapsible("Conta bancária", systemImage: "building.columns", isExpanded: $showBank) { bankAccount }
+                        .id(FormSection.bank)
+                    sectionDivider
+                    collapsible("Comentários", systemImage: "text.bubble", isExpanded: $showComments) { comments }
+                        .id(FormSection.comments)
+                    if session.me?.flag("aiAnalysisSetup") == true {
+                        sectionDivider
+                        aiSection
+                            .id(FormSection.ai)
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
+            .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
+            .disabled(runner.isRunning)
+            .onChange(of: scrollTarget) { _, target in
+                // Depois de "Salvar" com erro: leva à primeira seção com campo inválido (já aberta).
+                guard let target else { return }
+                scrollTarget = nil
+                withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(target, anchor: .top) }
+            }
         }
-        .orvyaCanvas()
-        .scrollDismissesKeyboard(.interactively)
-        .disabled(runner.isRunning)
     }
 
     /// Divisória grossa entre as seções.
@@ -392,7 +424,7 @@ struct ContactFormView: View {
             Button(role: .destructive) {
                 if i < input.addresses.count { input.addresses.remove(at: i) }
             } label: {
-                Label("Remover endereço", systemImage: "trash")
+                Label("Remover endereço", systemImage: OrvyaIcon.delete)
                     .font(.orvya(.body))
                     .foregroundStyle(Color.statusDanger)
             }
@@ -642,15 +674,42 @@ struct ContactFormView: View {
         localErrors = e
     }
 
-    /// Abre as seções recolhidas que têm campo inválido.
+    /// Seção da tela em que fica o campo do erro (`path` do servidor, ex. `addresses.0.city` ou `documents.ctps.number`).
+    private func section(for path: String) -> FormSection {
+        let parts = path.split(separator: ".").map(String.init)
+        switch parts.first ?? "" {
+        case "name", "kind", "isClient": return .header
+        case "nickname", "birthDate", "treatment", "gender", "maritalStatus", "simplesNacional": return .identification
+        case "contactPerson", "contactRole": return isPerson ? .identification : .contactPerson
+        case "phones": return .phones
+        case "emails": return .emails
+        case "websites": return .websites
+        case "addresses": return .addresses
+        // Na pessoa física ficam em "Dados complementares"; na jurídica, os que aparecem ficam na identificação.
+        case "origin", "economicActivity", "code", "fatherName", "motherName", "nationality", "birthplaceCity", "birthplaceCountry",
+             "company", "profession", "isDeceased", "deathDate":
+            return isPerson ? .complementary : .identification
+        case "documents":
+            let block = parts.count > 1 ? parts[1] : ""
+            return !isPerson || ["cpf", "cnpj", "rg", "stateRegistration"].contains(block) ? .identification : .otherDocuments
+        case "bankAccount": return .bank
+        case "comments": return .comments
+        case "aiOptOut": return .ai
+        default: return .header
+        }
+    }
+
+    /// Abre as seções recolhidas que têm campo inválido e leva a rolagem até a primeira delas.
     private func revealErrors() {
         let keys = Array(localErrors.keys) + Array((runner.error?.fieldMessages ?? [:]).keys)
-        if keys.contains(where: { $0.hasPrefix("addresses.") }) { showAddresses = true }
-        if keys.contains(where: { $0.hasPrefix("documents.") && !$0.hasPrefix("documents.cpf") && !$0.hasPrefix("documents.cnpj") && !$0.hasPrefix("documents.rg") }) { showOtherDocs = true }
-        if keys.contains(where: { $0 == "deathDate" || $0 == "birthDate" }) { showComplementary = true }
-        if keys.contains(where: { $0.hasPrefix("bankAccount") }) { showBank = true }
-        if keys.contains("comments") { showComments = true }
+        let sections = Set(keys.map { section(for: $0) })
+        if sections.contains(.addresses) { showAddresses = true }
+        if sections.contains(.complementary) { showComplementary = true }
+        if sections.contains(.otherDocuments) { showOtherDocs = true }
+        if sections.contains(.bank) { showBank = true }
+        if sections.contains(.comments) { showComments = true }
         if keys.contains("documents.cnpj") { docKind = .cnpj } else if keys.contains("documents.cpf") { docKind = .cpf }
+        scrollTarget = sections.min { $0.rawValue < $1.rawValue }
     }
 
     private func save() async {

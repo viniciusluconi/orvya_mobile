@@ -64,6 +64,9 @@ struct LawsuitSearchView: View {
 
     init() {}
 
+    /// Buscas por página da lista.
+    private static let pageSize = 25
+
     private var service: LawsuitSearchService { LawsuitSearchService(client: session.client) }
     private var enabled: Bool { session.me?.feature("lawsuitSearch") != false }
     private var readOnly: Bool { session.me?.isReadOnly == true }
@@ -94,8 +97,10 @@ struct LawsuitSearchView: View {
         } message: { _ in
             Text(lawsuitRemoveMessage)
         }
-        .confirmationDialog("Remover \(selection.count) busca(s)?", isPresented: $confirmBulkRemove, titleVisibility: .visible) {
-            Button("Remover buscas", role: .destructive) { Task { await operate(.remove, selectedRows) } }
+        // Só as que a pessoa pode remover, como no item "Remover buscas (n)" do menu (antes contava e enviava todas as
+        // selecionadas, e as demais voltavam com erro).
+        .confirmationDialog("Remover \(PubText.count(removableRows.count, "busca", "buscas"))?", isPresented: $confirmBulkRemove, titleVisibility: .visible) {
+            Button("Remover buscas", role: .destructive) { Task { await operate(.remove, removableRows) } }
             Button("Cancelar", role: .cancel) {}
         } message: {
             Text(lawsuitRemoveMessage)
@@ -106,7 +111,7 @@ struct LawsuitSearchView: View {
             let svc = service
             let f = filter
             let next = PagedLoader<LawsuitSearch> { cursor in
-                try await svc.list(group: f.group, status: f.status, query: f.query, limit: 25, cursor: cursor)
+                try await svc.list(group: f.group, status: f.status, query: f.query, limit: Self.pageSize, cursor: cursor)
             }
             loader = next
             wasPending = [:]
@@ -117,7 +122,15 @@ struct LawsuitSearchView: View {
                 try? await Task.sleep(nanoseconds: 2_500_000_000)
                 guard !Task.isCancelled else { break }
                 guard next.items.contains(where: \.isPending) else { continue }
-                await next.reload()
+                if next.items.count > Self.pageSize {
+                    // A pessoa rolou e carregou mais páginas: recarregar voltaria só à primeira (a lista encolhia e a rolagem
+                    // pulava a cada 2,5 s). Atualiza no lugar as linhas da primeira página; as demais, ao puxar para atualizar.
+                    if let page = try? await svc.list(group: f.group, status: f.status, query: f.query, limit: Self.pageSize, cursor: nil) {
+                        for item in page.items { next.replace(item) }
+                    }
+                } else {
+                    await next.reload()
+                }
                 track(next.items)
             }
         }
@@ -145,7 +158,7 @@ struct LawsuitSearchView: View {
                     }
                     .accessibilityIdentifier("lawsuit.situacao")
                 } else if let total = loader?.total {
-                    Text("\(total) processo(s) em monitoramento").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    Text("\(PubText.count(total, "processo", "processos")) em monitoramento").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
             }
             rows
@@ -153,9 +166,9 @@ struct LawsuitSearchView: View {
         .orvyaCanvas()
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always),
-                    prompt: group == .links ? "Número CNJ" : "Número CNJ ou OAB")
-        .onSubmit(of: .search) { query = String(searchText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)) }
+        .orvyaSearch(text: $searchText, prompt: group == .links ? "Número CNJ" : "Número CNJ ou OAB") { query = String(searchText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40)) }
+        // Rolar os resultados da pesquisa recolhe o teclado.
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await loader?.reload() }
         .accessibilityIdentifier("lawsuit.lista")
         .overlay {
@@ -200,7 +213,8 @@ struct LawsuitSearchView: View {
                 Label("Nenhuma consulta feita", systemImage: "magnifyingglass")
             } actions: {
                 Button("Buscar processos") { showNew = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.orvyaPrimary)
+                    .frame(maxWidth: 260)
                     .disabled(!canCreate)
             }
         }
@@ -208,7 +222,9 @@ struct LawsuitSearchView: View {
 
     @ViewBuilder private func swipe(_ s: LawsuitSearch) -> some View {
         if !readOnly, s.canManageSearch {
-            Button(role: .destructive) { toRemove = s } label: { Label("Remover", systemImage: "trash") }
+            // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação e ela volta se a pessoa desistir.
+            Button { toRemove = s } label: { Label("Remover", systemImage: OrvyaIcon.delete) }
+                .tint(Color.statusDanger)
         }
         if canCreate, s.status == "FAILED", s.canRetry != false {
             Button { Task { await operate(.retry, [s]) } } label: { Label(s.isLink ? "Sincronizar" : "Tentar novamente", systemImage: "arrow.clockwise") }
@@ -226,7 +242,7 @@ struct LawsuitSearchView: View {
 
     @ViewBuilder private func menu(_ s: LawsuitSearch) -> some View {
         if let n = s.cnjFormatted, !n.isEmpty {
-            Button { pubCopy(n, message: "Número do processo copiado.", toasts: toasts) } label: { Label("Copiar número", systemImage: "doc.on.doc") }
+            Button { pubCopy(n, message: "Número do processo copiado.", toasts: toasts) } label: { Label("Copiar número", systemImage: OrvyaIcon.copy) }
         }
         if let m = s.matterId {
             Button { router.push(.matter(id: m)) } label: { Label("Abrir processo", systemImage: "briefcase") }
@@ -241,14 +257,15 @@ struct LawsuitSearchView: View {
             Button { Task { await operate(.resume, [s]) } } label: { Label("Retomar busca", systemImage: "play") }
         }
         if !readOnly, s.canManageSearch {
-            Button(role: .destructive) { toRemove = s } label: { DestructiveLabel("Remover busca", systemImage: "trash") }
+            Button(role: .destructive) { toRemove = s } label: { DestructiveLabel("Remover busca", systemImage: OrvyaIcon.delete) }
         }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if enabled {
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                if !readOnly {
+                // Sem buscas na aba, não há o que selecionar.
+                if !readOnly, editMode.isEditing || loader?.items.isEmpty == false {
                     Button(editMode.isEditing ? "OK" : "Selecionar") {
                         withAnimation { editMode = editMode.isEditing ? .inactive : .active }
                         if !editMode.isEditing { selection = [] }
@@ -260,17 +277,28 @@ struct LawsuitSearchView: View {
                     .accessibilityIdentifier("lawsuit.novo")
             }.orvyaHeaderTint() }
             if editMode.isEditing {
+                // Como na agenda e na lixeira: selecionar todas à esquerda e o menu das ações (com os ícones da linha) à direita.
                 ToolbarItemGroup(placement: .bottomBar) {
                     let rows = selectedRows
+                    let items = loader?.items ?? []
+                    Button(!items.isEmpty && selection.count == items.count ? "Limpar seleção" : "Selecionar todas") {
+                        selection = selection.count == items.count ? [] : Set(items.map(\.id))
+                    }
+                    .disabled(items.isEmpty || busy)
+                    Spacer()
                     Menu("Ações (\(rows.count))") {
                         let retry = rows.filter { canCreate && $0.status == "FAILED" && $0.canRetry != false }
                         let pause = rows.filter { canCreate && $0.canPauseSearch }
                         let resume = rows.filter { canCreate && $0.canResumeSearch }
-                        let remove = rows.filter { !readOnly && $0.canManageSearch }
-                        Button("Tentar novamente (\(retry.count))") { Task { await operate(.retry, retry) } }.disabled(retry.isEmpty)
-                        Button("Pausar buscas (\(pause.count))") { Task { await operate(.pause, pause) } }.disabled(pause.isEmpty)
-                        Button("Retomar buscas (\(resume.count))") { Task { await operate(.resume, resume) } }.disabled(resume.isEmpty)
-                        Button("Remover buscas (\(remove.count))", role: .destructive) { confirmBulkRemove = true }.disabled(remove.isEmpty)
+                        let remove = removableRows
+                        Button { Task { await operate(.retry, retry) } } label: { Label("Tentar novamente (\(retry.count))", systemImage: "arrow.clockwise") }
+                            .disabled(retry.isEmpty)
+                        Button { Task { await operate(.pause, pause) } } label: { Label("Pausar buscas (\(pause.count))", systemImage: "pause") }
+                            .disabled(pause.isEmpty)
+                        Button { Task { await operate(.resume, resume) } } label: { Label("Retomar buscas (\(resume.count))", systemImage: "play") }
+                            .disabled(resume.isEmpty)
+                        Button(role: .destructive) { confirmBulkRemove = true } label: { DestructiveLabel("Remover buscas (\(remove.count))", systemImage: OrvyaIcon.delete) }
+                            .disabled(remove.isEmpty)
                     }
                     .disabled(rows.isEmpty || busy)
                     .accessibilityIdentifier("lawsuit.lote")
@@ -280,6 +308,7 @@ struct LawsuitSearchView: View {
     }
 
     private var selectedRows: [LawsuitSearch] { (loader?.items ?? []).filter { selection.contains($0.id) } }
+    private var removableRows: [LawsuitSearch] { readOnly ? [] : selectedRows.filter(\.canManageSearch) }
 
     private func short(_ g: LawsuitSearchGroup) -> String {
         switch g {
@@ -301,7 +330,7 @@ struct LawsuitSearchView: View {
             } else if s.status == "FAILED" {
                 toasts.error("Busca \(s.title) não concluída: \(s.errorMessage ?? "tente novamente.")")
             } else {
-                toasts.success("Busca \(s.title) concluída: \(s.status == "NOT_FOUND" ? "nenhum processo encontrado" : "\(s.resultCount) processo(s) encontrado(s)").")
+                toasts.success("Busca \(s.title) concluída: \(s.status == "NOT_FOUND" ? "nenhum processo encontrado" : PubText.count(s.resultCount, "processo encontrado", "processos encontrados")).")
             }
         }
     }
@@ -350,12 +379,12 @@ struct LawsuitSearchRow: View {
                 StatusBadge(text: situation.label, tone: situation.tone.statusTone)
             }
             Text(s.isLink ? (s.matterTitle ?? "Processo cadastrado") : s.kindLabel)
-                .font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(2)
+                .font(.orvya(.footnote)).foregroundStyle(Color.graphite).lineLimit(2)
             HStack(spacing: 6) {
                 if let source = s.sourceLabel { Text(source).lineLimit(1) }
                 if let at = s.createdAt { Text("· \(s.isLink ? "desde " : "")\(BR.dateTime(at, timeZone: timeZone))") }
             }
-            .font(.orvya(.caption)).foregroundStyle(.secondary)
+            .font(.orvya(.caption)).foregroundStyle(Color.graphite)
             HStack(spacing: 6) {
                 Text(s.resultSummary).font(.orvya(.caption))
                 if s.isPending { ProgressView().controlSize(.small) }

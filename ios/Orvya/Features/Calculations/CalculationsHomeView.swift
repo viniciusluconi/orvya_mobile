@@ -140,8 +140,9 @@ struct DebtCalculationsListView: View {
     var body: some View {
         content
             .navigationTitle(pushed && matterId == nil && contactId == nil ? "Atualização judicial" : "Cálculos")
-            .navigationBarTitleDisplayMode(pushed ? .inline : .automatic)
-            .searchable(text: $model.query, prompt: "Pesquisar cálculos")
+            // Sempre o título compacto do layout (aberta por link, em folha, também).
+            .navigationBarTitleDisplayMode(.inline)
+            .orvyaSearch(text: $model.query, prompt: "Pesquisar cálculos")
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)
@@ -232,38 +233,27 @@ struct DebtCalculationsListView: View {
     }
 
     private func row(_ item: CalcListItem) -> some View {
-        Button {
-            if editMode == .inactive { openId = item.id }
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(item.title).font(.orvya(.headline)).foregroundStyle(Color.orvyaInk).lineLimit(2)
-                    Spacer()
-                    Text(item.grandTotalDisplay.map { BR.money($0) } ?? "—")
-                        .font(.orvya(.subheadline).monospacedDigit())
-                        .foregroundStyle(Color.orvyaInk)
-                }
-                if !item.links.isEmpty {
-                    Text(item.links).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                HStack(spacing: 8) {
-                    CalcStatusBadge(status: item.status)
-                    if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.orvya(.caption)).foregroundStyle(.secondary) }
-                }
+        // Na seleção em lote, a linha sem o botão (como em Configurações › Acesso): o toque marca a linha.
+        Group {
+            if editMode.isEditing {
+                rowContent(item)
+            } else {
+                Button { openId = item.id } label: { rowContent(item) }
             }
         }
         .accessibilityIdentifier("calculations.item")
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if !readOnly && item.canManage {
-                Button("Excluir", role: .destructive) { confirmDeleteIds = [item.id] }
+                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
             }
             if !readOnly {
-                Button("Duplicar") { Task { await duplicate(item.id) } }.tint(.brandPrimary)
+                Button { Task { await duplicate(item.id) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
+                    .tint(.brandPrimary)
             }
         }
         .contextMenu {
             if !readOnly {
-                Button { Task { await duplicate(item.id) } } label: { Label("Duplicar", systemImage: "doc.on.doc") }
+                Button { Task { await duplicate(item.id) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
                 if item.canManage {
                     Button { Task { await bulk("Calculando…", ids: [item.id], success: "Cálculo recalculado.") { _ = try await service.run($0) } } } label: {
                         Label("Recalcular", systemImage: "arrow.clockwise")
@@ -274,7 +264,26 @@ struct DebtCalculationsListView: View {
                 Button { Task { await previewer.open({ try await service.pdf(item.id) }, toasts: toasts) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") }
             }
             if !readOnly && item.canManage {
-                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { confirmDeleteIds = [item.id] } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+            }
+        }
+    }
+
+    private func rowContent(_ item: CalcListItem) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(item.title).font(.orvya(.headline)).foregroundStyle(Color.orvyaInk).lineLimit(2)
+                Spacer()
+                Text(item.grandTotalDisplay.map { BR.money($0) } ?? "—")
+                    .font(.orvya(.subheadline).monospacedDigit())
+                    .foregroundStyle(Color.orvyaInk)
+            }
+            if !item.links.isEmpty {
+                Text(item.links).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            HStack(spacing: 8) {
+                CalcStatusBadge(status: item.status)
+                if let d = item.updateDate { Text("Atualização: \(BR.date(d))").font(.orvya(.caption)).foregroundStyle(.secondary) }
             }
         }
     }
@@ -298,11 +307,11 @@ struct DebtCalculationsListView: View {
                     }
                     if !readOnly {
                         Divider()
-                        Button("Selecionar") { editMode = .active }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                             .disabled(model.loader?.items.isEmpty ?? true)
                     }
                 } label: {
-                    Label("Filtrar", systemImage: "line.3.horizontal.decrease")
+                    Label(model.status == nil ? "Filtrar" : "Filtrar (1)", systemImage: OrvyaIcon.filter)
                 }
                 .accessibilityIdentifier("calculations.filtro")
             }.orvyaHeaderTint() }
@@ -315,15 +324,23 @@ struct DebtCalculationsListView: View {
         }
         if editMode == .active {
             ToolbarItemGroup(placement: .bottomBar) {
+                let items = model.loader?.items ?? []
+                let allSelected = !items.isEmpty && selection.count >= items.count
+                Button(allSelected ? "Limpar seleção" : "Selecionar todos") {
+                    selection = allSelected ? [] : Set(items.map(\.id))
+                }
+                .disabled(items.isEmpty || runner.isRunning)
+                .accessibilityIdentifier("calculations.selecionarTodos")
+                Spacer()
                 Menu {
                     Button { Task { await bulkPdfs() } } label: { Label("Baixar PDFs", systemImage: "arrow.down.doc") }
                     Button { Task { await bulk("Duplicando…", ids: Array(selection), success: "Cálculos duplicados.") { _ = try await service.duplicate($0) } } } label: {
-                        Label("Duplicar cálculos", systemImage: "doc.on.doc")
+                        Label("Duplicar cálculos", systemImage: OrvyaIcon.duplicate)
                     }
                     Button { Task { await bulk("Calculando…", ids: Array(selection), success: "Cálculos recalculados.") { _ = try await service.run($0) } } } label: {
                         Label("Recalcular", systemImage: "arrow.clockwise")
                     }
-                    Button(role: .destructive) { confirmBulkDelete = true } label: { DestructiveLabel("Excluir cálculos", systemImage: "trash") }
+                    Button(role: .destructive) { confirmBulkDelete = true } label: { DestructiveLabel("Excluir cálculos", systemImage: OrvyaIcon.delete) }
                 } label: {
                     Text(selection.isEmpty ? "Ações" : "Ações (\(selection.count))")
                 }

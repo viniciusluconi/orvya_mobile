@@ -47,7 +47,10 @@ struct FinToBillListView: View {
                     .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
                 if rows.isEmpty {
-                    EmptyStateView(title: "Nenhum item a faturar", message: "Honorários e despesas ficam aqui até entrarem numa fatura.", systemImage: "doc.text")
+                    // Com a busca, o vazio é "nenhum cliente encontrado", e não "nada a faturar".
+                    EmptyStateView(title: q.isEmpty ? "Nenhum item a faturar" : "Nenhum cliente encontrado",
+                                   message: q.isEmpty ? "Honorários e despesas ficam aqui até entrarem numa fatura." : "Ajuste a busca.", systemImage: "doc.text")
+                        .listRowBackground(Color.clear)
                 } else {
                     Section("Clientes") {
                         ForEach(rows) { r in
@@ -69,13 +72,15 @@ struct FinToBillListView: View {
                 }
             } else if let error = state.error {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
-        .searchable(text: $q, prompt: "Buscar faturamentos")
+        .orvyaSearch(text: $q, prompt: "Buscar faturamentos")
         .task { await load() }
         .refreshable { await load() }
         .accessibilityIdentifier("financial.afaturar")
@@ -132,6 +137,7 @@ struct FinToBillClientView: View {
         return List {
             if d.honoraries.isEmpty && d.expenses.isEmpty {
                 EmptyStateView(title: "Nenhum item a faturar para este cliente", systemImage: "doc.text")
+                    .listRowBackground(Color.clear)
             }
             if !d.honoraries.isEmpty {
                 Section {
@@ -184,7 +190,9 @@ struct FinToBillClientView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.bar)
+            // Barra opaca com a linha fina do web por cima (sem o material translúcido).
+            .background(Color.orvyaCanvas)
+            .overlay(alignment: .top) { OrvyaDivider() }
         }
     }
 
@@ -363,10 +371,15 @@ struct FinIssuedBills: View {
                 }
             }
             .selectionDisabled()
-            if let data = state.value {
-                let rows = data.items.filter { q.isEmpty || ($0.client?.name ?? "").localizedCaseInsensitiveContains(q) || String($0.number) == q.trimmingCharacters(in: .whitespaces) }
+            if state.value != nil {
+                let rows = visibleBills
                 if rows.isEmpty {
-                    EmptyStateView(title: "Nenhuma fatura emitida neste mês", message: "Gere faturas a partir da aba A faturar.", systemImage: "doc.text").selectionDisabled()
+                    // Com a busca ou a situação, o vazio é "nenhuma encontrada", e não "nenhuma emitida no mês".
+                    let filtered = !q.isEmpty || !status.isEmpty
+                    EmptyStateView(title: filtered ? "Nenhuma fatura encontrada" : "Nenhuma fatura emitida neste mês",
+                                   message: filtered ? "Ajuste a busca ou a situação." : "Gere faturas a partir da aba A faturar.", systemImage: "doc.text")
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
                 }
                 ForEach(rows) { b in
                     NavigationLink {
@@ -378,34 +391,46 @@ struct FinIssuedBills: View {
                     .contextMenu { rowMenu(b) }
                     .swipeActions {
                         if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
-                            Button { paying = b } label: { Label("Paga", systemImage: "checkmark") }.tint(Color.statusSuccess)
+                            Button { paying = b } label: { Label("Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
                         }
                     }
                 }
             } else if let error = state.error {
-                ErrorStateView(error: error) { await load() }.selectionDisabled()
+                ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else {
-                HStack { Spacer(); ProgressView(); Spacer() }.selectionDisabled()
+                HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.faturas")
         .environment(\.editMode, $editMode)
-        .searchable(text: $q, prompt: "Buscar faturas")
+        .orvyaSearch(text: $q, prompt: "Buscar faturas")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                Menu {
-                    Picker("Situação", selection: $status) {
-                        Text("Todas as situações").tag("")
-                        ForEach(["OPEN", "OVERDUE", "PAID", "CANCELED"], id: \.self) { Text(FinBill.statusLabels[$0] ?? $0).tag($0) }
+                if editMode.isEditing {
+                    Button("OK") {
+                        editMode = .inactive
+                        selection = []
                     }
-                } label: {
-                    Label("Situação", systemImage: "line.3.horizontal.decrease")
-                }
-                Button(editMode.isEditing ? "Concluir" : "Selecionar") {
-                    editMode = editMode.isEditing ? .inactive : .active
-                    if !editMode.isEditing { selection = [] }
+                    .accessibilityIdentifier("financial.faturas.selecaoFim")
+                } else {
+                    Menu {
+                        Picker("Situação", selection: $status) {
+                            Text("Todas as situações").tag("")
+                            ForEach(["OPEN", "OVERDUE", "PAID", "CANCELED"], id: \.self) { Text(FinBill.statusLabels[$0] ?? $0).tag($0) }
+                        }
+                    } label: {
+                        Label(status.isEmpty ? "Situação" : "Situação: \(FinBill.statusLabels[status] ?? status)", systemImage: OrvyaIcon.filter)
+                    }
+                    if !visibleBills.isEmpty {
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                            .accessibilityIdentifier("financial.faturas.selecionar")
+                    }
                 }
             }.orvyaHeaderTint() }
         }
@@ -444,33 +469,38 @@ struct FinIssuedBills: View {
             Label("Imprimir separada", systemImage: "printer")
         }
         if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
-            Button { paying = b } label: { Label("Marcar como paga", systemImage: "checkmark") }
+            Button { paying = b } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
         }
     }
 
     private var bulkBar: some View {
-        HStack {
-            Button(selection.count == (state.value?.items.count ?? 0) ? "Limpar" : "Todas") {
-                let all = Set(state.value?.items.map(\.id) ?? [])
-                selection = selection == all ? [] : all
+        // "Selecionar todas" pega só as faturas visíveis: com a busca, as escondidas não entram nas ações em lote.
+        let visible = Set(visibleBills.map(\.id))
+        let allSelected = !visible.isEmpty && visible.isSubset(of: selection)
+        return HStack {
+            Button(allSelected ? "Limpar seleção" : "Selecionar todas") {
+                selection = allSelected ? [] : visible
             }
+            .disabled(visible.isEmpty)
             Spacer()
             Menu {
                 Button { Task { await downloadPDFs("grouped") } } label: { Label("Baixar faturas agrupadas", systemImage: "arrow.down.doc") }
                 Button { Task { await downloadPDFs("separated") } } label: { Label("Baixar faturas separadas", systemImage: "arrow.down.doc") }
                 if session.finAccess.canWrite {
-                    Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: "checkmark") }
-                    Button { confirmReopen = true } label: { Label("Desfazer pagamentos", systemImage: "arrow.uturn.backward") }
+                    Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: OrvyaIcon.complete) }
+                    Button { confirmReopen = true } label: { Label("Desfazer pagamentos", systemImage: OrvyaIcon.reopen) }
                     Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark") }
                 }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis")
+                Label("Ações (\(selectedBills.count))", systemImage: OrvyaIcon.more)
             }
-            .disabled(selection.isEmpty || running)
+            .disabled(selectedBills.isEmpty || running)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.bar)
+        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
+        .background(Color.orvyaCanvas)
+        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     private func load() async {
@@ -492,7 +522,13 @@ struct FinIssuedBills: View {
         }
     }
 
-    private var selectedBills: [FinBill] { (state.value?.items ?? []).filter { selection.contains($0.id) } }
+    /// Faturas do mês que passam pela busca (cliente ou número).
+    private var visibleBills: [FinBill] {
+        (state.value?.items ?? []).filter { q.isEmpty || ($0.client?.name ?? "").localizedCaseInsensitiveContains(q) || String($0.number) == q.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// Faturas marcadas e visíveis: as ações em lote não alcançam as que a busca esconde.
+    private var selectedBills: [FinBill] { visibleBills.filter { selection.contains($0.id) } }
 
     private func downloadPDFs(_ layout: String) async {
         running = true
@@ -683,7 +719,7 @@ struct FinBillDetailView: View {
             if canWrite {
                 Section {
                     if b.isOpen {
-                        Button { paying = true } label: { Label("Marcar como paga", systemImage: "checkmark") }
+                        Button { paying = true } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
                             .accessibilityIdentifier("financial.fatura.pagar")
                         if b.charge == nil {
                             Button { Task { await emit() } } label: { Label("Emitir boleto/Pix", systemImage: "qrcode") }
@@ -692,7 +728,7 @@ struct FinBillDetailView: View {
                         }
                     }
                     if b.status == "PAID" {
-                        Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: "arrow.uturn.backward") }
+                        Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: OrvyaIcon.reopen) }
                     }
                     if b.isOpen {
                         Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark") }

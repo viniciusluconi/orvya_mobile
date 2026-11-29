@@ -5,7 +5,7 @@ import UIKit
 import UserNotifications
 
 /// Conta, aberta pela pessoa no topo da aba Menu: o cartão da pessoa (com a troca de escritório), as preferências
-/// do perfil (abas de `/app/profile/:tab`), o plano e as configurações do escritório, a ajuda, sair e excluir a conta.
+/// do perfil (abas de `/app/profile/:tab`), as configurações do escritório, sair e excluir a conta.
 struct ProfileView: View {
     @Environment(SessionStore.self) private var session
 
@@ -19,10 +19,13 @@ struct ProfileView: View {
                 HStack(spacing: 14) {
                     AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 48)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(me?.user.displayName ?? "").font(.orvya(.headline)).lineLimit(1)
+                        Text(me?.user.displayName ?? "")
+                            .font(.orvya(.headline))
+                            .foregroundStyle(Color.orvyaInk)
+                            .lineLimit(1)
                         Text(Self.accountLine(email: me?.user.email, office: me?.tenant?.name))
                             .font(.orvya(.subheadline))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.graphite)
                             .lineLimit(1)
                     }
                 }
@@ -57,21 +60,11 @@ struct ProfileView: View {
                 NavigationLink { ProfilePrivacyView() } label: { SettingsLabel("Privacidade", systemImage: "hand.raised") }
                     .accessibilityIdentifier("profile.privacy")
             }
-            if member?.can(.planManage) == true || member?.can(.adminAccess) == true {
+            if member?.can(.adminAccess) == true {
                 Section("Escritório") {
-                    if member?.can(.planManage) == true {
-                        NavigationLink { PlanUsageView() } label: { SettingsLabel("Plano de uso", systemImage: "gauge.with.dots.needle.33percent") }
-                            .accessibilityIdentifier("account.plan")
-                    }
-                    if member?.can(.adminAccess) == true {
-                        NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }
-                            .accessibilityIdentifier("account.admin")
-                    }
+                    NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }
+                        .accessibilityIdentifier("account.admin")
                 }
-            }
-            Section {
-                NavigationLink { SupportView() } label: { SettingsLabel("Ajuda e suporte", systemImage: "questionmark.circle") }
-                    .accessibilityIdentifier("more.support")
             }
             Section {
                 Button(role: .destructive) { Task { await session.logout() } } label: {
@@ -159,7 +152,7 @@ struct ProfileIdentificationView: View {
                             }
                         }
                         .buttonStyle(.borderless)
-                        Text("JPG, PNG ou WEBP de até 5 MB.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        Text("JPG, PNG ou WEBP de até 5 MB.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
                     }
                     Spacer()
                 }
@@ -209,10 +202,14 @@ struct ProfileIdentificationView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Identificação")
         .navigationBarTitleDisplayMode(.inline)
+        // A Conta abre em folha: com o nome ou o apelido alterados, arrastar para baixo não fecha a folha e perde a edição.
+        .interactiveDismissDisabled(dirty)
         .toolbar {
+            // Tela empilhada (não é folha): o X ao lado do voltar parecia fechar a tela; "Descartar" desfaz as edições.
             ToolbarItem(placement: .cancellationAction) { Group {
                 if dirty {
-                    SheetCloseButton("Cancelar") { reset() }
+                    Button("Descartar") { reset() }
+                        .accessibilityHint("Desfaz as alterações do nome e do apelido")
                 }
             }.orvyaHeaderTint() }
             ToolbarItem(placement: .confirmationAction) { Group {
@@ -306,6 +303,7 @@ struct ProfilePhoneSheet: View {
                 }
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(current == nil ? "Informar celular" : "Alterar celular")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -373,6 +371,7 @@ struct ProfilePasswordSheet: View {
                 }
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Alterar senha")
             .navigationBarTitleDisplayMode(.inline)
             .interactiveDismissDisabled(!current.isEmpty || !new.isEmpty)
@@ -422,9 +421,15 @@ struct ProfileNotificationsView: View {
         }
         .navigationTitle("Notificações")
         .navigationBarTitleDisplayMode(.inline)
+        // Com escolhas por salvar, arrastar a folha da Conta para baixo não fecha e não perde as alterações.
+        .interactiveDismissDisabled(draft != original)
         .toolbar {
             if draft != original {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { draft = original } }.orvyaHeaderTint() }
+                // Tela empilhada (não é folha): "Descartar" desfaz as escolhas, sem o X que parecia fechar a tela.
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    Button("Descartar") { draft = original }
+                        .accessibilityHint("Desfaz as alterações das preferências")
+                }.orvyaHeaderTint() }
             }
             ToolbarItem(placement: .confirmationAction) { Group {
                 Button("Salvar") { Task { await save() } }
@@ -541,19 +546,19 @@ struct ProfileWhatsAppSection: View {
             if session.me?.flag("whatsappNotices") == true, let c = consent, c.available {
                 Section {
                     if !c.hasPhone {
-                        Text("Informe o seu celular em Identificação para receber pelo WhatsApp.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        Text("Informe o seu celular em Identificação para receber pelo WhatsApp.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     }
                     Toggle(isOn: Binding(get: { c.account == true }, set: { v in Task { await change(account: v) } })) {
                         VStack(alignment: .leading) {
                             Text(c.accountText?.label ?? "Avisos da conta")
-                            if let t = c.accountText?.text { Text(t).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                            if let t = c.accountText?.text { Text(t).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
                         }
                     }
                     .disabled(!c.hasPhone || runner.isRunning)
                     Toggle(isOn: Binding(get: { c.marketing == true }, set: { v in Task { await change(marketing: v) } })) {
                         VStack(alignment: .leading) {
                             Text(c.marketingText?.label ?? "Novidades e ofertas")
-                            if let t = c.marketingText?.text { Text(t).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                            if let t = c.marketingText?.text { Text(t).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
                         }
                     }
                     .disabled(!c.hasPhone || runner.isRunning)
@@ -661,7 +666,8 @@ struct ProfileSecurityView: View {
                 case .idle, .loading:
                     ProgressView()
                 case let .failed(error):
-                    ErrorStateView(error: error) { await load() }
+                    // Erro em linha, dentro da seção (o estado de tela inteira ficava enorme no meio da lista).
+                    InlineRetryRow(error: error) { await load() }
                 case let .loaded(sessions):
                     ForEach(sessions) { s in
                         sessionRow(s)
@@ -765,7 +771,7 @@ struct ProfileSecurityView: View {
                 } else {
                     Text("Para conectar a conta Google usada no \"Entrar com Google\", acesse Meu perfil › Segurança no Orvya pelo navegador do computador.")
                         .font(.orvya(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.graphite)
                 }
             } header: {
                 Text("Conta Google")
@@ -777,7 +783,7 @@ struct ProfileSecurityView: View {
         let tz = session.me?.timeZone ?? .saoPaulo
         return HStack(alignment: .top, spacing: 12) {
             Image(systemName: (s.userAgent ?? "").contains("iPhone") ? "iphone" : "desktopcomputer")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.orvyaIcon)
                 .frame(width: 24)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -787,7 +793,7 @@ struct ProfileSecurityView: View {
                 }
                 Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt)) · iniciada em \(BR.dateTime(s.createdAt, timeZone: tz))")
                     .font(.orvya(.caption))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.graphite)
             }
             Spacer(minLength: 0)
             if !s.current {
@@ -894,7 +900,7 @@ struct ProfilePrivacyView: View {
                 Section {
                     Text("O Orvya mede, sem cookie e sem pixel, quais campanhas trazem escritórios: guarda a origem do link pelo qual você chegou e, quando a medição estiver ligada, informa às plataformas de anúncio (Google, Meta e Microsoft) eventos como o cadastro e o pagamento, com o e-mail e o celular transformados em código irreversível.")
                         .font(.orvya(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.graphite)
                     Button("Política de Privacidade") {
                         if let url = URL(string: "https://orvya.net/privacidade") { openURL(url) }
                     }
@@ -950,7 +956,7 @@ struct SwitchTenantView: View {
                             VStack(alignment: .leading) {
                                 Text(m.tenantName).foregroundStyle(Color.orvyaInk)
                                 if m.tenantStatus != "ACTIVE" {
-                                    Text(Self.statusLabel(m.tenantStatus)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                                    Text(Self.statusLabel(m.tenantStatus)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                                 }
                             }
                             Spacer()

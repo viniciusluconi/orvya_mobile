@@ -51,13 +51,13 @@ struct MatterOverviewTab: View {
     private var upcomingSection: some View {
         Section {
             if overview.nextActivities.items.isEmpty {
-                Text("Nenhuma atividade em aberto").foregroundStyle(.secondary)
+                Text("Nenhuma atividade em aberto").foregroundStyle(Color.graphite)
             }
             ForEach(overview.nextActivities.items) { a in
                 NavigationLink(value: AppRoute.activity(id: a.id)) {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: MatterActivityIcons.symbol(a.type))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.orvyaIcon)
                             .frame(width: 22)
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
@@ -65,7 +65,7 @@ struct MatterOverviewTab: View {
                             HStack(spacing: 6) {
                                 let hint = activityHint(a)
                                 Text(activityWhen(a))
-                                    .foregroundStyle(hint?.late == true ? Color.statusDanger : Color.secondary)
+                                    .foregroundStyle(hint?.late == true ? Color.statusDanger : Color.graphite)
                                 if let hint { StatusBadge(text: hint.label, tone: hint.late ? .danger : hint.soon ? .warning : .neutral) }
                             }
                             .font(.orvya(.footnote))
@@ -85,7 +85,9 @@ struct MatterOverviewTab: View {
                 if !createTypes.isEmpty {
                     Menu {
                         ForEach(createTypes, id: \.self) { t in
-                            Button(MatterActivityLabels.type(t)) { open(.activity(type: t, movementId: nil, suggestion: nil)) }
+                            Button { open(.activity(type: t, movementId: nil, suggestion: nil)) } label: {
+                                Label(MatterActivityLabels.type(t), systemImage: MatterActivityIcons.symbol(t))
+                            }
                         }
                     } label: {
                         MatterHeaderIcon("plus")
@@ -168,7 +170,7 @@ struct MatterOverviewTab: View {
             }
             Text([role, documents[p.contactId]?.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
                 .font(.orvya(.footnote))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.graphite)
                 .monospacedDigit()
                 .lineLimit(1)
         }
@@ -199,7 +201,7 @@ struct MatterOverviewTab: View {
     private var partiesSection: some View {
         Section {
             if m.parties.isEmpty {
-                Text("Nenhuma parte cadastrada").foregroundStyle(.secondary)
+                Text("Nenhuma parte cadastrada").foregroundStyle(Color.graphite)
             }
             // Uma linha por parte, com a qualificação na segunda linha: várias NavigationLinks dentro de uma só linha da
             // lista disputam o toque (a linha inteira vira um botão).

@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-/// Tela de cada rota (links da web, notificações, Recentes e módulos do Menu).
+/// Tela de cada rota (links da web, notificações e módulos do Menu).
 struct RouteDestination: View {
     let route: AppRoute
 

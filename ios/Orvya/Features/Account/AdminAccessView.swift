@@ -113,15 +113,27 @@ struct AdminMembersList: View {
                             }
                         }
                             .tag(m.id)
+                            // Ícones e cores das mesmas ações do menu de contexto, nas cores do Orvya.
                             .swipeActions(edge: .trailing) {
                                 if !readOnly {
-                                    if m.canDelete { Button("Excluir", role: .destructive) { confirmDelete = m } }
-                                    if m.canDeactivate { Button("Desativar") { confirmDeactivate = m }.tint(.orange) }
-                                    if m.canReactivate { Button("Reativar") { Task { await setStatus(m, .active) } }.tint(.green) }
+                                    if m.canDelete {
+                                        Button(role: .destructive) { confirmDelete = m } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                    if m.canDeactivate {
+                                        Button { confirmDeactivate = m } label: { Label("Desativar", systemImage: "person.fill.xmark") }
+                                            .tint(Color.statusWarning)
+                                    }
+                                    if m.canReactivate {
+                                        Button { Task { await setStatus(m, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
+                                            .tint(Color.statusSuccess)
+                                    }
                                 }
                             }
                             .swipeActions(edge: .leading) {
-                                if !readOnly, m.canResend { Button("Reenviar convite") { Task { await resend(m) } }.tint(.blue) }
+                                if !readOnly, m.canResend {
+                                    Button { Task { await resend(m) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
+                                        .tint(Color.brandPrimary)
+                                }
                             }
                             .contextMenu { menu(m) }
                     }
@@ -131,7 +143,7 @@ struct AdminMembersList: View {
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
-        .searchable(text: $query, prompt: "Buscar usuário")
+        .orvyaSearch(text: $query, prompt: "Buscar usuário")
         .task(id: "\(query)|\(activeOnly)") {
             if state.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
             guard !Task.isCancelled else { return }
@@ -224,11 +236,11 @@ struct AdminMembersList: View {
     @ViewBuilder
     private func menu(_ m: OfficeMember) -> some View {
         if !readOnly {
-            Button { form = .edit(m) } label: { Label("Editar", systemImage: "pencil") }
+            Button { form = .edit(m) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
             if m.canResend { Button { Task { await resend(m) } } label: { Label("Reenviar convite", systemImage: "paperplane") } }
             if m.canDeactivate { Button(role: .destructive) { confirmDeactivate = m } label: { DestructiveLabel("Desativar", systemImage: "person.fill.xmark") } }
             if m.canReactivate { Button { Task { await setStatus(m, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") } }
-            if m.canDelete { Button(role: .destructive) { confirmDelete = m } label: { DestructiveLabel("Excluir usuário", systemImage: "trash") } }
+            if m.canDelete { Button(role: .destructive) { confirmDelete = m } label: { DestructiveLabel("Excluir usuário", systemImage: OrvyaIcon.delete) } }
         }
     }
 
@@ -450,12 +462,20 @@ struct AdminPortalClientsList: View {
                             .tag(c.id)
                             .swipeActions(edge: .trailing) {
                                 if !readOnly {
-                                    if c.status != "INACTIVE" { Button("Desativar", role: .destructive) { confirmDeactivate = c } }
-                                    if c.canReactivate { Button("Reativar") { Task { await setStatus(c, .active) } }.tint(.green) }
+                                    if c.status != "INACTIVE" {
+                                        Button(role: .destructive) { confirmDeactivate = c } label: { Label("Desativar", systemImage: "person.fill.xmark") }
+                                    }
+                                    if c.canReactivate {
+                                        Button { Task { await setStatus(c, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
+                                            .tint(Color.statusSuccess)
+                                    }
                                 }
                             }
                             .swipeActions(edge: .leading) {
-                                if !readOnly, c.canResend { Button("Reenviar convite") { Task { await resend(c) } }.tint(.blue) }
+                                if !readOnly, c.canResend {
+                                    Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
+                                        .tint(Color.brandPrimary)
+                                }
                             }
                             .contextMenu {
                                 if !readOnly {
@@ -473,7 +493,7 @@ struct AdminPortalClientsList: View {
             .environment(\.editMode, $editMode)
             .refreshable { await load() }
         }
-        .searchable(text: $query, prompt: "Buscar cliente")
+        .orvyaSearch(text: $query, prompt: "Buscar cliente")
         .task(id: query) {
             if state.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
             guard !Task.isCancelled else { return }

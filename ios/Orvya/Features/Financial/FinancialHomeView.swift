@@ -87,10 +87,12 @@ struct FinancialHomeView: View {
                         Text(s.title)
                             .font(.orvya(.subheadline, weight: section == s ? .semibold : .regular))
                             .padding(.horizontal, 14)
-                            .frame(minHeight: 32)
-                            .contentShape(Capsule())
+                            .frame(minHeight: 34)
                             .foregroundStyle(section == s ? Color.white : Color.orvyaInk)
-                            .background(section == s ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
+                            .background(section == s ? Color.buttonPrimary : Color.orvyaSoft, in: Capsule())
+                            // A cápsula fica baixa, mas a área de toque chega aos 44 pt.
+                            .padding(.vertical, 5)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(section == s ? .isSelected : [])
@@ -98,9 +100,10 @@ struct FinancialHomeView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 6)
+            .padding(.vertical, 1)
         }
         .scrollIndicators(.hidden)
-        .background(.bar)
+        // Opaca e branca como a barra de navegação logo acima (sem o material translúcido).
+        .background(Color.orvyaCanvas)
     }
 }

@@ -74,7 +74,6 @@ struct PublicationDetailView: View {
             }
         }
         .navigationTitle(publication.map { "Publicação de \(BR.date($0.publishedAt, timeZone: tz))" } ?? "Publicação")
-        .recordsRecent(.publication, id: id, title: publication.map { "Publicação de \(BR.date($0.publishedAt, timeZone: tz))" })
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .task(id: id) {
@@ -141,7 +140,7 @@ struct PublicationDetailView: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {
-                    if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(.secondary) }
+                    if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(Color.graphite) }
                     Spacer(minLength: 0)
                     if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
                 }
@@ -193,7 +192,7 @@ struct PublicationDetailView: View {
                 }
                 .accessibilityIdentifier("publications.detalhe.processo")
                 if p.statusValue == .received {
-                    Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 } else if p.statusValue == .assigned {
                     NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) {
                         Text("A publicação está nos andamentos do processo. Ver andamentos").font(.orvya(.footnote))
@@ -220,12 +219,12 @@ struct PublicationDetailView: View {
             }
             if p.matter == nil, suggestion == nil, !choosing {
                 Text(p.statusValue == .assigned ? "Concluída sem processo vinculado." : "Esta publicação não está vinculada a um processo.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.graphite)
             }
             if choosing {
                 if p.matter == nil, suggestion == nil {
                     Text("Vincule a publicação ao processo dela: ao concluir, ela entra nos andamentos do processo.")
-                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
                 EntityPicker(title: p.matter == nil ? "Processo" : "Novo processo", type: .matter, selection: $matterChoice, placeholder: "Título ou número")
                 FieldErrorText(message: matterError)
@@ -241,7 +240,7 @@ struct PublicationDetailView: View {
                         .disabled(linking)
                 }
                 if let number = p.processNumber, p.matter == nil, suggestion == nil {
-                    Text("Nenhum processo cadastrado com o número \(number).").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    Text("Nenhum processo cadastrado com o número \(number).").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
             }
         } header: {
@@ -259,7 +258,7 @@ struct PublicationDetailView: View {
         Section {
             if received {
                 if suggestionsLoading {
-                    HStack { ProgressView(); Text("Lendo prazos e datas do texto…").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                    HStack { ProgressView(); Text("Lendo prazos e datas do texto…").font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
                 } else if let list = suggestions, !list.isEmpty {
                     ForEach(Array(list.enumerated()), id: \.offset) { _, s in
                         HStack(alignment: .top, spacing: 10) {
@@ -268,8 +267,8 @@ struct PublicationDetailView: View {
                                 Text(s.title).font(.orvya(.subheadline))
                                 Text("\(s.activityType?.label ?? s.type) · \(PubDates.when(type: s.type, dueDate: s.dueDate, startAt: s.startAt, allDay: false, tz: tz))")
                                     .font(.orvya(.caption).monospacedDigit())
-                                    .foregroundStyle(s.type == ActivityType.deadline.rawValue ? Color.statusDanger : Color.secondary)
-                                if let r = s.reason, !r.isEmpty { Text(r).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(3) }
+                                    .foregroundStyle(s.type == ActivityType.deadline.rawValue ? Color.statusDanger : Color.graphite)
+                                if let r = s.reason, !r.isEmpty { Text(r).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(3) }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -294,7 +293,7 @@ struct PublicationDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(a.title).font(.orvya(.subheadline)).strikethrough(a.status != "OPEN")
                             Text([PubDates.when(type: a.type, dueDate: a.dueDate, startAt: a.startAt, allDay: a.allDay, tz: tz), a.responsibleName].compactMap { $0 }.joined(separator: " · "))
-                                .font(.orvya(.caption).monospacedDigit()).foregroundStyle(.secondary)
+                                .font(.orvya(.caption).monospacedDigit()).foregroundStyle(Color.graphite)
                         }
                         Spacer(minLength: 0)
                         if a.status == "DONE" { StatusBadge(text: "Concluída", tone: .success) }
@@ -304,11 +303,11 @@ struct PublicationDetailView: View {
                 .accessibilityLabel("\(a.activityType?.label ?? a.type): \(a.title)")
             }
             if !received, visible.isEmpty, hidden == 0 {
-                Text("Nenhuma atividade criada a partir desta publicação.").foregroundStyle(.secondary)
+                Text("Nenhuma atividade criada a partir desta publicação.").foregroundStyle(Color.graphite)
             }
             if hidden > 0 {
                 Text(hidden == 1 ? "Mais 1 atividade que você não tem acesso para ver." : "Mais \(hidden) atividades que você não tem acesso para ver.")
-                    .font(.orvya(.caption)).foregroundStyle(.secondary)
+                    .font(.orvya(.caption)).foregroundStyle(Color.graphite)
             }
             if !types.isEmpty {
                 Menu {
@@ -345,7 +344,7 @@ struct PublicationDetailView: View {
                 InfoRow(label: p.statusValue == .assigned ? "Concluída por" : "Dispensada por", value: "\(who) em \(BR.dateTime(at, timeZone: tz))")
             }
             if text.isEmpty {
-                Text("Conteúdo da publicação não informado.").foregroundStyle(.secondary)
+                Text("Conteúdo da publicação não informado.").foregroundStyle(Color.graphite)
             } else {
                 if hasRules {
                     Toggle("Destacar prazos e datas", isOn: $highlight)
@@ -384,7 +383,7 @@ struct PublicationDetailView: View {
                     if let m = p.matter {
                         NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") }
                     } else {
-                        Text("Concluída sem processo vinculado.").foregroundStyle(.secondary)
+                        Text("Concluída sem processo vinculado.").foregroundStyle(Color.graphite)
                     }
                 }
             }
@@ -427,12 +426,12 @@ struct PublicationDetailView: View {
             Menu {
                 if let number = p.processNumber {
                     Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
-                        Label("Copiar número do processo", systemImage: "doc.on.doc")
+                        Label("Copiar número do processo", systemImage: OrvyaIcon.copy)
                     }
                 }
                 if !text.isEmpty {
                     Button { pubCopy(text, message: "Texto da publicação copiado.", toasts: toasts) } label: {
-                        Label("Copiar texto", systemImage: "doc.on.doc")
+                        Label("Copiar texto", systemImage: OrvyaIcon.copy)
                     }
                     ShareLink(item: text) { Label("Compartilhar texto", systemImage: "square.and.arrow.up") }
                 }
@@ -519,7 +518,15 @@ struct PublicationDetailView: View {
         if p.statusValue == .received, suggestions == nil {
             suggestionsLoading = true
             defer { suggestionsLoading = false }
-            suggestions = (try? await service.suggestions(id: p.id)) ?? []
+            do {
+                suggestions = try await service.suggestions(id: p.id)
+            } catch APIError.cancelled {
+                // A tarefa da carga é cancelada quando a tela sai de "Carregando…" (a da página recomeça): sem resposta,
+                // a próxima carga tenta de novo. Antes ficava a lista vazia e as sugestões do texto não apareciam.
+            } catch is CancellationError {
+            } catch {
+                suggestions = []
+            }
         }
     }
 

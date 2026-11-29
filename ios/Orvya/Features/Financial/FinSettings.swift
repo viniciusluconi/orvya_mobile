@@ -46,16 +46,16 @@ struct FinAccountsView: View {
         List {
             if let error = lookups.error, lookups.accounts.isEmpty {
                 ErrorStateView(error: error) { await lookups.load(session, force: true) }
+                    .listRowBackground(Color.clear)
             } else if lookups.accounts.isEmpty && lookups.loaded {
                 EmptyStateView(title: "Nenhuma conta cadastrada", systemImage: "banknote")
+                    .listRowBackground(Color.clear)
             }
             ForEach(lookups.accounts) { a in
-                Button { editing = a } label: { FinAccountRow(account: a) }
-                    .foregroundStyle(Color.orvyaInk)
-                    .disabled(!canWrite)
+                FinEditableRow(canEdit: canWrite, action: { editing = a }) { FinAccountRow(account: a) }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if canWrite && !a.isDefault {
-                            Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: "trash") }
+                            Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         }
                     }
                     .contextMenu {
@@ -63,8 +63,8 @@ struct FinAccountsView: View {
                             Label(a.isChargeEnabled ? "Ver credenciamento" : (a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar"), systemImage: "creditcard")
                         }
                         if canWrite {
-                            Button { editing = a } label: { Label("Editar", systemImage: "pencil") }
-                            if !a.isDefault { Button(role: .destructive) { deleting = a } label: { DestructiveLabel("Excluir", systemImage: "trash") } }
+                            Button { editing = a } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                            if !a.isDefault { Button(role: .destructive) { deleting = a } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) } }
                         }
                     }
             }
@@ -115,6 +115,23 @@ struct FinAccountsView: View {
             await lookups.load(session, force: true)
         } catch {
             toasts.error(error)
+        }
+    }
+}
+
+/// Linha que abre a edição quando a pessoa pode alterar; senão, só mostra o conteúdo, sem o cinza de botão
+/// desabilitado (a lista fica legível e o menu de contexto continua disponível).
+private struct FinEditableRow<Content: View>: View {
+    let canEdit: Bool
+    let action: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if canEdit {
+            Button(action: action) { content() }
+                .foregroundStyle(Color.orvyaInk)
+        } else {
+            content()
         }
     }
 }
@@ -279,6 +296,7 @@ struct FinCategoriesView: View {
         List {
             if let error = lookups.error, lookups.categories == nil {
                 ErrorStateView(error: error) { await lookups.load(session, force: true) }
+                    .listRowBackground(Color.clear)
             }
             ForEach(lookups.categories?.items ?? []) { c in
                 Section {
@@ -310,7 +328,7 @@ struct FinCategoriesView: View {
     }
 
     private func row(_ c: FinCategory, child: Bool) -> some View {
-        Button { editing = c } label: {
+        FinEditableRow(canEdit: canWrite, action: { editing = c }) {
             HStack(spacing: 8) {
                 Circle().fill(Color(finHex: c.color)).frame(width: 12, height: 12).accessibilityHidden(true)
                 Text(c.name).font(.orvya(.body, weight: child ? .regular : .medium)).padding(.leading, child ? 16 : 0)
@@ -320,11 +338,9 @@ struct FinCategoriesView: View {
                 if !c.isActive { StatusBadge(text: "Inativa", tone: .neutral) }
             }
         }
-        .foregroundStyle(Color.orvyaInk)
-        .disabled(!canWrite)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if canWrite && c.isSystem != true {
-                Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
             }
         }
     }
@@ -438,19 +454,18 @@ struct FinCostCentersView: View {
         List {
             if lookups.costCenters.isEmpty && lookups.loaded {
                 EmptyStateView(title: "Nenhum centro de custo cadastrado", systemImage: "square.stack.3d.up")
+                    .listRowBackground(Color.clear)
             }
             ForEach(lookups.costCenters) { c in
-                Button { editing = c } label: {
+                FinEditableRow(canEdit: canWrite, action: { editing = c }) {
                     HStack {
                         Text(c.name)
                         Spacer()
                         StatusBadge(text: c.isActive ? "Ativo" : "Inativo", tone: c.isActive ? .success : .neutral)
                     }
                 }
-                .foregroundStyle(Color.orvyaInk)
-                .disabled(!canWrite)
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if canWrite { Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") } }
+                    if canWrite { Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
                 }
             }
         }
@@ -521,7 +536,8 @@ struct FinCostCenterForm: View {
                 if let c = center, name.isEmpty { name = c.name; active = c.isActive }
             }
         }
-        .presentationDetents([.medium])
+        // Também em tela cheia: com o texto grande do sistema, a metade da tela cortava o formulário.
+        .presentationDetents([.medium, .large])
     }
 
     private func save() async {
@@ -556,8 +572,10 @@ struct FinBillingSettingsView: View {
                 }
             } else if let error = state.error {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
@@ -565,11 +583,14 @@ struct FinBillingSettingsView: View {
         .navigationTitle("Faturamento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Group {
-                Button("Editar") { editing = true }
-                    .disabled(state.value == nil || session.finAccess.readOnly)
-                    .accessibilityIdentifier("financial.editar")
-            }.orvyaHeaderTint() }
+            // Só para quem pode alterar (no somente leitura, o botão desabilitado não dizia o motivo).
+            if !session.finAccess.readOnly {
+                ToolbarItem(placement: .topBarTrailing) { Group {
+                    Button { editing = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                        .disabled(state.value == nil)
+                        .accessibilityIdentifier("financial.editar")
+                }.orvyaHeaderTint() }
+            }
         }
         .task { await load() }
         .refreshable { await load() }
@@ -605,7 +626,12 @@ struct FinBillingSettingsForm: View {
             Form {
                 FinFormError(runner: runner)
                 Section {
-                    TextField("Próxima fatura", text: $next).keyboardType(.numberPad)
+                    // Com o rótulo ao lado: preenchido, o campo mostrava só o número, sem dizer o que era.
+                    LabeledContent("Próxima fatura") {
+                        TextField("Próxima fatura", text: $next)
+                            .keyboardType(.numberPad)
+                            .multilineTextAlignment(.trailing)
+                    }
                     FieldErrorText(message: runner.message(for: "nextInvoiceNumber"))
                 }
                 Section {

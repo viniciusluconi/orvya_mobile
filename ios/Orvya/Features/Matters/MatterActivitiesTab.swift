@@ -133,22 +133,23 @@ struct MatterActivityRowView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: MatterActivityIcons.symbol(activity.type))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.orvyaIcon)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(activity.title)
+                    .foregroundStyle(Color.orvyaInk)
                     .strikethrough(activity.status == "CANCELED")
                     .lineLimit(2)
                 if activity.type == "RECORD", let d = activity.description?.nilIfBlank {
-                    Text(MatterHTML.plainText(d)).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(3)
+                    Text(MatterHTML.plainText(d)).font(.orvya(.footnote)).foregroundStyle(Color.graphite).lineLimit(3)
                 }
                 HStack(spacing: 6) {
                     Text(MatterActivityLabels.type(activity.type))
-                    if let when { Text(when).foregroundStyle(activity.overdue == true ? Color.statusDanger : Color.secondary) }
+                    if let when { Text(when).foregroundStyle(activity.overdue == true ? Color.statusDanger : Color.graphite) }
                 }
                 .font(.orvya(.footnote))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.graphite)
                 HStack(spacing: 6) {
                     if activity.type != "RECORD" {
                         StatusBadge(text: activity.overdue == true ? "Atrasada" : MatterActivityLabels.status(activity.status),
@@ -157,7 +158,7 @@ struct MatterActivityRowView: View {
                     if let p = activity.priority, p > 0 {
                         StatusBadge(text: MatterActivityLabels.priorities.first { $0.value == p }?.label ?? "", tone: p == 3 ? .danger : .warning)
                     }
-                    if let responsibleName { Text(responsibleName).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+                    if let responsibleName { Text(responsibleName).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(1) }
                 }
             }
         }
@@ -222,7 +223,7 @@ struct MatterActivityFormView: View {
                 Section {
                     LabeledContent("Processo", value: matter.title)
                     if let suggestion {
-                        Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     }
                 }
                 Section("Título") {
@@ -406,6 +407,8 @@ struct MatterActivityFormView: View {
         let ok = await runner.run { _ in _ = try await linked.createActivity(body) }
         guard ok else { return }
         toasts.success("\(typeLabel) adicionad\(type == "TASK" || type == "HEARING" ? "a" : "o").")
+        // Agenda e Início abertos nas abas também mostram a atividade nova.
+        ActivityEvents.shared.changed()
         onSaved()
         dismiss()
     }
@@ -475,6 +478,7 @@ struct MatterRecordFormView: View {
         let ok = await runner.run { _ in _ = try await linked.createRecord(input) }
         guard ok else { return }
         toasts.success("Registro adicionado.")
+        ActivityEvents.shared.changed()
         onSaved()
         dismiss()
     }

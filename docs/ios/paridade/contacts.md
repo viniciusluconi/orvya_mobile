@@ -52,7 +52,7 @@ Abreviações de teste: `CDT` = ContactsDecodingTests, `CIT` = ContactsIntegrati
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Lista (assunto, situação/encerrado em, processo, clientes, último registro, responsável) | todos | Menu › Atendimentos | `GET /consultations` | `ConsultationsListView`, `ConsultationRow` | `SDT.testDecodesList`, `SIT.testFullFlow…`, `UI.testConsultationsAndTemplatesOpen` | — | implementado |
+| Lista (assunto, situação/encerrado em, processo, clientes, último registro, responsável) | todos | Link `/app/consultations` (e os atendimentos vinculados em processos e contatos) | `GET /consultations` | `ConsultationsListView`, `ConsultationRow` | `SDT.testDecodesList`, `SIT.testFullFlow…`, `UI.testConsultationsAndTemplatesOpen` | — | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
 | Busca (assunto e texto dos registros) | todos | campo de busca | `q` | `ConsultationFilters` | `SIT.testFullFlow…` | — | implementado |
 | Filtros: situação (Ativos padrão/Encerrados/Todos), criados de/até, cliente | todos | sheet de filtros + "Limpar filtros" | `status`, `from`, `to`, `clientId` | `ConsultationsFiltersSheet` | `SDT.testConvertAndFilters`, `SIT.testFullFlow…` | — | implementado |
 | "N de M atendimentos" e estado vazio | todos | linha de contagem; `ContentUnavailableView` | `total`, `grandTotal` | `ConsultationsListView` | — | — | implementado |

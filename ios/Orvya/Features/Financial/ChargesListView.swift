@@ -166,9 +166,13 @@ struct ChargesListView: View {
             .selectionDisabled()
 
             if !loadedOnce && loading {
-                HStack { Spacer(); ProgressView(); Spacer() }.selectionDisabled()
+                HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if let error = listError, rows.isEmpty {
-                ErrorStateView(error: error) { await reloadList() }.selectionDisabled()
+                ErrorStateView(error: error) { await reloadList() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if rows.isEmpty {
                 Group {
                     if existing == 0 && q.isEmpty && filters.status.isEmpty && filters.billingType.isEmpty && filters.source.isEmpty {
@@ -181,6 +185,7 @@ struct ChargesListView: View {
                         EmptyStateView(title: "Nenhuma cobrança encontrada", systemImage: "line.3.horizontal.decrease")
                     }
                 }
+                .listRowBackground(Color.clear)
                 .selectionDisabled()
             } else {
                 Section {
@@ -193,10 +198,10 @@ struct ChargesListView: View {
                         .tag(r.id)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if access.canWrite && r.isRemovable {
-                                Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar" : "Remover", systemImage: "trash") }
+                                Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar" : "Remover", systemImage: OrvyaIcon.delete) }
                             }
                             if r.isPrintable {
-                                Button { Task { await boletos([r]) } } label: { Label("Boleto", systemImage: "printer") }.tint(.blue)
+                                Button { Task { await boletos([r]) } } label: { Label("Boleto", systemImage: "printer") }.tint(Color.brandPrimary)
                             }
                         }
                         .contextMenu { rowMenu(r) }
@@ -212,7 +217,7 @@ struct ChargesListView: View {
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.cobrancas.lista")
         .environment(\.editMode, $editMode)
-        .searchable(text: $q, prompt: "Buscar cobranças")
+        .orvyaSearch(text: $q, prompt: "Buscar cobranças")
         .refreshable {
             fresh = true
             await reloadAll()
@@ -250,10 +255,10 @@ struct ChargesListView: View {
         if r.isPrintable { Button { Task { await boletos([r]) } } label: { Label(r.isCarnet ? "Baixar PDF" : "Imprimir boleto", systemImage: "printer") } }
         if access.canWrite {
             if r.isCarnet {
-                Button { replicate(r) } label: { Label("Replicar carnê", systemImage: "doc.on.doc") }
+                Button { replicate(r) } label: { Label("Replicar carnê", systemImage: OrvyaIcon.duplicate) }
             }
             if !efi && r.isEditable {
-                Button { startReview(.edit, [r]) } label: { Label("Editar cobrança", systemImage: "pencil") }
+                Button { startReview(.edit, [r]) } label: { Label("Editar cobrança", systemImage: OrvyaIcon.edit) }
             }
             if !efi && caps.allowsInvoices {
                 Button { startReview(.invoice, [r]) } label: { Label(r.invoice != nil ? "Nota fiscal" : "Emitir nota fiscal", systemImage: "doc.text") }
@@ -262,7 +267,7 @@ struct ChargesListView: View {
                 Button { startReview(.link, [r]) } label: { Label("Vincular a lançamento", systemImage: "link") }
             }
             if r.isRemovable {
-                Button(role: .destructive) { removing = [r] } label: { DestructiveLabel(r.isCarnet ? "Cancelar carnê" : "Remover cobrança", systemImage: "trash") }
+                Button(role: .destructive) { removing = [r] } label: { DestructiveLabel(r.isCarnet ? "Cancelar carnê" : "Remover cobrança", systemImage: OrvyaIcon.delete) }
             }
         }
     }
@@ -270,77 +275,102 @@ struct ChargesListView: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
-            Menu {
-                Button { showFilters = true } label: {
-                    Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease")
+            if editMode.isEditing {
+                // A seleção termina pelo topo (antes, só reabrindo o menu "Mais").
+                Button("OK") {
+                    editMode = .inactive
+                    selection = []
+                    selectedRows = [:]
                 }
-                Picker("Ordenar por", selection: $sort) {
-                    Text("Emissão").tag("created")
-                    Text("Vencimento").tag("dueDate")
-                    Text("Nome").tag("name")
-                    Text("Valor").tag("value")
-                    Text("Descrição").tag("description")
-                    Text("Forma de pagamento").tag("billingType")
-                }
-                Toggle("Ordem crescente", isOn: $ascending)
-                Divider()
-                if efi {
-                    Button { Task { await runSync() } } label: {
-                        Label(syncing ? "Sincronizando…" : "Sincronizar com a Efí", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .disabled(syncing)
-                    if let at = sync?.syncedAt { Text("Sincronizado \(BR.relative(at))") } else if sync?.supported == true { Text("Ainda não sincronizado") }
-                } else {
-                    Button { fresh = true; Task { await reloadAll() } } label: { Label("Atualizar com o provedor", systemImage: "arrow.clockwise") }
-                }
-                Button { Task { await export() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
+                .accessibilityIdentifier("financial.cobrancas.selecaoFim")
+            } else {
+                moreMenu
                 if access.canWrite {
-                    Button(editMode.isEditing ? "Concluir seleção" : "Selecionar") {
-                        editMode = editMode.isEditing ? .inactive : .active
-                        if !editMode.isEditing { selection = [] }
-                    }
+                    Button { creating = true } label: { Label("Adicionar cobrança", systemImage: "plus") }
+                        .accessibilityIdentifier("financial.novo")
                 }
-            } label: {
-                Label("Mais", systemImage: filters.activeCount > 0 ? "line.3.horizontal.decrease" : "ellipsis")
-            }
-            .accessibilityIdentifier("financial.cobrancas.mais")
-            if access.canWrite {
-                Button { creating = true } label: { Label("Adicionar cobrança", systemImage: "plus") }
-                    .accessibilityIdentifier("financial.novo")
             }
         }.orvyaHeaderTint() }
     }
 
+    /// Filtros, ordenação, sincronização, exportação e a seleção em lote.
+    private var moreMenu: some View {
+        Menu {
+            Button { showFilters = true } label: {
+                Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: OrvyaIcon.filter)
+            }
+            Picker("Ordenar por", selection: $sort) {
+                Text("Emissão").tag("created")
+                Text("Vencimento").tag("dueDate")
+                Text("Nome").tag("name")
+                Text("Valor").tag("value")
+                Text("Descrição").tag("description")
+                Text("Forma de pagamento").tag("billingType")
+            }
+            Toggle("Ordem crescente", isOn: $ascending)
+            Divider()
+            if efi {
+                Button { Task { await runSync() } } label: {
+                    Label(syncing ? "Sincronizando…" : "Sincronizar com a Efí", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .disabled(syncing)
+                if let at = sync?.syncedAt { Text("Sincronizado \(BR.relative(at))") } else if sync?.supported == true { Text("Ainda não sincronizado") }
+            } else {
+                Button { fresh = true; Task { await reloadAll() } } label: { Label("Atualizar com o provedor", systemImage: "arrow.clockwise") }
+            }
+            Button { Task { await export() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
+            if access.canWrite && !rows.isEmpty {
+                Divider()
+                Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                    .accessibilityIdentifier("financial.cobrancas.selecionar")
+            }
+        } label: {
+            Label("Mais", systemImage: filters.activeCount > 0 ? OrvyaIcon.filter : "ellipsis")
+        }
+        .accessibilityIdentifier("financial.cobrancas.mais")
+    }
+
     private var bulkBar: some View {
-        HStack {
-            Button(selectingAll ? "Carregando…" : "Selecionar todas (\(total))") { Task { await selectAll() } }.disabled(selectingAll)
+        let allSelected = !selection.isEmpty && selection.count >= total
+        return HStack {
+            Button(selectingAll ? "Carregando…" : allSelected ? "Limpar seleção" : "Selecionar todas (\(total))") {
+                if allSelected {
+                    selection = []
+                    selectedRows = [:]
+                } else {
+                    Task { await selectAll() }
+                }
+            }
+            .disabled(selectingAll)
             Spacer()
             Menu {
-                if !efi { Button { startReview(.edit, chosen.filter(\.isEditable)) } label: { Label("Editar cobranças", systemImage: "pencil") } }
-                Button { bulkAction = .dueDate } label: { Label("Alterar vencimentos", systemImage: "calendar") }
+                if !efi { Button { startReview(.edit, chosen.filter(\.isEditable)) } label: { Label("Editar cobranças", systemImage: OrvyaIcon.edit) } }
+                Button { bulkAction = .dueDate } label: { Label("Alterar vencimentos", systemImage: OrvyaIcon.reschedule) }
                 if !efi && caps.allowsInvoices { Button { startReview(.invoice, chosen) } label: { Label("Emitir ou consultar notas fiscais", systemImage: "doc.text") } }
                 if efi {
-                    Button { bulkAction = .settle } label: { Label("Marcar como pagas", systemImage: "checkmark") }
-                    Button { bulkAction = .note } label: { Label("Adicionar anotação", systemImage: "square.and.pencil") }
+                    Button { bulkAction = .settle } label: { Label("Marcar como pagas", systemImage: OrvyaIcon.complete) }
+                    Button { bulkAction = .note } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) }
                     Button { bulkAction = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
                 }
                 Button { bulkAction = .share } label: { Label("Compartilhar por WhatsApp", systemImage: "message") }
                 if efi {
-                    Button { startReview(.replicate, chosen.filter(\.isCarnet)) } label: { Label("Replicar carnês", systemImage: "doc.on.doc") }
+                    Button { startReview(.replicate, chosen.filter(\.isCarnet)) } label: { Label("Replicar carnês", systemImage: OrvyaIcon.duplicate) }
                     Button { startReview(.link, chosen.filter(linkable)) } label: { Label("Vincular a lançamentos", systemImage: "link") }
                 }
                 Divider()
                 Button { Task { await boletos(chosen) } } label: { Label("Baixar boletos", systemImage: "arrow.down.doc") }
-                Button(role: .destructive) { removing = chosen.filter(\.isRemovable) } label: { DestructiveLabel("Remover cobranças", systemImage: "trash") }
+                Button(role: .destructive) { removing = chosen.filter(\.isRemovable) } label: { DestructiveLabel("Remover cobranças", systemImage: OrvyaIcon.delete) }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis")
+                Label("Ações (\(selection.count))", systemImage: OrvyaIcon.more)
             }
             .disabled(selection.isEmpty)
             .accessibilityIdentifier("financial.cobrancas.lote")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.bar)
+        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
+        .background(Color.orvyaCanvas)
+        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     @ViewBuilder

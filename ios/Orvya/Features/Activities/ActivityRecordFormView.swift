@@ -22,6 +22,17 @@ struct ActivityRecordFormView: View {
     @State private var runner = ActionRunner()
     @State private var errors: [String: String] = [:]
     @State private var ready = false
+    @State private var seedSnapshot: String?
+    @State private var confirmDiscard = false
+
+    /// O que foi preenchido desde a abertura (texto, processo, responsável, data, hora e anexos).
+    private var snapshot: String {
+        let clock = hasTime ? ActivityClock.hourMinute(time, session.activityTimeZone) : (hour: -1, minute: -1)
+        return [matter?.id ?? "", text, responsibleId, "\(LocalDate(day, timeZone: session.activityTimeZone))",
+                "\(clock.hour):\(clock.minute)", "\(pendingFiles.count)"].joined(separator: "|")
+    }
+
+    private var isDirty: Bool { seedSnapshot != nil && snapshot != seedSnapshot }
 
     var body: some View {
         let tz = session.activityTimeZone
@@ -76,7 +87,10 @@ struct ActivityRecordFormView: View {
             .navigationTitle(request.editId == nil ? "Adicionar registro" : "Editar registro")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if isDirty { confirmDiscard = true } else { dismiss() } }
+                        .disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning { ProgressView() } else {
                         Button("Salvar") { Task { await save() } }
@@ -85,11 +99,18 @@ struct ActivityRecordFormView: View {
                     }
                 }.orvyaHeaderTint() }
             }
-            .interactiveDismissDisabled(runner.isRunning)
+            // Como no formulário da atividade: o texto do registro não se perde num toque no X nem ao arrastar a folha.
+            .interactiveDismissDisabled(runner.isRunning || isDirty)
+            .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Descartar", role: .destructive) { dismiss() }
+                Button("Continuar editando", role: .cancel) {}
+            }
         }
         .task {
+            // O registro novo se preenche antes de esperar a lista de pessoas (que só dá os nomes do seletor).
+            if request.editId == nil, !ready { seedNew() }
             await directory.ensure(session)
-            if request.editId != nil { await load() } else if !ready { seedNew() }
+            if request.editId != nil, existing == nil { await load() }
         }
     }
 
@@ -98,6 +119,7 @@ struct ActivityRecordFormView: View {
         responsibleId = session.me?.user.id ?? ""
         day = ActivityClock.noon(LocalDate(Date(), timeZone: session.activityTimeZone), session.activityTimeZone)
         ready = true
+        seedSnapshot = snapshot
     }
 
     private func load() async {
@@ -116,6 +138,7 @@ struct ActivityRecordFormView: View {
             time = start
             loadError = nil
             ready = true
+            seedSnapshot = snapshot
         } catch {
             loadError = error
         }

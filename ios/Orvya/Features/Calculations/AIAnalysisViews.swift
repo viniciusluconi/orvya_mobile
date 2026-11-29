@@ -184,7 +184,8 @@ struct AISubjectSearchView: View {
     @State private var query = ""
     @State private var items: [AISubjectItem] = []
     @State private var error: Error?
-    @State private var loading = false
+    /// Começa carregando: sem isso, "Nenhum resultado" piscava antes da primeira busca.
+    @State private var loading = true
 
     init(kind: AISubjectKind, matterId: String?, onSelect: @escaping (AISubjectItem) -> Void) {
         self.kind = kind
@@ -194,11 +195,6 @@ struct AISubjectSearchView: View {
 
     var body: some View {
         List {
-            if let error {
-                ErrorStateView(error: error) { await search() }
-            } else if items.isEmpty && !loading {
-                EmptyStateView(title: "Nenhum resultado", systemImage: "magnifyingglass")
-            }
             ForEach(items) { item in
                 Button {
                     onSelect(item)
@@ -213,8 +209,20 @@ struct AISubjectSearchView: View {
             }
         }
         .orvyaCanvas()
-        .overlay { if loading && items.isEmpty { ProgressView() } }
+        .overlay {
+            // Estados fora das linhas, como na busca do `EntityPicker`: dentro do List viravam uma linha com fundo.
+            if let error {
+                ErrorStateView(error: error) { await search() }
+            } else if items.isEmpty {
+                if loading {
+                    ProgressView()
+                } else {
+                    EmptyStateView(title: "Nenhum resultado", systemImage: "magnifyingglass")
+                }
+            }
+        }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar \(kind.label.lowercased())")
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(kind.label)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: query) {
@@ -243,6 +251,7 @@ struct AISubjectSearchView: View {
             error = nil
         } catch APIError.cancelled {
         } catch {
+            items = []
             self.error = error
         }
     }

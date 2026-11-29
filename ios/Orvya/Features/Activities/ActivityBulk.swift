@@ -217,16 +217,16 @@ struct ActivityBulkMenu: View {
 
     var body: some View {
         Menu {
-            Button { Task { onFinished(await bulk.complete(chosen, session: session, toasts: toasts)) } } label: { Label("Concluir", systemImage: "checkmark") }
+            Button { Task { onFinished(await bulk.complete(chosen, session: session, toasts: toasts)) } } label: { Label("Concluir", systemImage: OrvyaIcon.complete) }
                 .disabled(!chosen.contains { $0.isOpen })
-            Button { Task { onFinished(await bulk.reopen(chosen, session: session, toasts: toasts)) } } label: { Label("Reabrir", systemImage: "arrow.uturn.backward") }
+            Button { Task { onFinished(await bulk.reopen(chosen, session: session, toasts: toasts)) } } label: { Label("Reabrir", systemImage: OrvyaIcon.reopen) }
                 .disabled(!chosen.contains { !$0.isOpen })
             Divider()
-            Button { bulk.open(.responsible, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar responsável", systemImage: "person.crop.circle.badge.checkmark") }
-            Button { bulk.open(.reschedule, chosen: chosen, session: session, toasts: toasts) } label: { Label("Reagendar", systemImage: "calendar") }
-            Button { bulk.open(.priority, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar prioridade", systemImage: "exclamationmark") }
+            Button { bulk.open(.responsible, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar responsável", systemImage: OrvyaIcon.responsible) }
+            Button { bulk.open(.reschedule, chosen: chosen, session: session, toasts: toasts) } label: { Label("Reagendar", systemImage: OrvyaIcon.reschedule) }
+            Button { bulk.open(.priority, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar prioridade", systemImage: OrvyaIcon.priority) }
             Divider()
-            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
         } label: {
             Text(chosen.isEmpty ? "Ações" : "Ações (\(chosen.count))")
         }

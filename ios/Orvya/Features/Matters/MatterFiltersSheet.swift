@@ -159,7 +159,8 @@ struct MatterFiltersSheet: View {
         case "":
             out.lastMovement = periodKind == "NO_MOVEMENT" ? MatterPeriodFilter(kind: periodKind) : nil
         case "custom":
-            out.lastMovement = MatterPeriodFilter(kind: periodKind, from: matterLocalDate(from), to: matterLocalDate(to))
+            // "Até o dia" antes de "Do dia" (o seletor só limita o que mostra): vale o próprio dia inicial.
+            out.lastMovement = MatterPeriodFilter(kind: periodKind, from: matterLocalDate(from), to: matterLocalDate(max(from, to)))
         default:
             let days = Self.presets.first { $0.key == preset }?.days ?? 0
             out.lastMovement = MatterPeriodFilter(kind: periodKind, from: today.adding(days: -days), to: today)

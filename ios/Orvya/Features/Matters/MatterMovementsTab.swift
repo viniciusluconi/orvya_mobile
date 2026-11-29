@@ -53,7 +53,7 @@ struct MatterMovementsTab: View {
                         MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
                                           showActions: true, open: open, onChanged: { await changed() })
                             .id(mv.id)
-                            .listRowBackground(highlighted == mv.id ? Color.brandPrimary.opacity(0.12) : nil)
+                            .listRowBackground(highlighted == mv.id ? Color.orvyaBlue100 : nil)
                             .task { await loadMoreIfNeeded(mv) }
                     }
                     if loadingMore {
@@ -80,9 +80,12 @@ struct MatterMovementsTab: View {
             .accessibilityIdentifier("matters.andamentos")
             .onChange(of: highlighted) { _, id in
                 guard let id else { return }
-                withAnimation { proxy.scrollTo(id, anchor: .center) }
                 Task {
-                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    // Os andamentos chegam na mesma atualização em que o realce muda: a rolagem fica para o ciclo
+                    // seguinte, com a linha já na lista (antes disso o `scrollTo` não acha o andamento e a tela fica no
+                    // topo). Sem animação: numa lista longa, a animação atravessa centenas de linhas e para fora do alvo.
+                    proxy.scrollTo(id, anchor: .center)
+                    try? await Task.sleep(nanoseconds: 3_000_000_000)
                     if highlighted == id { highlighted = nil }
                 }
             }
@@ -187,11 +190,16 @@ struct MatterMovementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(dateText).font(.orvya(.caption)).foregroundStyle(.secondary).monospacedDigit()
+            Text(dateText).font(.orvya(.caption)).foregroundStyle(Color.graphite).monospacedDigit()
             if showMatter, let mm = movement.matter {
-                // Link dentro da linha: .borderless deixa só o texto tocável (sem disputar o toque com "Ler mais").
-                NavigationLink(value: AppRoute.matter(id: mm.id, tab: "events", movementId: movement.id)) {
-                    Text(mm.title).font(.orvya(.subheadline, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                // Link dentro da linha: .borderless deixa só o texto tocável (sem disputar o toque com "Ler mais"). Na
+                // raiz da aba (andamentos globais), o processo sobe em folha como os demais registros; numa folha, empilha.
+                RouteLink(.matter(id: mm.id, tab: "events", movementId: movement.id)) {
+                    Text(mm.title)
+                        .font(.orvya(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.brandPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
                 }
                 .buttonStyle(.borderless)
             }
@@ -199,18 +207,19 @@ struct MatterMovementRow: View {
                 MatterExpandableText(text: MatterHTML.plainText(movement.contentHtml))
             } else {
                 if !parsed.title.isEmpty {
-                    Text(parsed.title).font(.orvya(.subheadline, weight: .semibold))
+                    Text(parsed.title).font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.orvyaInk)
                 }
                 if !parsed.body.isEmpty {
-                    MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? Color.orvyaInk : Color.secondary, expanded: !query.isEmpty)
+                    MatterExpandableText(text: parsed.body, color: parsed.title.isEmpty ? Color.orvyaInk : Color.graphite, expanded: !query.isEmpty)
                 }
             }
             meta
             ForEach(movement.linkedActivities ?? []) { a in
-                NavigationLink(value: AppRoute.activity(id: a.id)) {
+                RouteLink(.activity(id: a.id)) {
                     Label([a.title, a.startAt.map { BR.dateTime($0, timeZone: tz) }, a.status != "OPEN" ? MatterActivityLabels.status(a.status) : nil]
                         .compactMap { $0 }.joined(separator: " · "), systemImage: "calendar.badge.checkmark")
                         .font(.orvya(.caption))
+                        .foregroundStyle(Color.brandPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                 }
@@ -220,10 +229,10 @@ struct MatterMovementRow: View {
         .contextMenu { menuItems }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if showActions, !readOnly, movement.permissions?.canDelete == true {
-                Button(role: .destructive) { askDelete = true } label: { Label("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { askDelete = true } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
             }
             if showActions, !readOnly, movement.permissions?.canEdit == true {
-                Button { edit() } label: { Label("Editar", systemImage: "pencil") }
+                Button { edit() } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                     .tint(.brandPrimary)
             }
         }
@@ -254,7 +263,7 @@ struct MatterMovementRow: View {
             if let by { Text("Movimentado por \(by)").lineLimit(1) }
         }
         .font(.orvya(.caption))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.graphite)
     }
 
     private var createKinds: [String] {
@@ -273,16 +282,16 @@ struct MatterMovementRow: View {
                 }
             }
             if !readOnly, movement.permissions?.canEdit == true {
-                Button { edit() } label: { Label("Editar andamento", systemImage: "pencil") }
+                Button { edit() } label: { Label("Editar andamento", systemImage: OrvyaIcon.edit) }
             }
             if !readOnly, movement.permissions?.canDelete == true {
-                Button(role: .destructive) { askDelete = true } label: { DestructiveLabel("Excluir andamento", systemImage: "trash") }
+                Button(role: .destructive) { askDelete = true } label: { DestructiveLabel("Excluir andamento", systemImage: OrvyaIcon.delete) }
             }
         }
         Button {
             UIPasteboard.general.string = MatterHTML.plainText(movement.contentHtml)
             toasts.success("Texto do andamento copiado.")
-        } label: { Label("Copiar texto", systemImage: "doc.on.doc") }
+        } label: { Label("Copiar texto", systemImage: OrvyaIcon.copy) }
     }
 
     private func edit() {

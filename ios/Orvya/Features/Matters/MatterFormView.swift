@@ -273,7 +273,7 @@ struct MatterFormView: View {
             }
             Toggle("Processo em segredo de justiça", isOn: $input.judicialSecrecy)
             if input.judicialSecrecy, session.me?.feature("aiAnalysis") == true {
-                Text("A análise com IA fica desligada para este processo.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                Text("A análise com IA fica desligada para este processo.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
             }
         } header: {
             if group == nil { Text("Responsável e acesso") }
@@ -560,11 +560,13 @@ private struct MatterPartyEditor: View {
                         Button(action: onMove) { Label("Mover para o polo ativo", systemImage: "arrow.left.arrow.right") }
                     }
                     if canRemove {
-                        Button(role: .destructive, action: onRemove) { DestructiveLabel("Remover parte", systemImage: "trash") }
+                        Button(role: .destructive, action: onRemove) { DestructiveLabel("Remover parte", systemImage: OrvyaIcon.delete) }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
+                    Image(systemName: OrvyaIcon.more)
+                        .foregroundStyle(Color.brandPrimary)
                         .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel("Mais ações da parte")
             }

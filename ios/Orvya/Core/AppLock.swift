@@ -72,7 +72,7 @@ struct AppLockOverlay: View {
         if lock.isLocked {
             VStack(spacing: 24) {
                 Image("Symbol").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
-                Text("O Orvya está bloqueado").font(.orvya(.title3, weight: .semibold))
+                Text("O Orvya está bloqueado").font(.orvya(.title3, weight: .semibold)).foregroundStyle(Color.orvyaInk)
                 Button("Desbloquear com \(lock.biometryName)") { Task { await lock.unlock() } }
                     .buttonStyle(.orvyaPrimary)
                     .padding(.horizontal, 40)
@@ -107,7 +107,8 @@ struct AppLockToggle: View {
                 Text("Pede a autenticação do aparelho ao abrir o app.").font(.orvya(.caption)).foregroundStyle(.secondary)
             }
         }
-        .disabled(!lock.isAvailable)
+        // Sem biometria nem código no aparelho, só não deixa ligar: quem já está com o bloqueio ligado ainda pode desligá-lo.
+        .disabled(!lock.isAvailable && !lock.isEnabled)
         .accessibilityIdentifier("profile.appLock")
     }
 }

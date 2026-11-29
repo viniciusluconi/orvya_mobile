@@ -30,6 +30,7 @@ struct WorkspaceView: View {
     @State private var anyActivity = true
     @State private var showDone = false
     @State private var showCanceled = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var tz: TimeZone { session.activityTimeZone }
     private var todayDate: LocalDate { LocalDate(Date(), timeZone: tz) }
@@ -96,7 +97,9 @@ struct WorkspaceView: View {
             InlineRetryRow(error: error) { await loadSummary() }
                 .workspaceRow()
         }
-        HStack(spacing: 8) {
+        // Nos tamanhos de acessibilidade, um cartão por linha: lado a lado, o número e o rótulo não cabem.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             metric("Hoje", s?.commitments.today, icon: "calendar", help: "Compromissos marcados para hoje",
                    AgendaPreset(range: todayDate...todayDate, title: "Hoje"))
             metric("Atrasados", s?.commitments.overdue, icon: "exclamationmark.circle", alert: true, help: "Prazos e atividades que já venceram",
@@ -125,13 +128,17 @@ struct WorkspaceView: View {
             if week.isEmpty {
                 if !anyActivity {
                     Text("Nenhuma atividade cadastrada ainda.")
+                        .font(.orvya(.subheadline))
                         .foregroundStyle(Color.graphite)
                         .workspaceRow()
                     AddActivityMenu(center: center)
+                        .font(.orvya(.body))
                         .workspaceRow()
                     NavigationLink("Lixeira", value: ActivitiesRoute.trash)
+                        .font(.orvya(.body))
                 } else {
                     Text("Nenhuma atividade nesta semana nem atrasada.")
+                        .font(.orvya(.subheadline))
                         .foregroundStyle(Color.graphite)
                         .workspaceRow()
                 }
@@ -181,8 +188,10 @@ struct WorkspaceView: View {
         for t in tasks { await t.value }
     }
 
+    /// Depois de criar, alterar ou excluir uma atividade: os cartões, a semana e se o escritório já tem atividades (sem
+    /// isso, a primeira atividade criada para outra semana deixava o Início em "Nenhuma atividade cadastrada ainda").
     private func refreshActivities() async {
-        let tasks = [Task { await loadSummary() }, Task { await loadWeek() }]
+        let tasks = [Task { await loadSummary() }, Task { await loadWeek() }, Task { await loadAny() }]
         for t in tasks { await t.value }
     }
 

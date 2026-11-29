@@ -31,11 +31,11 @@ final class OdsignActionCenter {
 
     /// Rótulo do botão principal conforme a situação (Restaurar, Enviar, Reenviar, Baixar ou Copiar).
     func primary(_ e: OdsignEnvelope, connected: Bool, readOnly: Bool) -> (label: String, icon: String, key: String)? {
-        if !e.isActive { return readOnly ? nil : ("Restaurar", "arrow.uturn.backward", "restore") }
+        if !e.isActive { return readOnly ? nil : ("Restaurar", OrvyaIcon.reopen, "restore") }
         if e.status == "created" { return writable(connected: connected, readOnly: readOnly) ? ("Enviar", "paperplane", "send") : nil }
         if e.inProgress { return writable(connected: connected, readOnly: readOnly) ? ("Reenviar", "paperplane", "resend") : nil }
         if e.status == "completed" { return connected ? ("Baixar", "arrow.down.doc", "download") : nil }
-        return readOnly ? nil : ("Copiar", "doc.on.doc", "copy")
+        return readOnly ? nil : ("Copiar", OrvyaIcon.duplicate, "copy")
     }
 
     func run(_ toasts: ToastCenter, _ success: String, _ op: () async throws -> String?) async -> Bool {
@@ -80,6 +80,8 @@ struct OdsignHomeView: View {
     @State private var exporting = FilePreviewer()
     @State private var showSettings = false
     @State private var pickingMatter = false
+    /// Consulta do carregador atual: na volta do detalhe, a mesma lista é relida sem trocar de carregador.
+    @State private var loadedQuery: OdsignListQuery?
 
     init() {}
 
@@ -108,9 +110,16 @@ struct OdsignHomeView: View {
             guard connection?.value?.hasMirror == true || connection?.value == nil else { return }
             let service = service
             let q = query
-            let l = PagedLoader<OdsignEnvelope> { cursor in try await service.envelopes(q, cursor: cursor) }
-            loader = l
-            await l.reload()
+            if let loader, loadedQuery == q {
+                // Mesma consulta (a tarefa roda de novo quando a tela reaparece, na volta do detalhe): relê sem esvaziar
+                // a lista, que mantém a rolagem; um carregador novo mostraria o indicador e voltaria ao topo.
+                await loader.reload()
+            } else {
+                let l = PagedLoader<OdsignEnvelope> { cursor in try await service.envelopes(q, cursor: cursor) }
+                loader = l
+                loadedQuery = q
+                await l.reload()
+            }
             counts = try? await service.counts()
         }
         .task(id: search) {
@@ -171,7 +180,7 @@ struct OdsignHomeView: View {
                             .task { await loader.loadMoreIfNeeded(current: e) }
                             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                 if center.canDelete(e, connected: c.connected, readOnly: readOnly) {
-                                    Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                             .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -187,7 +196,8 @@ struct OdsignHomeView: View {
                 }
             } header: {
                 HStack {
-                    Text("\(loader?.total ?? 0) \((loader?.total ?? 0) == 1 ? "envelope" : "envelopes")")
+                    // Enquanto a lista carrega, sem o "0 envelopes".
+                    if let total = loader?.total { Text("\(total) \(total == 1 ? "envelope" : "envelopes")") }
                     Spacer()
                     if let at = c.lastSyncAt { Text("Atualizado \(BR.relative(at))") }
                 }
@@ -195,9 +205,11 @@ struct OdsignHomeView: View {
         }
         .orvyaCanvas()
         .listStyle(.plain)
+        // A pesquisa do cabeçalho abre o teclado; rolar os resultados o fecha.
+        .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("platform.lista")
         .environment(\.editMode, $editMode)
-        .searchable(text: $search, prompt: "Pesquisar envelopes")
+        .orvyaSearch(text: $search, prompt: "Pesquisar envelopes")
         .refreshable {
             if c.connected { _ = try? await service.sync() }
             await reloadAll()
@@ -205,7 +217,7 @@ struct OdsignHomeView: View {
         .hidesTabBar(editMode.isEditing)
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Group {
-                Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: "square.and.pencil") }
+                Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: OrvyaIcon.signature) }
                     .disabled(!writable)
                     .accessibilityIdentifier("platform.novo")
             }.orvyaHeaderTint() }
@@ -214,7 +226,7 @@ struct OdsignHomeView: View {
                     filterMenu
                     Divider()
                     if editMode == .inactive {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                     }
                     Button { Task { await syncNow() } } label: { Label("Atualizar com o ODSign", systemImage: "arrow.triangle.2.circlepath") }
                         .disabled(!c.connected)
@@ -223,7 +235,7 @@ struct OdsignHomeView: View {
                         Button { showSettings = true } label: { Label("Configurações do ODSign", systemImage: "gearshape") }
                     }
                 } label: {
-                    Label("Mais", systemImage: filtered ? "line.3.horizontal.decrease" : "ellipsis")
+                    Label("Mais", systemImage: filtered ? OrvyaIcon.filter : "ellipsis")
                 }
                 .accessibilityIdentifier("odsign.menu")
             }.orvyaHeaderTint() }
@@ -302,10 +314,13 @@ struct OdsignHomeView: View {
         }
         if matter != nil { Button("Todos os processos") { matter = nil } }
         if filtered {
-            Button("Limpar filtros", role: .destructive) {
+            // Não apaga nada: sem o vermelho de ação destrutiva.
+            Button {
                 search = ""
                 matter = nil
                 query = OdsignListQuery()
+            } label: {
+                Label("Limpar filtros", systemImage: "xmark.circle")
             }
         }
     }
@@ -313,15 +328,27 @@ struct OdsignHomeView: View {
     private func bulkMenu(_ c: OdsignConnection) -> some View {
         let writable = center.writable(connected: c.connected, readOnly: readOnly)
         return Menu("Ações (\(selection.count))") {
-            Button("Enviar rascunhos") { Task { await bulk("Rascunhos enviados") { writable && $0.isActive && $0.status == "created" } run: { e in _ = try await service.send(id: e.id) } } }
-            Button("Reenviar convites") { Task { await bulk("Convites reenviados") { writable && $0.isActive && $0.inProgress } run: { e in _ = try await service.resend(id: e.id) } } }
-            Button("Salvar nos documentos do Orvya") {
-                Task { await bulk("Documentos guardados no Orvya") { writable && $0.isActive && $0.status == "completed" && $0.signedDocumentId == nil } run: { e in _ = try await service.archive(id: e.id) } }
+            // Os mesmos ícones das ações de cada envelope (menu da linha e detalhes).
+            Button { Task { await bulk("Rascunhos enviados") { writable && $0.isActive && $0.status == "created" } run: { e in _ = try await service.send(id: e.id) } } } label: {
+                Label("Enviar rascunhos", systemImage: "paperplane")
             }
-            if !readOnly { Button("Vincular contato ou processo") { bulkLink = true } }
-            if writable { Button("Anular envelopes", role: .destructive) { bulkVoid = true } }
-            if !readOnly { Button("Excluir envelopes", role: .destructive) { bulkDelete = true } }
-            if !readOnly { Button("Restaurar envelopes") { Task { await bulk("Envelopes restaurados") { !$0.isActive } run: { e in _ = try await service.restore(id: e.id) } } } }
+            Button { Task { await bulk("Convites reenviados") { writable && $0.isActive && $0.inProgress } run: { e in _ = try await service.resend(id: e.id) } } } label: {
+                Label("Reenviar convites", systemImage: "paperplane")
+            }
+            Button {
+                Task { await bulk("Documentos guardados no Orvya") { writable && $0.isActive && $0.status == "completed" && $0.signedDocumentId == nil } run: { e in _ = try await service.archive(id: e.id) } }
+            } label: {
+                Label("Salvar nos documentos do Orvya", systemImage: "archivebox")
+            }
+            if !readOnly { Button { bulkLink = true } label: { Label("Vincular contato ou processo", systemImage: "link") } }
+            if !readOnly {
+                Button { Task { await bulk("Envelopes restaurados") { !$0.isActive } run: { e in _ = try await service.restore(id: e.id) } } } label: {
+                    Label("Restaurar envelopes", systemImage: OrvyaIcon.reopen)
+                }
+            }
+            if !readOnly { Divider() }
+            if writable { Button(role: .destructive) { bulkVoid = true } label: { DestructiveLabel("Anular envelopes", systemImage: "nosign") } }
+            if !readOnly { Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir envelopes", systemImage: OrvyaIcon.delete) } }
         }
         .disabled(selection.isEmpty)
         .accessibilityIdentifier("odsign.lote")
@@ -365,15 +392,15 @@ struct OdsignHomeView: View {
             if writable && e.status == "completed" && e.signedDocumentId == nil {
                 Button { Task { await archive(e) } } label: { Label("Salvar nos documentos do Orvya", systemImage: "archivebox") }
             }
-            if !readOnly { Button { center.compose = OdsignComposeSeed(copyFrom: e.id) } label: { Label("Copiar", systemImage: "doc.on.doc") } }
+            if !readOnly { Button { center.compose = OdsignComposeSeed(copyFrom: e.id) } label: { Label("Copiar", systemImage: OrvyaIcon.duplicate) } }
             if writable && e.voidable {
                 Button(role: .destructive) { center.voidAndDelete = false; center.voiding = e } label: { DestructiveLabel("Anular", systemImage: "nosign") }
             }
             if center.canDelete(e, connected: c.connected, readOnly: readOnly) {
-                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
+                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: OrvyaIcon.delete) }
             }
         } else if !readOnly {
-            Button { Task { await runPrimary("restore", e) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
+            Button { Task { await runPrimary("restore", e) } } label: { Label("Restaurar", systemImage: OrvyaIcon.reopen) }
         }
     }
 
@@ -540,9 +567,10 @@ struct OdsignNotConnectedView: View {
         } actions: {
             if connection.canManage, let url = PlatformWeb.url("/app/odsign/settings") {
                 Button("Conectar pelo navegador") { openURL(url) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.orvyaPrimary)
                     .disabled(!connection.oauthAvailable)
                     .accessibilityIdentifier("odsign.conectarWeb")
+                    .frame(maxWidth: 280)
                 if !connection.oauthAvailable {
                     Text("A conexão com o ODSign não está disponível no momento. Fale com o suporte do Orvya.").font(.orvya(.footnote)).foregroundStyle(.secondary)
                 }
@@ -574,19 +602,25 @@ struct OdsignBulkLinkSheet: View {
             .orvyaCanvas()
             .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")
             .navigationBarTitleDisplayMode(.inline)
+            .disabled(saving)
+            .interactiveDismissDisabled(saving)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(saving) }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") {
-                        saving = true
-                        Task {
-                            await onSave(contact?.id, matter?.id)
-                            saving = false
-                            dismiss()
+                    if saving {
+                        ProgressView()
+                    } else {
+                        Button("Salvar") {
+                            saving = true
+                            Task {
+                                await onSave(contact?.id, matter?.id)
+                                saving = false
+                                dismiss()
+                            }
                         }
+                        .disabled(contact == nil && matter == nil)
+                        .accessibilityIdentifier("platform.salvar")
                     }
-                    .disabled(saving || (contact == nil && matter == nil))
-                    .accessibilityIdentifier("platform.salvar")
                 }.orvyaHeaderTint() }
             }
         }

@@ -54,6 +54,17 @@ enum E2E {
         return element.exists
     }
 
+    /// Campo da pesquisa aberta pela lupa do cabeçalho (`search.open`), que substituiu a barra fixa das listas (sem
+    /// isolamento de ator, como os auxiliares do `Shell`, para os testes de cada grupo chamarem direto).
+    @discardableResult
+    static func openHeaderSearch(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let open = app.buttons["search.open"].firstMatch
+        if open.waitForExistence(timeout: 10) { open.tap() }
+        let field = app.textFields["search.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "campo da pesquisa do cabeçalho", file: file, line: line)
+        return field
+    }
+
     @MainActor
     static func attach(_ test: XCTestCase, _ app: XCUIApplication, _ name: String) {
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -67,6 +78,13 @@ enum E2E {
 /// ficam na aba Menu (`more.<módulo>`) e abrem em folha, que fecha pelo botão `sheet.close`. A conta abre pela pessoa no
 /// topo do Menu (`more.profile`). No Portal do Cliente, as abas são Meus processos, Pagamentos, Novidades e Meu perfil.
 enum Shell {
+    /// Módulos que saíram da navegação do app (29/11/2026) e só abrem por link (`orvya:///app/...`), como pelas
+    /// notificações.
+    static let linkOnly: [String: String] = [
+        "consultations": "/app/consultations", "calculations": "/app/calculations", "reports": "/app/reports",
+        "dashboards": "/app/dashboards", "plan": "/app/plan", "support": "/app/support",
+    ]
+
     /// Rótulo da aba de cada módulo ou identificador (as abas do sistema são encontradas pelo rótulo).
     static let tabs: [String: String] = [
         "home": "Início", "agenda": "Agenda", "matters": "Processos", "alerts": "Notificações", "menu": "Menu",
@@ -128,14 +146,26 @@ enum Shell {
         return true
     }
 
-    /// Módulo do escritório (`home`, `matters`, `agenda`, `alerts`, `publications`, `contacts`, `financial`...).
+    /// Módulo do escritório (`home`, `matters`, `agenda`, `alerts`, `publications`, `contacts`, `financial`...); os que
+    /// saíram do Menu abrem por link.
     @discardableResult
     static func open(_ app: XCUIApplication, _ module: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         if let label = tabs[module] {
             openTab(app, label, file: file, line: line)
             return true
         }
+        if let path = linkOnly[module] {
+            openLink(app, path)
+            return true
+        }
         return tap(app, id: "more.\(module)", required: required, file: file, line: line)
+    }
+
+    /// Abre um caminho do Orvya pelo esquema do app (`orvya:///app/...`), como um link de notificação.
+    static func openLink(_ app: XCUIApplication, _ path: String) {
+        closeSheets(app)
+        guard let url = URL(string: "orvya://" + path) else { return }
+        app.open(url)
     }
 
     /// Conta (a pessoa no topo do Menu) e, se informado, um item dela (rola até ele).

@@ -37,6 +37,8 @@ struct DebtCalculationEditorView: View {
     @State private var duplicatedId: String?
     @State private var confirmDelete = false
     @State private var editingItem: CalcItemInput?
+    /// Parcela criada por "Adicionar parcela" e ainda não confirmada no "OK": sai da lista se a folha for cancelada.
+    @State private var addedItemId: UUID?
     @State private var generateCount = 12
     @State private var confirmLeave = false
 
@@ -70,6 +72,8 @@ struct DebtCalculationEditorView: View {
         .navigationTitle(currentId == nil ? "Novo cálculo" : "Cálculo de débitos")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(dirty && editable)
+        // Com alterações pendentes, a folha não fecha arrastando para baixo (sairia sem a confirmação do "Cancelar").
+        .interactiveDismissDisabled(dirty && editable)
         // O botão de calcular fica embaixo, como nos editores RGPS: a barra de abas flutuante o cobriria.
         .hidesTabBar(true)
         .toolbar { toolbar }
@@ -90,8 +94,9 @@ struct DebtCalculationEditorView: View {
         } message: {
             Text("As alterações feitas nesta tela não foram salvas.")
         }
-        .sheet(item: $editingItem) { item in
+        .sheet(item: $editingItem, onDismiss: discardCancelledNewItem) { item in
             CalcItemEditorSheet(item: item, editable: editable) { updated in
+                if updated.id == addedItemId { addedItemId = nil }
                 if let i = input.items.firstIndex(where: { $0.id == updated.id }) { input.items[i] = updated }
             }
         }
@@ -127,7 +132,9 @@ struct DebtCalculationEditorView: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
-        .refreshable { if currentId != nil { await load(force: true) } }
+        // Sem forçar: com alterações pendentes, puxar o formulário para baixo ao rolar até o topo recarregava o cálculo
+        // do servidor e apagava a edição sem aviso. Como nos editores RGPS.
+        .refreshable { if currentId != nil { await load() } }
         .accessibilityIdentifier("calculations.editor")
     }
 
@@ -225,15 +232,19 @@ struct DebtCalculationEditorView: View {
                 .accessibilityIdentifier("calculations.parcela")
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable && input.items.count > 1 {
-                        Button("Remover", role: .destructive) { input.items.removeAll { $0.id == item.id } }
+                        Button(role: .destructive) { input.items.removeAll { $0.id == item.id } } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
+                        }
                     }
                     if editable && input.items.count < CalcCatalog.maxItems {
-                        Button("Duplicar") {
+                        Button {
                             if let i = input.items.firstIndex(where: { $0.id == item.id }) {
                                 var copy = item
                                 copy.id = UUID()
                                 input.items.insert(copy, at: i + 1)
                             }
+                        } label: {
+                            Label("Duplicar", systemImage: OrvyaIcon.duplicate)
                         }
                         .tint(.brandPrimary)
                     }
@@ -244,6 +255,7 @@ struct DebtCalculationEditorView: View {
                 Button {
                     let item = CalcItemInput(seq: input.items.count + 1)
                     input.items.append(item)
+                    addedItemId = item.id
                     editingItem = item
                 } label: {
                     Label("Adicionar parcela", systemImage: "plus")
@@ -297,10 +309,10 @@ struct DebtCalculationEditorView: View {
                         Button { showMemory = true } label: { Label("Ver memória de cálculo", systemImage: "doc.text.magnifyingglass") }
                     }
                     if !readOnly {
-                        Button { Task { await duplicate() } } label: { Label("Duplicar", systemImage: "doc.on.doc") }
+                        Button { Task { await duplicate() } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
                     }
                     if editable {
-                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                     }
                 } label: {
                     Label("Mais ações", systemImage: "ellipsis")
@@ -323,6 +335,13 @@ struct DebtCalculationEditorView: View {
     }
 
     // MARK: Ações
+
+    /// "Adicionar parcela" seguido de "Cancelar": a parcela em branco não fica na lista.
+    private func discardCancelledNewItem() {
+        guard let id = addedItemId else { return }
+        addedItemId = nil
+        if input.items.count > 1 { input.items.removeAll { $0.id == id } }
+    }
 
     private func hydrate(_ d: CalcDetail) {
         detail = d

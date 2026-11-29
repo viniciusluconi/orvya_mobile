@@ -33,8 +33,7 @@ final class FinancialFlowTests: XCTestCase {
         FinancialUI.element(app, "financial.salvar").tap()
         XCTAssertTrue(FinancialUI.waitToast(app, containing: "lançamento foi salvo"), "confirmação do servidor")
 
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let search = E2E.openHeaderSearch(app)
         search.tap()
         search.typeText(name)
         let row = app.cells.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch

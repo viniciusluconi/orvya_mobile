@@ -473,7 +473,7 @@ struct SupportChatBubble: View {
                     .padding(.vertical, 8)
                     .foregroundStyle(mine ? Color.white : Color.orvyaInk)
                     .tint(mine ? Color.white : Color.brandPrimary)
-                    .background(mine ? Color.buttonPrimary : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+                    .background(mine ? Color.buttonPrimary : Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
                     .textSelection(.enabled)
                 if let at { Text(BR.time(at, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.caption2)).foregroundStyle(.secondary) }
             }

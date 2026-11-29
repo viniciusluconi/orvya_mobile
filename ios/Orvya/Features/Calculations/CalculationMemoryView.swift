@@ -128,7 +128,7 @@ struct CalculationMemoryView: View {
     private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) { Group {
             Menu {
-                Button { showEditor = true } label: { Label("Editar cálculo", systemImage: "square.and.pencil") }
+                Button { showEditor = true } label: { Label("Editar cálculo", systemImage: OrvyaIcon.edit) }
                 if loader?.value?.lastResult != nil {
                     Button { Task { await previewer.open({ try await service.pdf(id) }, toasts: toasts) } } label: {
                         Label("Baixar PDF", systemImage: "arrow.down.doc")

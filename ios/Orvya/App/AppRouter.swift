@@ -146,7 +146,7 @@ extension EnvironmentValues {
 }
 
 /// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba e, por cima, a folha da rota aberta
-/// (módulos do Menu, registros, links, notificações e Recentes) com a pilha dela. Traduz os links da web.
+/// (módulos do Menu, registros, links e notificações) com a pilha dela. Traduz os links da web.
 @MainActor
 @Observable
 final class AppRouter {
@@ -195,7 +195,7 @@ final class AppRouter {
         }
     }
 
-    /// Links, notificações e Recentes: a rota abre em folha (ou na aba do módulo).
+    /// Links e notificações: a rota abre em folha (ou na aba do módulo).
     func navigate(to route: AppRoute) {
         present(route)
     }

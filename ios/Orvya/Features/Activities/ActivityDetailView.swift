@@ -51,18 +51,22 @@ struct ActivityDetailView: View {
             }
         }
         .navigationTitle(barTitle)
-        .recordsRecent(.activity, id: id, title: state.value?.activity.title)
         .navigationBarTitleDisplayMode(.inline)
         .activityActions(center)
         .filePreview(previewer)
         .task {
-            center.onDeleted = { _ in dismiss() }
+            // Só fecha quando a excluída é esta: as subatividades da aba Atividades usam o mesmo centro de ações.
+            center.onDeleted = { deleted in if deleted.id == id { dismiss() } }
             center.onUpdated = { d in apply(d) }
             await directory.ensure(session)
             if state.value == nil { await load() }
         }
         .onChange(of: events.revision) { Task { await load() } }
-        .refreshable { await load() }
+        .refreshable {
+            // Puxar para atualizar também relê os comentários e o histórico (eles têm carga própria).
+            commentsRevision += 1
+            await load()
+        }
     }
 
     /// Carregada, a barra fica só com os botões: o tipo e o título estão no cabeçalho do conteúdo, como no Astrea.
@@ -110,7 +114,7 @@ struct ActivityDetailView: View {
                     Section(a.isCanceled ? "Motivo do cancelamento" : "Resultado") {
                         Text(result).textSelection(.enabled)
                         let sig = ActivityText.signature(a, directory, tz)
-                        if !sig.isEmpty { Text(sig).font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                        if !sig.isEmpty { Text(sig).font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
                     }
                 }
                 Section {
@@ -122,7 +126,7 @@ struct ActivityDetailView: View {
                 case .activities: childrenSection(d)
                 case .checklists: ActivityChecklistsSection(detail: d, canChange: p.canEdit || p.canComplete) { apply($0) }
                 case .comments: ActivityCommentsSection(activityId: a.id, revision: commentsRevision)
-                case .history: ActivityHistorySection(activityId: a.id)
+                case .history: ActivityHistorySection(activityId: a.id, revision: commentsRevision)
                 }
             }
         }
@@ -194,7 +198,7 @@ struct ActivityDetailView: View {
                     .modifier(DetailPlainRow())
             }
             if a.isRecord {
-                metaRow("square.and.pencil", "Registrado por", directory.name(a.createdById))
+                metaRow(OrvyaIcon.createdBy, "Registrado por", directory.name(a.createdById))
                 metaRow("clock", "Registrado em", BR.dateTime(a.createdAt, timeZone: tz))
             } else {
                 detailRows(a)
@@ -261,8 +265,9 @@ struct ActivityDetailView: View {
 
     /// Demais dados da atividade, cada um numa linha de ícone, rótulo e valor (os vazios não aparecem).
     @ViewBuilder private func detailRows(_ a: Activity) -> some View {
-        metaRow("flag", "Situação", ActivityText.statusLabel(a))
-        metaRow("square.and.pencil", "Criado por", directory.name(a.createdById))
+        // A bandeira é o ícone da prioridade (`OrvyaIcon.priority`); a situação fica com o ícone de informação.
+        metaRow("info.circle", "Situação", ActivityText.statusLabel(a))
+        metaRow(OrvyaIcon.createdBy, "Criado por", directory.name(a.createdById))
         if !a.participantIds.isEmpty {
             metaRow("person.2", "Envolvidos", a.participantIds.map { directory.name($0) }.joined(separator: ", "))
         }
@@ -346,6 +351,7 @@ struct ActivityDetailView: View {
                         HStack {
                             Button("Descartar") { notes = notesSeed }
                                 .foregroundStyle(Color.graphite)
+                                .disabled(savingNotes)
                             Spacer()
                             if savingNotes { ProgressView() } else {
                                 Button("Salvar") { Task { await saveNotes(d) } }
@@ -444,7 +450,7 @@ struct ActivityDetailView: View {
     @ViewBuilder private func attachmentsSection(_ d: ActivityDetail, canEdit: Bool) -> some View {
         Section {
             if d.attachments.isEmpty {
-                Text("Nenhum documento").foregroundStyle(.secondary)
+                Text("Nenhum documento").foregroundStyle(Color.graphite)
             }
             ForEach(d.attachments) { att in
                 Button {
@@ -457,21 +463,21 @@ struct ActivityDetailView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(att.fileName).foregroundStyle(Color.orvyaInk).lineLimit(2)
                             Text([att.sizeBytes.map(BR.fileSize), att.createdAt.map { BR.dateTime($0, timeZone: session.activityTimeZone) }].compactMap { $0 }.joined(separator: " · "))
-                                .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                .font(.orvya(.caption)).foregroundStyle(Color.graphite)
                         }
                     }
                 }
                 .swipeActions {
                     if canEdit {
                         // Sem `role: .destructive`, para a linha não sumir antes da confirmação.
-                        Button { removingAttachment = att } label: { Label("Excluir", systemImage: "trash") }
+                        Button { removingAttachment = att } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                             .tint(Color.statusDanger)
                     }
                 }
             }
             if canEdit {
                 if uploading {
-                    HStack { ProgressView(); Text("Enviando…").foregroundStyle(.secondary) }
+                    HStack { ProgressView(); Text("Enviando…").foregroundStyle(Color.graphite) }
                 } else {
                     AttachmentPicker(files: $newFiles, label: "Anexar documentos")
                 }
@@ -515,7 +521,7 @@ struct ActivityDetailView: View {
         let a = d.activity
         Section {
             if d.children.isEmpty {
-                Text("Nenhuma atividade vinculada").foregroundStyle(.secondary)
+                Text("Nenhuma atividade vinculada").foregroundStyle(Color.graphite)
             }
             ForEach(d.children) { child in
                 ActivityRow(activity: child, center: center)
@@ -558,21 +564,21 @@ struct ActivityDetailView: View {
         let a = d.activity
         var actions: [SheetAction] = []
         if !a.isRecord, p.canComplete, !center.busyIds.contains(a.id) {
-            actions.append(SheetAction(title: a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward",
+            actions.append(SheetAction(title: a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? OrvyaIcon.complete : OrvyaIcon.reopen,
                                        identifier: a.isOpen ? "activities.acoes.concluir" : "activities.acoes.reabrir") { center.toggleCompletion(a) })
         }
         if p.canEdit {
-            actions.append(SheetAction(title: "Editar", systemImage: "pencil", identifier: "activities.editar") { center.edit(a) })
+            actions.append(SheetAction(title: "Editar", systemImage: OrvyaIcon.edit, identifier: "activities.editar") { center.edit(a) })
             if !a.isRecord {
-                actions.append(SheetAction(title: "Reagendar", systemImage: "calendar") { center.reschedule(a) })
-                actions.append(SheetAction(title: "Alterar responsável", systemImage: "person.crop.circle.badge.checkmark") { center.changeResponsible(a) })
-                actions.append(SheetAction(title: "Alterar prioridade", systemImage: "exclamationmark") { choosingPriority = true })
+                actions.append(SheetAction(title: "Reagendar", systemImage: OrvyaIcon.reschedule) { center.reschedule(a) })
+                actions.append(SheetAction(title: "Alterar responsável", systemImage: OrvyaIcon.responsible) { center.changeResponsible(a) })
+                actions.append(SheetAction(title: "Alterar prioridade", systemImage: OrvyaIcon.priority) { choosingPriority = true })
             }
         }
         if !a.isRecord, let url = ActivityReminder.whatsappURL(d, session.activityTimeZone) {
             actions.append(SheetAction(title: "Lembrete por WhatsApp", systemImage: "message") { openURL(url) })
         }
-        actions.append(SheetAction(title: "Copiar título", systemImage: "doc.on.doc") {
+        actions.append(SheetAction(title: "Copiar título", systemImage: OrvyaIcon.copy) {
             UIPasteboard.general.string = a.title
             toasts.success("Título copiado.")
         })
@@ -581,7 +587,7 @@ struct ActivityDetailView: View {
                                        identifier: "activities.cancelar") { center.cancel(a) })
         }
         if p.canDelete {
-            actions.append(SheetAction(title: "Excluir", systemImage: "trash", role: .destructive, identifier: "activities.excluir") { center.delete(a) })
+            actions.append(SheetAction(title: "Excluir", systemImage: OrvyaIcon.delete, role: .destructive, identifier: "activities.excluir") { center.delete(a) })
         }
         return actions
     }
@@ -666,9 +672,11 @@ private struct ActivityCommentBar: View {
                         Image(systemName: "at")
                             .font(.orvya(.body))
                             .foregroundStyle(Color.orvyaIcon)
-                            .frame(width: 36, height: 44)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
+                    // Sem a lista de pessoas (ainda carregando ou sem conexão), o menu abriria vazio.
+                    .disabled(directory.activeMembers.isEmpty)
                     .accessibilityLabel("Mencionar")
                 }
                 .padding(.leading, 16)
@@ -759,7 +767,7 @@ struct ActivityChecklistsSection: View {
 
     var body: some View {
         if detail.checklists.isEmpty {
-            Section("Checklists") { Text("Nenhum checklist").foregroundStyle(.secondary); addButton }
+            Section("Checklists") { Text("Nenhum checklist").foregroundStyle(Color.graphite); addButton }
         }
         ForEach(detail.checklists) { c in
             Section {
@@ -772,9 +780,9 @@ struct ActivityChecklistsSection: View {
                     } label: {
                         HStack {
                             Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(item.done ? Color.statusSuccess : .secondary)
+                                .foregroundStyle(item.done ? Color.statusSuccess : Color.orvyaIcon)
                                 .accessibilityHidden(true)
-                            Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? Color.secondary : Color.orvyaInk)
+                            Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? Color.graphite : Color.orvyaInk)
                         }
                     }
                     .disabled(!canChange || busy)
@@ -802,11 +810,13 @@ struct ActivityChecklistsSection: View {
                     if canChange {
                         // O menu é a confirmação: um toque em "…" e outro em "Excluir checklist".
                         Menu {
-                            Button(role: .destructive) { Task { await remove(c) } } label: { DestructiveLabel("Excluir checklist", systemImage: "trash") }
+                            Button(role: .destructive) { Task { await remove(c) } } label: { DestructiveLabel("Excluir checklist", systemImage: OrvyaIcon.delete) }
                         } label: {
+                            // Área de toque de 44 pt sem aumentar a altura do cabeçalho da seção.
                             Image(systemName: "ellipsis")
-                                .padding(.leading, 12)
+                                .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
+                                .padding(.vertical, -12)
                         }
                         .accessibilityLabel("Opções do checklist \(c.title)")
                     }
@@ -899,6 +909,7 @@ struct ActivityCommentsSection: View {
     @State private var comments: [ActivityComment] = []
     @State private var error: Error?
     @State private var loading = true
+    @State private var loadedKey: String?
 
     var body: some View {
         let tz = session.activityTimeZone
@@ -908,21 +919,29 @@ struct ActivityCommentsSection: View {
             } else if loading && comments.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
             } else if comments.isEmpty {
-                Text("Nenhum comentário").foregroundStyle(.secondary)
+                Text("Nenhum comentário").foregroundStyle(Color.graphite)
             }
             ForEach(comments) { c in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text(c.authorName ?? "Usuário removido").font(.orvya(.subheadline, weight: .semibold))
                         Spacer()
-                        Text(BR.relative(c.createdAt)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                        Text(BR.relative(c.createdAt)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                             .accessibilityLabel(BR.dateTime(c.createdAt, timeZone: tz))
                     }
                     Text(c.text).font(.orvya(.body)).textSelection(.enabled)
                 }
             }
         }
-        .task(id: "\(activityId)#\(revision)") { await load() }
+        .task(id: "\(activityId)#\(revision)") { start("\(activityId)#\(revision)") }
+    }
+
+    /// O `.task` de uma `Section` roda em cada linha dela, e de novo quando a linha volta à tela ao rolar: a carga sai
+    /// uma vez por chave, numa tarefa própria (a troca das linhas durante a carga não a cancela).
+    private func start(_ key: String) {
+        guard loadedKey != key else { return }
+        loadedKey = key
+        Task { await load() }
     }
 
     private func load() async {
@@ -942,11 +961,14 @@ struct ActivityCommentsSection: View {
 
 struct ActivityHistorySection: View {
     let activityId: String
+    /// Muda ao puxar para atualizar o detalhe e a cada comentário enviado: o histórico recarrega.
+    var revision = 0
 
     @Environment(SessionStore.self) private var session
     @State private var rows: [ActivityComment] = []
     @State private var error: Error?
     @State private var loading = true
+    @State private var loadedKey: String?
 
     var body: some View {
         let tz = session.activityTimeZone
@@ -956,12 +978,12 @@ struct ActivityHistorySection: View {
             } else if loading && rows.isEmpty {
                 ProgressView().frame(maxWidth: .infinity)
             } else if rows.isEmpty {
-                Text("Nenhuma alteração registrada").foregroundStyle(.secondary)
+                Text("Nenhuma alteração registrada").foregroundStyle(Color.graphite)
             }
             ForEach(rows) { h in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(h.text)
-                    Text(BR.dateTime(h.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                    Text(BR.dateTime(h.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                 }
             }
         } header: {
@@ -974,7 +996,14 @@ struct ActivityHistorySection: View {
                     .disabled(loading)
             }
         }
-        .task(id: activityId) { await load() }
+        .task(id: "\(activityId)#\(revision)") { start("\(activityId)#\(revision)") }
+    }
+
+    /// Uma carga por chave, como nos comentários (o `.task` da `Section` roda em cada linha).
+    private func start(_ key: String) {
+        guard loadedKey != key else { return }
+        loadedKey = key
+        Task { await load() }
     }
 
     private func load() async {

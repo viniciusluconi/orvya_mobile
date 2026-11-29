@@ -114,7 +114,7 @@ struct FinEntryDetailView: View {
                     }
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         if access.canWrite, att.id != nil {
-                            Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: "trash") }
+                            Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         }
                     }
                 }
@@ -137,20 +137,21 @@ struct FinEntryDetailView: View {
                         Button {
                             if e.settled { unsettling = true } else { settling = true }
                         } label: {
-                            Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? "arrow.uturn.backward" : "checkmark")
+                            Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? OrvyaIcon.reopen : OrvyaIcon.complete)
                         }
                         .accessibilityIdentifier("financial.baixar")
-                        Button { editing = true } label: { Label("Editar", systemImage: "pencil") }
+                        Button { editing = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                             .accessibilityIdentifier("financial.editar")
                     }
+                    // Habilitado também no lançamento de fatura: o toque explica que a exclusão é pela fatura (o botão
+                    // desabilitado não dizia o motivo).
                     Button(role: .destructive) {
                         if e.billId != nil {
                             toasts.error("Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.")
                         } else {
                             deleting = e
                         }
-                    } label: { Label("Excluir", systemImage: "trash") }
-                        .disabled(e.billId != nil)
+                    } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         .accessibilityIdentifier("financial.excluir")
                 }
             }

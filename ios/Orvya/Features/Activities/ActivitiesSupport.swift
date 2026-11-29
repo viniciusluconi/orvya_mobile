@@ -386,8 +386,15 @@ struct UndoBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Text(message).font(.orvya(.subheadline)).frame(maxWidth: .infinity, alignment: .leading)
-            Button("Desfazer", action: undo).font(.orvya(.subheadline, weight: .semibold))
-                .accessibilityIdentifier("activities.desfazer")
+            // Área de toque de 44 pt, sem aumentar a altura da barra (como o X ao lado).
+            Button(action: undo) {
+                Text("Desfazer")
+                    .font(.orvya(.subheadline, weight: .semibold))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .padding(.vertical, -12)
+            .accessibilityIdentifier("activities.desfazer")
             Button(action: dismiss) {
                 Image(systemName: "xmark")
                     .frame(width: 44, height: 44)

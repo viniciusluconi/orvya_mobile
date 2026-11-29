@@ -166,7 +166,7 @@ struct MatterValuesContent: View {
                             Button { exportXlsx() } label: { Label("Exportar planilha (XLSX)", systemImage: "tablecells") }
                             if editable, !data.items.isEmpty {
                                 Button { editMode = editMode == .active ? .inactive : .active; selection = [] } label: {
-                                    Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: "checkmark")
+                                    Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: OrvyaIcon.select)
                                 }
                             }
                         } label: {
@@ -184,19 +184,19 @@ struct MatterValuesContent: View {
                 if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
             }
             Section("Matérias") {
-                if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(.secondary) }
+                if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(Color.graphite) }
                 ForEach(data.items) { d in
                     demandRow(d)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if editable {
-                                Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: "trash") }
-                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar", systemImage: "pencil") }.tint(.brandPrimary)
+                                Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(.brandPrimary)
                             }
                         }
                         .contextMenu {
                             if editable {
-                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar valor", systemImage: "pencil") }
-                                Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir valor", systemImage: "trash") }
+                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar valor", systemImage: OrvyaIcon.edit) }
+                                Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir valor", systemImage: OrvyaIcon.delete) }
                             }
                         }
                 }
@@ -207,16 +207,21 @@ struct MatterValuesContent: View {
         .environment(\.editMode, $editMode)
         .refreshable { await load() }
         .safeAreaInset(edge: .bottom) {
+            // Barra opaca da seleção, com a linha fina por cima (como a da lista de processos).
             if editMode == .active {
-                HStack {
-                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Excluir", role: .destructive) { askDelete = data.items.filter { selection.contains($0.id) } }
-                        .disabled(selection.isEmpty)
+                VStack(spacing: 0) {
+                    OrvyaDivider()
+                    HStack {
+                        Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        Spacer()
+                        Button("Excluir", role: .destructive) { askDelete = data.items.filter { selection.contains($0.id) } }
+                            .font(.orvya(.body, weight: .medium))
+                            .disabled(selection.isEmpty)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
-                .background(.bar)
+                .background(Color.orvyaCanvas)
             }
         }
         .accessibilityIdentifier("matters.valores")
@@ -234,22 +239,22 @@ struct MatterValuesContent: View {
                 d.riskLabel.map { "Risco \($0)" },
             ].compactMap { $0 }.joined(separator: " · "))
                 .font(.orvya(.caption))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.graphite)
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Original").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text("Original").font(.orvya(.caption2)).foregroundStyle(Color.graphite)
                     Text(BR.money(d.originalValue)).font(.orvya(.footnote)).monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .leading) {
-                    Text("Corrigido").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text("Corrigido").font(.orvya(.caption2)).foregroundStyle(Color.graphite)
                     Text(d.correctedValue.map { BR.money($0) } ?? "Pendente").font(.orvya(.footnote)).monospacedDigit()
                 }
                 Spacer()
                 VStack(alignment: .trailing) {
-                    Text("Provisão").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                    Text("Provisão").font(.orvya(.caption2)).foregroundStyle(Color.graphite)
                     Text(BR.money(d.provisionValue)).font(.orvya(.footnote)).monospacedDigit()
-                    Text(d.correctedValue == nil ? "Pendente" : BR.money(d.correctedProvisionValue)).font(.orvya(.caption2)).foregroundStyle(.secondary).monospacedDigit()
+                    Text(d.correctedValue == nil ? "Pendente" : BR.money(d.correctedProvisionValue)).font(.orvya(.caption2)).foregroundStyle(Color.graphite).monospacedDigit()
                 }
             }
         }
@@ -394,7 +399,7 @@ struct MatterDemandFormView: View {
                         ForEach(types?.economicIndexes ?? []) { i in Text(i.display).tag(i.value) }
                     }
                     if !indexCode.isEmpty, types?.economicIndexes.first(where: { $0.value == indexCode })?.hasSeries == false {
-                        Text("Índice sem série histórica: o valor original será mantido.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        Text("Índice sem série histórica: o valor original será mantido.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     }
                     FieldErrorText(message: runner.message(for: "indexCode"))
                     percentField("Juros (% ao mês)", text: $interestPct, error: runner.message(for: "interestPct"))
@@ -495,13 +500,14 @@ struct MatterBillingRecords: View {
                 .accessibilityIdentifier("matters.lancamentos.tipo")
             }
             Section {
-                if loading && honoraries.isEmpty && expenses.isEmpty {
+                // Indicador também ao trocar de Honorários para Despesas (cada lista carrega na primeira vez que aparece).
+                if loading && (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if let error, (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
                     ErrorStateView(error: error) { await load() }
                         .listRowBackground(Color.clear)
                 } else if kind == "honoraries" {
-                    if honoraries.isEmpty && !loading { Text("Nenhum honorário lançado").foregroundStyle(.secondary) }
+                    if honoraries.isEmpty && !loading { Text("Nenhum honorário lançado").foregroundStyle(Color.graphite) }
                     ForEach(honoraries) { h in
                         let editable = canAdd && h.isEditable
                         billingRow(title: h.description ?? "Honorário",
@@ -510,12 +516,12 @@ struct MatterBillingRecords: View {
                                    editable: editable) { open(.honorary(h)) }
                             .swipeActions {
                                 if editable {
-                                    Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                     }
                 } else {
-                    if expenses.isEmpty && !loading { Text("Nenhuma despesa lançada").foregroundStyle(.secondary) }
+                    if expenses.isEmpty && !loading { Text("Nenhuma despesa lançada").foregroundStyle(Color.graphite) }
                     ForEach(expenses) { e in
                         let editable = canAdd && e.isEditable
                         billingRow(title: e.description,
@@ -523,7 +529,7 @@ struct MatterBillingRecords: View {
                                    value: BR.money(e.value), editable: editable) { open(.expense(e)) }
                             .swipeActions {
                                 if editable {
-                                    Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: "trash") }
+                                    Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                             }
                     }
@@ -559,7 +565,7 @@ struct MatterBillingRecords: View {
         let content = HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).lineLimit(2).multilineTextAlignment(.leading)
-                if !subtitle.isEmpty { Text(subtitle).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(1) }
+                if !subtitle.isEmpty { Text(subtitle).font(.orvya(.footnote)).foregroundStyle(Color.graphite).lineLimit(1) }
             }
             Spacer(minLength: 8)
             Text(value).monospacedDigit()
@@ -631,6 +637,8 @@ struct MatterHonoraryFormView: View {
     @State var responsibleId: String? = nil
     @State var runner = ActionRunner()
     @State var localError: String? = nil
+    /// Cliente e responsável do lançamento novo (sem eles, "Salvar" não teria como enviar).
+    @State var localErrors: [String: String] = [:]
 
     init(matter: MatterDetail, honorary: MatterHonoraryRow?, onSaved: @escaping () -> Void) {
         self.matter = matter
@@ -681,9 +689,9 @@ struct MatterHonoraryFormView: View {
                         Picker("Cliente", selection: $clientId) {
                             ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
                         }
-                        FieldErrorText(message: runner.message(for: "clientId"))
+                        FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
                         MatterMemberField(title: "Responsável", userId: $responsibleId)
-                        FieldErrorText(message: runner.message(for: "responsibleId"))
+                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
                     }
                 }
             }
@@ -716,7 +724,11 @@ struct MatterHonoraryFormView: View {
             guard ok else { return }
             toasts.success("Honorário atualizado.")
         } else {
-            guard let responsibleId, !clientId.isEmpty else { return }
+            var errs: [String: String] = [:]
+            if clientId.isEmpty { errs["clientId"] = "Inclua um cliente nas partes do processo para lançar honorários." }
+            if responsibleId == nil { errs["responsibleId"] = "Selecione o responsável." }
+            localErrors = errs
+            guard errs.isEmpty, let responsibleId else { return }
             let rows = kind == "FIXED" ? [MatterHonoraryInput.Row(dueDate: matterLocalDate(due), value: BR.parseMoney(value), description: text, recurringMonthly: monthly)] : []
             let input = MatterHonoraryInput(kind: kind, items: rows, successPct: kind == "FIXED" ? nil : pctValue, alertOnClose: kind == "FIXED" ? false : alertOnClose,
                                             description: kind == "FIXED" ? nil : text, matterId: matter.id, clientId: clientId, responsibleId: responsibleId)
@@ -746,6 +758,8 @@ struct MatterExpenseFormView: View {
     @State var responsibleId: String? = nil
     @State var runner = ActionRunner()
     @State var localError: String? = nil
+    /// Cliente e responsável do lançamento novo (sem eles, "Salvar" não teria como enviar).
+    @State var localErrors: [String: String] = [:]
 
     init(matter: MatterDetail, expense: MatterExpenseRow?, onSaved: @escaping () -> Void) {
         self.matter = matter
@@ -780,7 +794,9 @@ struct MatterExpenseFormView: View {
                         Picker("Cliente", selection: $clientId) {
                             ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
                         }
+                        FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
                         MatterMemberField(title: "Responsável", userId: $responsibleId)
+                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
                     }
                 }
             }
@@ -813,7 +829,11 @@ struct MatterExpenseFormView: View {
             guard ok else { return }
             toasts.success("Despesa atualizada.")
         } else {
-            guard let responsibleId, !clientId.isEmpty else { return }
+            var errs: [String: String] = [:]
+            if clientId.isEmpty { errs["clientId"] = "Inclua um cliente nas partes do processo para lançar despesas." }
+            if responsibleId == nil { errs["responsibleId"] = "Selecione o responsável." }
+            localErrors = errs
+            guard errs.isEmpty, let responsibleId else { return }
             let input = MatterExpenseInput(kind: kind, items: [.init(date: day, value: amount, description: text)], matterId: matter.id, clientId: clientId, responsibleId: responsibleId)
             let ok = await runner.run { _ in _ = try await linked.createExpense(input) }
             guard ok else { return }

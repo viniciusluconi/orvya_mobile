@@ -22,18 +22,27 @@ struct AcceptInviteView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         Text(invite.portal ? "Portal do cliente de \(invite.tenantName)" : "Convite para \(invite.tenantName)")
                             .font(.orvya(.title2, weight: .bold))
-                        Text(invite.email).foregroundStyle(.secondary)
+                            .foregroundStyle(Color.orvyaInk)
+                            .accessibilityAddTraits(.isHeader)
+                        Text(invite.email)
+                            .font(.orvya(.body))
+                            .foregroundStyle(Color.graphite)
                         if invite.requiresGoogle {
                             BannerView(text: "Esta conta entra com o Google. No iPhone, use \"Esqueceu a senha? Recupere aqui.\" na tela de entrada para criar uma senha e depois aceite o convite.", tone: .info)
                         } else {
                             LabeledField(label: "Seu nome", text: $name, contentType: .name, capitalization: .words, error: runner.message(for: "name"))
                             LabeledField(label: invite.hasPassword ? "Sua senha" : "Crie uma senha", text: $password, secure: true,
                                          contentType: invite.hasPassword ? .password : .newPassword, error: runner.message(for: "password"))
+                            if !invite.hasPassword {
+                                // O botão só habilita com 6 caracteres: a regra fica à vista, como na recuperação de senha.
+                                Text("Use pelo menos 6 caracteres.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                            }
                             if let e = runner.error, e.fieldMessages.isEmpty { BannerView(text: e.userMessage, tone: .danger) }
                             Button {
                                 Task { await accept() }
                             } label: {
-                                if runner.isRunning { ProgressView().tint(.white) } else { Text("Aceitar convite") }
+                                // Enquanto envia, o botão fica desabilitado (cinza): o indicador no tom padrão aparece sobre ele.
+                                if runner.isRunning { ProgressView() } else { Text("Aceitar convite") }
                             }
                             .buttonStyle(.orvyaPrimary)
                             .disabled(name.count < 2 || password.count < 6 || runner.isRunning)

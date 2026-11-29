@@ -74,34 +74,45 @@ private struct OrvyaActionSheetView: View {
             .padding(.horizontal, 14)
             .frame(height: headerHeight)
             OrvyaDivider(thickness: 2)
-            VStack(spacing: 0) {
-                ForEach(actions) { action in
-                    Button { choose(action) } label: {
-                        HStack(spacing: 20) {
-                            Image(systemName: action.systemImage)
-                                .font(.orvya(.title3))
-                                .frame(width: 28)
-                                .accessibilityHidden(true)
-                            Text(action.title)
-                                .font(.orvya(.body))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                            Spacer(minLength: 0)
-                        }
-                        .foregroundStyle(action.role == .destructive ? Color.statusDanger : Color.orvyaInk)
-                        .padding(.horizontal, 24)
-                        .frame(height: rowHeight)
-                    }
-                    .buttonStyle(RowPressStyle())
-                    .accessibilityIdentifier(action.identifier ?? "actionSheet.action")
-                }
+            // A altura da folha segue as ações; quando elas passam da tela (texto grande, iPhone deitado), rolam em vez
+            // de ficarem cortadas embaixo, fora do alcance. O quadro flexível (no lugar do espaçador) entrega toda a
+            // altura restante para a escolha entre a lista e a rolagem.
+            ViewThatFits(in: .vertical) {
+                actionList
+                ScrollView { actionList }
+                    .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.vertical, 8)
-            Spacer(minLength: 0)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .presentationDetents([.height(headerHeight + 2 + 16 + rowHeight * CGFloat(actions.count) + 12)])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(OrvyaRadius.sheet)
         .presentationBackground(Color.orvyaCard)
+    }
+
+    private var actionList: some View {
+        VStack(spacing: 0) {
+            ForEach(actions) { action in
+                Button { choose(action) } label: {
+                    HStack(spacing: 20) {
+                        Image(systemName: action.systemImage)
+                            .font(.orvya(.title3))
+                            .frame(width: 28)
+                            .accessibilityHidden(true)
+                        Text(action.title)
+                            .font(.orvya(.body))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(action.role == .destructive ? Color.statusDanger : Color.orvyaInk)
+                    .padding(.horizontal, 24)
+                    .frame(height: rowHeight)
+                }
+                .buttonStyle(RowPressStyle())
+                .accessibilityIdentifier(action.identifier ?? "actionSheet.action")
+            }
+        }
+        .padding(.vertical, 8)
     }
 }

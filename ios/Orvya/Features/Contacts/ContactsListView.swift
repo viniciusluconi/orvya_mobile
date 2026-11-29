@@ -24,8 +24,8 @@ private final class ContactsListModel {
     }
 }
 
-/// Lista de contatos (`/app/contacts`) no padrão do Astrea: cartões do perfil e índice alfabético logo abaixo do topo,
-/// linhas com o nome e os dados em cinza; busca, filtros, seleção com lote, mesclagem, importação e exportação.
+/// Lista de contatos (`/app/contacts`) no padrão do Astrea: cartões do perfil logo abaixo do topo, linhas com o nome e
+/// os dados em cinza; pesquisa pela lupa do cabeçalho, filtros, seleção com lote, mesclagem, importação e exportação.
 struct ContactsListView: View {
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
@@ -45,10 +45,6 @@ struct ContactsListView: View {
     @State private var selectingAll = false
     @State private var previewer = FilePreviewer()
     @State private var appeared = false
-    @ScaledMetric(relativeTo: .body) private var letterSize: CGFloat = 34
-
-    /// Letras do índice (o filtro `letter` do servidor: A a Z, sem acento).
-    private static let letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map { String($0) }
 
     private var service: ContactsService { ContactsService(client: session.client) }
     private var readOnly: Bool { session.contactsReadOnly }
@@ -58,7 +54,7 @@ struct ContactsListView: View {
         content
             .navigationTitle("Contatos")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar contatos")
+            .orvyaSearch(text: $model.filters.q, prompt: "Buscar contatos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
@@ -106,6 +102,9 @@ struct ContactsListView: View {
                 Text("Contatos vinculados a processos ativos não serão excluídos e continuarão selecionados.")
             }
             .filePreview(previewer)
+            .navigationDestination(for: ContactNotificationsRoute.self) { route in
+                ContactDetailView(id: route.id, initialTab: .notifications)
+            }
             .onAppear {
                 // Volta do detalhe (edição ou exclusão): relê a lista, como a invalidação do web.
                 if appeared, loader.loadedOnce { Task { await loader.reload() } }
@@ -176,24 +175,24 @@ struct ContactsListView: View {
                     .task { await loader.loadMoreIfNeeded(current: c) }
                     .swipeActions(edge: .trailing) {
                         if !readOnly, c.canDelete == true {
-                            Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: "trash") }
+                            Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         }
                         if !readOnly, c.canEdit == true {
-                            Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
+                            Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                                 .tint(Color.brandPrimary)
                         }
                     }
                     .contextMenu {
                         if !readOnly, c.canEdit == true {
-                            Button { editing = c } label: { Label("Editar", systemImage: "pencil") }
+                            Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                         }
                         Button {
-                            router.push(.contact(id: c.id))
+                            openNotifications(c)
                         } label: {
                             Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
                         }
                         if !readOnly, c.canDelete == true {
-                            Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                            Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                         }
                     }
             }
@@ -203,23 +202,22 @@ struct ContactsListView: View {
         }
         .orvyaCanvas()
         .listStyle(.plain)
+        // A pesquisa do cabeçalho abre o teclado; rolar os resultados o fecha.
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await loader.reload() }
         .accessibilityIdentifier("contacts.lista")
     }
 
-    /// Cartões do perfil e índice alfabético, logo abaixo do topo. Somem durante a seleção, como o botão de filtros.
+    /// Cartões do perfil, logo abaixo do topo. Somem durante a seleção, como o botão de filtros.
     private var filtersHeader: some View {
         Section {
-            VStack(alignment: .leading, spacing: 8) {
-                FilterCardBar {
-                    ForEach(ContactsProfileCard.allCases) { card in
-                        FilterCard(title: card.title, systemImage: card.systemImage, selected: model.filters.isClient == card.filter) {
-                            model.filters.isClient = card.filter
-                        }
-                        .accessibilityIdentifier("contacts.perfil.\(card.identifier)")
+            FilterCardBar {
+                ForEach(ContactsProfileCard.allCases) { card in
+                    FilterCard(title: card.title, systemImage: card.systemImage, selected: model.filters.isClient == card.filter) {
+                        model.filters.isClient = card.filter
                     }
+                    .accessibilityIdentifier("contacts.perfil.\(card.identifier)")
                 }
-                letterIndex
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
             .listRowSeparator(.hidden)
@@ -227,41 +225,10 @@ struct ContactsListView: View {
         }
     }
 
-    /// Índice alfabético do Astrea: a letra escolhida mostra os contatos cujo nome começa com ela (o filtro `letter` do
-    /// servidor, sem acento) e tocar nela de novo volta a todos. Filtrar no servidor mantém a paginação por cursor, que
-    /// rolar até a letra só alcançaria nas páginas já carregadas.
-    private var letterIndex: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 2) {
-                ForEach(Self.letters, id: \.self) { letter in
-                    let selected = model.filters.letter == letter
-                    Button {
-                        model.filters.letter = selected ? "" : letter
-                    } label: {
-                        Text(letter)
-                            .font(.orvya(.body, weight: .semibold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .foregroundStyle(selected ? Color.white : Color.orvyaInk)
-                            .frame(width: letterSize, height: letterSize)
-                            .background(selected ? Color.buttonPrimary : Color.clear, in: Circle())
-                            .frame(minWidth: letterSize + 2, minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressDimStyle())
-                    .accessibilityLabel("Letra \(letter)")
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                    .accessibilityIdentifier("contacts.letra.\(letter)")
-                }
-            }
-            .padding(.horizontal, 10)
-        }
-        .scrollIndicators(.hidden)
-    }
-
     private var countText: String {
         if editMode.isEditing {
-            return selection.isEmpty ? "Toque para selecionar" : "\(ContactsPlural.contacts(selection.count)) selecionados de \(loader.total ?? loader.items.count)"
+            if selection.isEmpty { return "Toque para selecionar" }
+            return "\(ContactsPlural.contacts(selection.count)) \(selection.count == 1 ? "selecionado" : "selecionados") de \(loader.total ?? loader.items.count)"
         }
         return ContactsPlural.contacts(loader.total ?? loader.items.count)
     }
@@ -277,7 +244,7 @@ struct ContactsListView: View {
             } else {
                 // Só ícones: no iOS 26, os dois viram a cápsula de vidro do Astrea.
                 Button { showFilters = true } label: {
-                    Image(systemName: "line.3.horizontal.decrease")
+                    Image(systemName: OrvyaIcon.filter)
                 }
                 .accessibilityLabel("Filtros")
                 .accessibilityIdentifier("contacts.filtros")
@@ -294,7 +261,7 @@ struct ContactsListView: View {
                     .accessibilityIdentifier("contacts.exportar")
                     if !readOnly, !loader.items.isEmpty {
                         Divider()
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                             .accessibilityIdentifier("contacts.selecionar")
                     }
                 } label: {
@@ -322,7 +289,7 @@ struct ContactsListView: View {
                     }
                     .disabled(selection.count < 2 || selection.count > 10)
                     Divider()
-                    Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir selecionados", systemImage: "trash") }
+                    Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir selecionados", systemImage: OrvyaIcon.delete) }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")
                 }
@@ -333,6 +300,16 @@ struct ContactsListView: View {
     }
 
     // MARK: Ações
+
+    /// "Notificações" do menu da linha: abre o contato direto na aba Notificações, como o botão da lista do web
+    /// (`/app/contacts/:id/notifications`). Fora de uma folha, abre o contato pela rota comum.
+    private func openNotifications(_ c: Contact) {
+        if router.sheet != nil {
+            router.sheetPath.append(ContactNotificationsRoute(id: c.id))
+        } else {
+            router.push(.contact(id: c.id))
+        }
+    }
 
     private func delete(_ c: Contact) async {
         deleting = nil
@@ -378,6 +355,11 @@ struct ContactsListView: View {
 struct ContactsMergeRequest: Identifiable {
     let id = UUID()
     let ids: [String]
+}
+
+/// Contato aberto direto na aba Notificações (empilhado na folha da lista).
+private struct ContactNotificationsRoute: Hashable {
+    let id: String
 }
 
 /// Linha da lista no padrão do Astrea: o nome em peso médio (com o selo de cliente) e, em cinza embaixo, o apelido, o
@@ -433,6 +415,7 @@ private struct ContactRowLink: View {
     let contact: Contact
 
     @Environment(\.routePresentation) private var presentation
+    @Environment(\.editMode) private var editMode
 
     var body: some View {
         switch presentation {
@@ -445,9 +428,15 @@ private struct ContactRowLink: View {
                 ContactListRow(contact: contact)
             }
             .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
         case .sheet:
-            RouteLink(.contact(id: contact.id)) {
+            if editMode?.wrappedValue.isEditing == true {
+                // Na seleção em lote, o toque marca a linha: o botão que abre a folha sai da frente.
                 ContactListRow(contact: contact)
+            } else {
+                RouteLink(.contact(id: contact.id)) {
+                    ContactListRow(contact: contact)
+                }
             }
         }
     }
@@ -526,10 +515,9 @@ private struct ContactsFiltersSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Aplicar") {
-                        // A busca e a letra do índice ficam na lista; a folha cuida só dos filtros que mostra.
+                        // A pesquisa fica na lista; a folha cuida só dos filtros que mostra.
                         var next = draft
                         next.q = filters.q
-                        next.letter = filters.letter
                         filters = next
                         dismiss()
                     }

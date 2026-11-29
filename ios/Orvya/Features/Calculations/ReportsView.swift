@@ -91,7 +91,7 @@ struct ReportDetailView: View {
                 Button {
                     applied = draft
                 } label: {
-                    Label("Aplicar filtros", systemImage: "line.3.horizontal.decrease")
+                    Label("Aplicar filtros", systemImage: OrvyaIcon.filter)
                 }
                 .disabled(busy || badRange || draftSelection != nil || !dirty)
                 .accessibilityIdentifier("reports.aplicar")

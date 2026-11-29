@@ -64,7 +64,7 @@ struct DocumentsListView: View {
     var body: some View {
         content
             .navigationTitle("Documentos")
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar documentos")
+            .orvyaSearch(text: $model.filters.q, prompt: "Buscar documentos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
@@ -131,16 +131,22 @@ struct DocumentsListView: View {
                 Text("Envie arquivos e gere documentos a partir de modelos.")
             } actions: {
                 if !readOnly {
-                    Button("Enviar documento") { formMode = DocumentsFormRequest(mode: .upload) }.buttonStyle(.borderedProminent)
-                    Button("Gerar documento") { showGenerate = true }.buttonStyle(.bordered)
+                    VStack(spacing: 10) {
+                        Button("Enviar documento") { formMode = DocumentsFormRequest(mode: .upload) }
+                            .buttonStyle(.orvyaPrimary)
+                        Button("Gerar documento") { showGenerate = true }
+                            .buttonStyle(.orvyaSecondary)
+                    }
+                    .frame(maxWidth: 280)
                 }
             }
+            .background(Color.orvyaCanvas)
         } else {
             List(selection: $selection) {
                 if model.filters.isFiltering || editMode.isEditing {
                     Section {
                         HStack {
-                            Text(editMode.isEditing ? "\(ContactsPlural.documents(selection.count)) selecionados" : ContactsPlural.documents(loader.total ?? loader.items.count))
+                            Text(countText)
                                 .font(.orvya(.footnote)).foregroundStyle(.secondary)
                             Spacer()
                             if model.filters.isFiltering {
@@ -173,8 +179,8 @@ struct DocumentsListView: View {
                     }
                     .swipeActions(edge: .trailing) {
                         if !readOnly, d.canEdit {
-                            Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: "trash") }
-                            Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: "pencil") }
+                            Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                                 .tint(Color.brandPrimary)
                         }
                     }
@@ -186,9 +192,19 @@ struct DocumentsListView: View {
             }
             .orvyaCanvas()
             .listStyle(.plain)
+            // A pesquisa do cabeçalho abre o teclado; rolar os resultados o fecha.
+            .scrollDismissesKeyboard(.immediately)
             .refreshable { await loader.reload() }
             .accessibilityIdentifier("documents.lista")
         }
+    }
+
+    private var countText: String {
+        if editMode.isEditing {
+            if selection.isEmpty { return "Toque para selecionar" }
+            return "\(ContactsPlural.documents(selection.count)) \(selection.count == 1 ? "selecionado" : "selecionados")"
+        }
+        return ContactsPlural.documents(loader.total ?? loader.items.count)
     }
 
     @ViewBuilder
@@ -198,14 +214,14 @@ struct DocumentsListView: View {
             Button {
                 let svc = service
                 Task { await previewer.open({ try await svc.export(d.id, format: "docx", fallbackName: d.description) }, toasts: toasts) }
-            } label: { Label("Baixar DOCX", systemImage: "doc") }
+            } label: { Label("Baixar DOCX", systemImage: "arrow.down.doc") }
         }
         if !readOnly, d.canEdit {
-            Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: "pencil") }
+            Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
             Button { Task { await setShared(d, !d.shareWithClient) } } label: {
                 Label(d.shareWithClient ? "Ocultar do cliente" : "Compartilhar com o cliente", systemImage: d.shareWithClient ? "eye.slash" : "person.crop.circle.badge.checkmark")
             }
-            Button(role: .destructive) { deleting = d } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { deleting = d } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
         }
     }
 
@@ -219,12 +235,12 @@ struct DocumentsListView: View {
                     Picker("Ordenação", selection: $model.filters.sort) {
                         ForEach(DocumentSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
                     }
-                    Button { showFilters = true } label: { Label("Filtros", systemImage: "line.3.horizontal.decrease") }
+                    Button { showFilters = true } label: { Label("Filtros", systemImage: OrvyaIcon.filter) }
                         .accessibilityIdentifier("documents.filtros")
                     Button { showTemplates = true } label: { Label("Modelos", systemImage: "square.grid.2x2") }
                         .accessibilityIdentifier("documents.modelos")
                 } label: {
-                    Label("Opções", systemImage: "line.3.horizontal.decrease")
+                    Label("Opções", systemImage: OrvyaIcon.more)
                 }
                 .accessibilityIdentifier("documents.opcoes")
                 Menu {
@@ -238,7 +254,7 @@ struct DocumentsListView: View {
                     }
                     if !loader.items.isEmpty {
                         Divider()
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                     }
                 } label: {
                     Label("Novo documento", systemImage: "plus")
@@ -254,11 +270,11 @@ struct DocumentsListView: View {
                 Menu {
                     Button { Task { await downloadSelected() } } label: { Label("Baixar arquivos", systemImage: "square.and.arrow.down") }
                     if !readOnly {
-                        Button { showResponsible = true } label: { Label("Alterar responsável", systemImage: "person") }
+                        Button { showResponsible = true } label: { Label("Alterar responsável", systemImage: OrvyaIcon.responsible) }
                         Button { Task { await runBatch(.share) } } label: { Label("Compartilhar com clientes", systemImage: "person.crop.circle.badge.checkmark") }
                         Button { Task { await runBatch(.unshare) } } label: { Label("Ocultar dos clientes", systemImage: "eye.slash") }
                         Divider()
-                        Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmBatchDelete = true } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                     }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")
@@ -317,7 +333,7 @@ struct DocumentsListView: View {
             if selection.isEmpty { editMode = .inactive }
             await loader.reload()
             let done: (one: String, many: String, verb: String) = switch action {
-            case .delete: (one: "excluído", many: "excluídos", verb: "alterado")
+            case .delete: (one: "excluído", many: "excluídos", verb: "excluído")
             case .responsible: (one: "atualizado", many: "atualizados", verb: "alterado")
             case .share: (one: "compartilhado", many: "compartilhados", verb: "alterado")
             case .unshare: (one: "ocultado", many: "ocultados", verb: "alterado")
@@ -435,7 +451,7 @@ private struct DocumentsResponsibleSheet: View {
                 }.orvyaHeaderTint() }
             }
         }
-        .presentationDetents([.medium])
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -494,16 +510,28 @@ private struct DocumentsFiltersSheet: View {
     @State private var draftClient: SuggestOption?
     @State private var draftLink: SuggestOption?
 
+    /// "De" depois de "Até": o "Aplicar" fica desabilitado e o aviso explica por quê.
+    private var invalidRange: Bool {
+        if let f = draft.from, let t = draft.to { return f > t }
+        return false
+    }
+
     var body: some View {
         NavigationStack {
             Form {
-                Section("Período") {
+                Section {
                     Picker("Tipo de período", selection: $draft.period) {
                         Text("Criados entre").tag(DocumentFilters.Period.created)
                         Text("Atualizados entre").tag(DocumentFilters.Period.updated)
                     }
                     ContactsOptionalDateField(title: "De", date: $draft.from)
                     ContactsOptionalDateField(title: "Até", date: $draft.to)
+                } header: {
+                    Text("Período")
+                } footer: {
+                    if invalidRange {
+                        Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                    }
                 }
                 Section {
                     Picker("Responsável", selection: $draft.responsibleId) {
@@ -536,7 +564,7 @@ private struct DocumentsFiltersSheet: View {
                         link = draftLink
                         dismiss()
                     }
-                    .disabled({ if let f = draft.from, let t = draft.to { return f > t } else { return false } }())
+                    .disabled(invalidRange)
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar") {

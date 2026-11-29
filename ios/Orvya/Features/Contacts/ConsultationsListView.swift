@@ -46,7 +46,7 @@ struct ConsultationsListView: View {
     var body: some View {
         content
             .navigationTitle("Atendimentos")
-            .searchable(text: $model.filters.q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar atendimentos")
+            .orvyaSearch(text: $model.filters.q, prompt: "Buscar atendimentos")
             .environment(\.editMode, $editMode)
             .hidesTabBar(editMode.isEditing)
             .toolbar { toolbar }
@@ -90,14 +90,19 @@ struct ConsultationsListView: View {
             } description: {
                 Text("Registre as conversas com clientes e vincule documentos e atividades.")
             } actions: {
-                if !readOnly { Button("Adicionar atendimento") { showForm = true }.buttonStyle(.borderedProminent) }
+                if !readOnly {
+                    Button("Adicionar atendimento") { showForm = true }
+                        .buttonStyle(.orvyaPrimary)
+                        .frame(maxWidth: 280)
+                }
             }
+            .background(Color.orvyaCanvas)
         } else {
             List(selection: $selection) {
                 Section {
                     HStack {
                         Text(editMode.isEditing && !selection.isEmpty
-                             ? "\(ContactsPlural.consultations(selection.count)) selecionados"
+                             ? "\(ContactsPlural.consultations(selection.count)) \(selection.count == 1 ? "selecionado" : "selecionados")"
                              : "\(loader.total ?? loader.items.count) de \(model.grandTotal ?? 0) atendimentos")
                             .font(.orvya(.footnote)).foregroundStyle(.secondary)
                         Spacer()
@@ -123,7 +128,7 @@ struct ConsultationsListView: View {
                     .swipeActions(edge: .trailing) {
                         if !readOnly, c.permissions.canEdit {
                             Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
+                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
                             }
                             .tint(c.isActive ? Color.graphite : Color.brandPrimary)
                         }
@@ -131,7 +136,7 @@ struct ConsultationsListView: View {
                     .contextMenu {
                         if !readOnly, c.permissions.canEdit {
                             Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
+                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
                             }
                         }
                     }
@@ -142,6 +147,8 @@ struct ConsultationsListView: View {
             }
             .orvyaCanvas()
             .listStyle(.plain)
+            // A pesquisa do cabeçalho abre o teclado; rolar os resultados o fecha.
+            .scrollDismissesKeyboard(.immediately)
             .refreshable { await loader.reload() }
             .accessibilityIdentifier("consultations.lista")
         }
@@ -154,7 +161,7 @@ struct ConsultationsListView: View {
                 Button("OK") { editMode = .inactive; selection = [] }
             } else {
                 Button { showFilters = true } label: {
-                    Label("Filtros", systemImage: "line.3.horizontal.decrease")
+                    Label("Filtros", systemImage: OrvyaIcon.filter)
                 }
                 .accessibilityIdentifier("consultations.filtros")
                 if !readOnly {
@@ -162,7 +169,7 @@ struct ConsultationsListView: View {
                         Button { showForm = true } label: { Label("Adicionar atendimento", systemImage: "plus") }
                             .accessibilityIdentifier("consultations.novo")
                         if !loader.items.isEmpty {
-                            Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                            Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                         }
                     } label: {
                         Label("Adicionar", systemImage: "plus")
@@ -175,10 +182,10 @@ struct ConsultationsListView: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 Spacer()
                 Menu {
-                    Button { Task { await runBatch(.close) } } label: { Label("Encerrar atendimentos", systemImage: "checkmark") }
-                    Button { Task { await runBatch(.reopen) } } label: { Label("Reabrir atendimentos", systemImage: "arrow.uturn.backward") }
+                    Button { Task { await runBatch(.close) } } label: { Label("Encerrar atendimentos", systemImage: OrvyaIcon.complete) }
+                    Button { Task { await runBatch(.reopen) } } label: { Label("Reabrir atendimentos", systemImage: OrvyaIcon.reopen) }
                     Divider()
-                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir atendimentos", systemImage: "trash") }
+                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir atendimentos", systemImage: OrvyaIcon.delete) }
                 } label: {
                     Text(batchRunning ? "Processando…" : "Ações (\(selection.count))")
                 }
@@ -277,6 +284,12 @@ private struct ConsultationsFiltersSheet: View {
     @State private var draft = ConsultationFilters()
     @State private var draftClient: SuggestOption?
 
+    /// "De" depois de "Até": o "Aplicar" fica desabilitado e o aviso explica por quê.
+    private var invalidRange: Bool {
+        if let f = draft.from, let t = draft.to { return f > t }
+        return false
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -286,9 +299,15 @@ private struct ConsultationsFiltersSheet: View {
                     Text("Todos").tag(ConsultationFilters.Status.all)
                 }
                 .pickerStyle(.segmented)
-                Section("Criados") {
+                Section {
                     ContactsOptionalDateField(title: "De", date: $draft.from)
                     ContactsOptionalDateField(title: "Até", date: $draft.to)
+                } header: {
+                    Text("Criados")
+                } footer: {
+                    if invalidRange {
+                        Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                    }
                 }
                 Section("Cliente") {
                     EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
@@ -308,7 +327,7 @@ private struct ConsultationsFiltersSheet: View {
                         client = draftClient
                         dismiss()
                     }
-                    .disabled({ if let f = draft.from, let t = draft.to { return f > t } else { return false } }())
+                    .disabled(invalidRange)
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .bottomBar) {
                     Button("Limpar") {

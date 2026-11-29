@@ -85,6 +85,8 @@ struct AgendaScreen: View {
     @State private var previewer = FilePreviewer()
     @State private var scroll = ScrollRequest()
     @ScaledMetric(relativeTo: .title) private var dayColumnWidth: CGFloat = 48
+    /// Altura de uma linha de texto `.body` (a do botão "Hoje"), para a folga do fim da lista.
+    @ScaledMetric(relativeTo: .body) private var bodyLine: CGFloat = 22
 
     /// Pedido de rolagem da lista até um dia (o `token` muda a cada pedido, mesmo que o dia se repita).
     private struct ScrollRequest {
@@ -149,17 +151,19 @@ struct AgendaScreen: View {
                 content
             }
         }
+        // O topo fixo fica por dentro da pesquisa: o campo da lupa abre logo abaixo da barra, acima de Lista/Mês e da
+        // semana (com o topo aplicado por fora, o campo aparecia embaixo dele, longe da lupa).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !moduleEmpty { header }
+        }
         // Título compacto e central, como no Astrea: o ano do período (ou o título do atalho do Início).
         .navigationTitle(barTitle)
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $search, prompt: "Pesquisar atividade")
+        .orvyaSearch(text: $search, prompt: "Pesquisar atividade")
         .hidesTabBar(editMode.isEditing)
         .navigationBarBackButtonHidden(editMode.isEditing)
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if !moduleEmpty { header }
-        }
         .activityActions(center)
         .activityBulk(bulk, total: selection.count) { failed in finishBulk(failed) }
         .filePreview(previewer)
@@ -227,6 +231,9 @@ struct AgendaScreen: View {
         // Mesmo fundo da lista, com a linha fina do web entre o topo fixo e os dias que rolam.
         .background(Color.orvyaCanvas)
         .overlay(alignment: .bottom) { OrvyaDivider() }
+        // O topo não rola: nos maiores tamanhos de texto ele para no primeiro de acessibilidade, para a lista continuar
+        // com espaço na tela (os dias e os cartões que rolam seguem o tamanho escolhido).
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     /// O mês com as setas, como no Astrea; nas atrasadas e nos intervalos do Início, o título do período.
@@ -321,9 +328,11 @@ struct AgendaScreen: View {
         return AgendaDayText.month(anchor)
     }
 
-    /// Título da barra: o do atalho do Início ou, como no Astrea, o ano do período.
+    /// Título da barra: o do atalho do Início enquanto a agenda mostra o período dele (ao trocar de mês, de dia fora do
+    /// intervalo, de visualização ou tirar "Atrasadas", o título "Hoje" ou "Atrasados" deixaria de valer) e, nos demais
+    /// casos, como no Astrea, o ano do período.
     private var barTitle: String {
-        if let title { return title }
+        if let title, !configured || (mode == initialMode && range == initialRange && overdue == initialOverdue) { return title }
         if overdue { return "Agenda" }
         if mode == .list, let range {
             return range.lowerBound.year == range.upperBound.year ? String(range.lowerBound.year) : "Agenda"
@@ -376,8 +385,9 @@ struct AgendaScreen: View {
                 }
                 .listStyle(.plain)
                 .orvyaCanvas()
-                // Folga no fim para o último cartão passar acima do botão "Hoje".
-                .contentMargins(.bottom, 72, for: .scrollContent)
+                // Folga no fim para o último cartão passar acima do botão "Hoje" (16 pt de margem, o botão, que cresce
+                // com o Dynamic Type, e 12 pt de respiro).
+                .contentMargins(.bottom, 28 + max(44, bodyLine), for: .scrollContent)
                 .refreshable { await load() }
                 .accessibilityIdentifier("activities.lista")
                 .overlay {
@@ -436,7 +446,7 @@ struct AgendaScreen: View {
         // A coluna do dia ganha o mês quando a lista passa de um mês (atrasadas e alguns intervalos).
         let showsMonth = shownPeriod.map { $0.lowerBound.month != $0.upperBound.month || $0.lowerBound.year != $0.upperBound.year } ?? true
         if days.isEmpty {
-            emptyRow(overdue ? "Nenhuma atividade atrasada." : "Nenhuma atividade no período.")
+            emptyRow(overdue ? "Nenhuma atividade atrasada." : shownQuery?.q != nil ? "Nenhuma atividade encontrada para a pesquisa." : "Nenhuma atividade no período.")
         }
         ForEach(days) { g in
             dayHeader(g, showsMonth: showsMonth)
@@ -542,7 +552,7 @@ struct AgendaScreen: View {
             ToolbarItem(placement: .topBarLeading) { Group { moreMenu }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button { showFilters = true } label: {
-                    Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: "line.3.horizontal.decrease")
+                    Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: OrvyaIcon.filter)
                 }
                 .accessibilityIdentifier("activities.filtros")
                 AddActivityMenu(center: center, context: { context(for: overdue ? today : anchor) })
@@ -562,17 +572,16 @@ struct AgendaScreen: View {
         }
     }
 
-    /// Demais ações da agenda: seleção em lote, atrasadas, comentários recentes, assinatura, planilha e BI.
+    /// Demais ações da agenda: seleção em lote, atrasadas, comentários recentes, assinatura e planilha.
     private var moreMenu: some View {
         Menu {
             if !session.activityReadOnly {
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark") }
+                Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
             }
             Button { overdue = true; mode = .list } label: { Label("Atividades atrasadas", systemImage: "exclamationmark.triangle") }
             Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
             Button { showIcal = true } label: { Label("Assinar no calendário", systemImage: "calendar.badge.plus") }
             Button { export() } label: { Label("Exportar planilha", systemImage: "tablecells") }
-            Button { router.push(.module("dashboards")) } label: { Label("Business Intelligence", systemImage: "chart.line.uptrend.xyaxis") }
         } label: {
             Label("Mais", systemImage: "ellipsis")
         }
@@ -603,6 +612,9 @@ struct AgendaScreen: View {
             error = nil
             let ids = Set(result.items.map(\.id))
             selection = selection.filter { ids.contains($0) }
+            // Criada a primeira atividade do escritório (a carga roda de novo a cada alteração), a agenda sai do estado
+            // inicial do módulo, mesmo que a atividade nova seja de outro período.
+            if moduleEmpty { await checkEmpty() }
         } catch APIError.cancelled {
         } catch is CancellationError {
         } catch {
@@ -669,7 +681,9 @@ private struct AgendaWeekStrip: View {
     let count: (LocalDate) -> Int
     let onSelect: (LocalDate) -> Void
 
-    @ScaledMetric(relativeTo: .title3) private var circle: CGFloat = 40
+    @ScaledMetric(relativeTo: .title3) private var scaledCircle: CGFloat = 40
+    /// O círculo cresce com o texto até caber nas sete colunas do iPhone mais estreito (sem invadir o dia vizinho).
+    private var circle: CGFloat { min(scaledCircle, 46) }
 
     var body: some View {
         let first = ActivityClock.startOfWeek(selected)
@@ -775,7 +789,9 @@ struct AgendaMonthGrid: View {
     var colors: (LocalDate) -> [Color] = { _ in [] }
     let onSelect: (LocalDate) -> Void
 
-    @ScaledMetric(relativeTo: .body) private var circle: CGFloat = 36
+    @ScaledMetric(relativeTo: .body) private var scaledCircle: CGFloat = 36
+    /// O círculo cresce com o texto até caber nas sete colunas do iPhone mais estreito (sem invadir o dia vizinho).
+    private var circle: CGFloat { min(scaledCircle, 46) }
 
     private var weeks: [[LocalDate]] {
         let first = ActivityClock.startOfWeek(ActivityClock.startOfMonth(month))
@@ -841,7 +857,7 @@ struct AgendaMonthGrid: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(BR.longDate(day)), \(n == 0 ? "sem atividades" : n == 1 ? "1 atividade" : "\(n) atividades")")
+        .accessibilityLabel("\(isToday ? "Hoje, " : "")\(BR.longDate(day)), \(n == 0 ? "sem atividades" : n == 1 ? "1 atividade" : "\(n) atividades")")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -961,7 +977,7 @@ struct AgendaIcalSheet: View {
                             Button {
                                 UIPasteboard.general.string = feed.url
                                 toasts.success("Link copiado.")
-                            } label: { Label("Copiar link", systemImage: "doc.on.doc") }
+                            } label: { Label("Copiar link", systemImage: OrvyaIcon.copy) }
                             if let url = URL(string: feed.url) {
                                 ShareLink(item: url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
                             }

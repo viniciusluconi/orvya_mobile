@@ -32,6 +32,8 @@ struct RgpsBenefitsView: View {
     @State private var model: RgpsEditorModel
     @State private var previewer = FilePreviewer()
     @State private var pendingCnis: JSONValue?
+    /// Períodos de deficiência abertos (o recém-incluído abre já com os campos).
+    @State private var expandedPcd: Set<Int> = []
 
     init(id: String?, prefillMatterId: String? = nil, prefillContactId: String? = nil) {
         self.prefillMatterId = prefillMatterId
@@ -186,10 +188,12 @@ struct RgpsBenefitsView: View {
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
-                        Button("Remover", role: .destructive) {
+                        Button(role: .destructive) {
                             var list = model.array("periodosContribuicao")
                             if list.indices.contains(i) { list.remove(at: i) }
                             model.setArray("periodosContribuicao", list)
+                        } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
                         }
                     }
                 }
@@ -226,26 +230,39 @@ struct RgpsBenefitsView: View {
     private var pcdSection: some View {
         let rows = model.array("periodosPcd")
         return Section {
+            // Um grupo por período, como os outros débitos dos atrasados, com cada campo na própria linha: com as duas
+            // datas na mesma linha, um toque acionava os dois "Definir" de uma vez.
             ForEach(Array(rows.indices), id: \.self) { i in
-                VStack(alignment: .leading) {
+                DisclosureGroup(isExpanded: Binding(get: { expandedPcd.contains(i) }, set: { open in
+                    if open { expandedPcd.insert(i) } else { expandedPcd.remove(i) }
+                })) {
                     CalcDateField(title: "Início", date: model.requiredDate("periodosPcd.\(i).dataInicial"), allowsClear: false)
                     CalcDateField(title: "Término", date: model.requiredDate("periodosPcd.\(i).dataFinal"), allowsClear: false)
                     Picker("Grau", selection: model.choice("periodosPcd.\(i).grauDeficiencia", default: "LEVE")) {
                         ForEach(RgpsLabels.grauDeficiencia) { o in Text(o.label).tag(o.value) }
                     }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Período \(i + 1)").foregroundStyle(Color.orvyaInk)
+                        Text(pcdSummary(rows[i])).font(.orvya(.caption)).foregroundStyle(.secondary)
+                    }
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
-                        Button("Remover", role: .destructive) {
+                        Button(role: .destructive) {
                             var list = model.array("periodosPcd")
                             if list.indices.contains(i) { list.remove(at: i) }
                             model.setArray("periodosPcd", list)
+                            expandedPcd = []
+                        } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
                         }
                     }
                 }
             }
             if editable {
                 Button {
+                    expandedPcd.insert(rows.count)
                     model.setArray("periodosPcd", rows + [.object(["dataInicial": .string(""), "dataFinal": .string(""), "grauDeficiencia": .string("LEVE")])])
                 } label: { Label("Incluir período de deficiência", systemImage: "plus") }
             }
@@ -255,6 +272,12 @@ struct RgpsBenefitsView: View {
             Text("Grau da deficiência em cada período (LC 142/2013).")
         }
         .disabled(!editable)
+    }
+
+    /// "01/01/2010 a 31/12/2015 · Moderada", no título do período de deficiência.
+    private func pcdSummary(_ p: JSONValue) -> String {
+        let grade = RgpsLabels.label(RgpsLabels.grauDeficiencia, p["grauDeficiencia"]?.stringValue) ?? "Leve"
+        return "\(CalcMoney.date(p["dataInicial"]?.stringValue)) a \(CalcMoney.date(p["dataFinal"]?.stringValue)) · \(grade)"
     }
 
     private func applyCnis(_ r: JSONValue) {
@@ -347,6 +370,7 @@ struct RgpsPeriodEditor: View {
                     }
                 }
                 .orvyaCanvas()
+                .scrollDismissesKeyboard(.interactively)
                 .navigationTitle("Salários do período")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

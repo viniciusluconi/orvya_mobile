@@ -37,7 +37,7 @@ struct SavedCalculationsView: View {
         content
             .navigationTitle("Meus cálculos")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $model.query, prompt: "Pesquisar cálculos")
+            .orvyaSearch(text: $model.query, prompt: "Pesquisar cálculos")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { Group {
                     Menu {

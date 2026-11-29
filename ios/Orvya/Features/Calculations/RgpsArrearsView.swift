@@ -228,10 +228,12 @@ struct RgpsArrearsView: View {
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
-                        Button("Remover", role: .destructive) {
+                        Button(role: .destructive) {
                             var list = model.array("outroDebitos")
                             if list.indices.contains(i) { list.remove(at: i) }
                             model.setArray("outroDebitos", list)
+                        } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
                         }
                     }
                 }
@@ -313,10 +315,12 @@ struct RgpsBenefitListSection: View {
                 }
                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                     if editable {
-                        Button("Remover", role: .destructive) {
+                        Button(role: .destructive) {
                             var list = model.array(path)
                             if list.indices.contains(i) { list.remove(at: i) }
                             model.setArray(path, list)
+                        } label: {
+                            Label("Remover", systemImage: OrvyaIcon.delete)
                         }
                     }
                 }

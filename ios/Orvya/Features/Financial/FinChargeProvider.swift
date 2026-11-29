@@ -570,21 +570,16 @@ struct FinEfiStatementView: View {
                     Text("Nenhuma movimentação no período.").foregroundStyle(.secondary)
                 }
                 ForEach(lines) { l in
-                    Button {
-                        if l.source == "PIX_IN" || l.source == "PIX_OUT" || l.source == "REFUND_IN" || l.source == "REFUND_OUT" {
-                            Task { await previewer.open({ try await session.finCharges.efiReceipt(accountId: accountId, lineId: l.id) }, toasts: toasts) }
-                        }
-                    } label: {
-                        HStack(alignment: .top) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(l.counterpartName ?? l.sourceLabel ?? "Movimentação").foregroundStyle(Color.orvyaInk)
-                                Text([l.sourceLabel, l.date.flatMap { LocalDate(iso: $0) }.map { BR.date($0) }, l.statusLabel].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
+                    // Só as movimentações com comprovante (Pix e devoluções) são tocáveis: as demais eram botões sem ação.
+                    Group {
+                        if Self.hasReceipt(l) {
+                            Button {
+                                Task { await previewer.open({ try await session.finCharges.efiReceipt(accountId: accountId, lineId: l.id) }, toasts: toasts) }
+                            } label: {
+                                lineRow(l)
                             }
-                            Spacer()
-                            Text((l.direction == "OUT" ? "− " : "") + BR.money(l.amount))
-                                .font(.orvya(.body).monospacedDigit())
-                                .foregroundStyle(l.direction == "IN" ? Color.statusSuccess : Color.statusDanger)
+                        } else {
+                            lineRow(l)
                         }
                     }
                     .task {
@@ -598,7 +593,7 @@ struct FinEfiStatementView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Extrato da Efí")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $q, prompt: "Buscar no extrato")
+        .orvyaSearch(text: $q, prompt: "Buscar no extrato")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
@@ -608,7 +603,12 @@ struct FinEfiStatementView: View {
             }.orvyaHeaderTint() }
         }
         .task { await balance.load { try await session.finCharges.efiBalance(accountId: accountId) } }
-        .task(id: key) { await reload() }
+        .task(id: key) {
+            // Espera a digitação na busca, como nas demais listas (antes, uma consulta por tecla).
+            if !q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
+            guard !Task.isCancelled else { return }
+            await reload()
+        }
         .refreshable {
             await balance.load { try await session.finCharges.efiBalance(accountId: accountId, fresh: true) }
             await reload()
@@ -617,6 +617,25 @@ struct FinEfiStatementView: View {
     }
 
     private var range: (from: LocalDate?, to: LocalDate?) { period.range(today: session.finAccess.today) }
+
+    /// Pix e devoluções têm comprovante na Efí.
+    private static func hasReceipt(_ l: FinEfiStatementLine) -> Bool {
+        ["PIX_IN", "PIX_OUT", "REFUND_IN", "REFUND_OUT"].contains { $0 == l.source }
+    }
+
+    private func lineRow(_ l: FinEfiStatementLine) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(l.counterpartName ?? l.sourceLabel ?? "Movimentação").foregroundStyle(Color.orvyaInk)
+                Text([l.sourceLabel, l.date.flatMap { LocalDate(iso: $0) }.map { BR.date($0) }, l.statusLabel].compactMap { $0 }.joined(separator: " · "))
+                    .font(.orvya(.caption)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text((l.direction == "OUT" ? "− " : "") + BR.money(l.amount))
+                .font(.orvya(.body).monospacedDigit())
+                .foregroundStyle(l.direction == "IN" ? Color.statusSuccess : Color.statusDanger)
+        }
+    }
 
     private func reload() async {
         page = 1

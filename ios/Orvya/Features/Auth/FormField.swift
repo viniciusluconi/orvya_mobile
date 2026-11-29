@@ -14,7 +14,9 @@ struct LabeledField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            // O rótulo já vai no campo (`accessibilityLabel`): fora do VoiceOver, para não ser lido duas vezes.
             Text(label).font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
+                .accessibilityHidden(true)
             Group {
                 if secure {
                     SecureField(placeholder, text: $text)

@@ -42,7 +42,6 @@ struct ConsultationDetailView: View {
             }
         }
         .navigationTitle("Atendimento")
-        .recordsRecent(.consultation, id: id, title: state.value?.subject)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let c = state.value { toolbar(c) }
@@ -130,20 +129,20 @@ struct ConsultationDetailView: View {
                     .accessibilityIdentifier("consultations.note.\(n.id)")
                     .swipeActions(edge: .trailing) {
                         if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
-                            Button(role: .destructive) { deletingNote = n } label: { Label("Excluir", systemImage: "trash") }
+                            Button(role: .destructive) { deletingNote = n } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         }
                         if !readOnly, n.permissions.canEdit {
-                            Button { editingNote = n } label: { Label("Editar", systemImage: "pencil") }
+                            Button { editingNote = n } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                                 .tint(Color.brandPrimary)
                         }
                     }
                     .contextMenu {
                         if !readOnly, n.permissions.canEdit {
-                            Button { editingNote = n } label: { Label("Editar registro", systemImage: "pencil") }
+                            Button { editingNote = n } label: { Label("Editar registro", systemImage: OrvyaIcon.edit) }
                         }
-                        Button { UIPasteboard.general.string = n.plainText } label: { Label("Copiar texto", systemImage: "doc.on.doc") }
+                        Button { UIPasteboard.general.string = n.plainText } label: { Label("Copiar texto", systemImage: OrvyaIcon.copy) }
                         if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
-                            Button(role: .destructive) { deletingNote = n } label: { DestructiveLabel("Excluir registro", systemImage: "trash") }
+                            Button(role: .destructive) { deletingNote = n } label: { DestructiveLabel("Excluir registro", systemImage: OrvyaIcon.delete) }
                         }
                     }
                 }
@@ -164,19 +163,18 @@ struct ConsultationDetailView: View {
     private func toolbar(_ c: Consultation) -> some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if !readOnly {
-                Menu {
-                    Button { sheet = .document } label: { Label("Documento", systemImage: "doc.badge.plus") }
-                } label: {
-                    Label("Adicionar ao atendimento", systemImage: "plus")
+                // Só há o documento para adicionar: o "+" abre direto o envio, sem um menu de uma opção.
+                Button { sheet = .document } label: {
+                    Label("Adicionar documento ao atendimento", systemImage: "plus")
                 }
                 .accessibilityIdentifier("consultations.detail.adicionar")
             }
             Menu {
                 if !readOnly, c.permissions.canEdit {
-                    Button { sheet = .edit } label: { Label("Editar", systemImage: "pencil") }
+                    Button { sheet = .edit } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                         .accessibilityIdentifier("consultations.detail.editar")
                     Button { Task { await toggleStatus(c) } } label: {
-                        Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? "checkmark" : "arrow.uturn.backward")
+                        Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
                     }
                     .accessibilityIdentifier("consultations.detail.status")
                 }
@@ -189,11 +187,11 @@ struct ConsultationDetailView: View {
                     Task { await previewer.open({ try await svc.report(cid) }, toasts: toasts) }
                 } label: { Label("Relatório em PDF", systemImage: "doc.richtext") }
                 if !readOnly, c.notes.contains(where: { $0.permissions.canDelete }), c.notes.count > 1 {
-                    Button(role: .destructive) { sheet = .deleteNotes } label: { DestructiveLabel("Excluir registros…", systemImage: "checklist") }
+                    Button(role: .destructive) { sheet = .deleteNotes } label: { DestructiveLabel("Excluir registros…", systemImage: OrvyaIcon.delete) }
                 }
                 if !readOnly, c.permissions.canDelete {
                     Divider()
-                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                         .accessibilityIdentifier("consultations.detail.excluir")
                 }
             } label: {

@@ -49,7 +49,7 @@ struct GlobalSearchView: View {
                         ForEach(recents, id: \.key) { r in
                             resultLink(r)
                                 .swipeActions {
-                                    Button("Excluir", role: .destructive) { forget(r) }
+                                    Button(role: .destructive) { forget(r) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 }
                         }
                     } header: {
@@ -72,7 +72,8 @@ struct GlobalSearchView: View {
                 case let .loaded(results):
                     Section {
                         if results.isEmpty {
-                            ContentUnavailableView.search(text: trimmed)
+                            // O estado vazio do Orvya no lugar do `ContentUnavailableView.search`, com os mesmos textos.
+                            EmptyStateView(title: "Nenhum resultado para “\(trimmed)”", message: "Confira a ortografia ou tente outra pesquisa.", systemImage: "magnifyingglass")
                                 .listRowBackground(Color.clear)
                         }
                         ForEach(results, id: \.key) { r in resultLink(r) }

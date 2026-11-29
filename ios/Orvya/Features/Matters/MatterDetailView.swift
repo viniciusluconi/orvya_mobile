@@ -106,7 +106,6 @@ struct MatterDetailView: View {
 
 private struct MatterDetailContent: View {
     let id: String
-    let movementId: String?
 
     @Environment(SessionStore.self) var session
     @Environment(ToastCenter.self) var toasts
@@ -121,12 +120,16 @@ private struct MatterDetailContent: View {
     @State var previewer = FilePreviewer()
     @State var busy = false
     @State var showValues = false
+    /// Andamento do link ou da notificação: realçado uma vez só; ao voltar à aba, a lista não pula de novo até ele.
+    @State var focusMovementId: String?
+    @State var activityEvents = ActivityEvents.shared
+    @State var stripPositioned = false
 
     init(id: String, client: APIClient, initialTab: String?, movementId: String?) {
         self.id = id
-        self.movementId = movementId
         _loader = State(initialValue: Loader { try await MattersService(client: client).overview(id) })
         _tab = State(initialValue: MatterTab(param: initialTab))
+        _focusMovementId = State(initialValue: movementId)
     }
 
     private var svc: MattersService { MattersService(client: session.client) }
@@ -155,6 +158,9 @@ private struct MatterDetailContent: View {
         .task {
             if case .idle = loader.state { await loader.load() }
         }
+        // Atividade criada, concluída, editada ou excluída (aqui ou no detalhe dela, empilhado nesta folha): os
+        // contadores, as próximas atividades e a aba aberta se atualizam.
+        .onChange(of: activityEvents.revision) { Task { await refresh() } }
     }
 
     // MARK: - Conteúdo carregado
@@ -168,7 +174,7 @@ private struct MatterDetailContent: View {
                 case .data:
                     MatterOverviewTab(overview: ov, refreshToken: refreshToken, open: { sheet = $0 }, select: { t, s in select(t, s) }, refresh: { await refresh() })
                 case .events:
-                    MatterMovementsTab(matter: m, focusId: movementId, refreshToken: refreshToken, open: { sheet = $0 }, onChanged: { await refresh() })
+                    MatterMovementsTab(matter: m, focusId: focusMovementId, refreshToken: refreshToken, open: { sheet = $0 }, onChanged: { await refreshAndNotify() })
                 case .activities:
                     MatterActivitiesTab(matter: m, initialStatus: activityStatus, refreshToken: refreshToken, open: { sheet = $0 })
                 case .documents:
@@ -182,7 +188,6 @@ private struct MatterDetailContent: View {
         // Mesmo fundo das listas agrupadas das abas: a faixa de seções e a barra de navegação não viram uma tira branca.
         .background(Color.orvyaCanvas)
         .navigationTitle(m.title)
-        .recordsRecent(.matter, id: id, title: m.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar(ov) }
         .sheet(item: $sheet) { s in sheetView(s, ov) }
@@ -195,6 +200,9 @@ private struct MatterDetailContent: View {
         .navigationDestination(isPresented: $showValues) { MatterValuesView(matterId: m.id) }
         .filePreview(previewer)
         .overlay { if busy { ProgressView().padding(20).orvyaSurface(RoundedRectangle(cornerRadius: 12)) } }
+        .onChange(of: tab) { old, _ in
+            if old == .events { focusMovementId = nil }
+        }
         .accessibilityIdentifier("matters.detalhe")
     }
 
@@ -210,10 +218,15 @@ private struct MatterDetailContent: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 6)
+                .padding(.vertical, 1)
             }
             .scrollIndicators(.hidden)
-            .onAppear { proxy.scrollTo(tab, anchor: .center) }
+            .onAppear {
+                // Só na primeira vez (seção do link à vista): ao voltar de uma tela empilhada, a faixa fica onde estava.
+                guard !stripPositioned else { return }
+                stripPositioned = true
+                proxy.scrollTo(tab, anchor: .center)
+            }
             .onChange(of: tab) { _, t in
                 withAnimation(.easeInOut(duration: 0.2)) { proxy.scrollTo(t, anchor: .center) }
             }
@@ -232,16 +245,20 @@ private struct MatterDetailContent: View {
                 if let count {
                     Text(BR.integer(count))
                         .monospacedDigit()
-                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.secondary)
+                        .foregroundStyle(selected ? Color.white.opacity(0.85) : Color.graphite)
                 }
             }
-            .font(.orvya(.subheadline, weight: selected ? .semibold : .regular))
+            // Mesmo peso nas duas situações (o escolhido se distingue pelo azul): a cápsula não alarga ao ser escolhida
+            // e a faixa não se desloca a cada toque.
+            .font(.orvya(.subheadline, weight: .medium))
             .lineLimit(1)
             .padding(.horizontal, 14)
             .frame(minHeight: 34)
             .foregroundStyle(selected ? Color.white : Color.orvyaInk)
             .background(selected ? Color.buttonPrimary : Color.orvyaSoft, in: Capsule())
-            .contentShape(Capsule())
+            // Toque de 44 pt de altura sem aumentar a cápsula.
+            .padding(.vertical, 5)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -268,6 +285,13 @@ private struct MatterDetailContent: View {
     private func refresh() async {
         await loader.load()
         refreshToken += 1
+    }
+
+    /// Depois de uma alteração do processo (dados, importante, situação, vínculo, apensos, andamentos): recarrega o
+    /// detalhe e avisa a lista de processos aberta por baixo da folha.
+    private func refreshAndNotify() async {
+        MatterEvents.shared.changed()
+        await refresh()
     }
 
     // MARK: - Barra de ferramentas
@@ -314,14 +338,14 @@ private struct MatterDetailContent: View {
         let canChange = m.permissions.canEdit && !readOnly
         if canChange {
             Button { Task { await toggleImportant(m) } } label: {
-                Label(m.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark")
+                Label(m.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: m.isImportant ? OrvyaIcon.unimportant : OrvyaIcon.important)
             }
             .accessibilityIdentifier("matters.detalhe.importante")
             Divider()
-            Button { sheet = .edit(.process) } label: { Label("Editar", systemImage: "pencil") }
+            Button { sheet = .edit(.process) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                 .accessibilityIdentifier("matters.detalhe.editar")
             Button { if m.isActive { ask = .close } else { Task { await perform(.close, m) } } } label: {
-                Label(m.isActive ? "Encerrar" : "Ativar", systemImage: m.isActive ? "archivebox" : "arrow.uturn.backward")
+                Label(m.isActive ? "Encerrar" : "Ativar", systemImage: m.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
             }
             .accessibilityIdentifier("matters.detalhe.encerrar")
         }
@@ -350,7 +374,7 @@ private struct MatterDetailContent: View {
         Button { download(.parties) } label: { Label("Exportar partes (XLSX)", systemImage: "tablecells") }
         if !readOnly && m.permissions.canDelete {
             Divider()
-            Button(role: .destructive) { ask = .delete } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { ask = .delete } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                 .accessibilityIdentifier("matters.detalhe.excluir")
         }
     }
@@ -369,15 +393,16 @@ private struct MatterDetailContent: View {
         case let .edit(group):
             MatterFormView(mode: .edit(m, group)) { saved in
                 loader.set(ov.replacing(matter: saved))
-                Task { await refresh() }
+                Task { await refreshAndNotify() }
             }
+        // A atividade e o registro salvos avisam `ActivityEvents`, que já atualiza este processo (e a agenda).
         case let .activity(type, movementId, suggestion):
-            MatterActivityFormView(matter: MatterChoice(id: m.id, title: m.title), type: type, movementId: movementId, suggestion: suggestion) { Task { await refresh() } }
+            MatterActivityFormView(matter: MatterChoice(id: m.id, title: m.title), type: type, movementId: movementId, suggestion: suggestion) {}
         case .record:
-            MatterRecordFormView(matter: MatterChoice(id: m.id, title: m.title)) { Task { await refresh() } }
+            MatterRecordFormView(matter: MatterChoice(id: m.id, title: m.title)) {}
         case let .movement(movement):
             MatterMovementFormView(matter: MatterChoice(id: m.id, title: m.title), movement: movement, instances: m.instances) { _ in
-                Task { await refresh() }
+                Task { await refreshAndNotify() }
             }
         case let .instance(kind):
             MatterInstanceFormView(matter: m, kind: kind) { Task { await refresh() } }
@@ -390,11 +415,11 @@ private struct MatterDetailContent: View {
         case .generate:
             MatterGenerateDocumentView(matter: m) { Task { await refresh() } }
         case .attachChild:
-            MatterAttachSheet(matter: m, mode: .child) { saved in loader.set(ov.replacing(matter: saved)); Task { await refresh() } }
+            MatterAttachSheet(matter: m, mode: .child) { saved in loader.set(ov.replacing(matter: saved)); Task { await refreshAndNotify() } }
         case .attachParent:
-            MatterAttachSheet(matter: m, mode: .parent) { saved in loader.set(ov.replacing(matter: saved)); Task { await refresh() } }
+            MatterAttachSheet(matter: m, mode: .parent) { saved in loader.set(ov.replacing(matter: saved)); Task { await refreshAndNotify() } }
         case .currentInstance:
-            MatterCurrentInstanceSheet(matter: m) { saved in loader.set(ov.replacing(matter: saved)); Task { await refresh() } }
+            MatterCurrentInstanceSheet(matter: m) { saved in loader.set(ov.replacing(matter: saved)); Task { await refreshAndNotify() } }
         case let .honorary(row):
             MatterHonoraryFormView(matter: m, honorary: row) { Task { await refresh() } }
         case let .expense(row):
@@ -448,8 +473,10 @@ private struct MatterDetailContent: View {
         switch a {
         case .close:
             let closing = m.isActive
-            await matterPerform(toasts, success: closing ? "O processo foi encerrado." : "O processo foi ativado.") {
+            if await matterPerform(toasts, success: closing ? "O processo foi encerrado." : "O processo foi ativado.", {
                 if closing { _ = try await svc.close(m.id) } else { _ = try await svc.reopen(m.id) }
+            }) {
+                MatterEvents.shared.changed()
             }
             await refresh()
         case .link:
@@ -462,17 +489,22 @@ private struct MatterDetailContent: View {
                 } else {
                     toasts.success("Monitoramento ativado. A primeira coleta ocorrerá em segundo plano.")
                 }
+                MatterEvents.shared.changed()
             } catch {
                 toasts.error(error)
             }
             await session.refresh()
             await refresh()
         case .unlink:
-            await matterPerform(toasts, success: "Acompanhamento automático interrompido.") { _ = try await svc.unlinkCourt(m.id) }
+            if await matterPerform(toasts, success: "Acompanhamento automático interrompido.", { _ = try await svc.unlinkCourt(m.id) }) {
+                MatterEvents.shared.changed()
+            }
             await session.refresh()
             await refresh()
         case .delete:
             if await matterPerform(toasts, success: "O processo foi excluído", { try await svc.delete(m.id) }) {
+                // A lista por baixo da folha tira o processo excluído.
+                MatterEvents.shared.changed()
                 dismiss()
             }
         }
@@ -480,7 +512,12 @@ private struct MatterDetailContent: View {
 
     private func toggleImportant(_ m: MatterDetail) async {
         let svc = svc
-        await matterPerform(toasts) { try await svc.setImportant(m.id, !m.isImportant) }
+        let marking = !m.isImportant
+        if await matterPerform(toasts, success: marking ? "Processo marcado como importante." : "Marca de importante removida.", {
+            try await svc.setImportant(m.id, marking)
+        }) {
+            MatterEvents.shared.changed()
+        }
         await refresh()
     }
 
@@ -488,7 +525,9 @@ private struct MatterDetailContent: View {
         let svc = svc
         busy = true
         defer { busy = false }
-        await matterPerform(toasts, success: "Processo desapensado.") { _ = try await svc.detach(m.id) }
+        if await matterPerform(toasts, success: "Processo desapensado.", { _ = try await svc.detach(m.id) }) {
+            MatterEvents.shared.changed()
+        }
         await refresh()
     }
 
@@ -508,15 +547,16 @@ private struct MatterDetailContent: View {
     }
 }
 
-/// Ícones dos tipos de atividade.
+/// Ícones dos tipos de atividade: os mesmos da agenda e das listas de atividades (tarefa com a lista, não com o ✓ de
+/// concluir; registro com o documento).
 enum MatterActivityIcons {
     static func symbol(_ type: String) -> String {
         switch type {
         case "DEADLINE": "hourglass"
         case "HEARING": "building.columns"
-        case "TASK": "checkmark"
+        case "TASK": "checklist"
         case "EVENT": "calendar"
-        case "RECORD": "text.bubble"
+        case "RECORD": "doc.text"
         default: "circle"
         }
     }

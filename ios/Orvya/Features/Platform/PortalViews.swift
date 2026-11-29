@@ -124,6 +124,10 @@ struct PortalMattersView: View {
                 if data.matters.isEmpty {
                     EmptyStateView(title: "Nenhum processo disponível", message: "Aparecem aqui quando o escritório vinculá-los ao seu cadastro.", systemImage: "briefcase")
                         .listRowBackground(Color.clear)
+                } else if matters.isEmpty {
+                    // A pesquisa não achou nenhum processo: sem isso, a lista ficava em branco.
+                    EmptyStateView(title: "Nenhum processo encontrado", message: "Tente outro nome, número ou juízo.", systemImage: "magnifyingglass")
+                        .listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(matters) { m in
@@ -144,9 +148,11 @@ struct PortalMattersView: View {
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
+            // A pesquisa do cabeçalho abre o teclado; rolar os resultados o fecha.
+            .scrollDismissesKeyboard(.immediately)
             .accessibilityIdentifier("platform.lista")
             .refreshable { await loader?.load() }
-            .searchable(text: $search, prompt: "Buscar processo")
+            .orvyaSearch(text: $search, prompt: "Buscar processo")
         }
         .navigationTitle("Meus processos")
         .filePreview(previewer)
@@ -524,7 +530,7 @@ struct PortalProfileView: View {
                     }
                 }
                 Section {
-                    Button { editing = true } label: { Label("Editar meus dados", systemImage: "pencil") }
+                    Button { editing = true } label: { Label("Editar meus dados", systemImage: OrvyaIcon.edit) }
                         .accessibilityIdentifier("portal.editarPerfil")
                     NavigationLink { AccountDeletionView() } label: {
                         Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(Color.statusDanger)
@@ -582,10 +588,10 @@ private struct PortalProfileForm: View {
                 Section("Telefones") {
                     ForEach(phones.indices, id: \.self) { i in
                         VStack(alignment: .leading) {
-                            Picker("Tipo", selection: $phones[i].type) {
+                            Picker("Tipo", selection: phone(i, \.type)) {
                                 ForEach(PortalLabels.phoneTypes, id: \.code) { Text($0.label).tag($0.code) }
                             }
-                            TextField("Número", text: $phones[i].number)
+                            TextField("Número", text: phone(i, \.number))
                                 .keyboardType(.phonePad)
                                 .textContentType(.telephoneNumber)
                                 .accessibilityIdentifier("portal.telefone.\(i)")
@@ -601,10 +607,10 @@ private struct PortalProfileForm: View {
                 Section("E-mails") {
                     ForEach(emails.indices, id: \.self) { i in
                         VStack(alignment: .leading) {
-                            Picker("Tipo", selection: $emails[i].type) {
+                            Picker("Tipo", selection: email(i, \.type)) {
                                 ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
                             }
-                            TextField("E-mail", text: $emails[i].address)
+                            TextField("E-mail", text: email(i, \.address))
                                 .keyboardType(.emailAddress)
                                 .textContentType(.emailAddress)
                                 .textInputAutocapitalization(.never)
@@ -619,22 +625,23 @@ private struct PortalProfileForm: View {
                 }
                 ForEach(addresses.indices, id: \.self) { i in
                     Section {
-                        Picker("Tipo", selection: $addresses[i].type) {
+                        Picker("Tipo", selection: address(i, \.type)) {
                             ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
                         }
-                        field("CEP", $addresses[i].zipCode, "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
-                        field("Rua", $addresses[i].street, "addresses.\(i).street", content: .streetAddressLine1)
-                        field("Número", $addresses[i].number, "addresses.\(i).number")
-                        field("Bairro", $addresses[i].district, "addresses.\(i).district")
-                        TextField("Complemento", text: Binding(get: { addresses[i].complement ?? "" }, set: { addresses[i].complement = $0 }))
-                        field("Cidade", $addresses[i].city, "addresses.\(i).city", content: .addressCity)
-                        Picker("Estado", selection: $addresses[i].state) {
+                        field("CEP", address(i, \.zipCode), "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
+                        field("Rua", address(i, \.street), "addresses.\(i).street", content: .streetAddressLine1)
+                        field("Número", address(i, \.number), "addresses.\(i).number")
+                        field("Bairro", address(i, \.district), "addresses.\(i).district")
+                        TextField("Complemento", text: Binding(get: { i < addresses.count ? (addresses[i].complement ?? "") : "" },
+                                                               set: { v in if i < addresses.count { addresses[i].complement = v } }))
+                        field("Cidade", address(i, \.city), "addresses.\(i).city", content: .addressCity)
+                        Picker("Estado", selection: address(i, \.state)) {
                             Text("Selecione").tag("")
                             ForEach(PortalLabels.ufs, id: \.self) { Text($0).tag($0) }
                         }
                         FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
-                        field("País", $addresses[i].country, "addresses.\(i).country")
-                        Button("Remover endereço", role: .destructive) { addresses.remove(at: i) }
+                        field("País", address(i, \.country), "addresses.\(i).country")
+                        Button("Remover endereço", role: .destructive) { if i < addresses.count { addresses.remove(at: i) } }
                     } header: {
                         Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
                     }
@@ -649,16 +656,21 @@ private struct PortalProfileForm: View {
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
+            .disabled(runner.isRunning)
             .navigationTitle("Meus dados")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                        .disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("platform.salvar")
+                    if runner.isRunning {
+                        ProgressView()
+                    } else {
+                        Button("Salvar") { Task { await save() } }
+                            .accessibilityIdentifier("platform.salvar")
+                    }
                 }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -674,6 +686,23 @@ private struct PortalProfileForm: View {
                 addresses = profile.addresses
             }
         }
+    }
+
+    // Ligações por posição com conferência: ao remover uma linha (deslizar ou "Remover endereço"), o `ForEach` por
+    // índices ainda lê a linha que saiu, e `$lista[i]` direto passaria do fim da lista e derrubaria o app.
+    private func phone(_ i: Int, _ key: WritableKeyPath<PortalPhone, String>) -> Binding<String> {
+        Binding(get: { i < phones.count ? phones[i][keyPath: key] : "" },
+                set: { v in if i < phones.count { phones[i][keyPath: key] = v } })
+    }
+
+    private func email(_ i: Int, _ key: WritableKeyPath<PortalEmail, String>) -> Binding<String> {
+        Binding(get: { i < emails.count ? emails[i][keyPath: key] : "" },
+                set: { v in if i < emails.count { emails[i][keyPath: key] = v } })
+    }
+
+    private func address(_ i: Int, _ key: WritableKeyPath<PortalAddress, String>) -> Binding<String> {
+        Binding(get: { i < addresses.count ? addresses[i][keyPath: key] : "" },
+                set: { v in if i < addresses.count { addresses[i][keyPath: key] = v } })
     }
 
     private func field(_ label: String, _ text: Binding<String>, _ path: String, keyboard: UIKeyboardType = .default, content: UITextContentType? = nil) -> some View {

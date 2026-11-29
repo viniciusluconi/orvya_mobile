@@ -20,7 +20,11 @@ struct CalcDateField: View {
                     Button {
                         date = nil
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        // Área de toque de 44 pt (o ícone sozinho tinha uns 22).
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Limpar \(title)")
@@ -226,7 +230,9 @@ struct CalcMultiEntityPicker: View {
         Section(title) {
             ForEach(ids, id: \.self) { id in
                 Text(labels["\(type.rawValue):\(id)"] ?? "Selecionado")
-                    .swipeActions { Button("Remover", role: .destructive) { ids.removeAll { $0 == id } } }
+                    .swipeActions {
+                        Button(role: .destructive) { ids.removeAll { $0 == id } } label: { Label("Remover", systemImage: OrvyaIcon.delete) }
+                    }
             }
             Button {
                 adding = true

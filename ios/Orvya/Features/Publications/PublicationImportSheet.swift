@@ -38,7 +38,7 @@ struct PublicationImportSheet: View {
             Form {
                 Section {
                     Text("CSV com as colunas data; diário; conteúdo; número CNJ ou JSON com a lista de publicações.")
-                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     Picker("Forma de importação", selection: $mode) {
                         ForEach(Mode.allCases) { Text($0.label).tag($0) }
                     }
@@ -61,7 +61,7 @@ struct PublicationImportSheet: View {
                     Section("Conteúdo (CSV ou JSON)") {
                         TextField(Self.example, text: $text, axis: .vertical)
                             .lineLimit(6...16)
-                            .font(.callout.monospaced())
+                            .font(.orvya(.callout).monospaced())
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .accessibilityIdentifier("publications.importar.texto")
@@ -69,7 +69,7 @@ struct PublicationImportSheet: View {
                 }
                 Section {
                     DisclosureGroup("Ver exemplo de CSV", isExpanded: $showExample) {
-                        Text(Self.example).font(.caption.monospaced()).textSelection(.enabled)
+                        Text(Self.example).font(.orvya(.caption).monospaced()).textSelection(.enabled)
                     }
                 }
                 if !errors.isEmpty {
@@ -91,7 +91,8 @@ struct PublicationImportSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    Button(errors.isEmpty ? "Cancelar" : "Fechar") {
+                    // O X das demais folhas, com o texto de antes como rótulo.
+                    SheetCloseButton(errors.isEmpty ? "Cancelar" : "Fechar") {
                         if saved { onDone() }
                         dismiss()
                     }
@@ -151,16 +152,18 @@ struct PublicationImportSheet: View {
         defer { running = false }
         do {
             let r = try await PublicationsService(client: session.client).importPublications(payload)
+            let imported = PubText.count(r.imported, "publicação importada", "publicações importadas")
+            let ignored = PubText.count(r.rejected, "linha ignorada", "linhas ignoradas")
             if r.rejected == 0 {
-                toasts.success("\(r.imported) publicação(ões) importada(s).")
+                toasts.success("\(imported).")
                 onDone()
                 dismiss()
                 return
             }
             if r.imported > 0 {
-                toasts.error("\(r.imported) publicação(ões) importada(s); \(r.rejected) linha(s) ignorada(s). Corrija as linhas rejeitadas e reimporte.")
+                toasts.error("\(imported); \(ignored). Corrija as linhas rejeitadas e reimporte.")
             } else {
-                toasts.error("Nenhuma publicação foi importada; \(r.rejected) linha(s) ignorada(s). Corrija as linhas rejeitadas e reimporte.")
+                toasts.error("Nenhuma publicação foi importada; \(ignored). Corrija as linhas rejeitadas e reimporte.")
             }
             errors = r.errors
             saved = saved || r.imported > 0
@@ -172,7 +175,7 @@ struct PublicationImportSheet: View {
             let lines = PublicationImportPayload.lineErrors(from: e)
             if !lines.isEmpty {
                 errors = lines
-                toasts.error("Nenhuma publicação foi importada; \(lines.count) linha(s) com erro. Corrija as linhas indicadas e importe de novo.")
+                toasts.error("Nenhuma publicação foi importada; \(PubText.count(lines.count, "linha", "linhas")) com erro. Corrija as linhas indicadas e importe de novo.")
             } else {
                 toasts.error(e)
             }

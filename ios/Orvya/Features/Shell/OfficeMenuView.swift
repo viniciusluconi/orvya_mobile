@@ -2,11 +2,13 @@ import OrvyaKit
 import SwiftUI
 
 /// Aba Menu, no padrão do Astrea: a pessoa no topo (abre a Conta), os módulos do escritório com as mesmas regras de
-/// plano e perfil do menu da web, os Recentes, a ajuda e sair, em linhas separadas por divisórias grossas. Cada módulo
-/// abre em folha sobre as abas.
+/// plano e perfil do menu da web e sair, em linhas separadas por divisórias grossas. Cada módulo abre em folha sobre as
+/// abas. Atendimentos, Cálculos, Relatórios, Painéis, Plano de uso, Ajuda e suporte e os Recentes ficam fora do app
+/// (decisão do dono do produto em 29/11/2026).
 struct OfficeMenuView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
+    @State private var confirmLogout = false
 
     init() {}
 
@@ -23,19 +25,8 @@ struct OfficeMenuView: View {
                         OrvyaDivider(thickness: 2)
                     }
                 }
-                if !RecentsStore.shared.items.isEmpty {
-                    MenuSectionTitle(title: "Recentes")
-                    ForEach(RecentsStore.shared.items) { item in
-                        MenuRow(title: item.title, icon: item.icon) { router.navigate(to: item.route) }
-                            .accessibilityIdentifier("menu.recent.\(item.id)")
-                        OrvyaDivider(thickness: 2)
-                    }
-                }
                 MenuSectionTitle(title: "Conta")
-                MenuRow(title: "Ajuda e suporte", icon: .symbol("questionmark.circle")) { router.present(.module("support")) }
-                    .accessibilityIdentifier("menu.support")
-                OrvyaDivider(thickness: 2)
-                MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { Task { await session.logout() } }
+                MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
                     .accessibilityIdentifier("menu.logout")
                 Text(ProfileView.appVersion)
                     .font(.orvya(.footnote))
@@ -59,6 +50,14 @@ struct OfficeMenuView: View {
             }.orvyaHeaderTint() }
         }
         .accessibilityIdentifier("menu.lista")
+        // Sair fica perto dos módulos: pede confirmação para um toque sem querer não encerrar a sessão.
+        .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button("Sair", role: .destructive) { Task { await session.logout() } }
+                .accessibilityIdentifier("menu.logout.confirmar")
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Para voltar, entre de novo com seu e-mail e senha, Google ou Apple.")
+        }
     }
 
     /// A pessoa da sessão (ícone, nome e e-mail), como o topo do Menu do Astrea; o toque abre a Conta.
@@ -108,7 +107,7 @@ struct OfficeMenuView: View {
         let member = session.member
         var office: [AppDestination] = []
         if me?.feature("publications") == true && member?.can(.publicationsAccess) == true { office.append(.publications) }
-        office += [.contacts, .consultations, .documents]
+        office += [.contacts, .documents]
         if me?.feature("lawsuitSearch") == true { office.append(.lawsuitSearch) }
         if me?.feature("odsign") == true { office.append(.odsign) }
         var out = [MenuGroup(title: "Escritório", items: office)]
@@ -119,17 +118,12 @@ struct OfficeMenuView: View {
             out.append(MenuGroup(title: "Financeiro", items: [.honoraries]))
         }
 
-        var tools: [AppDestination] = []
-        if me?.feature("calculations") == true { tools.append(.calculations) }
-        if me?.feature("aiAnalysis") == true { tools.append(.aiAnalysis) }
-        if me?.feature("reports") == true { tools.append(.reports) }
-        tools.append(.dashboards)
-        out.append(MenuGroup(title: "Ferramentas", items: tools))
-
-        var admin: [AppDestination] = []
-        if member?.can(.adminAccess) == true { admin.append(.admin) }
-        if member?.can(.planManage) == true { admin.append(.plan) }
-        if !admin.isEmpty { out.append(MenuGroup(title: "Administração", items: admin)) }
+        if me?.feature("aiAnalysis") == true {
+            out.append(MenuGroup(title: "Ferramentas", items: [.aiAnalysis]))
+        }
+        if member?.can(.adminAccess) == true {
+            out.append(MenuGroup(title: "Administração", items: [.admin]))
+        }
         return out
     }
 }

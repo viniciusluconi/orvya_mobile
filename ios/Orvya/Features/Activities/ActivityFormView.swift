@@ -153,8 +153,10 @@ private struct ActivityFormContent: View {
             }
         }
         .task {
-            await directory.ensure(session)
+            // Preenche antes de esperar a lista de pessoas (que só dá os nomes): esperar mostrava os campos vazios e
+            // depois apagava o que já tinha sido digitado nas observações.
             if !seeded { seed() }
+            await directory.ensure(session)
             await loadLists()
         }
     }
@@ -938,7 +940,7 @@ struct ActivityTitlePicker: View {
         let shown = items.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         List {
             if let legacyTitle {
-                Section { Text("\(legacyTitle) (título atual)").foregroundStyle(.secondary) }
+                Section { Text("\(legacyTitle) (título atual)").foregroundStyle(Color.graphite) }
             }
             ForEach(shown) { item in
                 Button {
@@ -949,7 +951,7 @@ struct ActivityTitlePicker: View {
                     HStack {
                         VStack(alignment: .leading) {
                             Text(item.name).foregroundStyle(Color.orvyaInk)
-                            if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
+                            if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(2) }
                         }
                         Spacer()
                         if selection?.id == item.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
@@ -1122,6 +1124,7 @@ struct RecurrenceSheet: View {
                 endDate = ActivityClock.noon(until ?? LocalDate(Date(), timeZone: tz).adding(days: 30), tz)
             }
         }
-        .presentationDetents([.medium])
+        // Com o texto grande, a altura média cortava a data final: a folha também abre inteira.
+        .presentationDetents([.medium, .large])
     }
 }

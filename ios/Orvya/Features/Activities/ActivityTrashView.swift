@@ -21,7 +21,7 @@ struct ActivityTrashView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.title).lineLimit(2)
                         Text("\(a.type.label) · Exclusão definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
-                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                     }
                     .swipeActions {
                         if !readOnly {
@@ -64,17 +64,25 @@ struct ActivityTrashView: View {
                         editMode = editMode.isEditing ? .inactive : .active
                         selection = []
                     }
+                    .disabled(busy)
                 }.orvyaHeaderTint() }
             }
             if editMode.isEditing {
+                // A barra fica fora do `.disabled(busy)` da lista: enquanto restaura, os botões travam e o indicador aparece
+                // (um segundo toque restaurava as mesmas atividades de novo).
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button(selection.count == items.count ? "Limpar seleção" : "Selecionar todas") {
                         selection = selection.count == items.count ? [] : Set(items.map(\.id))
                     }
+                    .disabled(busy)
                     Spacer()
-                    Button(selection.isEmpty ? "Restaurar" : "Restaurar (\(selection.count))") { Task { await restore(items.filter { selection.contains($0.id) }) } }
-                        .disabled(selection.isEmpty)
-                        .accessibilityIdentifier("activities.lixeira.restaurar")
+                    if busy {
+                        ProgressView()
+                    } else {
+                        Button(selection.isEmpty ? "Restaurar" : "Restaurar (\(selection.count))") { Task { await restore(items.filter { selection.contains($0.id) }) } }
+                            .disabled(selection.isEmpty)
+                            .accessibilityIdentifier("activities.lixeira.restaurar")
+                    }
                 }
             }
         }

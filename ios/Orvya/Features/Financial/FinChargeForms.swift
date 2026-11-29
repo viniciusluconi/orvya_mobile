@@ -184,7 +184,12 @@ struct FinChargeFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
+                    // Na revisão em lote, "Pular cobrança" continua em texto; fora dela, o X das folhas.
+                    if reviewLabel != nil {
+                        Button("Pular cobrança") { dismiss() }.disabled(runner.isRunning)
+                    } else {
+                        SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning)
+                    }
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     Button(isEditing ? "Salvar" : "Adicionar") { Task { await save() } }
@@ -320,7 +325,13 @@ struct FinChargeInvoiceSheet: View {
             .navigationTitle(view.value?.canIssue == true ? "Emitir nota fiscal" : "Nota fiscal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { Button(reviewLabel != nil ? "Pular cobrança" : "Fechar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    if reviewLabel != nil {
+                        Button("Pular cobrança") { dismiss() }.disabled(runner.isRunning)
+                    } else {
+                        SheetCloseButton("Fechar") { dismiss() }.disabled(runner.isRunning)
+                    }
+                }.orvyaHeaderTint() }
                 if view.value?.canIssue == true {
                     ToolbarItem(placement: .confirmationAction) { Group {
                         Button("Emitir") { Task { await issue() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
@@ -430,7 +441,6 @@ struct FinMunicipalServicePicker: View {
     var body: some View {
         NavigationStack {
             List {
-                if let error { ErrorStateView(error: error) { await search() } }
                 ForEach(results) { s in
                     Button {
                         onSelect(s)
@@ -442,13 +452,22 @@ struct FinMunicipalServicePicker: View {
                         }
                     }
                 }
-                if results.isEmpty && !loading && error == nil {
-                    Text(q.isEmpty ? "Digite para buscar" : "Nenhum serviço encontrado").foregroundStyle(.secondary)
-                }
             }
             .orvyaCanvas()
-            .overlay { if loading && results.isEmpty { ProgressView() } }
+            .overlay {
+                // Estados fora das linhas, como na busca do `EntityPicker`.
+                if let error {
+                    ErrorStateView(error: error) { await search() }
+                } else if results.isEmpty {
+                    if loading {
+                        ProgressView()
+                    } else {
+                        EmptyStateView(title: q.isEmpty ? "Digite para buscar" : "Nenhum serviço encontrado", systemImage: "magnifyingglass")
+                    }
+                }
+            }
             .searchable(text: $q, placement: .navigationBarDrawer(displayMode: .always), prompt: "Código ou nome do serviço")
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Serviço municipal")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() } }
@@ -468,6 +487,7 @@ struct FinMunicipalServicePicker: View {
             error = nil
         } catch APIError.cancelled {
         } catch {
+            results = []
             self.error = error
         }
     }
@@ -538,7 +558,13 @@ struct FinLinkEntrySheet: View {
             .navigationTitle("Vincular a lançamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { Button(reviewLabel != nil ? "Pular cobrança" : "Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    if reviewLabel != nil {
+                        Button("Pular cobrança") { dismiss() }.disabled(runner.isRunning)
+                    } else {
+                        SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning)
+                    }
+                }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Vincular") { Task { await link() } }.disabled(entryId == nil || runner.isRunning).accessibilityIdentifier("financial.salvar")
                 }.orvyaHeaderTint() }
@@ -774,7 +800,7 @@ struct FinChargeActionSheet: View {
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { Button(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
                 if action != .share {
                     ToolbarItem(placement: .confirmationAction) { Group {
                         Button(action == .email ? "Enviar" : "Aplicar") { Task { await run() } }.disabled(invalid || running).accessibilityIdentifier("financial.salvar")
@@ -786,7 +812,9 @@ struct FinChargeActionSheet: View {
                 if email.isEmpty { email = initialEmail ?? (rows.count == 1 ? rows[0].customerEmail ?? "" : "") }
             }
         }
-        .presentationDetents(action == .share ? [.medium, .large] : [.medium])
+        // Também em tela cheia: com o teclado da anotação ou do e-mail e o texto grande, a metade da tela cortava o
+        // formulário.
+        .presentationDetents([.medium, .large])
     }
 
     private func run() async {

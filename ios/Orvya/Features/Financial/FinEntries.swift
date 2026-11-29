@@ -49,6 +49,7 @@ struct FinEntriesSection: View {
     @State private var selectingAll = false
     @State private var allRows: [FinEntry] = []
     @State private var bulkSettle = false
+    @State private var bulkUnsettle = false
     @State private var bulkDelete = false
     @State private var bulkRunning = false
 
@@ -68,13 +69,13 @@ struct FinEntriesSection: View {
                 } description: {
                     Text("Registre entradas, saídas e transferências e acompanhe o fluxo de caixa.")
                 } actions: {
-                    if access.canWrite { addMenu.buttonStyle(.borderedProminent) }
+                    if access.canWrite { addMenu(selectable: false).buttonStyle(.borderedProminent) }
                 }
             } else {
                 listContent
             }
         }
-        .searchable(text: $filters.q, prompt: "Buscar lançamentos")
+        .orvyaSearch(text: $filters.q, prompt: "Buscar lançamentos")
         .toolbar { toolbar }
         .environment(\.editMode, $editMode)
         .task(id: filters) {
@@ -111,6 +112,13 @@ struct FinEntriesSection: View {
         } message: { _ in
             Text("O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.")
         }
+        // Como na baixa desfeita de um lançamento só (e nas faturas): confirma antes de reabrir os selecionados.
+        .confirmationDialog("Desfazer as baixas dos lançamentos selecionados?", isPresented: $bulkUnsettle, titleVisibility: .visible) {
+            Button("Desfazer baixas") { Task { await runBulk(.unsettle) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: {
+            Text("Os lançamentos voltarão a ficar em aberto. O saldo das contas será recalculado; esta ação não estorna pagamentos no provedor.")
+        }
         .confirmationDialog("Excluir os lançamentos selecionados?", isPresented: $bulkDelete, titleVisibility: .visible) {
             Button("Excluir lançamentos", role: .destructive) { Task { await runBulk(.delete) } }
             Button("Cancelar", role: .cancel) {}
@@ -138,12 +146,18 @@ struct FinEntriesSection: View {
             }
             .selectionDisabled()
 
+            // Estados sem o fundo de linha: soltos sobre a tela, como nas demais listas.
             if !list.loadedOnce && list.loading {
-                HStack { Spacer(); ProgressView(); Spacer() }.selectionDisabled()
+                HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if let error = list.error, list.items.isEmpty {
-                ErrorStateView(error: error) { await reload() }.selectionDisabled()
+                ErrorStateView(error: error) { await reload() }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
             } else if list.items.isEmpty {
                 EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês, a busca ou os filtros.", systemImage: "line.3.horizontal.decrease")
+                    .listRowBackground(Color.clear)
                     .selectionDisabled()
             } else {
                 Section {
@@ -158,17 +172,17 @@ struct FinEntriesSection: View {
                         .swipeActions(edge: .leading) {
                             if access.canWrite && !e.transfer {
                                 if e.settled {
-                                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: "arrow.uturn.backward") }.tint(.orange)
+                                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }.tint(Color.statusWarning)
                                 } else {
-                                    Button { settling = e } label: { Label(e.isIn ? "Recebida" : "Paga", systemImage: "checkmark") }.tint(Color.statusSuccess)
+                                    Button { settling = e } label: { Label(e.isIn ? "Recebida" : "Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
                                 }
                             }
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             if access.canWrite {
-                                Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: "trash") }
+                                Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                                 if !e.transfer {
-                                    Button { editing = e } label: { Label("Editar", systemImage: "pencil") }.tint(.blue)
+                                    Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(Color.brandPrimary)
                                 }
                             }
                         }
@@ -193,13 +207,13 @@ struct FinEntriesSection: View {
         if access.canWrite {
             if !e.transfer {
                 if e.settled {
-                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: "arrow.uturn.backward") }
+                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }
                 } else {
-                    Button { settling = e } label: { Label(e.isIn ? "Marcar como recebida" : "Marcar como paga", systemImage: "checkmark") }
+                    Button { settling = e } label: { Label(e.isIn ? "Marcar como recebida" : "Marcar como paga", systemImage: OrvyaIcon.complete) }
                 }
-                Button { editing = e } label: { Label("Editar", systemImage: "pencil") }
+                Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
             }
-            Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+            Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
         }
     }
 
@@ -250,23 +264,34 @@ struct FinEntriesSection: View {
     }
 
     private var bulkBar: some View {
-        HStack {
-            Button(selectingAll ? "Carregando…" : "Selecionar todos (\(list.total ?? list.items.count))") { Task { await selectAll() } }
-                .disabled(selectingAll || bulkRunning)
+        let total = list.total ?? list.items.count
+        let allSelected = !selection.isEmpty && selection.count >= total
+        return HStack {
+            Button(selectingAll ? "Carregando…" : allSelected ? "Limpar seleção" : "Selecionar todos (\(total))") {
+                if allSelected {
+                    selection = []
+                    allRows = []
+                } else {
+                    Task { await selectAll() }
+                }
+            }
+            .disabled(selectingAll || bulkRunning)
             Spacer()
             Menu {
-                Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: "checkmark") }
-                Button { Task { await runBulk(.unsettle) } } label: { Label("Desfazer baixas", systemImage: "arrow.uturn.backward") }
-                Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: "trash") }
+                Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: OrvyaIcon.complete) }
+                Button { bulkUnsettle = true } label: { Label("Desfazer baixas", systemImage: OrvyaIcon.reopen) }
+                Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: OrvyaIcon.delete) }
             } label: {
-                Label("Ações (\(selection.count))", systemImage: "ellipsis")
+                Label("Ações (\(selection.count))", systemImage: OrvyaIcon.more)
             }
             .disabled(selection.isEmpty || bulkRunning)
             .accessibilityIdentifier("financial.lote")
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .background(.bar)
+        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
+        .background(Color.orvyaCanvas)
+        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     // MARK: - Barra
@@ -274,28 +299,37 @@ struct FinEntriesSection: View {
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
-            Button { showFilters = true } label: {
-                Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: "line.3.horizontal.decrease")
-            }
-            .accessibilityIdentifier("financial.filtros")
-            if access.canWrite {
-                Menu {
-                    Button(editMode.isEditing ? "Concluir seleção" : "Selecionar") {
-                        editMode = editMode.isEditing ? .inactive : .active
-                        if !editMode.isEditing { selection = [] }
-                    }
-                } label: { Label("Mais", systemImage: "ellipsis") }
-                addMenu
+            if editMode.isEditing {
+                // A seleção termina pelo topo, como nas demais listas (antes, só pelo menu "Mais").
+                Button("OK") {
+                    editMode = .inactive
+                    selection = []
+                    allRows = []
+                }
+                .accessibilityIdentifier("financial.selecaoFim")
+            } else {
+                Button { showFilters = true } label: {
+                    Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: OrvyaIcon.filter)
+                }
+                .accessibilityIdentifier("financial.filtros")
+                if access.canWrite { addMenu(selectable: !list.items.isEmpty) }
             }
         }.orvyaHeaderTint() }
     }
 
-    private var addMenu: some View {
+    /// Menu "Adicionar" (o "+" do topo); com lançamentos na lista, traz também "Selecionar", como em Contatos. O menu
+    /// "Mais" só com "Selecionar" saiu do topo.
+    private func addMenu(selectable: Bool) -> some View {
         Menu {
             if access.honoraries && access.planBilling { Button("Honorário") { adding = .honorary } }
             Button("Outras Entradas") { adding = .income }
             Button("Saída") { adding = .expense }
             Button("Transferência") { adding = .transfer }
+            if selectable {
+                Divider()
+                Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                    .accessibilityIdentifier("financial.selecionar")
+            }
         } label: {
             Label("Adicionar", systemImage: "plus")
         }
@@ -323,7 +357,9 @@ struct FinEntriesSection: View {
             let p = try await svc.entries(f, cursor: cursor, limit: 50)
             return (p.page, p.totals)
         }
-        if hasAny == nil {
+        if hasAny != true {
+            // Recalcula enquanto o escritório não tem lançamentos: o primeiro pode ter sido criado em outro mês, e o
+            // convite "Organize o financeiro" ficava na tela.
             hasAny = ((try? await svc.entries(limit: 1))?.total ?? 1) > 0
         }
         selection = []
@@ -589,7 +625,8 @@ struct FinSettleSheet: View {
                 accountId = defaultAccountId ?? ""
             }
         }
-        .presentationDetents([.medium])
+        // Também em tela cheia: com o texto grande do sistema, a metade da tela cortava a conta.
+        .presentationDetents([.medium, .large])
     }
 }
 

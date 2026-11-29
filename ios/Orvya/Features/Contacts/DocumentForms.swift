@@ -306,8 +306,18 @@ struct DocumentGenerateSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    Button(askingVariables ? "Voltar" : "Cancelar") { if askingVariables { askingVariables = false } else { dismiss() } }
+                    // Fechar só com o ícone, como nas demais folhas; na etapa das variáveis, a seta volta ao formulário.
+                    if askingVariables {
+                        Button { askingVariables = false } label: {
+                            Image(systemName: "chevron.left")
+                                .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel("Voltar")
                         .disabled(runner.isRunning)
+                    } else {
+                        SheetCloseButton("Cancelar") { dismiss() }
+                            .disabled(runner.isRunning)
+                    }
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     if runner.isRunning {

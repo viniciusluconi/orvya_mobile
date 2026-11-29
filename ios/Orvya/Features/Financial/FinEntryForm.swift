@@ -55,7 +55,7 @@ struct FinEntryFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    Button(saved != nil ? "Fechar" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
+                    SheetCloseButton(saved != nil ? "Fechar" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     if saved != nil {

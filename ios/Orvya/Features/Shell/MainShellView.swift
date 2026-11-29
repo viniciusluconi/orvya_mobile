@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Início, Agenda, Processos,
 /// Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a folha da
-/// rota aberta por cima (módulos do Menu, registros, links, notificações e Recentes).
+/// rota aberta por cima (módulos do Menu, registros, links e notificações).
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -32,9 +32,6 @@ struct MainShellView: View {
             RouteSheetView(sheet: sheet)
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
-        .onAppear {
-            if let me = session.me { RecentsStore.shared.activate(userId: me.user.id, tenantId: me.tenant?.id) }
-        }
     }
 
     /// Pilha da aba: título centralizado e compacto (como os do Astrea) e os registros abertos em folha.

@@ -77,7 +77,9 @@ struct AlertsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(editMode.isEditing)
         .environment(\.editMode, $editMode)
-        .safeAreaInset(edge: .top) { header }
+        // Sem o espaço padrão entre o filtro e a lista: nele as linhas apareciam rolando acima do título fixo do grupo
+        // ("Hoje", "Ontem"); o respiro fica na margem de baixo do próprio filtro, no fundo dele.
+        .safeAreaInset(edge: .top, spacing: 0) { header }
         .hidesTabBar(editMode.isEditing)
         .toolbar { toolbar }
         .activityActions(center)
@@ -186,22 +188,22 @@ struct AlertsView: View {
             .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] }
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 Button { Task { await toggleRead(a) } } label: {
-                    Label(a.isUnread ? "Lida" : "Não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
+                    Label(a.isUnread ? "Lida" : "Não lida", systemImage: a.isUnread ? OrvyaIcon.markRead : OrvyaIcon.markUnread)
                 }
                 .tint(Color.brandPrimary)
             }
             .swipeActions(edge: .trailing) {
                 Button { Task { await toggleImportant(a) } } label: {
-                    Label(a.important ? "Remover dos importantes" : "Importante", systemImage: "exclamationmark")
+                    Label(a.important ? "Remover dos importantes" : "Importante", systemImage: a.important ? OrvyaIcon.unimportant : OrvyaIcon.important)
                 }
-                .tint(a.important ? Color.gray : Color.statusDanger)
+                .tint(a.important ? Color.graphite : Color.statusDanger)
             }
             .contextMenu {
                 Button { Task { await toggleRead(a) } } label: {
-                    Label(a.isUnread ? "Marcar como lida" : "Marcar como não lida", systemImage: a.isUnread ? "envelope.open" : "envelope.badge")
+                    Label(a.isUnread ? "Marcar como lida" : "Marcar como não lida", systemImage: a.isUnread ? OrvyaIcon.markRead : OrvyaIcon.markUnread)
                 }
                 Button { Task { await toggleImportant(a) } } label: {
-                    Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: "exclamationmark")
+                    Label(a.important ? "Remover dos importantes" : "Marcar como importante", systemImage: a.important ? OrvyaIcon.unimportant : OrvyaIcon.important)
                 }
                 if a.link != nil {
                     Button { open(a) } label: { Label("Abrir", systemImage: "arrow.up.forward.app") }
@@ -233,25 +235,29 @@ struct AlertsView: View {
     // MARK: Barra
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) { Group {
-            Menu {
-                if unreadOnly {
-                    Button { Task { await markAll(read: true) } } label: { Label("Marcar todas como lidas", systemImage: "checkmark") }
-                        .accessibilityIdentifier("alerts.marcarTodasLidas")
-                } else {
-                    Button { Task { await markAll(read: false) } } label: { Label("Marcar todas como não lidas", systemImage: "envelope.badge") }
+        // Como na Agenda: na seleção, o topo fica só com o "OK" (o menu "Mais" repetia "Selecionar" e as ações de todas)
+        // e as ações das escolhidas ficam na barra de baixo.
+        if !editMode.isEditing {
+            ToolbarItem(placement: .topBarTrailing) { Group {
+                Menu {
+                    if unreadOnly {
+                        Button { Task { await markAll(read: true) } } label: { Label("Marcar todas como lidas", systemImage: OrvyaIcon.markRead) }
+                            .accessibilityIdentifier("alerts.marcarTodasLidas")
+                    } else {
+                        Button { Task { await markAll(read: false) } } label: { Label("Marcar todas como não lidas", systemImage: OrvyaIcon.markUnread) }
+                    }
+                    Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                    Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: "checkmark.circle") }
-                Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
-            } label: {
-                Image(systemName: "ellipsis")
-            }
-            .accessibilityLabel("Mais")
-            .disabled(busy)
-            .accessibilityIdentifier("alerts.mais")
-        }.orvyaHeaderTint() }
+                .accessibilityLabel("Mais")
+                .disabled(busy)
+                .accessibilityIdentifier("alerts.mais")
+            }.orvyaHeaderTint() }
+        }
         if editMode.isEditing {
-            ToolbarItem(placement: .topBarLeading) { Group {
+            ToolbarItem(placement: .topBarTrailing) { Group {
                 Button("OK") { editMode = .inactive; selection = [] }
             }.orvyaHeaderTint() }
             ToolbarItemGroup(placement: .bottomBar) {
@@ -262,10 +268,18 @@ struct AlertsView: View {
                 Spacer()
                 Menu {
                     let chosen = items.filter { selection.contains($0.id) }
-                    Button("Marcar como lidas") { Task { await bulk(chosen.filter(\.isUnread)) { try await $0.markRead(id: $1.id, createdAt: $1.createdAt) } } }
-                    Button("Marcar como não lidas") { Task { await bulk(chosen.filter { !$0.isUnread }) { try await $0.markUnread(id: $1.id) } } }
-                    Button("Marcar como importantes") { Task { await bulk(chosen.filter { !$0.important }) { try await $0.setImportant(id: $1.id, true) } } }
-                    Button("Remover dos importantes") { Task { await bulk(chosen.filter(\.important)) { try await $0.setImportant(id: $1.id, false) } } }
+                    Button { Task { await bulk(chosen.filter(\.isUnread)) { try await $0.markRead(id: $1.id, createdAt: $1.createdAt) } } } label: {
+                        Label("Marcar como lidas", systemImage: OrvyaIcon.markRead)
+                    }
+                    Button { Task { await bulk(chosen.filter { !$0.isUnread }) { try await $0.markUnread(id: $1.id) } } } label: {
+                        Label("Marcar como não lidas", systemImage: OrvyaIcon.markUnread)
+                    }
+                    Button { Task { await bulk(chosen.filter { !$0.important }) { try await $0.setImportant(id: $1.id, true) } } } label: {
+                        Label("Marcar como importantes", systemImage: OrvyaIcon.important)
+                    }
+                    Button { Task { await bulk(chosen.filter(\.important)) { try await $0.setImportant(id: $1.id, false) } } } label: {
+                        Label("Remover dos importantes", systemImage: OrvyaIcon.unimportant)
+                    }
                 } label: {
                     Text(selection.isEmpty ? "Ações" : "Ações (\(selection.count))")
                 }
@@ -455,17 +469,30 @@ private struct AlertRow: View {
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 6)
                                         .overlay(Capsule().strokeBorder(Color.brandPrimary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: s.isLowConfidence ? [4, 3] : [])))
+                                        // Área de toque de 44 pt em volta da cápsula, sem mudar o desenho.
+                                        .frame(minHeight: 44)
+                                        .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.borderless)
                                 .accessibilityHint(s.isLowConfidence ? "Sugestão com baixa confiança: confira a data no andamento." : "")
-                                Button { onVote(s, true) } label: { Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup").frame(minWidth: 32, minHeight: 32) }
-                                    .buttonStyle(.borderless)
-                                    .disabled(busy)
-                                    .accessibilityLabel("Sugestão correta")
-                                Button { onVote(s, false) } label: { Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown").frame(minWidth: 32, minHeight: 32) }
-                                    .buttonStyle(.borderless)
-                                    .disabled(busy)
-                                    .accessibilityLabel("Sugestão incorreta")
+                                Button { onVote(s, true) } label: {
+                                    Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(busy)
+                                .accessibilityLabel("Sugestão correta")
+                                .accessibilityAddTraits(s.feedback == "UP" ? .isSelected : [])
+                                Button { onVote(s, false) } label: {
+                                    Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(busy)
+                                .accessibilityLabel("Sugestão incorreta")
+                                .accessibilityAddTraits(s.feedback == "DOWN" ? .isSelected : [])
                             }
                         }
                     }
@@ -566,7 +593,7 @@ struct HearingSuggestionReviewSheet: View {
             Form {
                 Section {
                     Text(s.eventLabel).font(.orvya(.headline))
-                    if let m = alert.matter { Text(m.title).foregroundStyle(.secondary) }
+                    if let m = alert.matter { Text(m.title).foregroundStyle(Color.graphite) }
                 }
                 Section {
                     LabeledContent("Tipo", value: s.title)
@@ -597,7 +624,7 @@ struct HearingSuggestionReviewSheet: View {
                     }
                 }
                 if !s.canApply || session.activityReadOnly {
-                    Section { Text("Seu acesso permite consultar esta sugestão.").foregroundStyle(.secondary) }
+                    Section { Text("Seu acesso permite consultar esta sugestão.").foregroundStyle(Color.graphite) }
                 }
             }
             .orvyaCanvas()

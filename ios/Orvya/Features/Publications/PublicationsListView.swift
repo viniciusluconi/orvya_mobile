@@ -145,6 +145,10 @@ struct PublicationsListView: View {
             let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed != query { query = trimmed }
         }
+        .onChange(of: status) { _, _ in
+            // Concluídas não têm seleção: sai do modo de seleção (a barra de baixo sumia e a de abas ficava escondida).
+            if !selectable, editMode.isEditing { editMode = .inactive }
+        }
     }
 
     // MARK: Conteúdo
@@ -167,12 +171,16 @@ struct PublicationsListView: View {
         } description: {
             Text("Cadastre os nomes a acompanhar nos diários oficiais.")
         } actions: {
+            // Botões do design system (principal e secundário), na largura dos estados de erro.
             NavigationLink { PublicationSettingsView() } label: { Text("Configurar publicações") }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.orvyaPrimary)
+                .frame(maxWidth: 260)
                 .accessibilityIdentifier("publications.configurar.vazio")
-            Button("Importar publicações") { showImport = true }
-                .buttonStyle(.bordered)
-                .disabled(readOnly)
+            if !readOnly {
+                Button("Importar publicações") { showImport = true }
+                    .buttonStyle(.orvyaSecondary)
+                    .frame(maxWidth: 260)
+            }
         }
         .refreshable { await refreshAll() }
     }
@@ -206,8 +214,8 @@ struct PublicationsListView: View {
                 }
                 if editMode.isEditing, selectable, let total = loader?.total, total > 0 {
                     HStack {
-                        Text(selection.isEmpty ? "Nenhuma selecionada" : "\(selection.count) selecionada(s)")
-                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        Text(selection.isEmpty ? "Nenhuma selecionada" : PubText.count(selection.count, "selecionada", "selecionadas"))
+                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                         Spacer()
                         if selectingAll {
                             ProgressView()
@@ -229,8 +237,9 @@ struct PublicationsListView: View {
         .orvyaCanvas()
         .listStyle(.plain)
         .environment(\.editMode, $editMode)
-        .searchable(text: $searchText, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar publicações")
-        .onSubmit(of: .search) { query = searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .orvyaSearch(text: $searchText, prompt: "Buscar publicações") { query = searchText.trimmingCharacters(in: .whitespacesAndNewlines) }
+        // Rolar os resultados da pesquisa recolhe o teclado.
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await refreshAll() }
         .accessibilityIdentifier("publications.lista")
         .overlay {
@@ -285,9 +294,11 @@ struct PublicationsListView: View {
 
     @ViewBuilder private func swipe(_ p: Publication) -> some View {
         if !readOnly, p.statusValue != .assigned {
-            Button(role: .destructive) { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
-                Label("Excluir", systemImage: "trash")
+            // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação e ela volta se a pessoa desistir.
+            Button { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
+                Label("Excluir", systemImage: OrvyaIcon.delete)
             }
+            .tint(Color.statusDanger)
             .accessibilityLabel("Não é do escritório (excluir)")
             if p.statusValue == .received {
                 Button { rowConfirm = RowConfirm(action: .discard, publication: p) } label: {
@@ -301,7 +312,7 @@ struct PublicationsListView: View {
     @ViewBuilder private func leadingSwipe(_ p: Publication) -> some View {
         if !readOnly {
             if p.statusValue == .received {
-                Button { Task { await runSingle(.complete, p) } } label: { Label("Concluir", systemImage: "checkmark") }
+                Button { Task { await runSingle(.complete, p) } } label: { Label("Concluir", systemImage: OrvyaIcon.complete) }
                     .tint(Color.statusSuccess)
             } else if p.statusValue == .rejected {
                 Button { Task { await runSingle(.restore, p) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
@@ -312,11 +323,11 @@ struct PublicationsListView: View {
 
     @ViewBuilder private func menu(_ p: Publication) -> some View {
         if let n = p.processNumber {
-            Button { pubCopy(n, message: "Número do processo copiado.", toasts: toasts) } label: { Label("Copiar número do processo", systemImage: "doc.on.doc") }
+            Button { pubCopy(n, message: "Número do processo copiado.", toasts: toasts) } label: { Label("Copiar número do processo", systemImage: OrvyaIcon.copy) }
         }
         if !readOnly {
             if p.statusValue == .received {
-                Button { Task { await runSingle(.complete, p) } } label: { Label("Concluir", systemImage: "checkmark") }
+                Button { Task { await runSingle(.complete, p) } } label: { Label("Concluir", systemImage: OrvyaIcon.complete) }
                 Button { rowConfirm = RowConfirm(action: .discard, publication: p) } label: { Label("Dispensar", systemImage: "archivebox") }
             }
             if p.statusValue == .rejected {
@@ -324,7 +335,7 @@ struct PublicationsListView: View {
             }
             if p.statusValue != .assigned {
                 Button(role: .destructive) { rowConfirm = RowConfirm(action: .exclude, publication: p) } label: {
-                    DestructiveLabel("Não é do escritório (excluir)", systemImage: "trash")
+                    DestructiveLabel("Não é do escritório (excluir)", systemImage: OrvyaIcon.delete)
                 }
             }
         }
@@ -334,28 +345,36 @@ struct PublicationsListView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if canAccess, session.me?.feature("publications") != false {
+            // Como nas demais listas: "Selecionar" fica no menu (com o ícone da seleção) e, na seleção, só o "OK".
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                if selectable, counts?.isEmpty == false {
-                    Button(editMode.isEditing ? "OK" : "Selecionar") {
-                        withAnimation { editMode = editMode.isEditing ? .inactive : .active }
-                        if !editMode.isEditing { selection = [] }
+                if editMode.isEditing {
+                    Button("OK") {
+                        withAnimation { editMode = .inactive }
+                        selection = []
                     }
-                    .accessibilityIdentifier("publications.selecionar")
-                }
-                Menu {
-                    Picker("Período", selection: $period) {
-                        ForEach(PublicationPeriod.allCases, id: \.self) { Text($0.label).tag($0) }
+                    .disabled(bulkBusy)
+                    .accessibilityIdentifier("publications.selecaoFim")
+                } else {
+                    Menu {
+                        Picker("Período", selection: $period) {
+                            ForEach(PublicationPeriod.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                        Divider()
+                        Button { showImport = true } label: { Label("Importar publicações", systemImage: "square.and.arrow.down") }
+                            .disabled(readOnly)
+                            .accessibilityIdentifier("publications.importar")
+                        Button { showSettings = true } label: { Label("Configurar publicações", systemImage: "gearshape") }
+                            .accessibilityIdentifier("publications.configurar")
+                        if selectable, loader?.items.isEmpty == false {
+                            Divider()
+                            Button { withAnimation { editMode = .active } } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                                .accessibilityIdentifier("publications.selecionar")
+                        }
+                    } label: {
+                        Label("Mais opções", systemImage: OrvyaIcon.more)
                     }
-                    Divider()
-                    Button { showImport = true } label: { Label("Importar publicações", systemImage: "square.and.arrow.down") }
-                        .disabled(readOnly)
-                        .accessibilityIdentifier("publications.importar")
-                    Button { showSettings = true } label: { Label("Configurar publicações", systemImage: "gearshape") }
-                        .accessibilityIdentifier("publications.configurar")
-                } label: {
-                    Label("Mais opções", systemImage: "line.3.horizontal.decrease")
+                    .accessibilityIdentifier("publications.menu")
                 }
-                .accessibilityIdentifier("publications.menu")
             }.orvyaHeaderTint() }
             if editMode.isEditing, selectable {
                 ToolbarItemGroup(placement: .bottomBar) {
@@ -519,7 +538,7 @@ struct PublicationRow: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(BR.date(p.publishedAt, timeZone: timeZone)).font(.orvya(.subheadline, weight: .semibold))
-                if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(1) }
+                if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(Color.graphite).lineLimit(1) }
                 Spacer(minLength: 0)
                 if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
             }
@@ -539,7 +558,7 @@ struct PublicationRow: View {
             let excerpt = PubText.excerpt(p.content)
             Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
                 .font(.orvya(.subheadline))
-                .foregroundStyle(excerpt.isEmpty ? Color.secondary : Color.orvyaInk)
+                .foregroundStyle(excerpt.isEmpty ? Color.graphite : Color.orvyaInk)
                 .lineLimit(3)
             VStack(alignment: .leading, spacing: 2) {
                 if p.matter != nil {
@@ -558,7 +577,7 @@ struct PublicationRow: View {
                 }
             }
             .font(.orvya(.caption))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.graphite)
         }
         .accessibilityElement(children: .combine)
     }

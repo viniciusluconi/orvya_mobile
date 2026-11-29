@@ -175,9 +175,14 @@ struct PickedFilesList: View {
                     Text(BR.fileSize(f.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(role: .destructive) { files.removeAll { $0.id == f.id } } label: { Image(systemName: "xmark.circle.fill") }
-                    .buttonStyle(.borderless)
-                    .accessibilityLabel("Remover \(f.name)")
+                Button(role: .destructive) { files.removeAll { $0.id == f.id } } label: {
+                    // Área de toque de 44 pt (o ícone sozinho tinha uns 22).
+                    Image(systemName: "xmark.circle.fill")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Remover \(f.name)")
             }
         }
     }

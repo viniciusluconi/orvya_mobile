@@ -60,8 +60,7 @@ final class PublicationsFlowTests: XCTestCase {
         XCTAssertTrue(UI.element(app, "publications.lista").waitForExistence(timeout: 20), "a folha fecha depois de importar")
 
         // Encontrar pela busca e abrir.
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let search = E2E.openHeaderSearch(app)
         search.tap()
         search.typeText(suffix)
         // Espera a linha da própria importada (as do seed continuam na tela até a busca responder).

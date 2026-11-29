@@ -63,12 +63,12 @@ struct AdminTeamsView: View {
                         }
                         .tag(t.id)
                         .swipeActions {
-                            if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = t } }
+                            if !readOnly { Button(role: .destructive) { confirmDelete = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
                         }
                         .contextMenu {
                             if !readOnly {
-                                Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: "pencil") }
-                                Button(role: .destructive) { confirmDelete = t } label: { DestructiveLabel("Excluir equipe", systemImage: "trash") }
+                                Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: OrvyaIcon.edit) }
+                                Button(role: .destructive) { confirmDelete = t } label: { DestructiveLabel("Excluir equipe", systemImage: OrvyaIcon.delete) }
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -296,12 +296,12 @@ struct AdminTitleItemsList: View {
                     }
                     .tag(item.id)
                     .swipeActions {
-                        if !readOnly { Button("Excluir", role: .destructive) { confirmDelete = item } }
+                        if !readOnly { Button(role: .destructive) { confirmDelete = item } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
                     }
                     .contextMenu {
                         if !readOnly {
-                            Button { form = .edit(item) } label: { Label("Editar item", systemImage: "pencil") }
-                            Button(role: .destructive) { confirmDelete = item } label: { DestructiveLabel("Excluir item", systemImage: "trash") }
+                            Button { form = .edit(item) } label: { Label("Editar item", systemImage: OrvyaIcon.edit) }
+                            Button(role: .destructive) { confirmDelete = item } label: { DestructiveLabel("Excluir item", systemImage: OrvyaIcon.delete) }
                         }
                     }
                 }
@@ -485,11 +485,11 @@ struct AdminHolidaysView: View {
                         }
                         .accessibilityElement(children: .combine)
                         .swipeActions {
-                            if !h.national, !readOnly { Button("Remover", role: .destructive) { confirmDelete = h } }
+                            if !h.national, !readOnly { Button(role: .destructive) { confirmDelete = h } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
                         }
                         .contextMenu {
                             if !h.national, !readOnly {
-                                Button(role: .destructive) { confirmDelete = h } label: { DestructiveLabel("Remover \(h.name)", systemImage: "trash") }
+                                Button(role: .destructive) { confirmDelete = h } label: { DestructiveLabel("Remover \(h.name)", systemImage: OrvyaIcon.delete) }
                             }
                         }
                     }

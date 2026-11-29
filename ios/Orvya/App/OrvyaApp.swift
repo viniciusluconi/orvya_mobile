@@ -31,7 +31,11 @@ struct OrvyaApp: App {
                     }
                     session.onSignedOut = {
                         push.sessionWillEnd()
-                        RecentsStore.shared.clearAll()
+                        // Restos dos antigos Recentes do menu, que guardavam títulos de registros neste iPhone.
+                        let defaults = UserDefaults.standard
+                        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("orvya.recents.") {
+                            defaults.removeObject(forKey: key)
+                        }
                     }
                     #if DEBUG
                     if AppEnvironment.shared.isUITesting, ProcessInfo.processInfo.arguments.contains("-ui-layout-preview") {

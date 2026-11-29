@@ -6,7 +6,11 @@ import SwiftUI
 struct ContactDetailView: View {
     let id: String
 
-    init(id: String) { self.id = id }
+    /// `initialTab`: a aba aberta na chegada (o "Notificações" da lista abre direto nela).
+    init(id: String, initialTab: Tab = .data) {
+        self.id = id
+        _tab = State(initialValue: initialTab)
+    }
 
     enum Tab: String, CaseIterable, Identifiable {
         case data, documents, consultations, matters, expenses, honoraries, notifications
@@ -37,7 +41,7 @@ struct ContactDetailView: View {
 
     @State private var contact: LoadState<Contact> = .idle
     @State private var summary: ContactSummary?
-    @State private var tab: Tab = .data
+    @State private var tab: Tab
     @State private var reloadKey = 0
     @State private var showEdit = false
     @State private var confirmDelete = false
@@ -60,7 +64,6 @@ struct ContactDetailView: View {
             }
         }
         .navigationTitle(contact.value?.name ?? "Contato")
-        .recordsRecent(.contact, id: id, title: contact.value?.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let c = contact.value { toolbar(c) }
@@ -166,13 +169,13 @@ struct ContactDetailView: View {
                     } label: {
                         HStack(spacing: 4) {
                             Text(t.label)
-                            if let n = count(t) { Text("\(n)").foregroundStyle(tab == t ? Color.white.opacity(0.85) : Color.secondary) }
+                            if let n = count(t) { Text("\(n)").foregroundStyle(tab == t ? Color.white.opacity(0.85) : Color.graphite) }
                         }
                         .font(.orvya(.subheadline, weight: tab == t ? .semibold : .regular))
                         .padding(.horizontal, 12)
                         .padding(.vertical, 8)
                         .foregroundStyle(tab == t ? Color.white : Color.orvyaInk)
-                        .background(tab == t ? Color.buttonPrimary : Color(.secondarySystemFill), in: Capsule())
+                        .background(tab == t ? Color.buttonPrimary : Color.orvyaSoft, in: Capsule())
                         .frame(minHeight: 44)
                         .contentShape(Capsule())
                     }
@@ -202,11 +205,11 @@ struct ContactDetailView: View {
             if !readOnly, c.canEdit == true || c.canDelete == true {
                 Menu {
                     if c.canEdit == true {
-                        Button { showEdit = true } label: { Label("Editar contato", systemImage: "pencil") }
+                        Button { showEdit = true } label: { Label("Editar contato", systemImage: OrvyaIcon.edit) }
                             .accessibilityIdentifier("contacts.detail.editar")
                     }
                     if c.canDelete == true {
-                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir contato", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir contato", systemImage: OrvyaIcon.delete) }
                             .accessibilityIdentifier("contacts.detail.excluir")
                     }
                 } label: {
@@ -281,6 +284,10 @@ private struct ContactsAsyncRows<T: Sendable, Rows: View>: View {
     @ViewBuilder let rows: (T) -> Rows
 
     @State private var state: LoadState<T> = .idle
+    /// Chave da última carga pedida. Na lista, o `.task` do grupo é repassado às linhas (carregando, erro e cada
+    /// resultado): só a primeira de cada chave carrega. Assim nenhuma linha relê a aba ao aparecer na rolagem, e o erro
+    /// espera o "Tentar novamente" em vez de recarregar sozinho em ciclo.
+    @State private var requestedKey: Int?
 
     var body: some View {
         Group {
@@ -296,18 +303,31 @@ private struct ContactsAsyncRows<T: Sendable, Rows: View>: View {
                 rows(value)
             }
         }
-        .task(id: reloadKey) { await run() }
+        .task(id: reloadKey) {
+            guard requestedKey != reloadKey else { return }
+            let key = reloadKey
+            requestedKey = key
+            await run(key: key)
+        }
     }
 
-    private func run() async {
+    /// `key`: a chave da carga pedida pelo `.task` (o "Tentar novamente" não passa chave).
+    private func run(key: Int? = nil) async {
         if state.value == nil { state = .loading }
         do {
             state = .loaded(try await load())
         } catch APIError.cancelled {
+            releaseKey(key)
         } catch is CancellationError {
+            releaseKey(key)
         } catch {
             state = .failed(error)
         }
+    }
+
+    /// A linha que carregava saiu da tela no meio: a próxima que aparecer carrega de novo (se a chave ainda for esta).
+    private func releaseKey(_ key: Int?) {
+        if let key, requestedKey == key { requestedKey = nil }
     }
 }
 
@@ -749,12 +769,15 @@ private struct ContactNotificationsTab: View {
                     }
                     .swipeActions {
                         if !readOnly {
-                            Button(role: .destructive) { removing = n } label: { Label("Remover", systemImage: "trash") }
+                            // Sem o papel destrutivo: ele tira a linha da lista na hora, e a confirmação presa à
+                            // linha não teria onde aparecer.
+                            Button { removing = n } label: { Label("Remover", systemImage: OrvyaIcon.delete) }
+                                .tint(Color.statusDanger)
                         }
                     }
                     .contextMenu {
                         if !readOnly {
-                            Button(role: .destructive) { removing = n } label: { DestructiveLabel("Remover notificação", systemImage: "trash") }
+                            Button(role: .destructive) { removing = n } label: { DestructiveLabel("Remover notificação", systemImage: OrvyaIcon.delete) }
                         }
                     }
                     .confirmationDialog("Remover notificação", isPresented: Binding(get: { removing?.id == n.id }, set: { if !$0 { removing = nil } }),
@@ -818,6 +841,7 @@ private struct ContactNotificationSheet: View {
                 FieldErrorText(message: runner.message(for: "email"))
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar notificação")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -834,7 +858,8 @@ private struct ContactNotificationSheet: View {
             }
             .onAppear { if email.isEmpty { email = contact.emails.first?.address ?? "" } }
         }
-        .presentationDetents([.medium])
+        // Grande também: com o teclado ou com letras maiores, a folha média cortaria o campo e o erro.
+        .presentationDetents([.medium, .large])
     }
 
     private func save() async {

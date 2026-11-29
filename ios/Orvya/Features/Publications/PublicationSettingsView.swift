@@ -65,7 +65,7 @@ struct PublicationSettingsView: View {
         .confirmDelete("Excluir pesquisa?", message: "Você deixará de receber publicações para este nome.", isPresented: Binding(get: { toDelete != nil }, set: { if !$0 { toDelete = nil } })) {
             if let s = toDelete { Task { await delete([s.id]) } }
         }
-        .confirmationDialog("Excluir \(selection.count) pesquisa(s)?", isPresented: $confirmBulkDelete, titleVisibility: .visible) {
+        .confirmationDialog("Excluir \(PubText.count(selection.count, "pesquisa", "pesquisas"))?", isPresented: $confirmBulkDelete, titleVisibility: .visible) {
             Button("Excluir mesmo assim", role: .destructive) { Task { await delete(Array(selection)) } }
             Button("Cancelar", role: .cancel) {}
         } message: {
@@ -88,7 +88,7 @@ struct PublicationSettingsView: View {
                 if !data.provider.automatic {
                     Label("A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", systemImage: "info.circle")
                         .font(.orvya(.footnote))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.graphite)
                 }
                 if data.captureFailures > 0 {
                     Label((data.captureFailures == 1 ? "A última captura falhou para 1 nome. " : "A última captura falhou para \(data.captureFailures) nomes. ")
@@ -105,7 +105,8 @@ struct PublicationSettingsView: View {
                         Text("Cadastre o nome e a OAB a acompanhar nos diários oficiais.")
                     } actions: {
                         Button("Cadastrar nome") { form = PubSearchFormItem(search: nil) }
-                            .buttonStyle(.borderedProminent)
+                            .buttonStyle(.orvyaPrimary)
+                            .frame(maxWidth: 260)
                             .disabled(readOnly || data.isFull)
                             .accessibilityIdentifier("publications.pesquisas.novo")
                     }
@@ -121,13 +122,15 @@ struct PublicationSettingsView: View {
                         .foregroundStyle(Color.orvyaInk)
                         .swipeActions(edge: .trailing) {
                             if !readOnly {
-                                Button(role: .destructive) { toDelete = s } label: { Label("Excluir", systemImage: "trash") }
+                                // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação.
+                                Button { toDelete = s } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    .tint(Color.statusDanger)
                             }
                         }
                         .contextMenu {
                             if !readOnly {
-                                Button { form = PubSearchFormItem(search: s) } label: { Label("Editar", systemImage: "pencil") }
-                                Button(role: .destructive) { toDelete = s } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                                Button { form = PubSearchFormItem(search: s) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                Button(role: .destructive) { toDelete = s } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                             }
                         }
                     }
@@ -148,7 +151,7 @@ struct PublicationSettingsView: View {
                 situationBadge(s)
             }
             Text((s.isPerson ? "Pessoa física" : "Pessoa jurídica") + (s.homonymRisk ? " · possui homônimos" : ""))
-                .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
             if let oab = s.oabNumber {
                 Text("OAB \(oab)/\(s.oabUf ?? "")").font(.orvya(.footnote))
             }
@@ -156,10 +159,10 @@ struct PublicationSettingsView: View {
                 .font(.orvya(.footnote))
             let names = s.recipientIds.map { id in members.first { $0.userId == id }?.name ?? "Usuário removido" }
             if !names.isEmpty {
-                Text("Quem recebe: \(names.joined(separator: ", "))").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                Text("Quem recebe: \(names.joined(separator: ", "))").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
             }
             if let last = s.lastSyncAt {
-                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.orvya(.caption)).foregroundStyle(.secondary)
+                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.orvya(.caption)).foregroundStyle(Color.graphite)
             }
         }
         .accessibilityElement(children: .combine)

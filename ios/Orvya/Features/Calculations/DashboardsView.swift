@@ -186,6 +186,7 @@ struct DashboardOverviewTab: View {
             }
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else if let d = data {
                 DashboardCard(title: "Atividades atrasadas do escritório", empty: d.overdue.totals.total == 0, emptyText: "Nenhuma atividade atrasada.") {
                     DashboardTypeKpis(totals: d.overdue.totals)
@@ -232,6 +233,7 @@ struct DashboardOverviewTab: View {
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
@@ -269,6 +271,7 @@ struct DashboardStrategicTab: View {
             DashboardPeopleFilter(period: $period, people: $people, members: members)
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else if let d = data {
                 let periodText = "\(d.period.label)."
                 DashboardCard(title: "Movimentação por responsável", description: periodText,
@@ -335,6 +338,7 @@ struct DashboardStrategicTab: View {
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
@@ -369,6 +373,7 @@ struct DashboardPersonalTab: View {
         List {
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else if let d = data {
                 DashboardCard(title: "Atividades concluídas de sua responsabilidade", description: "Últimos 12 meses.", empty: d.totals.total == 0,
                               emptyText: "Você ainda não concluiu atividades nos últimos 12 meses") {
@@ -394,6 +399,7 @@ struct DashboardPersonalTab: View {
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
@@ -430,6 +436,7 @@ struct DashboardActivitiesView: View {
             DashboardPeopleFilter(period: $period, people: $people, members: members)
             if let error, data == nil {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else if let d = data {
                 DashboardCard(title: "Atividades a concluir", description: "\(d.period.label).", empty: d.toDo.totals.total == 0, emptyText: "Nenhuma atividade a concluir no período") {
                     DashboardTypeKpis(totals: d.toDo.totals)
@@ -441,6 +448,7 @@ struct DashboardActivitiesView: View {
                 }
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()

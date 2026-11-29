@@ -49,8 +49,10 @@ struct FinCashFlowSection: View {
                 monthContent(cf, index: min(max(monthIndex, 0), 11))
             } else if let error = state.error {
                 ErrorStateView(error: error) { await load() }
+                    .listRowBackground(Color.clear)
             } else {
                 HStack { Spacer(); ProgressView(); Spacer() }
+                    .listRowBackground(Color.clear)
             }
         }
         .orvyaCanvas()
@@ -81,7 +83,8 @@ struct FinCashFlowSection: View {
                                 .padding(.horizontal, 12)
                                 .frame(minHeight: 44)
                                 .foregroundStyle(monthIndex == m.index ? Color.white : Color.orvyaInk)
-                                .background(monthIndex == m.index ? Color.buttonPrimary : Color(.secondarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+                                .background(monthIndex == m.index ? Color.buttonPrimary : Color.orvyaSoft,
+                                            in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .id(m.index)

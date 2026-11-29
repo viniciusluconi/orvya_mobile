@@ -83,9 +83,11 @@ final class ActivityActionCenter {
     func changeResponsible(_ a: Activity) { sheet = .responsible(a) }
     func delete(_ a: Activity) { deleteTarget = a }
 
+    /// Roda a alteração com o indicador da linha; devolve `true` quando o servidor confirmou (as folhas só fecham assim).
+    @discardableResult
     func run(_ a: Activity, session: SessionStore, toasts: ToastCenter, success: String = "Atividade atualizada.",
-             _ action: @escaping (ActivitiesService) async throws -> ActivityDetail) async {
-        guard !busyIds.contains(a.id) else { return }
+             _ action: @escaping (ActivitiesService) async throws -> ActivityDetail) async -> Bool {
+        guard !busyIds.contains(a.id) else { return false }
         busyIds.insert(a.id)
         defer { busyIds.remove(a.id) }
         do {
@@ -93,9 +95,12 @@ final class ActivityActionCenter {
             toasts.success(success)
             ActivityEvents.shared.changed()
             onUpdated?(detail)
+            return true
         } catch APIError.cancelled {
+            return false
         } catch {
             toasts.error(error)
+            return false
         }
     }
 
@@ -185,7 +190,7 @@ struct ActivityRowActions: ViewModifier {
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if p.canComplete, !a.isRecord {
                     Button { center.toggleCompletion(a) } label: {
-                        Label(a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward")
+                        Label(a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? OrvyaIcon.complete : OrvyaIcon.reopen)
                     }
                     .tint(a.isOpen ? Color.statusSuccess : Color.brandPrimary)
                 }
@@ -193,36 +198,37 @@ struct ActivityRowActions: ViewModifier {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if p.canDelete {
                     // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação e ela volta se a pessoa desistir.
-                    Button { center.delete(a) } label: { Label("Excluir", systemImage: "trash") }
+                    Button { center.delete(a) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
                         .tint(Color.statusDanger)
                 }
                 if p.canEdit, !a.isRecord {
-                    Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: "calendar") }
+                    Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: OrvyaIcon.reschedule) }
                         .tint(Color.brandPrimary)
                 }
             }
             .contextMenu {
                 if p.canComplete, !a.isRecord {
-                    Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? "checkmark" : "arrow.uturn.backward") }
+                    Button { center.toggleCompletion(a) } label: { Label(ActivityText.completionLabel(a), systemImage: a.isOpen ? OrvyaIcon.complete : OrvyaIcon.reopen) }
                     if !a.isCanceled {
-                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark") }
+                        // O mesmo ícone do "Cancelar" da folha de ações do detalhe.
+                        Button(role: .destructive) { center.cancel(a) } label: { DestructiveLabel("Cancelar \(a.type.noun)", systemImage: "xmark.circle") }
                     }
                 }
                 if p.canEdit {
-                    Button { center.edit(a) } label: { Label("Editar", systemImage: "pencil") }
+                    Button { center.edit(a) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                     if !a.isRecord {
-                        Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: "calendar") }
-                        Button { center.changeResponsible(a) } label: { Label("Alterar responsável", systemImage: "person.crop.circle.badge.checkmark") }
+                        Button { center.reschedule(a) } label: { Label("Reagendar", systemImage: OrvyaIcon.reschedule) }
+                        Button { center.changeResponsible(a) } label: { Label("Alterar responsável", systemImage: OrvyaIcon.responsible) }
                         Menu {
                             ForEach(ActivityPriority.levels, id: \.self) { level in
                                 Button(ActivityPriority.label(level)) { Task { await center.setPriority(a, level, session: session, toasts: toasts) } }
                                     .disabled(level == a.priority)
                             }
-                        } label: { Label("Prioridade", systemImage: "exclamationmark") }
+                        } label: { Label("Prioridade", systemImage: OrvyaIcon.priority) }
                     }
                 }
                 if p.canDelete {
-                    Button(role: .destructive) { center.delete(a) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                    Button(role: .destructive) { center.delete(a) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                 }
             }
     }
@@ -277,7 +283,7 @@ struct ActivityCloseSheet: View {
                         Text("Opcional.")
                         Spacer()
                         Text("\(result.count) / \(Self.maxResult)")
-                            .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : .secondary)
+                            .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : Color.graphite)
                     }
                 }
                 Section("Documentos") {
@@ -292,7 +298,8 @@ struct ActivityCloseSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    Button("Voltar") { if result.isEmpty && files.isEmpty { dismiss() } else { confirmDiscard = true } }
+                    // O X das demais folhas; "Voltar" fica como rótulo (um "Cancelar" se confundiria com "Cancelar tarefa").
+                    SheetCloseButton("Voltar") { if result.isEmpty && files.isEmpty { dismiss() } else { confirmDiscard = true } }
                         .disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
@@ -353,7 +360,7 @@ struct ActivityRescheduleSheet: View {
             Form {
                 Section {
                     Text(activity.title).font(.orvya(.headline))
-                    Text(ActivityText.when(activity, tz).nilIfBlank ?? "Sem data").foregroundStyle(.secondary)
+                    Text(ActivityText.when(activity, tz).nilIfBlank ?? "Sem data").foregroundStyle(Color.graphite)
                 }
                 Section("Atalhos") {
                     Button("Amanhã") { apply(.tomorrow) }
@@ -391,16 +398,17 @@ struct ActivityRescheduleSheet: View {
         .presentationDetents([.medium, .large])
     }
 
+    /// Com erro, a folha continua aberta com a data escolhida (o aviso sai no toast) para tentar de novo.
     private func apply(_ preset: ActivityReschedulePreset) {
         let a = activity
         saving = true
         Task {
-            await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
+            let ok = await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
                 // Com hora, os atalhos mantêm o horário (o servidor desloca o início).
                 try await svc.reschedule(id: a.id, preset)
             }
             saving = false
-            dismiss()
+            if ok { dismiss() }
         }
     }
 
@@ -411,11 +419,11 @@ struct ActivityRescheduleSheet: View {
         let start: Date? = a.hasScheduledTime ? ActivityClock.moving(time, to: target, tz) : nil
         saving = true
         Task {
-            await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
+            let ok = await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
                 try await svc.reschedule(id: a.id, to: target, startAt: start)
             }
             saving = false
-            dismiss()
+            if ok { dismiss() }
         }
     }
 }
@@ -446,6 +454,11 @@ struct ResponsibleList: View {
         List {
             if directory.failed && directory.members.isEmpty {
                 ErrorStateView(error: APIError.network(message: "")) { await directory.ensure(session, force: true) }
+            } else if directory.members.isEmpty {
+                // Primeira carga dos membros e equipes: sem isto, a seção ficava vazia, como se não houvesse ninguém.
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
             }
             Section("Usuários") {
                 ForEach(users) { m in
@@ -476,7 +489,7 @@ struct ResponsibleList: View {
                 AvatarView(name: title, size: 28)
                 VStack(alignment: .leading) {
                     Text(title).foregroundStyle(Color.orvyaInk)
-                    if let subtitle { Text(subtitle).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    if let subtitle { Text(subtitle).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
                 }
                 Spacer()
                 if selected { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
@@ -495,6 +508,9 @@ struct ActivityResponsibleSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
+        // Enquanto o servidor confirma, a lista fica travada (um segundo toque fechava a folha antes da resposta) e o
+        // indicador aparece no lugar da confirmação; com erro, a folha continua aberta.
+        let busy = center.busyIds.contains(activity.id)
         NavigationStack {
             ResponsibleList(current: activity.responsibleTeamId.map(ResponsibleChoice.team) ?? activity.responsibleId.map(ResponsibleChoice.user)) { choice in
                 let a = activity
@@ -504,15 +520,22 @@ struct ActivityResponsibleSheet: View {
                     case let .user(id): patch = ActivityQuickPatch(responsibleId: id)
                     case let .team(id): patch = ActivityQuickPatch(responsibleTeamId: id)
                     }
-                    await center.run(a, session: session, toasts: toasts, success: "Responsável alterado.") { svc in
+                    let ok = await center.run(a, session: session, toasts: toasts, success: "Responsável alterado.") { svc in
                         try await svc.quick(id: a.id, patch)
                     }
-                    dismiss()
+                    if ok { dismiss() }
                 }
             }
+            .disabled(busy)
             .navigationTitle("Alterar responsável")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(busy) }.orvyaHeaderTint() }
+                if busy {
+                    ToolbarItem(placement: .confirmationAction) { ProgressView() }
+                }
+            }
         }
+        .interactiveDismissDisabled(busy)
     }
 }

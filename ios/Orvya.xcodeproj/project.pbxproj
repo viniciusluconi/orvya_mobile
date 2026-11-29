@@ -81,6 +81,7 @@
 		9FCFF89A7A511C81077CCB02 /* PublicationDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1F411F0E23E26F257918C93 /* PublicationDetailView.swift */; };
 		A9D3BD29D4F59A17B808CCBA /* LawsuitSearchDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F0DBCFC3AB01E790258B116 /* LawsuitSearchDetailView.swift */; };
 		A9DE05D65B9388504007500B /* LayoutPreviewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3826240DFA566275AA4D206 /* LayoutPreviewTests.swift */; };
+		AA211B495A5C6884E6D240E3 /* Icons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30A4A2765F6F442EE8DE30AB /* Icons.swift */; };
 		AA4D4A366557B17C00B1E559 /* FinCashFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 93CF5E23B5D519EBA032598E /* FinCashFlow.swift */; };
 		AA9F11738862DEB166A9C749 /* GlobalSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8886F553A6F9FAF863B8752C /* GlobalSearchView.swift */; };
 		AB70741E9A1889439B6EDD3E /* Typography.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED96E21FE117469038973045 /* Typography.swift */; };
@@ -103,6 +104,7 @@
 		C63181A3D166BC18AC164E2E /* CalcComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0AB4BD4C9687567C9CCFB13 /* CalcComponents.swift */; };
 		C94C0D0D89CD4E63E4133AC7 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71E7CA0212370C4D1D23600D /* Components.swift */; };
 		C9B5C390DBEDF7DEB31E2C3C /* E2ESupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CC401DADB4B1077429B0469 /* E2ESupport.swift */; };
+		CA84A376414EF611D2F2F589 /* HeaderSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1AE0D7B7B3A88479E2511A1 /* HeaderSearch.swift */; };
 		CAFF40D942158B488EDBDDC3 /* PublicationsUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 642FC653F19D185CD8280337 /* PublicationsUITestSupport.swift */; };
 		CC38E7E64025DBAEAE25C17F /* FinancialUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 751264F1385664DD45DF4F6E /* FinancialUITestSupport.swift */; };
 		CCCEE85F226137FE900AE8EC /* PlanUsageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1CE4E2BF279FC0A28CA7CF4 /* PlanUsageView.swift */; };
@@ -124,7 +126,6 @@
 		DDEDA38A0FC303C19AF46A36 /* MattersUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACE4710A3806DEFB6B6FFF8A /* MattersUITestSupport.swift */; };
 		DEB3267D44C0E79A398735FA /* ChargesListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09444F5DA2EFE3354C44199B /* ChargesListView.swift */; };
 		E4F72018B7194A89AC586E11 /* DocumentDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0EFFC53283ACF1B94CC41631 /* DocumentDetailView.swift */; };
-		E765FA5425050A50A7376E51 /* RecentsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13DD9BBC921E8A382BE4F74A /* RecentsStore.swift */; };
 		E7F559865D2E086160AF4E9D /* RecentCommentsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7213E0E6CAAD2B4B7486FD7C /* RecentCommentsView.swift */; };
 		EA9EFDDEA12D20D5A41CF0E3 /* SupportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA85D73BFEAD9A5D771E73B6 /* SupportView.swift */; };
 		EAD2175161D3553A272F33B7 /* ContactDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11F6628582498D47E9DD4D02 /* ContactDetailView.swift */; };
@@ -167,7 +168,6 @@
 		0EFFC53283ACF1B94CC41631 /* DocumentDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentDetailView.swift; sourceTree = "<group>"; };
 		11F6628582498D47E9DD4D02 /* ContactDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactDetailView.swift; sourceTree = "<group>"; };
 		131D53B541DCEECFA967BFF5 /* LawsuitNewSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LawsuitNewSearchView.swift; sourceTree = "<group>"; };
-		13DD9BBC921E8A382BE4F74A /* RecentsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecentsStore.swift; sourceTree = "<group>"; };
 		19ECE90C30A6F835D612C128 /* AppStoreScreenshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreScreenshots.swift; sourceTree = "<group>"; };
 		1D455722F0F0848A16FA63D9 /* SessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionStore.swift; sourceTree = "<group>"; };
 		20813710801030D46F7445E9 /* PublicationAssignSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicationAssignSheet.swift; sourceTree = "<group>"; };
@@ -180,6 +180,7 @@
 		2AE331A55C5ECF3F5B2B054A /* MattersSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MattersSupport.swift; sourceTree = "<group>"; };
 		2B776E853877713046A004E7 /* PlatformFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformFlowTests.swift; sourceTree = "<group>"; };
 		2E143340D0E56FE0C818340C /* FinBills.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinBills.swift; sourceTree = "<group>"; };
+		30A4A2765F6F442EE8DE30AB /* Icons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Icons.swift; sourceTree = "<group>"; };
 		333B082F4C91008B2E5CF066 /* RgpsEditorModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RgpsEditorModel.swift; sourceTree = "<group>"; };
 		3404EFEAB3FC49974BBA5441 /* OdsignEnvelopeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OdsignEnvelopeDetailView.swift; sourceTree = "<group>"; };
 		35187E849A794355D13AAFF4 /* AppleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignIn.swift; sourceTree = "<group>"; };
@@ -239,6 +240,7 @@
 		9FD3250537876516F151DC3A /* FinSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinSettings.swift; sourceTree = "<group>"; };
 		A14057474597B5672A850B98 /* Orvya.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Orvya.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1450FE248079CFB1DE90873 /* PublicationImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicationImportSheet.swift; sourceTree = "<group>"; };
+		A1AE0D7B7B3A88479E2511A1 /* HeaderSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeaderSearch.swift; sourceTree = "<group>"; };
 		A1F411F0E23E26F257918C93 /* PublicationDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicationDetailView.swift; sourceTree = "<group>"; };
 		A3AE9F651156EFDA8182FB60 /* AppRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRouter.swift; sourceTree = "<group>"; };
 		A3CEF379C7A09564F873C99B /* AccountSupportViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountSupportViews.swift; sourceTree = "<group>"; };
@@ -400,6 +402,8 @@
 				4178D15DE407890AF2F63967 /* ActionSheet.swift */,
 				71E7CA0212370C4D1D23600D /* Components.swift */,
 				DD0A2958F6C425784DBC0B18 /* Controls.swift */,
+				A1AE0D7B7B3A88479E2511A1 /* HeaderSearch.swift */,
+				30A4A2765F6F442EE8DE30AB /* Icons.swift */,
 				FEE3A267CC8A058F4E384985 /* Theme.swift */,
 				ED96E21FE117469038973045 /* Typography.swift */,
 			);
@@ -478,7 +482,6 @@
 			children = (
 				268DDE1F5DD3251E5AAED0D8 /* MainShellView.swift */,
 				06356757B5E81B423BD707C8 /* OfficeMenuView.swift */,
-				13DD9BBC921E8A382BE4F74A /* RecentsStore.swift */,
 				48BCE727B9A2C576F17B45C8 /* RouteDestination.swift */,
 			);
 			path = Shell;
@@ -806,7 +809,9 @@
 				D4DDD310541546ECFAAA4C4E /* FormField.swift in Sources */,
 				AA9F11738862DEB166A9C749 /* GlobalSearchView.swift in Sources */,
 				6EE7F40D83590B65D6C7C9A2 /* GoogleSignIn.swift in Sources */,
+				CA84A376414EF611D2F2F589 /* HeaderSearch.swift in Sources */,
 				C095F003552A2834AEEC3CD3 /* HonorariesView.swift in Sources */,
+				AA211B495A5C6884E6D240E3 /* Icons.swift in Sources */,
 				38D6E66646E2407346DF2F1D /* LawsuitNewSearchView.swift in Sources */,
 				A9D3BD29D4F59A17B808CCBA /* LawsuitSearchDetailView.swift in Sources */,
 				C07937893A85F7927744F0EF /* LawsuitSearchView.swift in Sources */,
@@ -842,7 +847,6 @@
 				7B294AF2FDED4E8BDE2326C7 /* PublicationsSupport.swift in Sources */,
 				5A988885B224BF9D72ABF4C2 /* PushCoordinator.swift in Sources */,
 				E7F559865D2E086160AF4E9D /* RecentCommentsView.swift in Sources */,
-				E765FA5425050A50A7376E51 /* RecentsStore.swift in Sources */,
 				6ECAD19A44434DA72EACFCB4 /* ReportsView.swift in Sources */,
 				FD20FD7C66B38547FCF63A33 /* RgpsArrearsView.swift in Sources */,
 				AF85A9249C4333D8E56C9AB7 /* RgpsBenefitsView.swift in Sources */,

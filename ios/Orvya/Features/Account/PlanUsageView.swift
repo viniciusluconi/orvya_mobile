@@ -92,7 +92,7 @@ struct PlanUsageView: View {
         }
         .orvyaCanvas()
         .refreshable { await load() }
-        .searchable(text: $search, prompt: "Buscar fatura")
+        .orvyaSearch(text: $search, prompt: "Buscar fatura")
         .accessibilityIdentifier("account.lista")
     }
 
@@ -271,7 +271,7 @@ struct PlanCancelSheet: View {
             .navigationTitle("Cancelar assinatura")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { Button("Voltar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Voltar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
                     Button("Cancelar assinatura", role: .destructive) { Task { await save() } }
                         .disabled(reason.isEmpty || detail.count > 1000 || runner.isRunning)

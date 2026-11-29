@@ -17,6 +17,8 @@ struct OdsignEnvelopeDetailView: View {
     @State private var events: Loader<[OdsignAuditEvent]>?
     @State private var center = OdsignActionCenter()
     @State private var confirmDelete = false
+    /// Anulado e excluído pela folha do motivo: a tela só fecha depois que a folha sai, e não com ela ainda aberta.
+    @State private var closeAfterSheet = false
 
     private var service: OdsignService { OdsignService(client: session.client) }
     private var readOnly: Bool { session.me?.isReadOnly == true }
@@ -76,14 +78,23 @@ struct OdsignEnvelopeDetailView: View {
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
-        .refreshable { await loader?.load() }
+        .refreshable {
+            await loader?.load()
+            await events?.load()
+        }
+        .onChange(of: tab) { _, t in
+            // Ao voltar ao Histórico, a trilha é relida (a seção só carrega sozinha na primeira vez).
+            guard t == 2, let events else { return }
+            if case .loading = events.state { return }
+            Task { await events.load() }
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) { Group {
                 Menu { actions(d) } label: { Label("Mais ações", systemImage: "ellipsis") }
                     .accessibilityIdentifier("odsign.acoes")
             }.orvyaHeaderTint() }
         }
-        .sheet(item: $center.voiding) { v in
+        .sheet(item: $center.voiding, onDismiss: { if closeAfterSheet { dismiss() } }) { v in
             PlatformReasonSheet(title: center.voidAndDelete ? "Anular e excluir envelope" : "Anular envelope",
                                 message: center.voidAndDelete
                                     ? "“\(v.subject)” está em curso: para sair do Orvya, ele é anulado antes no ODSign. A anulação não pode ser desfeita; o envelope vai para os Excluídos."
@@ -254,7 +265,7 @@ struct OdsignEnvelopeDetailView: View {
                                 .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
                         .contextMenu {
-                            Button { UIPasteboard.general.string = eventText(ev); toasts.success("Evento copiado.") } label: { Label("Copiar evento", systemImage: "doc.on.doc") }
+                            Button { UIPasteboard.general.string = eventText(ev); toasts.success("Evento copiado.") } label: { Label("Copiar evento", systemImage: OrvyaIcon.copy) }
                         }
                     }
                     if !list.isEmpty {
@@ -268,7 +279,12 @@ struct OdsignEnvelopeDetailView: View {
                         let id = d.id
                         events = Loader { try await service.events(id: id) }
                     }
-                    await events?.load()
+                    // Na lista, o `.task` é repassado às linhas da seção (carregando, erro e cada evento): só a primeira
+                    // carga sai daqui, numa tarefa à parte (a linha que a pediu pode sair da tela no meio). Nenhum evento
+                    // relê a trilha ao aparecer, o erro espera o "Tentar novamente" (sem recarregar sozinho em ciclo), e
+                    // a volta à aba e o puxar para atualizar releem a trilha.
+                    guard let events, case .idle = events.state else { return }
+                    Task { await events.load() }
                 }
             }
         }
@@ -315,7 +331,7 @@ struct OdsignEnvelopeDetailView: View {
         let e = d.summary
         let writable = center.writable(connected: connected, readOnly: readOnly)
         if !e.isActive {
-            if !readOnly { Button { Task { await simple("Envelope restaurado.") { try await service.restore(id: e.id) } } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") } }
+            if !readOnly { Button { Task { await simple("Envelope restaurado.") { try await service.restore(id: e.id) } } } label: { Label("Restaurar", systemImage: OrvyaIcon.reopen) } }
         } else {
             if writable && e.status == "created" { Button { Task { await simple("Envelope enviado para assinatura.") { try await service.send(id: e.id) } } } label: { Label("Enviar", systemImage: "paperplane") }.accessibilityIdentifier("odsign.enviar") }
             if writable && e.inProgress { Button { Task { await resend(e) } } label: { Label("Reenviar", systemImage: "paperplane") }.accessibilityIdentifier("odsign.reenviar") }
@@ -328,7 +344,7 @@ struct OdsignEnvelopeDetailView: View {
                 Button { Task { await archive(e) } } label: { Label("Salvar nos documentos do Orvya", systemImage: "archivebox") }
             }
             if !readOnly {
-                Button { center.compose = OdsignComposeSeed(copyFrom: e.id) } label: { Label("Copiar", systemImage: "doc.on.doc") }
+                Button { center.compose = OdsignComposeSeed(copyFrom: e.id) } label: { Label("Copiar", systemImage: OrvyaIcon.duplicate) }
                 Button { center.linking = d } label: { Label("Vincular contato ou processo", systemImage: "link") }
             }
             if writable && e.voidable {
@@ -336,7 +352,7 @@ struct OdsignEnvelopeDetailView: View {
                     .accessibilityIdentifier("odsign.anular")
             }
             if center.canDelete(e, connected: connected, readOnly: readOnly) {
-                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: "trash") }
+                Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel(e.voidable ? "Anular e excluir" : "Excluir", systemImage: OrvyaIcon.delete) }
                     .accessibilityIdentifier("odsign.excluir")
             }
         }
@@ -382,7 +398,8 @@ struct OdsignEnvelopeDetailView: View {
                 let r = try await service.delete(id: id, reason: reason)
                 return r.notice
             }
-            if ok { dismiss() }
+            // A folha do motivo fecha ao receber `ok`; o `onDismiss` dela fecha esta tela.
+            if ok { closeAfterSheet = true }
             return ok
         }
         var updated: OdsignEnvelopeDetail?

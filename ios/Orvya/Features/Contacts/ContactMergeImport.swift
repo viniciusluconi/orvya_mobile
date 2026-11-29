@@ -197,7 +197,7 @@ struct ContactImportView: View {
                         }
                         Section {
                             TextField("Linhas rejeitadas", text: $rejected, axis: .vertical)
-                                .font(.system(.footnote, design: .monospaced))
+                                .font(.orvya(.footnote).monospaced())
                                 .lineLimit(4...14)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()

@@ -29,6 +29,12 @@ enum PubText {
         return t.count > 420 ? String(t.prefix(420)) + "…" : t
     }
 
+    /// Contagem com a palavra no singular ou no plural ("1 processo encontrado", "3 processos encontrados"), no lugar
+    /// do "processo(s) encontrado(s)".
+    static func count(_ n: Int, _ singular: String, _ plural: String) -> String {
+        n == 1 ? "1 \(singular)" : "\(n) \(plural)"
+    }
+
     enum Mark { case match, deadline, date }
 
     private static let deadline = #"prazo\s+(?:legal\s+|comum\s+|sucessivo\s+)?de\s+(?:\d{1,3}|[a-zà-ü]+)\s*(?:\([a-zà-ü\s]+\)\s*)?dias?(?:\s+(?:úteis|uteis|corridos))?"#
@@ -117,16 +123,9 @@ enum PubDates {
 }
 
 extension ActivityType {
-    /// Símbolo do tipo nas listas do grupo.
-    var pubSymbol: String {
-        switch self {
-        case .deadline: "flag"
-        case .hearing: "building.columns"
-        case .task: "checkmark"
-        case .event: "calendar"
-        case .record: "doc.text"
-        }
-    }
+    /// Símbolo do tipo nas listas do grupo: o mesmo das atividades (`systemImage`), para o tipo ter um só desenho no app
+    /// (antes o prazo usava a bandeira, que é a prioridade, e a tarefa o visto, que é concluir).
+    var pubSymbol: String { systemImage }
 
     var pubTone: StatusTone {
         switch self {

@@ -81,7 +81,7 @@ struct MatterMovementFormView: View {
                     if movement != nil, movement.map({ $0.contentHtml.contains("<strong") || $0.contentHtml.contains("<em") || $0.contentHtml.contains("<ul") }) == true {
                         Text("A formatação (negrito, listas) é substituída por texto simples ao salvar pelo app.")
                             .font(.orvya(.footnote))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.graphite)
                     }
                 }
                 Section {
@@ -197,6 +197,7 @@ private struct MattersHistoryContent: View {
     @State var selection = Set<String>()
     @State var askDelete = false
     @State var deleting = false
+    @State var events = MatterEvents.shared
 
     init(client: APIClient) {
         _model = State(initialValue: MattersHistoryModel(client: client))
@@ -218,6 +219,7 @@ private struct MattersHistoryContent: View {
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
+                .selectionDisabled()
                 .accessibilityIdentifier("matters.historico.fonte")
                 if let q = model.q {
                     Button {
@@ -226,6 +228,7 @@ private struct MattersHistoryContent: View {
                     } label: {
                         Label("Busca: \(q)", systemImage: "xmark")
                     }
+                    .selectionDisabled()
                     .accessibilityLabel("Remover busca \(q)")
                 }
             }
@@ -246,7 +249,7 @@ private struct MattersHistoryContent: View {
             }
             ForEach(loader.items) { mv in
                 MatterMovementRow(movement: mv, matter: nil, showMatter: true, query: model.q ?? "", showActions: true, open: nil,
-                                  onChanged: { await loader.reload() },
+                                  onChanged: { await movementsChanged() },
                                   onEdit: { editing = $0 },
                                   onCreateActivity: { movement, kind in
                                       activity = MatterActivityRequest(matter: MatterChoice(id: movement.matterId, title: movement.matter?.title ?? "Processo"), type: kind, movementId: movement.id)
@@ -257,9 +260,9 @@ private struct MattersHistoryContent: View {
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await loader.reload() }
-        .searchable(text: $term, prompt: "Pesquisar andamentos")
-        .onSubmit(of: .search) {
+        .orvyaSearch(text: $term, prompt: "Pesquisar andamentos") {
             let t = term.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !t.isEmpty else { return }
             model.q = t
@@ -269,42 +272,65 @@ private struct MattersHistoryContent: View {
         .navigationTitle("Andamentos")
         .navigationBarTitleDisplayMode(.inline)
         .environment(\.editMode, $editMode)
+        // Na seleção, a barra de excluir fica no lugar da barra de abas, como nas demais listas.
+        .hidesTabBar(editMode == .active)
+        .navigationBarBackButtonHidden(editMode == .active)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 if !session.matterReadOnly {
-                    Button(editMode == .active ? "OK" : "Selecionar") {
-                        editMode = editMode == .active ? .inactive : .active
-                        selection = []
+                    if editMode == .active {
+                        Button("OK") {
+                            editMode = .inactive
+                            selection = []
+                        }
+                        .accessibilityIdentifier("matters.historico.selecionar")
+                    } else {
+                        // Só ícones no topo, como na lista de processos (no iOS 26, a cápsula de vidro).
+                        if !loader.items.isEmpty {
+                            Button {
+                                editMode = .active
+                                selection = []
+                            } label: {
+                                Label("Selecionar", systemImage: OrvyaIcon.select)
+                            }
+                            .accessibilityIdentifier("matters.historico.selecionar")
+                        }
+                        Button { adding = true } label: { Label("Adicionar andamento", systemImage: "plus") }
+                            .accessibilityIdentifier("matters.historico.adicionar")
                     }
-                    .accessibilityIdentifier("matters.historico.selecionar")
-                    Button { adding = true } label: { Label("Adicionar andamento", systemImage: "plus") }
-                        .accessibilityIdentifier("matters.historico.adicionar")
                 }
             }.orvyaHeaderTint() }
         }
         .safeAreaInset(edge: .bottom) {
+            // Barra opaca da seleção, com a linha fina por cima (como a da lista de processos).
             if editMode == .active {
-                HStack {
-                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Excluir", role: .destructive) { askDelete = true }
-                        .disabled(selection.isEmpty || deleting)
+                VStack(spacing: 0) {
+                    OrvyaDivider()
+                    HStack {
+                        Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        Spacer()
+                        Button("Excluir", role: .destructive) { askDelete = true }
+                            .font(.orvya(.body, weight: .medium))
+                            .disabled(selection.isEmpty || deleting)
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 12)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
-                .background(.bar)
+                .background(Color.orvyaCanvas)
             }
         }
         .confirmDelete("Excluir andamentos?", message: "Somente os andamentos manuais que você pode excluir serão excluídos. Esta ação não poderá ser desfeita.", isPresented: $askDelete) {
             Task { await deleteSelected() }
         }
         .task { if !loader.loadedOnce { await loader.reload() } }
+        // Andamento alterado aqui ou processo alterado/excluído na folha aberta daqui: a lista se recarrega.
+        .onChange(of: events.revision) { Task { await loader.reload() } }
         .sheet(isPresented: $adding) {
-            MatterMovementFormView(matter: nil, movement: nil, instances: []) { _ in Task { await loader.reload() } }
+            MatterMovementFormView(matter: nil, movement: nil, instances: []) { _ in Task { await movementsChanged() } }
         }
         .sheet(item: $editing) { mv in
             MatterMovementFormView(matter: MatterChoice(id: mv.matterId, title: mv.matter?.title ?? "Processo"), movement: mv, instances: []) { _ in
-                Task { await loader.reload() }
+                Task { await movementsChanged() }
             }
         }
         .sheet(item: $activity) { req in
@@ -313,11 +339,22 @@ private struct MattersHistoryContent: View {
         .accessibilityIdentifier("matters.historico")
     }
 
+    /// Andamento incluído, editado ou excluído: o aviso recarrega esta lista e a de processos (ordenada pelo último
+    /// andamento).
+    private func movementsChanged() async {
+        MatterEvents.shared.changed()
+    }
+
     /// Exclusão em lote: uma chamada por andamento manual com permissão (como o web).
     private func deleteSelected() async {
         deleting = true
         defer { deleting = false }
         let targets = loader.items.filter { selection.contains($0.id) && $0.permissions?.canDelete == true }
+        // Só automáticos (ou sem permissão) na seleção: avisa em vez de "0 andamentos excluídos".
+        guard !targets.isEmpty else {
+            toasts.info("Você não pode excluir os andamentos selecionados.")
+            return
+        }
         var failed = Set<String>()
         for mv in targets {
             do { try await model.service.deleteMovement(mv.matterId, movementId: mv.id) } catch { failed.insert(mv.id) }
@@ -330,6 +367,10 @@ private struct MattersHistoryContent: View {
             toasts.error("\(done) de \(targets.count) andamentos excluídos. Os que falharam permanecem selecionados.")
         }
         selection = failed
-        await loader.reload()
+        if done > 0 {
+            MatterEvents.shared.changed()
+        } else {
+            await loader.reload()
+        }
     }
 }

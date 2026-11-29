@@ -110,7 +110,7 @@ struct PublicationAssignSheet: View {
             if suggestionsFailed {
                 Section { Text("A análise falhou; revise as atividades manualmente.").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
             } else if rows.isEmpty {
-                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.orvya(.footnote)).foregroundStyle(.secondary) } header: { Text("Atividades sugeridas") }
+                Section { Text("Nenhum prazo ou audiência encontrado no texto.").font(.orvya(.footnote)).foregroundStyle(Color.graphite) } header: { Text("Atividades sugeridas") }
             }
             ForEach($rows) { $row in
                 Section {
@@ -166,7 +166,7 @@ struct PublicationAssignSheet: View {
             }
         } else {
             Section {
-                HStack { ProgressView(); Text("Buscando prazos e datas no texto…").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                HStack { ProgressView(); Text("Buscando prazos e datas no texto…").font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
             } header: { Text("Atividades sugeridas") }
         }
     }
@@ -215,7 +215,7 @@ struct PublicationAssignSheet: View {
             let result = try await PublicationsService(client: session.client).assign(
                 id: publication.id, PublicationAssignInput(matterId: matter.id, createActivities: activities, workflowId: nil))
             let n = result.createdActivities.count
-            toasts.success(n > 0 ? "\(n) atividade(s) criada(s) e publicação concluída." : "Publicação concluída no processo.")
+            toasts.success(n > 0 ? "\(PubText.count(n, "atividade criada", "atividades criadas")) e publicação concluída." : "Publicação concluída no processo.")
             onDone(result)
             if dismissOnDone { dismiss() }
         } catch let e as APIError {

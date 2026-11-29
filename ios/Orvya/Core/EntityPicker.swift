@@ -81,6 +81,7 @@ struct SuggestSearchList: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar")
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: query) {
@@ -98,12 +99,15 @@ struct SuggestSearchList: View {
             error = nil
         } catch APIError.cancelled {
         } catch {
+            // Sem os resultados da busca anterior: o estado de erro fica sozinho, sem linhas por baixo.
+            results = []
             self.error = error
         }
     }
 }
 
-/// Seletor de membro do escritório (responsável, envolvidos) a partir de `/lookups/members`.
+/// Seletor de membro do escritório (responsável, envolvidos) a partir de `/lookups/members`, com o campo de busca do
+/// sistema (nome ou e-mail). Na escolha única, volta à tela anterior ao tocar na pessoa.
 struct MemberPicker: View {
     let title: String
     @Binding var selection: Set<String>
@@ -111,15 +115,31 @@ struct MemberPicker: View {
     var includeInactive = false
 
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
     @State private var members: [MemberLookup] = []
     @State private var error: Error?
+    @State private var loaded = false
+    @State private var query = ""
+
+    private var shown: [MemberLookup] {
+        let available = members.filter { includeInactive || $0.status == nil || $0.status == "ACTIVE" }
+        let term = query.trimmingCharacters(in: .whitespaces)
+        guard !term.isEmpty else { return available }
+        return available.filter { $0.name.localizedStandardContains(term) || ($0.email ?? "").localizedStandardContains(term) }
+    }
 
     var body: some View {
         List {
-            if let error { ErrorStateView(error: error) { await load() } }
-            ForEach(members.filter { includeInactive || $0.status == nil || $0.status == "ACTIVE" }) { m in
+            ForEach(shown) { m in
                 Button {
-                    if single { selection = [m.userId] } else if selection.contains(m.userId) { selection.remove(m.userId) } else { selection.insert(m.userId) }
+                    if single {
+                        selection = [m.userId]
+                        dismiss()
+                    } else if selection.contains(m.userId) {
+                        selection.remove(m.userId)
+                    } else {
+                        selection.insert(m.userId)
+                    }
                 } label: {
                     HStack {
                         AvatarView(name: m.name, size: 28)
@@ -136,12 +156,33 @@ struct MemberPicker: View {
             }
         }
         .orvyaCanvas()
+        .overlay {
+            // Estados fora das linhas, como na busca do `EntityPicker`: dentro do List viravam uma linha com fundo.
+            if let error, members.isEmpty {
+                ErrorStateView(error: error) { await load() }
+            } else if shown.isEmpty {
+                if loaded {
+                    EmptyStateView(title: query.isEmpty ? "Nenhuma pessoa encontrada" : "Nenhum resultado", systemImage: "magnifyingglass")
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Buscar pessoa")
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
     }
 
     private func load() async {
-        do { members = try await LookupService(client: session.client).members(); error = nil } catch { self.error = error }
+        do {
+            members = try await LookupService(client: session.client).members()
+            error = nil
+        } catch APIError.cancelled {
+        } catch {
+            self.error = error
+        }
+        loaded = true
     }
 }

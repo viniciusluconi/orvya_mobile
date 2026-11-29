@@ -108,7 +108,7 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sua assinatura: situação, plano, ciclo, cortesia, renovação/fim do teste/acesso até, período | admin | Menu › Plano de uso | `GET /subscription` | PlanUsageView.swift, `PlanService.overview` | testSubscriptionOverviewAndInvoices; testOverviewAndInvoicesForAdmin; AccountFlowTests.testPlanUsageShowsSubscriptionWithoutPurchase | | implementado |
+| Sua assinatura: situação, plano, ciclo, cortesia, renovação/fim do teste/acesso até, período | admin | Link `/app/plan` | `GET /subscription` | PlanUsageView.swift, `PlanService.overview` | testSubscriptionOverviewAndInvoices; testOverviewAndInvoicesForAdmin; AccountFlowTests.testPlanUsageShowsSubscriptionWithoutPurchase | | adaptado: fora da navegação do app desde 29/11/2026 (decisão do dono do produto); abre só por link e notificação |
 | Valor da assinatura, forma de pagamento escolhida | admin | não mostra valores | `GET /subscription` | — | — | | adaptado: sem preço no iOS (App Review 3.1.1; CONVENCOES.md › Compras) |
 | Limites e uso (usuários, processos monitorados, suspensos, nomes de publicação) | admin | seção "Limites e uso" com barras | `GET /subscription` (`limits`, `usage`) | `PlanUsageView.usageSection` | testSubscriptionOverviewAndInvoices | | implementado |
 | Faixas: demonstração/sandbox, fatura vencida, falta concluir pagamento, cancelamento agendado, mudança agendada, modo leitura | admin | faixas e textos no topo e na assinatura, sem botões de pagamento | `GET /subscription` | `PlanUsageView` | testSubscriptionOverviewAndInvoices | | implementado |
@@ -124,6 +124,8 @@ fica vazia até o CI rodar; nenhuma linha está como `verificado`.
 | Card do fim do menu e faixa "Regularizar assinatura" | todos/admin | dias de teste aparecem nas faixas da base; sem "Contratar"/"Regularizar" | `/auth/me` | `SessionBanners` (base) | — | | adaptado: sem chamada de compra (App Review 3.1.1) |
 
 ## Suporte e chat de suporte
+
+Fora da navegação do app desde 29/11/2026 (decisão do dono do produto): sem entrada no Menu nem na Conta; a tela continua e abre só por link (`/app/support`).
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -206,7 +206,7 @@ struct OdsignComposeView: View {
                     .contextMenu {
                         if i > 0 { Button { move(i, -1) } label: { Label("Mover para cima", systemImage: "arrow.up") } }
                         if i < docs.count - 1 { Button { move(i, 1) } label: { Label("Mover para baixo", systemImage: "arrow.down") } }
-                        Button(role: .destructive) { docs.remove(at: i); dirty = true } label: { DestructiveLabel("Remover", systemImage: "trash") }
+                        Button(role: .destructive) { docs.remove(at: i); dirty = true } label: { DestructiveLabel("Remover", systemImage: OrvyaIcon.delete) }
                     }
                 }
                 .onDelete { docs.remove(atOffsets: $0); dirty = true }

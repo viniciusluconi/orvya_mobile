@@ -10,17 +10,15 @@ struct PlatformLoadView<Value, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
-        if let loader {
-            switch loader.state {
-            case .idle, .loading:
-                LoadingStateView(message: loadingMessage)
-            case let .failed(error):
-                ErrorStateView(error: error) { await loader.load() }
-            case let .loaded(value):
-                content(value)
-            }
-        } else {
+        // Sem carregador ainda e carregando são o mesmo ramo: criar o carregador não troca o indicador por outro (numa
+        // lista, a troca encerrava a tarefa da linha no meio da carga).
+        switch loader?.state ?? .idle {
+        case .idle, .loading:
             LoadingStateView(message: loadingMessage)
+        case let .failed(error):
+            ErrorStateView(error: error) { await loader?.load() }
+        case let .loaded(value):
+            content(value)
         }
     }
 }
@@ -69,12 +67,12 @@ struct PlatformCopyRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label).font(.orvya(.subheadline)).foregroundStyle(.secondary)
-            Text(value).font(.footnote.monospaced()).textSelection(.enabled).lineLimit(4)
+            Text(value).font(.orvya(.footnote).monospaced()).textSelection(.enabled).lineLimit(4)
             Button {
                 UIPasteboard.general.string = value
                 toasts.success(copiedMessage)
             } label: {
-                Label("Copiar", systemImage: "doc.on.doc")
+                Label("Copiar", systemImage: OrvyaIcon.copy)
             }
             .buttonStyle(.borderless)
             .font(.orvya(.subheadline))
@@ -131,26 +129,33 @@ struct PlatformReasonSheet: View {
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
+            .disabled(running)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
                 ToolbarItem(placement: .confirmationAction) { Group {
-                    Button(confirmLabel, role: destructive ? .destructive : nil) {
-                        if required && reason.isEmpty { error = "Descreva o motivo."; return }
-                        if reason.count > maxLength { error = "Use até \(maxLength) caracteres."; return }
-                        running = true
-                        Task {
-                            let ok = await onConfirm(reason)
-                            running = false
-                            if ok { dismiss() }
+                    if running {
+                        ProgressView()
+                    } else {
+                        Button(confirmLabel, role: destructive ? .destructive : nil) {
+                            if required && reason.isEmpty { error = "Descreva o motivo."; return }
+                            if reason.count > maxLength { error = "Use até \(maxLength) caracteres."; return }
+                            running = true
+                            Task {
+                                let ok = await onConfirm(reason)
+                                running = false
+                                if ok { dismiss() }
+                            }
                         }
+                        .accessibilityIdentifier("platform.confirmar")
                     }
-                    .disabled(running)
-                    .accessibilityIdentifier("platform.confirmar")
                 }.orvyaHeaderTint() }
             }
             .onAppear { if choice.isEmpty { choice = presets.first ?? "" } }
+            // O aviso some quando o motivo muda.
+            .onChange(of: choice) { _, _ in error = nil }
+            .onChange(of: other) { _, _ in error = nil }
             .interactiveDismissDisabled(running)
         }
         .presentationDetents([.medium, .large])

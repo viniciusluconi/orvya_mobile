@@ -101,6 +101,10 @@ private struct MattersListContent: View {
     @State var selectingAll = false
     @State var rowDelete: MatterListItem? = nil
     @State var previewer = FilePreviewer()
+    /// Processo recém-cadastrado: abre em folha depois que o formulário termina de fechar (duas folhas ao mesmo tempo
+    /// fazem o sistema descartar a segunda).
+    @State var createdMatterId: String? = nil
+    @State var events = MatterEvents.shared
 
     init(client: APIClient) {
         _model = State(initialValue: MattersListModel(client: client))
@@ -114,12 +118,17 @@ private struct MattersListContent: View {
         content
             .navigationTitle("Processos")
             .navigationBarTitleDisplayMode(.inline)
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar processos")
+            .orvyaSearch(text: $search, prompt: "Pesquisar processos")
             .toolbar { toolbar }
             .environment(\.editMode, $editMode)
+            // Na seleção em lote, a barra das ações fica no lugar da barra de abas, como nas demais listas.
+            .hidesTabBar(isSelecting)
+            .navigationBarBackButtonHidden(isSelecting)
             .task {
                 if !loader.loadedOnce { await loader.reload() }
             }
+            // Processo alterado ou excluído no detalhe (folha sobre a lista): a lista se atualiza por baixo.
+            .onChange(of: events.revision) { Task { await loader.reload() } }
             .task(id: search) {
                 guard search != model.query else { return }
                 try? await Task.sleep(nanoseconds: 350_000_000)
@@ -136,11 +145,11 @@ private struct MattersListContent: View {
                     Task { await loader.reload() }
                 }
             }
-            .sheet(isPresented: $showNewMatter) {
+            .sheet(isPresented: $showNewMatter, onDismiss: openCreatedMatter) {
                 MatterFormView(mode: .create(MatterFormPrefill())) { saved in
+                    createdMatterId = saved.id
                     showNewMatter = false
                     Task { await loader.reload() }
-                    router.push(.matter(id: saved.id))
                 }
             }
             .sheet(item: $bulkSheet) { sheet in
@@ -195,16 +204,19 @@ private struct MattersListContent: View {
         List(selection: $selection) {
             if !chips.isEmpty || model.effectiveFilters.isFiltering {
                 Section {
+                    // Linhas fixas (etiquetas, contagem, estados) não entram na seleção em lote.
                     if !chips.isEmpty {
                         chipsBar
-                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
+                            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
                             .listRowSeparator(.hidden)
+                            .selectionDisabled()
                     }
                     if model.effectiveFilters.isFiltering, let total = loader.total {
                         Text("\(BR.integer(total)) de \(BR.integer(model.grandTotal ?? total)) processos")
                             .font(.orvya(.footnote))
                             .foregroundStyle(Color.graphite)
                             .listRowSeparator(.hidden)
+                            .selectionDisabled()
                             .accessibilityIdentifier("matters.count")
                     }
                 }
@@ -213,6 +225,7 @@ private struct MattersListContent: View {
                 EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass")
                     .listRowSeparator(.hidden)
                     .listRowBackground(Color.clear)
+                    .selectionDisabled()
             }
             ForEach(loader.items) { item in
                 row(item)
@@ -221,15 +234,19 @@ private struct MattersListContent: View {
             if loader.isLoadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }
                     .listRowSeparator(.hidden)
+                    .selectionDisabled()
             }
         }
         .orvyaCanvas()
         .listStyle(.plain)
+        // Rolar os resultados da pesquisa do cabeçalho fecha o teclado.
+        .scrollDismissesKeyboard(.immediately)
         .refreshable { await loader.reload() }
         .accessibilityIdentifier("matters.lista")
     }
 
-    /// Etiquetas dos filtros em vigor, em cápsulas cinza névoa; o toque remove o filtro.
+    /// Etiquetas dos filtros em vigor, em cápsulas cinza névoa (como as da agenda); o toque remove o filtro. A faixa rola
+    /// de borda a borda da tela, com a margem dentro dela.
     private var chipsBar: some View {
         ScrollView(.horizontal) {
             HStack(spacing: 8) {
@@ -248,25 +265,22 @@ private struct MattersListContent: View {
                         .font(.orvya(.footnote, weight: .medium))
                         .foregroundStyle(Color.orvyaInk)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                        .frame(minHeight: 32)
                         .background(Color.orvyaSoft, in: Capsule())
+                        .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressDimStyle())
                     .accessibilityLabel("Remover filtro \(chip.label)")
                 }
             }
+            .padding(.horizontal, 16)
         }
         .scrollIndicators(.hidden)
     }
 
     /// Linha sem seta, com o toque na largura toda e a divisória fina entre as margens da tela.
     private func row(_ item: MatterListItem) -> some View {
-        RouteLink(.matter(id: item.id)) {
-            MatterListRow(item: item)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
-        }
-        .accessibilityIdentifier("matters.row.\(item.id)")
+        rowContent(item).accessibilityIdentifier("matters.row.\(item.id)")
         .listRowInsets(EdgeInsets())
         .listRowSeparatorTint(Color.orvyaLine)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
@@ -276,13 +290,13 @@ private struct MattersListContent: View {
                 Button {
                     Task { await toggleImportant(item) }
                 } label: {
-                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: "exclamationmark")
+                    Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? OrvyaIcon.unimportant : OrvyaIcon.important)
                 }
                 .tint(.statusDanger)
                 Button {
                     Task { await toggleStatus(item) }
                 } label: {
-                    Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward")
+                    Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? OrvyaIcon.complete : OrvyaIcon.reopen)
                 }
                 .tint(.graphite)
             }
@@ -292,19 +306,35 @@ private struct MattersListContent: View {
                 Button {
                     UIPasteboard.general.string = BR.cnj(cnj)
                     toasts.success("Número do processo copiado.")
-                } label: { Label("Copiar número do processo", systemImage: "doc.on.doc") }
+                } label: { Label("Copiar número do processo", systemImage: OrvyaIcon.copy) }
             }
             if !readOnly, canEdit(item) {
                 Button {
                     Task { await toggleImportant(item) }
-                } label: { Label(item.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: "exclamationmark") }
+                } label: { Label(item.isImportant ? "Desmarcar como importante" : "Marcar como importante", systemImage: item.isImportant ? OrvyaIcon.unimportant : OrvyaIcon.important) }
                 Button {
                     Task { await toggleStatus(item) }
-                } label: { Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? "archivebox" : "arrow.uturn.backward") }
+                } label: { Label(item.status == "ACTIVE" ? "Encerrar" : "Ativar", systemImage: item.status == "ACTIVE" ? OrvyaIcon.complete : OrvyaIcon.reopen) }
             }
             if !readOnly, canDelete(item) {
-                Button(role: .destructive) { rowDelete = item } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { rowDelete = item } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
             }
+        }
+    }
+
+    /// Fora da seleção, a linha abre o processo (em folha na raiz da aba). Na seleção em lote o toque só marca a linha:
+    /// o botão da folha responderia ao toque e abriria o processo no meio da seleção.
+    @ViewBuilder
+    private func rowContent(_ item: MatterListItem) -> some View {
+        let label = MatterListRow(item: item)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+        if isSelecting {
+            label
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        } else {
+            RouteLink(.matter(id: item.id)) { label }
         }
     }
 
@@ -314,7 +344,8 @@ private struct MattersListContent: View {
     /// com os filtros, as demais opções e o +.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if !readOnly {
+        // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento); "OK" fica até sair da seleção.
+        if !readOnly, isSelecting || !loader.items.isEmpty {
             ToolbarItem(placement: .topBarLeading) { Group {
                 if isSelecting {
                     Button("OK") {
@@ -324,7 +355,7 @@ private struct MattersListContent: View {
                     .accessibilityIdentifier("matters.selecionar.ok")
                 } else {
                     Button { editMode = .active } label: {
-                        Image(systemName: "checkmark.circle")
+                        Image(systemName: OrvyaIcon.select)
                     }
                     .accessibilityLabel("Selecionar")
                     .accessibilityIdentifier("matters.selecionar")
@@ -336,7 +367,7 @@ private struct MattersListContent: View {
                 Button {
                     showFilters = true
                 } label: {
-                    Image(systemName: "line.3.horizontal.decrease")
+                    Image(systemName: OrvyaIcon.filter)
                 }
                 .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
                 .accessibilityIdentifier("matters.filtros")
@@ -418,18 +449,18 @@ private struct MattersListContent: View {
         HStack {
             Menu {
                 Button { bulkSheet = .client } label: { Label("Alterar clientes", systemImage: "person.crop.circle") }
-                Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: "person.2") }
+                Button { bulkSheet = .responsible } label: { Label("Alterar responsáveis", systemImage: OrvyaIcon.responsible) }
                 Divider()
-                Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: "exclamationmark") }
-                Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: "exclamationmark") }
-                Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: "archivebox") }
-                Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: "arrow.uturn.backward") }
+                Button { Task { await bulk(.markImportant) } } label: { Label("Marcar como importante", systemImage: OrvyaIcon.important) }
+                Button { Task { await bulk(.unmarkImportant) } } label: { Label("Remover marca de importante", systemImage: OrvyaIcon.unimportant) }
+                Button { confirm = .close(selection.count) } label: { Label("Encerrar", systemImage: OrvyaIcon.complete) }
+                Button { Task { await bulk(.activate) } } label: { Label("Ativar", systemImage: OrvyaIcon.reopen) }
                 Button { confirm = .monitor(selection.count) } label: { Label("Vincular ao tribunal", systemImage: "wifi") }
                 Button { Task { await bulk(.unlink) } } label: { Label("Desvincular do tribunal", systemImage: "wifi.slash") }
                 Divider()
-                Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                Button(role: .destructive) { confirm = .delete(selection.count) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
             } label: {
-                Label("Ações", systemImage: "ellipsis.circle")
+                Label("Ações", systemImage: OrvyaIcon.more)
                     .font(.orvya(.body, weight: .medium))
             }
             .disabled(selection.isEmpty || model.isBulkRunning)
@@ -502,6 +533,13 @@ private struct MattersListContent: View {
         if await matterPerform(toasts, success: "O processo foi excluído", { try await model.service.delete(item.id) }) {
             loader.remove(id: item.id)
         }
+    }
+
+    /// Fechado o formulário do cadastro, abre o processo salvo em folha sobre as abas.
+    private func openCreatedMatter() {
+        guard let id = createdMatterId else { return }
+        createdMatterId = nil
+        router.push(.matter(id: id))
     }
 
     /// Planilha (`kind == nil`) ou PDF da lista (`LISTA`, `FICHA`, `RESUMO`) com os filtros em vigor.
@@ -665,7 +703,7 @@ struct MattersBulkParamsSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Text(count == 1 ? "1 processo selecionado" : "\(count) processos selecionados").foregroundStyle(.secondary)
+                    Text(count == 1 ? "1 processo selecionado" : "\(count) processos selecionados").foregroundStyle(Color.graphite)
                     if kind == .client {
                         MatterSuggestField(title: "Novo cliente", type: .contact, selection: $client, placeholder: "Digite o nome do cliente")
                     } else {

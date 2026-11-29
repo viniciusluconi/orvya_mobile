@@ -39,9 +39,6 @@ struct AdminHomeView: View {
                         .accessibilityIdentifier("admin.security")
                 }
                 Section {
-                    if me?.membership?.can(.planManage) == true {
-                        NavigationLink(value: AppRoute.module("plan")) { Label("Plano de uso", systemImage: "gauge.with.dots.needle.33percent") }
-                    }
                     NavigationLink(value: AppRoute.module("documents")) { Label("Modelos de documento", systemImage: "doc.richtext") }
                     if me?.feature("publications") == true {
                         NavigationLink(value: AppRoute.module("publications")) { Label("Publicações", systemImage: "newspaper") }
@@ -143,7 +140,7 @@ struct AdminOfficeView: View {
         .toolbar {
             if state.value != nil {
                 ToolbarItem(placement: .primaryAction) { Group {
-                    Button("Editar") { editing = true }
+                    Button { editing = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                         .disabled(readOnly)
                         .accessibilityIdentifier("admin.office.edit")
                 }.orvyaHeaderTint() }
@@ -184,7 +181,7 @@ struct AdminOfficeView: View {
             }
             .disabled(readOnly || runner.isRunning)
             if hasLogo {
-                Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: "trash") }
+                Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: OrvyaIcon.delete) }
                     .disabled(readOnly || runner.isRunning)
             }
         } header: {

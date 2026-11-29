@@ -137,8 +137,7 @@ final class ContactsFlowTests: XCTestCase {
         ContactsUITest.element(app, "contacts.filtros").tap()
         XCTAssertTrue(app.navigationBars["Filtros dos contatos"].waitForExistence(timeout: 5))
         ContactsUITest.element(app, "contacts.filtros.aplicar").tap()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        let search = E2E.openHeaderSearch(app)
         search.tap()
         search.typeText("zzzz-nenhum-contato")
         XCTAssertTrue(ContactsUITest.containing(app, "Nenhum contato encontrado").waitForExistence(timeout: 15))
@@ -173,7 +172,7 @@ final class ContactsFlowTests: XCTestCase {
         XCTAssertFalse(ContactsUITest.containing(app, description).waitForExistence(timeout: 5))
     }
 
-    /// Atendimentos e modelos abrem com o seed (listas, filtros e navegação).
+    /// Atendimentos (só por link desde que saíram do Menu) e modelos abrem com o seed (listas, filtros e navegação).
     @MainActor
     func testConsultationsAndTemplatesOpen() throws {
         let app = try ContactsUITest.launchSignedIn()
@@ -183,10 +182,7 @@ final class ContactsFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Filtros dos atendimentos"].waitForExistence(timeout: 5))
         ContactsUITest.tapLabel(app, "Cancelar")
 
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        let documents = ContactsUITest.element(app, "more.documents")
-        XCTAssertTrue(documents.waitForExistence(timeout: 10))
-        documents.tap()
+        ContactsUITest.openModule(app, "documents")
         ContactsUITest.element(app, "documents.opcoes").tap()
         ContactsUITest.tapLabel(app, "Modelos")
         XCTAssertTrue(ContactsUITest.element(app, "templates.lista").waitForExistence(timeout: 20), "modelos do seed")

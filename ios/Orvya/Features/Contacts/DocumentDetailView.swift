@@ -33,19 +33,18 @@ struct DocumentDetailView: View {
             }
         }
         .navigationTitle("Documento")
-        .recordsRecent(.document, id: id, title: state.value.map { $0.description.nilIfBlank ?? $0.fileName ?? "Documento" })
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if let d = state.value, !readOnly, d.canEdit {
                 ToolbarItem(placement: .topBarTrailing) { Group {
                     Menu {
-                        Button { showEdit = true } label: { Label("Editar", systemImage: "pencil") }
+                        Button { showEdit = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
                             .accessibilityIdentifier("documents.detail.editar")
                         Button { Task { await setShared(d, !d.shareWithClient) } } label: {
                             Label(d.shareWithClient ? "Ocultar do cliente" : "Compartilhar com o cliente", systemImage: d.shareWithClient ? "eye.slash" : "person.crop.circle.badge.checkmark")
                         }
                         Divider()
-                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                             .accessibilityIdentifier("documents.detail.excluir")
                     } label: {
                         Label("Mais ações", systemImage: "ellipsis")
@@ -91,7 +90,7 @@ struct DocumentDetailView: View {
                     }
                     .accessibilityIdentifier("documents.detail.abrir")
                     if d.isStandardHTML {
-                        Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "doc") }
+                        Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "arrow.down.doc") }
                     }
                 }
             } footer: {
@@ -248,8 +247,8 @@ struct DocumentTemplatesView: View {
                 .accessibilityIdentifier("templates.row.\(t.id)")
                 .swipeActions {
                     if isAdmin {
-                        Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: "trash") }
-                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: "plus.square.on.square") }
+                        Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
                             .tint(Color.brandPrimary)
                     }
                 }
@@ -257,12 +256,12 @@ struct DocumentTemplatesView: View {
                     Button { download(t) } label: { Label("Baixar modelo", systemImage: "square.and.arrow.down") }
                     if isAdmin {
                         Button { if t.isDocx { docxEditing = DocumentsTemplateRequest(template: t) } else { htmlEditing = DocumentsTemplateRequest(template: t) } } label: {
-                            Label("Editar", systemImage: "pencil")
+                            Label("Editar", systemImage: OrvyaIcon.edit)
                         }
-                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: "plus.square.on.square") }
+                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
                         Button { Task { await move(t, by: -1) } } label: { Label("Mover para cima", systemImage: "arrow.up") }
                         Button { Task { await move(t, by: 1) } } label: { Label("Mover para baixo", systemImage: "arrow.down") }
-                        Button(role: .destructive) { deleting = t } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                        Button(role: .destructive) { deleting = t } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                     }
                 }
             }
@@ -421,7 +420,7 @@ private struct DocxTemplateSheet: View {
                                 UIPasteboard.general.string = v.token
                                 toasts.info("Variável copiada.")
                             } label: {
-                                LabeledContent(v.label) { Text(v.token).font(.caption.monospaced()).foregroundStyle(.secondary) }
+                                LabeledContent(v.label) { Text(v.token).font(.orvya(.caption).monospaced()).foregroundStyle(.secondary) }
                             }
                             .foregroundStyle(Color.orvyaInk)
                             .accessibilityHint("Copiar")

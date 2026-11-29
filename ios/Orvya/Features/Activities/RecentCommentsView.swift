@@ -24,10 +24,10 @@ struct RecentCommentsView: View {
                             VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(c.authorName ?? "Usuário").font(.orvya(.subheadline, weight: .semibold))
-                                    Text(BR.relative(c.createdAt)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                                    Text(BR.relative(c.createdAt)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                                     if c.mentioned { StatusBadge(text: "Mencionou você", tone: .info) }
                                 }
-                                Text(c.activity.title).font(.orvya(.footnote)).foregroundStyle(.secondary).lineLimit(1)
+                                Text(c.activity.title).font(.orvya(.footnote)).foregroundStyle(Color.graphite).lineLimit(1)
                                 Text(c.text.count > 160 ? String(c.text.prefix(160)) + "…" : c.text).font(.orvya(.subheadline)).lineLimit(4)
                             }
                         }

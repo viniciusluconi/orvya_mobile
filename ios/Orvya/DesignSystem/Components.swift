@@ -82,7 +82,7 @@ struct LoadingStateView: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(message).font(.orvya(.subheadline)).foregroundStyle(.secondary)
+            Text(message).font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color.orvyaCanvas)

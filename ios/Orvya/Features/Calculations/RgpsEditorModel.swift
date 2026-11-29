@@ -534,6 +534,8 @@ struct RgpsEditorChrome: ViewModifier {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(model.dirty && model.editable(readOnly: readOnly))
+            // Com alterações pendentes, a folha não fecha arrastando para baixo (sairia sem a confirmação do "Cancelar").
+            .interactiveDismissDisabled(model.dirty && model.editable(readOnly: readOnly))
             .disabled(model.runner.isRunning)
             .toolbar {
                 if model.dirty && model.editable(readOnly: readOnly) {
@@ -550,10 +552,10 @@ struct RgpsEditorChrome: ViewModifier {
                             if !readOnly {
                                 Button {
                                     Task { duplicatedId = await model.duplicate(toasts: toasts) }
-                                } label: { Label("Duplicar", systemImage: "doc.on.doc") }
+                                } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
                             }
                             if model.editable(readOnly: readOnly) {
-                                Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: "trash") }
+                                Button(role: .destructive) { confirmDelete = true } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
                                     .disabled(model.isRunning)
                             }
                         } label: {

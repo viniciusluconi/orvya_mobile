@@ -11,8 +11,7 @@ final class MattersFlowTests: XCTestCase {
         mattersOpenList(app)
 
         // Busca: um texto que não existe mostra o estado vazio da busca.
-        let search = app.searchFields["Pesquisar processos"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let search = E2E.openHeaderSearch(app)
         search.tap()
         search.typeText("zzz-\(mattersUniqueTag())")
         XCTAssertTrue(app.staticTexts["Nenhum processo encontrado"].waitForExistence(timeout: 15))

@@ -81,6 +81,8 @@ struct NoTenantView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.orvyaCanvas)
             .navigationTitle("Orvya")
+            // Título compacto e central, como nas demais telas (sem o título grande do sistema).
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
@@ -102,6 +104,8 @@ struct PlatformOnlyView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.orvyaCanvas)
             .navigationTitle("Orvya")
+            // Título compacto e central, como nas demais telas (sem o título grande do sistema).
+            .navigationBarTitleDisplayMode(.inline)
         }
     }
 }
