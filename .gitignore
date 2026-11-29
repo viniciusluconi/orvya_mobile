@@ -1,0 +1,14 @@
+# App iOS
+ios/build/
+# O projeto gerado é versionado (Xcode Cloud); só os dados de cada usuário ficam fora.
+ios/Orvya.xcodeproj/xcuserdata/
+ios/Orvya.xcodeproj/project.xcworkspace/xcuserdata/
+ios/OrvyaKit/.build/
+ios/OrvyaKit/.swiftpm/
+ios/Orvya/Info.plist
+
+ios/scripts/.e2e.env
+ios/scripts/.cloudflared
+ios/scripts/.tunnel.log
+ios/OrvyaKit/.build-it/
+ios/scripts/.dist.csr
