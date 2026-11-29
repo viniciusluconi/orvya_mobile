@@ -3,7 +3,7 @@ import XCTest
 /// Capturas do layout sem servidor, para conferir o visual no CI: sessão local de demonstração do modo de prévia (só em
 /// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão". Percorre o
 /// menu lateral, a pesquisa, a conta, as telas raiz e o formulário de nova atividade, nos temas claro e escuro.
-/// Só roda com ORVYA_LAYOUT_PREVIEW=1 (passo "Capturas do layout" do workflow iOS).
+/// Só roda com ORVYA_LAYOUT_PREVIEW=1 (no Xcode: TEST_RUNNER_ORVYA_LAYOUT_PREVIEW=1 no esquema de testes).
 final class LayoutPreviewTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
 
