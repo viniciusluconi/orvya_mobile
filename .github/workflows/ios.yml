@@ -71,6 +71,19 @@ jobs:
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
             -only-testing:OrvyaUITests/LaunchTests -resultBundlePath build/LaunchTests.xcresult \
             | grep -E "Test Case|error|\*\*" 
+      - name: Capturas do layout (simulador, sem servidor)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        working-directory: ios
+        env:
+          TEST_RUNNER_ORVYA_LAYOUT_PREVIEW: '1'
+        run: |
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LayoutPreviewTests -resultBundlePath build/LayoutPreview.xcresult \
+            | grep -E "Test Case|error|\*\*" || true
+          mkdir -p build/layout
+          xcrun xcresulttool export attachments --path build/LayoutPreview.xcresult --output-path build/layout || true
+          ls build/layout | head -60
       - name: Backend de integração
         id: backend
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.backend_url != '' || vars.ORVYA_E2E_URL != '') }}
@@ -129,3 +142,4 @@ jobs:
             ios/build/build.log
             ios/build/release.log
             ios/build/screenshots/
+            ios/build/layout/

@@ -34,6 +34,12 @@ struct OrvyaApp: App {
                         push.sessionWillEnd()
                         RecentsStore.shared.clearAll()
                     }
+                    #if DEBUG
+                    if AppEnvironment.shared.isUITesting, ProcessInfo.processInfo.arguments.contains("-ui-layout-preview") {
+                        session.openLayoutPreview()
+                        return
+                    }
+                    #endif
                     await session.start()
                 }
                 .onOpenURL { url in router.open(url: url) }

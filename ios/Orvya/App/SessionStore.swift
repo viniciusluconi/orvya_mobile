@@ -131,6 +131,24 @@ final class SessionStore {
         state = .signedOut
     }
 
+    #if DEBUG
+    /// Prévia do layout nos testes de interface sem servidor (`-ui-layout-preview`, só em Debug): abre uma sessão local
+    /// de demonstração, com dados fictícios e sem rede (os módulos mostram "Sem conexão").
+    func openLayoutPreview() {
+        let json = #"""
+        {"sessionKind":"APP",
+         "user":{"id":"preview-user","name":"Marina Duarte","nickname":"Marina","email":"marina@duarte.adv.br","platformRole":"NONE","platformAreas":[],"isPrimarySuperAdmin":false,"hasPhoto":false},
+         "tenant":{"id":"preview-tenant","name":"Duarte & Associados","status":"ACTIVE","readOnly":false},
+         "membership":{"userId":"preview-user","profile":"COORDINATOR","isAdmin":true,"canAccessFinancial":true,"canAccessHonoraries":true,"teamIds":[]},
+         "memberships":[{"tenantId":"preview-tenant","tenantName":"Duarte & Associados","tenantStatus":"ACTIVE"},
+                        {"tenantId":"preview-partner","tenantName":"Escritório Parceiro","tenantStatus":"ACTIVE"}],
+         "features":{},"preferences":{"timezone":"America/Sao_Paulo"}}
+        """#
+        guard let me = try? OrvyaJSON.decoder().decode(Me.self, from: Data(json.utf8)) else { return }
+        state = .signedIn(me)
+    }
+    #endif
+
     private func handle(_ event: SessionEvent) {
         switch event {
         case .unauthenticated:

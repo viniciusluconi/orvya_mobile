@@ -66,12 +66,10 @@ enum E2E {
 /// Navegação pelo menu lateral (no padrão do app do Claude), no lugar da barra de abas: o botão `shell.menu` fica à
 /// esquerda da barra das telas raiz; os destinos usam `more.<módulo>`; o avatar (`more.profile`) abre a conta.
 enum Shell {
-    @MainActor
     static func waitForShell(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
         app.buttons["shell.menu"].waitForExistence(timeout: timeout)
     }
 
-    @MainActor
     static func openMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
         let menu = app.buttons["shell.menu"]
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "botão do menu lateral", file: file, line: line)
@@ -79,7 +77,6 @@ enum Shell {
     }
 
     /// Abre o menu e toca no item (rola o menu até ele quando a lista é longa); `false` se o item não existir.
-    @MainActor
     @discardableResult
     static func tap(_ app: XCUIApplication, id: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         openMenu(app, file: file, line: line)
@@ -99,14 +96,12 @@ enum Shell {
     }
 
     /// Destino do escritório (`home`, `matters`, `agenda`, `publications`, `contacts`, `financial`...).
-    @MainActor
     @discardableResult
     static func open(_ app: XCUIApplication, _ module: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         tap(app, id: "more.\(module)", required: required, file: file, line: line)
     }
 
     /// Conta (avatar do rodapé do menu) e, se informado, um item dela (rola até ele).
-    @MainActor
     static func openAccount(_ app: XCUIApplication, item: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(app, id: "more.profile", file: file, line: line)
         guard let item else { return }
