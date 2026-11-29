@@ -121,7 +121,7 @@ struct LoginView: View {
                             Image("GoogleG").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
                         }
                         // Texto escuro, como pede a identidade do botão do Google (e com contraste AA no tema claro e no escuro).
-                        Text("Entrar com o Google").foregroundStyle(.primary)
+                        Text("Entrar com o Google").foregroundStyle(Color.primary)
                     }
                 }
                 .buttonStyle(.orvyaSecondary)

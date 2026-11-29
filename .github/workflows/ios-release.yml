@@ -6,9 +6,9 @@
 # Disparo: tag `ios-v1.0.0-1` (versão-build) ou manual quando o arquivo estiver no branch padrão.
 name: iOS release
 
+# Desde 29/11/2026 o envio ao TestFlight é pelo Xcode Cloud (docs/ios/distribuicao/XCODE-CLOUD.md); este workflow fica
+# como alternativa manual (Actions › iOS release › Run workflow), sem disparo por tag para não enviar duas vezes.
 on:
-  push:
-    tags: ['ios-v*']
   workflow_dispatch:
     inputs:
       upload:

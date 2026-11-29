@@ -65,3 +65,7 @@ Câmera (digitalização de documentos), Face ID, recebimento real de push pelo 
 - Matriz de paridade: `docs/ios/paridade/` (índice em `docs/ios/MATRIZ-PARIDADE.md`)
 - Contratos novos do backend: `docs/ios/CONTRATOS-BACKEND.md`
 - Distribuição: `docs/ios/distribuicao/`
+
+## Envio ao TestFlight
+
+Pelo Xcode Cloud: veja `docs/ios/distribuicao/XCODE-CLOUD.md`. Depois de criar ou mover arquivos do app, regenere o projeto com `ios/scripts/xcodeproj.sh` e versione `ios/Orvya.xcodeproj`.
