@@ -1,0 +1,60 @@
+# App iOS do Orvya no Codemagic: compila, assina e envia ao TestFlight (grupo "Orvya Interno") sem precisar de Mac.
+# Configuração única na conta do Codemagic: docs/ios/distribuicao/CODEMAGIC.md.
+#   - integração "Orvya ASC" (Teams › Integrations › Developer Portal): chave da API do App Store Connect SQ37FASYY2;
+#   - grupo de variáveis "orvya_ios" com CERTIFICATE_PRIVATE_KEY (chave RSA do certificado Apple Distribution do Codemagic).
+# Disparo: tag `ios-v<versão>` (ex.: ios-v1.0.3) ou manual em Start new build.
+workflows:
+  ios-testflight:
+    name: iOS – TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Orvya ASC
+    environment:
+      xcode: latest
+      groups:
+        - orvya_ios
+      vars:
+        BUNDLE_ID: net.orvya.ios
+        APP_STORE_APPLE_ID: 6840423268
+        XCODE_PROJECT: ios/Orvya.xcodeproj
+        XCODE_SCHEME: Orvya
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'ios-v*'
+          include: true
+    scripts:
+      - name: Projeto pelo project.yml (XcodeGen fixado)
+        script: |
+          ios/ci_scripts/ci_post_clone.sh
+      - name: Certificado e perfil App Store pela API
+        script: |
+          keychain initialize
+          # Usa (ou cria) o certificado Apple Distribution da chave em CERTIFICATE_PRIVATE_KEY e um perfil App Store
+          # do net.orvya.ios com as capabilities do App ID (push e Sign in with Apple).
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles --project "$XCODE_PROJECT"
+      - name: Número do build (último do TestFlight nesta versão + 1)
+        script: |
+          VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
+          LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --pre-release-version "$VERSION" 2>/dev/null || true)"
+          case "$LATEST" in ''|*[!0-9]*) LATEST=0 ;; esac
+          BUILD=$((LATEST + 1))
+          sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD/" ios/Config/Base.xcconfig
+          echo "Orvya para iPhone $VERSION ($BUILD)"
+      - name: Archive e .ipa
+        script: |
+          xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Orvya Interno
