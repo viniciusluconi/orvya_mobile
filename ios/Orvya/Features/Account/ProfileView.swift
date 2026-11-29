@@ -585,6 +585,10 @@ struct ProfileSecurityView: View {
     @State private var settings: PublicSettings?
     @State private var googlePassword = ""
     @State private var showUnlink = false
+    @State private var applePassword = ""
+    @State private var showAppleLink = false
+    @State private var showAppleUnlink = false
+    @State private var appleSignIn = AppleSignIn()
 
     var body: some View {
         List {
@@ -597,6 +601,7 @@ struct ProfileSecurityView: View {
             } footer: {
                 Text("Ao alterar a senha, as demais sessões são encerradas.")
             }
+            appleSection
             googleSection
             Section {
                 switch state {
@@ -646,6 +651,48 @@ struct ProfileSecurityView: View {
             Button("Cancelar", role: .cancel) { googlePassword = "" }
         } message: {
             Text("Confirme sua senha. Depois, o login será só por e-mail e senha.")
+        }
+        .alert("Conectar ID Apple", isPresented: $showAppleLink) {
+            SecureField("Senha atual", text: $applePassword)
+            Button("Continuar") { Task { await linkApple() } }
+            Button("Cancelar", role: .cancel) { applePassword = "" }
+        } message: {
+            Text("Confirme sua senha. Em seguida, escolha o ID Apple que vai usar para entrar.")
+        }
+        .alert("Desconectar ID Apple", isPresented: $showAppleUnlink) {
+            SecureField("Senha atual", text: $applePassword)
+            Button("Desconectar", role: .destructive) { Task { await unlinkApple() } }
+            Button("Cancelar", role: .cancel) { applePassword = "" }
+        } message: {
+            Text("Confirme sua senha. O acesso do Orvya ao seu ID Apple será revogado.")
+        }
+    }
+
+    /// Iniciar sessão com a Apple: o vínculo é feito aqui, com a senha atual (o portal do cliente não tem essa opção).
+    @ViewBuilder
+    private var appleSection: some View {
+        if session.me?.isPortal == false, session.me?.impersonation == nil {
+            let linked = session.me?.user.apple
+            Section {
+                if let linked {
+                    LabeledContent("Conectado", value: linked.email ?? "ID Apple")
+                    if let at = linked.linkedAt {
+                        LabeledContent("Conectado em", value: BR.dateTime(at, timeZone: session.me?.timeZone ?? .saoPaulo))
+                    }
+                    Button("Desconectar", role: .destructive) { showAppleUnlink = true }
+                        .accessibilityIdentifier("profile.appleUnlink")
+                } else {
+                    Button("Conectar ID Apple") { showAppleLink = true }
+                        .disabled(runner.isRunning)
+                        .accessibilityIdentifier("profile.appleLink")
+                }
+            } header: {
+                Text("ID Apple")
+            } footer: {
+                if linked == nil {
+                    Text("Depois de conectar, você entra no app com \"Iniciar sessão com a Apple\". As outras sessões são encerradas.")
+                }
+            }
         }
     }
 
@@ -716,6 +763,49 @@ struct ProfileSecurityView: View {
             toasts.error(failed[0].userMessage)
         }
         await load()
+    }
+
+    private func linkApple() async {
+        let password = applePassword
+        applePassword = ""
+        guard !password.isEmpty else {
+            toasts.error("Informe sua senha atual.")
+            return
+        }
+        do {
+            let start = try await session.auth.appleAppStart()
+            guard let credential = try await appleSignIn.request(nonce: start.nonce) else { return }
+            let ok = await runner.run { _ in
+                try await AccountProfileService(client: session.client).linkApple(identityToken: credential.identityToken, authorizationCode: credential.authorizationCode, password: password)
+            }
+            if ok {
+                toasts.success("ID Apple conectado.")
+                await session.refresh()
+                await load()
+            } else if let e = runner.error {
+                toasts.error(e.fieldMessages["password"] ?? e.userMessage)
+            }
+        } catch let e as APIError {
+            toasts.error(e.userMessage)
+        } catch {
+            toasts.error(error.localizedDescription)
+        }
+    }
+
+    private func unlinkApple() async {
+        let password = applePassword
+        applePassword = ""
+        guard !password.isEmpty else {
+            toasts.error("Informe sua senha atual.")
+            return
+        }
+        let ok = await runner.run { _ in try await AccountProfileService(client: session.client).unlinkApple(password: password) }
+        if ok {
+            toasts.success("ID Apple desconectado.")
+            await session.refresh()
+        } else if let e = runner.error {
+            toasts.error(e.fieldMessages["password"] ?? e.userMessage)
+        }
     }
 
     private func unlinkGoogle() async {

@@ -11,6 +11,12 @@ public struct GoogleAppStart: Decodable, Sendable, Equatable {
     public let nonce: String
 }
 
+/// Início do Iniciar sessão com a Apple: nonce de uso único emitido pelo servidor (login e vínculo).
+public struct AppleAppStart: Decodable, Sendable, Equatable {
+    public let nonce: String
+    public let clientId: String?
+}
+
 public struct ResetChallenge: Decodable, Sendable, Equatable {
     public let token: String
     public let expiresAt: Date?
@@ -75,6 +81,17 @@ public struct AuthService: Sendable {
     /// Entrar com o Google no app, passo 1: o servidor devolve o client ID iOS e um nonce de uso único.
     public func googleAppStart() async throws -> GoogleAppStart {
         try await client.send(.post("/auth/google/app/start"))
+    }
+
+    /// Iniciar sessão com a Apple, passo 1: nonce de uso único para o pedido ao ID Apple.
+    public func appleAppStart() async throws -> AppleAppStart {
+        try await client.send(.post("/auth/apple/app/start"))
+    }
+
+    /// Passo 2: o identity token da Apple de uma conta já ligada vira a sessão (cookies nesta resposta).
+    public func appleAppSignIn(identityToken: String) async throws -> LoginResult {
+        struct Body: Encodable { let identityToken: String }
+        return try await client.send(.post("/auth/apple/app/token", Body(identityToken: identityToken)))
     }
 
     /// Passo 2: o ID token que o Google emitiu para o cliente iOS vira a sessão (cookies nesta resposta).

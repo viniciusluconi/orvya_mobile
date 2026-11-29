@@ -21,6 +21,7 @@ final class LaunchTests: XCTestCase {
         XCTAssertFalse(app.buttons["login.submit"].isEnabled, "Entrar fica desabilitado sem e-mail e senha")
         XCTAssertTrue(app.buttons["login.forgot"].exists)
         XCTAssertTrue(app.buttons["login.google"].exists)
+        XCTAssertTrue(app.buttons["login.apple"].exists)
         XCTAssertFalse(app.buttons["login.signup"].exists)
     }
 

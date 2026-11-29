@@ -80,6 +80,13 @@ final class SessionStore {
         apply(me)
     }
 
+    /// Iniciar sessão com a Apple: o identity token de conta já ligada vira a sessão (cookies guardados no Keychain).
+    func loginWithApple(identityToken: String) async throws {
+        _ = try await auth.appleAppSignIn(identityToken: identityToken)
+        let me = try await auth.me()
+        apply(me)
+    }
+
     /// Entrar com o Google: o ID token do cliente iOS vira a sessão (cookies guardados no Keychain).
     func loginWithGoogle(idToken: String) async throws {
         _ = try await auth.googleAppSignIn(idToken: idToken)

@@ -83,7 +83,7 @@ APIs com motivo declarado: `UserDefaults` (CA92.1).
 ## Conta e login
 
 - Sem cadastro de escritório no app (decisão do dono, 28/11/2026): só entrar, recuperar a senha e aceitar convite. Exclusão da conta em Meu perfil › Excluir minha conta (contrato em `docs/ios/CONTRATOS-BACKEND.md`).
-- Login de terceiros: o app oferece "Entrar com o Google" (pedido do dono, 28/11/2026). **Antes de enviar à revisão**, a diretriz 4.8 exige uma opção equivalente, como "Iniciar sessão com a Apple" (capability no App ID e verificação do token da Apple no backend). Para o TestFlight interno não há essa exigência.
+- Login de terceiros: o app oferece "Entrar com o Google" (pedido do dono, 28/11/2026). O app também oferece "Iniciar sessão com a Apple" (diretriz 4.8), com capability `Sign in with Apple` no App ID `net.orvya.ios`, perfil "Orvya iOS App Store" refeito com o entitlement e chave do Sign in with Apple `8XC3A7PF3G` para revogar o acesso na exclusão da conta (5.1.1(v)). Para a revisão, a conta de demonstração entra com e-mail e senha; a pessoa da revisão pode conectar o ID Apple em Meu perfil › Segurança.
 
 ## Modelo comercial e regras de pagamento
 

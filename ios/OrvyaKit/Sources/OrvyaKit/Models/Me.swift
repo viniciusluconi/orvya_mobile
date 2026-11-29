@@ -54,10 +54,13 @@ public struct Me: Decodable, Sendable, Equatable {
         public let phone: String?
         public let phoneVerifiedAt: Date?
         public let google: GoogleLink?
+        /// ID Apple ligado (Iniciar sessão com a Apple). O e-mail pode ser o de retransmissão privada da Apple.
+        public let apple: GoogleLink?
 
         public var displayName: String { (nickname?.isEmpty == false ? nickname : nil) ?? name }
     }
 
+    /// Conta externa ligada ao usuário (Google ou ID Apple): e-mail informado pelo provedor e data do vínculo.
     public struct GoogleLink: Decodable, Sendable, Equatable {
         public let email: String?
         public let linkedAt: Date?

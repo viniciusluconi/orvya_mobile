@@ -76,6 +76,17 @@ public struct AccountProfileService: Sendable {
     }
 
     /// Desconecta a conta Google (pede a senha atual). Conectar depende do navegador com o cookie da sessão e fica no web.
+    /// Meu perfil › Segurança › Conectar ID Apple: identity token e authorization code da Apple, com a senha atual.
+    public func linkApple(identityToken: String, authorizationCode: String?, password: String) async throws {
+        struct Body: Encodable { let identityToken: String; let authorizationCode: String?; let password: String }
+        try await client.execute(.post("/auth/apple/link", Body(identityToken: identityToken, authorizationCode: authorizationCode, password: password)))
+    }
+
+    public func unlinkApple(password: String) async throws {
+        struct Body: Encodable { let password: String }
+        try await client.execute(Endpoint(.delete, "/auth/apple/link", body: .encode(Body(password: password))))
+    }
+
     public func unlinkGoogle(password: String) async throws {
         struct Body: Encodable { let password: String }
         try await client.execute(Endpoint(.delete, "/auth/google/link", body: .encode(Body(password: password))))

@@ -34,3 +34,18 @@ O app usa o cliente OAuth do tipo **iOS** do Google Cloud (bundle `net.orvya.ios
 4. Erros: `422 GOOGLE_LOGIN_FAILED` com `details.reason`, um entre `sessao-expirada`, `sem-conta`, `vinculo-necessario`, `desativado`, `email-nao-verificado`, `indisponivel` e `falhou`, e a mensagem igual à da web.
 
 Testes: `GoogleAuthTest::test_app_do_iphone_*`.
+
+## Iniciar sessão com a Apple (`/auth/apple/*`)
+
+Segue o modelo do Google: entra só a conta já ligada ao ID Apple (`User.appleSub`), e um e-mail igual nunca liga as contas sozinho. O vínculo é feito no app, em Meu perfil › Segurança, com a senha atual.
+
+1. `POST /auth/apple/app/start` (público, com CSRF) devolve `{ nonce, clientId }`. O nonce fica no Redis (`apple:app:nonce:<sha256>`, 10 minutos, uso único). Serve para o login e para o vínculo.
+2. O app pede o ID Apple (`ASAuthorizationAppleIDProvider`, escopo e-mail) com esse nonce.
+3. `POST /auth/apple/app/token { identityToken }`: consome o nonce, confere a assinatura pelas chaves da Apple (`appleid.apple.com/auth/keys`), o emissor, a audiência (`net.orvya.ios`) e a validade, e abre a sessão (método `APPLE`, persistente). Erros: `422 APPLE_LOGIN_FAILED` com `details.reason`, um entre `sem-conta`, `vinculo-necessario`, `sessao-expirada`, `desativado` e `falhou`.
+4. `POST /auth/apple/link { identityToken, authorizationCode?, password }`, com sessão do escritório e sem impersonação: confere a senha e o token e liga o ID Apple. As outras sessões são encerradas, como no Google. Um ID Apple de outro usuário dá `409 APPLE_ALREADY_LINKED`.
+5. `DELETE /auth/apple/link { password }` desconecta.
+6. `/auth/me › user.apple = { email, linkedAt }`. O e-mail pode ser o de retransmissão privada da Apple.
+
+Revogação, exigida pela App Store: com a chave do Sign in with Apple (`APPLE_SIGNIN_KEY_ID` e `APPLE_SIGNIN_KEY_P8`), o vínculo troca o `authorizationCode` pelo refresh token em `/auth/token`. O token fica guardado cifrado em `User.appleRefreshTokenEnc` e é revogado em `/auth/revoke` ao desconectar, ao trocar de ID Apple e ao excluir a conta, seja pelo próprio usuário ou pelo Super Admin. O client secret é um JWT ES256 da equipe `X23B5MZ5FB` para o bundle. Sem a chave, o login funciona e a revogação fica desligada.
+
+Testes: `AppleAuthTest`.

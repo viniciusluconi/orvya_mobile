@@ -28,7 +28,10 @@ struct LoginView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.webAuthenticationSession) private var webAuth
     @State private var googleBusy = false
-    @State private var googleError: String?
+    @State private var appleBusy = false
+    @State private var appleSignIn = AppleSignIn()
+    @Environment(\.colorScheme) private var colorScheme
+    @State private var externalError: String?
     @State private var email = ""
     @State private var password = ""
     @State private var runner = ActionRunner()
@@ -81,9 +84,9 @@ struct LoginView: View {
                 if let error = runner.error, error.fieldMessages.isEmpty {
                     BannerView(text: error.userMessage, tone: .danger)
                         .accessibilityIdentifier("login.error")
-                } else if let googleError {
-                    BannerView(text: googleError, tone: .danger)
-                        .accessibilityIdentifier("login.google.error")
+                } else if let externalError {
+                    BannerView(text: externalError, tone: .danger)
+                        .accessibilityIdentifier("login.external.error")
                 }
                 Button {
                     Task { await submit() }
@@ -91,7 +94,7 @@ struct LoginView: View {
                     if runner.isRunning { ProgressView().tint(.white) } else { Text("Entrar") }
                 }
                 .buttonStyle(.orvyaPrimary)
-                .disabled(email.isEmpty || password.isEmpty || runner.isRunning || googleBusy)
+                .disabled(email.isEmpty || password.isEmpty || runner.isRunning || googleBusy || appleBusy)
                 .accessibilityIdentifier("login.submit")
 
                 HStack(spacing: 12) {
@@ -100,6 +103,13 @@ struct LoginView: View {
                     VStack { Divider() }
                 }
                 .accessibilityHidden(true)
+
+                AppleSignInButton(identifier: "login.apple") { Task { await signInWithApple() } }
+                    .frame(height: 50)
+                    .id(colorScheme)
+                    .disabled(runner.isRunning || googleBusy || appleBusy)
+                    .opacity(appleBusy ? 0.6 : 1)
+                    .accessibilityLabel("Iniciar sessão com a Apple")
 
                 Button {
                     Task { await signInWithGoogle() }
@@ -114,7 +124,7 @@ struct LoginView: View {
                     }
                 }
                 .buttonStyle(.orvyaSecondary)
-                .disabled(runner.isRunning || googleBusy)
+                .disabled(runner.isRunning || googleBusy || appleBusy)
                 .accessibilityIdentifier("login.google")
 
                 Button(action: onForgot) {
@@ -156,11 +166,32 @@ struct LoginView: View {
         return t
     }
 
+    /// Pede o ID Apple (folha do sistema) com o nonce do servidor e entra na conta ligada. Cancelar não mostra erro.
+    private func signInWithApple() async {
+        guard !appleBusy else { return }
+        focus = nil
+        runner.error = nil
+        externalError = nil
+        appleBusy = true
+        defer { appleBusy = false }
+        do {
+            let start = try await session.auth.appleAppStart()
+            guard let credential = try await appleSignIn.request(nonce: start.nonce) else { return }
+            try await session.loginWithApple(identityToken: credential.identityToken)
+        } catch let e as AppleSignIn.Failure {
+            externalError = e.errorDescription
+        } catch let e as APIError {
+            externalError = e.userMessage
+        } catch {
+            externalError = AppleSignIn.Failure(code: "falhou").errorDescription
+        }
+    }
+
     /// Abre o Google no navegador do sistema e troca o retorno pela sessão. Cancelar a janela não mostra erro.
     private func signInWithGoogle() async {
         focus = nil
         runner.error = nil
-        googleError = nil
+        externalError = nil
         googleBusy = true
         defer { googleBusy = false }
         do {
@@ -174,17 +205,17 @@ struct LoginView: View {
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
         } catch let e as GoogleSignIn.Failure where e.code == "cancelado" {
         } catch let e as GoogleSignIn.Failure {
-            googleError = e.errorDescription
+            externalError = e.errorDescription
         } catch let e as APIError {
-            googleError = e.userMessage
+            externalError = e.userMessage
         } catch {
-            googleError = GoogleSignIn.message(for: "falhou")
+            externalError = GoogleSignIn.message(for: "falhou")
         }
     }
 
     private func submit() async {
         focus = nil
-        googleError = nil
+        externalError = nil
         await runner.run { _ in try await session.login(email: email, password: password) }
     }
 }
