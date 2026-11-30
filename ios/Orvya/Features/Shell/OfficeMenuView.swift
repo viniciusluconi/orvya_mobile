@@ -1,11 +1,10 @@
 import OrvyaKit
 import SwiftUI
 
-/// Menu lateral, aberto pelo botão do topo à esquerda das abas (como no app do Claude): a Pesquisa no topo, os módulos
-/// do escritório numa lista direta, sem títulos de grupo nem divisórias, com as mesmas regras de plano e perfil do menu
-/// da web, e Sair no fim; embaixo, fixa, a pessoa da sessão (abre a Conta). Cada módulo abre em folha sobre as abas.
-/// Atendimentos, Cálculos, Relatórios, Painéis, Plano de uso, Ajuda e suporte e os Recentes ficam fora do app (decisão
-/// do dono do produto em 29/11/2026).
+/// Aba Menu, no padrão do Astrea: a pessoa no topo (abre a Conta), os módulos do escritório numa lista direta, sem
+/// títulos de grupo nem divisórias, com as mesmas regras de plano e perfil do menu da web, e Sair no fim; a Pesquisa
+/// global fica na lupa do topo. Cada módulo abre em folha sobre as abas. Atendimentos, Cálculos, Relatórios, Painéis,
+/// Plano de uso, Ajuda e suporte e os Recentes ficam fora do app (decisão do dono do produto em 29/11/2026).
 struct OfficeMenuView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -14,33 +13,36 @@ struct OfficeMenuView: View {
     init() {}
 
     var body: some View {
-        VStack(spacing: 0) {
-            searchButton
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    ForEach(items, id: \.self) { d in
-                        MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
-                            .accessibilityIdentifier("more.\(d.module)")
-                    }
-                    MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
-                        .accessibilityIdentifier("menu.logout")
-                    Text(ProfileView.appVersion)
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(Color.graphite)
-                        .padding(.top, 20)
-                        .padding(.bottom, 16)
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                profileRow
+                    .padding(.bottom, 8)
+                ForEach(items, id: \.self) { d in
+                    MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
+                        .accessibilityIdentifier("more.\(d.module)")
                 }
-                .padding(.horizontal, 16)
+                MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
+                    .accessibilityIdentifier("menu.logout")
+                Text(ProfileView.appVersion)
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
+                    .padding(.bottom, 32)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            profileRow
-                .padding(.horizontal, 16)
+            .padding(.horizontal, 16)
         }
         .background(Color.orvyaCanvas)
-        .accessibilityElement(children: .contain)
+        .navigationTitle("Menu")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Group {
+                Button { router.present(.module("search")) } label: {
+                    Label("Pesquisar", systemImage: "magnifyingglass")
+                }
+                .accessibilityIdentifier("menu.search")
+            }.orvyaHeaderTint() }
+        }
         .accessibilityIdentifier("menu.lista")
         // Sair pede confirmação para um toque sem querer não encerrar a sessão.
         .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -52,45 +54,23 @@ struct OfficeMenuView: View {
         }
     }
 
-    /// Campo da Pesquisa global no topo, como o do app do Claude: o toque abre a Pesquisa em folha.
-    private var searchButton: some View {
-        Button { router.present(.module("search")) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(Color.orvyaIcon)
-                    .accessibilityHidden(true)
-                Text("Pesquisar")
-                    .font(.orvya(.body))
-                    .foregroundStyle(Color.graphite)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 44)
-            .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-        }
-        .buttonStyle(PressDimStyle())
-        .accessibilityLabel("Pesquisar")
-        .accessibilityIdentifier("menu.search")
-    }
-
-    /// A pessoa da sessão (foto ou iniciais, nome, e-mail e escritório), fixa embaixo como no app do Claude; o toque abre
-    /// a Conta.
+    /// A pessoa da sessão (foto ou iniciais, nome, e-mail e escritório), como o topo do Menu do Astrea; o toque abre a
+    /// Conta.
     private var profileRow: some View {
         let me = session.me
         let name = me?.user.displayName ?? ""
         return Button { router.present(.module("profile")) } label: {
             HStack(spacing: 12) {
-                AccountAvatar(name: name, hasPhoto: me?.user.hasPhoto == true, size: 40)
-                VStack(alignment: .leading, spacing: 2) {
+                AccountAvatar(name: name, hasPhoto: me?.user.hasPhoto == true, size: 44)
+                VStack(alignment: .leading, spacing: 3) {
                     Text(name)
                         .font(.orvya(.body, weight: .semibold))
                         .foregroundStyle(Color.orvyaInk)
                         .lineLimit(1)
                     Text(ProfileView.accountLine(email: me?.user.email, office: me?.tenant?.name))
-                        .font(.orvya(.footnote))
+                        .font(.orvya(.subheadline))
                         .foregroundStyle(Color.graphite)
-                        .lineLimit(1)
+                        .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
@@ -98,7 +78,7 @@ struct OfficeMenuView: View {
                     .foregroundStyle(Color.graphite)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 12)
+            .padding(.vertical, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(RowPressStyle())

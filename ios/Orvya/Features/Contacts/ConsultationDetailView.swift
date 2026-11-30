@@ -102,14 +102,20 @@ struct ConsultationDetailView: View {
                         .accessibilityIdentifier("consultations.note.text")
                         .onChange(of: newNote) { _, _ in noteError = nil }
                     FieldErrorText(message: noteError)
+                    // Campo cinza de adicionar (sem o texto azul de link), com o indicador à direita enquanto envia.
                     Button {
                         Task { await addNote() }
                     } label: {
-                        HStack {
-                            Text("Adicionar registro")
-                            if busy { Spacer(); ProgressView() }
+                        Label {
+                            HStack {
+                                Text("Adicionar registro")
+                                if busy { Spacer(); ProgressView() }
+                            }
+                        } icon: {
+                            Image(systemName: "plus")
                         }
                     }
+                    .orvyaAddField()
                     .disabled(busy)
                     .accessibilityIdentifier("consultations.note.add")
                 } header: {

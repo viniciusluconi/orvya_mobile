@@ -2,7 +2,7 @@ import OrvyaKit
 import SwiftUI
 
 /// Detalhe de uma cobrança do escritório (Asaas: dados da linha; Efí: painel do provedor, carnê com parcelas, histórico,
-/// itens e anotações), com link de pagamento em QR Code, copiar/compartilhar, WhatsApp e as ações do provedor.
+/// itens e anotações), com link de pagamento em QR Code, copiar e as ações do provedor.
 ///
 /// `init(id:)` aceita o id da cobrança no provedor (procura nas contas credenciadas), `carnet:<id>` (Efí) ou
 /// `<accountId>|<id da cobrança>` quando a conta já é conhecida.
@@ -193,7 +193,7 @@ struct ChargeDetailView: View {
                 }
             }
             if let link {
-                paymentSection(link: link, r: r, phone: customer?.phone, pdf: links.pdf)
+                paymentSection(link: link, r: r, pdf: links.pdf)
             }
             if let c = customer { customerSection(c, type: title, createdAt: detail?.createdAt) }
             actionsSection(r)
@@ -205,7 +205,7 @@ struct ChargeDetailView: View {
         .accessibilityIdentifier("financial.cobranca.detalhe")
     }
 
-    private func paymentSection(link: String, r: FinChargeRow, phone: String?, pdf: String?) -> some View {
+    private func paymentSection(link: String, r: FinChargeRow, pdf: String?) -> some View {
         Section("Pagamento") {
             FinQRCode(payload: link, size: 180).frame(maxWidth: .infinity)
             FinCopyRow(label: r.billingType == "CREDIT_CARD" ? "Link de pagamento" : "Link da cobrança", value: link, copiedMessage: "Link copiado.", identifier: "financial.cobranca.link")
@@ -214,9 +214,6 @@ struct ChargeDetailView: View {
             }
             if let pdf, pdf != link, let url = URL(string: pdf) {
                 Link(destination: url) { Label("Baixar PDF", systemImage: "arrow.down.doc") }
-            }
-            if let wa = FinWhatsApp.url(phone: phone, text: FinWhatsApp.text(r, link: link)) {
-                Link(destination: wa) { Label("Compartilhar por WhatsApp", systemImage: "message") }
             }
         }
     }
@@ -324,7 +321,7 @@ struct ChargeDetailView: View {
                 InfoRow(label: "Próximo vencimento", value: c.nextDueDate.flatMap { LocalDate(iso: $0) }.map { BR.date($0) } ?? "—")
             }
             if let link, let r = row {
-                paymentSection(link: link, r: r, phone: c.customer?.phone, pdf: c.links?.pdf)
+                paymentSection(link: link, r: r, pdf: c.links?.pdf)
             } else if let link, let url = URL(string: link) {
                 Section("Pagamento") {
                     FinCopyRow(label: "Link do carnê", value: link, copiedMessage: "Link copiado.", identifier: "financial.carne.link")

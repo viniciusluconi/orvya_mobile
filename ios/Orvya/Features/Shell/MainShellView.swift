@@ -2,65 +2,18 @@ import OrvyaKit
 import SwiftUI
 
 /// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Agenda, a de abertura,
-/// Processos e Notificações; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, o Menu
-/// lateral aberto pelo botão do topo à esquerda (como no app do Claude: as abas deslizam para a direita e o Menu aparece
-/// por baixo; toque fora ou arraste para a esquerda fecha) e a folha da rota aberta por cima (módulos do Menu,
-/// registros, links e notificações).
+/// Processos, Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a
+/// folha da rota aberta por cima (módulos do Menu, registros, links e notificações). A raiz da Agenda leva o logotipo do
+/// Orvya no topo à esquerda.
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
-    /// Arrasto para a esquerda com o Menu aberto: as abas acompanham o dedo e voltam com animação se não fechar.
-    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.25))) private var dragX: CGFloat = 0
-    @State private var shellWidth: CGFloat = 390
 
     var body: some View {
         @Bindable var router = router
-        let width = min(shellWidth * 0.84, 360)
-        let open = router.menuOpen
-        ZStack(alignment: .leading) {
-            OfficeMenuView()
-                .frame(width: width)
-                .frame(maxHeight: .infinity)
-                .offset(x: open ? dragX * 0.3 : -width * 0.3)
-                .opacity(open ? 1 : 0)
-                .allowsHitTesting(open)
-                .accessibilityHidden(!open)
-                .accessibilityAddTraits(open ? .isModal : [])
-                .accessibilityAction(.escape) { router.closeMenu() }
-                .simultaneousGesture(closeDrag(width: width))
-            tabs
-                // Com o Menu aberto, o VoiceOver fica só nele (modal) e fecha pelo gesto de escape.
-                .accessibilityHidden(open)
-                .overlay {
-                    if open {
-                        // A tela das abas escurecida: toque ou arraste para a esquerda fecha o Menu.
-                        Color.black.opacity(0.25)
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture { router.closeMenu() }
-                            .gesture(closeDrag(width: width))
-                            .accessibilityLabel("Fechar o menu")
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityIdentifier("menu.fechar")
-                            .accessibilityAction { router.closeMenu() }
-                            .transition(.opacity)
-                    }
-                }
-                .offset(x: open ? max(0, width + dragX) : 0)
-        }
-        .animation(.snappy(duration: 0.3), value: open)
-        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { shellWidth = $0 }
-        .background(Color.orvyaCanvas.ignoresSafeArea())
-        .sheet(item: $router.sheet) { sheet in
-            RouteSheetView(sheet: sheet)
-        }
-        .task { await AlertsBadge.shared.start(client: session.client) }
-    }
-
-    private var tabs: some View {
         TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
             Tab(value: AppTab.agenda) {
-                stack(.agenda) { AgendaView() }
+                stack(.agenda) { AgendaView().orvyaLogoInBar() }
             } label: { TabLabel(tab: .agenda) }
             Tab(value: AppTab.matters) {
                 stack(.matters) { MattersListView() }
@@ -69,41 +22,53 @@ struct MainShellView: View {
                 stack(.alerts) { AlertsView() }
             } label: { TabLabel(tab: .alerts) }
             .badge(AlertsBadge.shared.unread)
+            Tab(value: AppTab.menu) {
+                stack(.menu) { OfficeMenuView() }
+            } label: { TabLabel(tab: .menu) }
         }
+        .sheet(item: $router.sheet) { sheet in
+            RouteSheetView(sheet: sheet)
+        }
+        // A Pesquisa global abre em tela inteira, com a mesma pilha e o mesmo botão de voltar das folhas.
+        .fullScreenCover(item: $router.fullScreen) { sheet in
+            RouteSheetView(sheet: sheet)
+        }
+        .task { await AlertsBadge.shared.start(client: session.client) }
     }
 
-    /// Fecha o Menu ao arrastar para a esquerda mais de um terço da largura dele (ou num gesto rápido).
-    private func closeDrag(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($dragX) { value, state, _ in
-                // Só o arrasto na horizontal: rolar a lista do Menu não mexe na gaveta.
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                state = min(0, value.translation.width)
-            }
-            .onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                if min(value.translation.width, value.predictedEndTranslation.width) < -width / 3 {
-                    router.closeMenu()
-                }
-            }
-    }
-
-    /// Pilha da aba: título centralizado e compacto (como os do Astrea), o botão do Menu lateral no topo à esquerda da
-    /// raiz e os registros abertos em folha.
+    /// Pilha da aba: título centralizado e compacto (como os do Astrea) e os registros abertos em folha.
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack(path: router.path(for: tab)) {
             content()
                 .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Group {
-                        Button { router.openMenu() } label: {
-                            Label("Menu", systemImage: "line.3.horizontal")
-                        }
-                        .accessibilityIdentifier("menu.open")
-                    }.orvyaHeaderTint() }
-                }
                 .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
         }
+    }
+}
+
+extension View {
+    /// Logotipo horizontal do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura). No iOS 26, sem o
+    /// vidro de botão em volta: é a marca, não uma ação.
+    @ViewBuilder func orvyaLogoInBar() -> some View {
+        if #available(iOS 26.0, *) {
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) { BarLogo() }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+        } else {
+            toolbar {
+                ToolbarItem(placement: .topBarLeading) { BarLogo() }
+            }
+        }
+    }
+}
+
+/// O logotipo na altura dos botões da barra (a versão branca no tema escuro vem do catálogo).
+private struct BarLogo: View {
+    var body: some View {
+        OrvyaLogo(height: 24)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("agenda.logo")
     }
 }
 

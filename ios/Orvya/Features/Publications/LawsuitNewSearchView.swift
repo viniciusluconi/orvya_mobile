@@ -183,6 +183,8 @@ struct LawsuitNewSearchView: View {
             } label: {
                 Label("Adicionar tribunal", systemImage: "plus")
             }
+            // Campo cinza de adicionar, sem o texto azul de link.
+            .orvyaAddField()
             .disabled(courts.count >= LawsuitSearchLimits.maxCourtsPerOabSearch)
             FieldErrorText(message: error("courtIds"))
         } header: {

@@ -554,6 +554,7 @@ struct FinHonoraryFormView: View {
                         Section {
                             Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
                             Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
+                                .orvyaAddField()
                                 .disabled(rows.count >= 60)
                             FieldErrorText(message: runner.message(for: "items"))
                         } footer: {
@@ -732,7 +733,9 @@ struct FinExpenseFormView: View {
                 if editing == nil {
                     Section {
                         Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
-                        Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }.disabled(rows.count >= 60)
+                        Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
+                            .orvyaAddField()
+                            .disabled(rows.count >= 60)
                         FieldErrorText(message: runner.message(for: "items"))
                     }
                 }

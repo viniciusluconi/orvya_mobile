@@ -299,6 +299,7 @@ struct DebtCalculationEditorView: View {
                 } label: {
                     Label("Adicionar parcela", systemImage: "plus")
                 }
+                .orvyaAddField()
                 .disabled(input.items.count >= CalcCatalog.maxItems)
                 .accessibilityIdentifier("calculations.parcela.adicionar")
                 Stepper("Quantidade de parcelas: \(generateCount)", value: $generateCount, in: 1...CalcCatalog.maxItems)

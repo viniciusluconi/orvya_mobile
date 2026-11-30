@@ -11,21 +11,6 @@ struct FinChargeTemplate: Hashable, Identifiable {
     var id: String { "\(billingType)|\(value)|\(installmentCount)|\(description ?? "")" }
 }
 
-enum FinWhatsApp {
-    /// Link do WhatsApp com a mensagem e o link de pagamento, para o telefone do cliente quando houver.
-    static func url(phone: String?, text: String) -> URL? {
-        let digits = (phone ?? "").filter(\.isNumber)
-        let to = digits.isEmpty ? "" : (digits.count <= 11 ? "55\(digits)" : digits)
-        var c = URLComponents(string: "https://wa.me/\(to)")
-        c?.queryItems = [URLQueryItem(name: "text", value: text)]
-        return c?.url
-    }
-
-    static func text(_ r: FinChargeRow, link: String?) -> String {
-        "Olá! Segue o link para pagamento (\(BR.money(r.value)), vencimento \(BR.date(r.due))): \(link ?? r.paymentLink ?? "")"
-    }
-}
-
 /// Adicionar/editar cobrança no provedor da conta: dados, juros e multa, desconto, descrição e opções de envio.
 /// Os campos e formas de pagamento seguem `capabilities` do provedor (Efí: carnê, sem desconto no carnê, multa só %, sem Correios).
 struct FinChargeFormView: View {
@@ -676,7 +661,9 @@ struct FinLinkContactSheet: View {
             Section {
                 Text(document != nil ? "Nenhum contato com o \(docLabel) \(BR.document(document))" : "A cobrança não traz o CPF/CNPJ do pagador").font(.orvya(.footnote))
                 if document != nil, let name = d.payer.name {
-                    Button("Cadastrar \(name) nos contatos") { Task { await create() } }.disabled(runner.isRunning)
+                    Button { Task { await create() } } label: { Label("Cadastrar \(name) nos contatos", systemImage: "plus") }
+                        .orvyaAddField()
+                        .disabled(runner.isRunning)
                 }
             }
         }
@@ -724,9 +711,9 @@ struct FinLinkContactSheet: View {
     }
 }
 
-/// Ações simples de uma ou várias cobranças: novo vencimento, e-mail, anotação, baixa manual e compartilhar.
+/// Ações simples de uma ou várias cobranças: novo vencimento, e-mail, anotação e baixa manual.
 enum FinChargeBulkAction: String, Identifiable {
-    case dueDate, email, note, settle, share
+    case dueDate, email, note, settle
     var id: String { rawValue }
 
     var title: String {
@@ -735,7 +722,6 @@ enum FinChargeBulkAction: String, Identifiable {
         case .email: "Enviar por e-mail"
         case .note: "Adicionar anotação"
         case .settle: "Marcar como pagas"
-        case .share: "Compartilhar cobranças"
         }
     }
 }
@@ -773,7 +759,6 @@ struct FinChargeActionSheet: View {
         case .email: return "Enviar por e-mail"
         case .note: return "Adicionar anotação"
         case .settle: return one ? "Marcar como paga" : "Marcar como pagas"
-        case .share: return "Compartilhar cobranças"
         }
     }
 
@@ -798,22 +783,6 @@ struct FinChargeActionSheet: View {
                     } footer: { Text("Fica registrada no histórico da cobrança na Efí.") }
                 case .settle:
                     Section { Text("A baixa manual fica registrada na Efí, sem movimentar valores na conta. Carnês recebem a baixa por parcela.").font(.orvya(.footnote)) }
-                case .share:
-                    Section {
-                        ForEach(rows) { r in
-                            if let link = r.paymentLink, let url = FinWhatsApp.url(phone: nil, text: "\(r.customerName) — \(BR.money(r.value)): \(link)") {
-                                Link(destination: url) { Label("\(r.customerName) · \(BR.money(r.value))", systemImage: "message") }
-                            } else {
-                                LabeledContent("\(r.customerName) · \(BR.money(r.value))") { Text("Link indisponível").foregroundStyle(.secondary) }
-                            }
-                        }
-                    } footer: { Text("Abre o WhatsApp com a mensagem e o link de pagamento.") }
-                    let all = rows.compactMap { r in r.paymentLink.map { "\(r.customerName) — \(BR.money(r.value)): \($0)" } }.joined(separator: "\n")
-                    if !all.isEmpty {
-                        Section {
-                            ShareLink(item: all) { Label("Compartilhar todos os links", systemImage: "square.and.arrow.up") }
-                        }
-                    }
                 }
                 if running && !progress.isEmpty { Section { HStack { ProgressView(); Text(progress) } } }
             }
@@ -822,23 +791,21 @@ struct FinChargeActionSheet: View {
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
             }
-            // A ação fixa embaixo; "Compartilhar" é só a lista de links, sem ação principal.
+            // A ação fixa embaixo.
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if action != .share {
-                    BottomActionBar {
-                        Button { Task { await run() } } label: {
-                            if running {
-                                ProgressView().accessibilityLabel(confirmTitle)
-                            } else {
-                                Text(confirmTitle)
-                            }
+                BottomActionBar {
+                    Button { Task { await run() } } label: {
+                        if running {
+                            ProgressView().accessibilityLabel(confirmTitle)
+                        } else {
+                            Text(confirmTitle)
                         }
-                        .buttonStyle(.orvyaPrimary)
-                        .disabled(invalid || running)
-                        .accessibilityIdentifier("financial.salvar")
                     }
+                    .buttonStyle(.orvyaPrimary)
+                    .disabled(invalid || running)
+                    .accessibilityIdentifier("financial.salvar")
                 }
             }
             .onAppear {
@@ -876,7 +843,6 @@ struct FinChargeActionSheet: View {
                     let to = email.trimmingCharacters(in: .whitespaces).isEmpty ? (r.customerEmail ?? "") : email.trimmingCharacters(in: .whitespaces)
                     if !to.contains("@") { throw APIError.server(status: 422, code: "EMAIL", message: "\(r.customerName): informe um e-mail válido.", fieldErrors: [], requestId: nil) }
                     if let c = carnetId { try await svc.resendCarnet(c, accountId: accountId, email: to) } else { try await svc.resend(r.id, accountId: accountId, email: to) }
-                case .share: break
                 }
                 ok += 1
             } catch {

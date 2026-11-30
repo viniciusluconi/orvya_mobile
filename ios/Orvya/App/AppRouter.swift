@@ -2,17 +2,17 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Abas do escritório no iPhone: Agenda (a de abertura), Processos e Notificações. Os demais módulos ficam no Menu
-/// lateral, aberto pelo botão do topo à esquerda, e abrem em folha sobre as abas. O Início e a aba Menu saíram do app
-/// em 29/11/2026 (decisão do dono do produto).
+/// Abas do escritório no iPhone, no padrão do Astrea: Agenda (a de abertura), Processos, Notificações e Menu. Os demais
+/// módulos abrem pelo Menu, em folha sobre as abas. O Início saiu do app em 29/11/2026 (decisão do dono do produto).
 enum AppTab: String, Hashable, CaseIterable {
-    case agenda, matters, alerts
+    case agenda, matters, alerts, menu
 
     var title: String {
         switch self {
         case .agenda: "Agenda"
         case .matters: "Processos"
         case .alerts: "Notificações"
+        case .menu: "Menu"
         }
     }
 
@@ -21,6 +21,7 @@ enum AppTab: String, Hashable, CaseIterable {
         case .agenda: "calendar"
         case .matters: "folder"
         case .alerts: "bell"
+        case .menu: "line.3.horizontal"
         }
     }
 }
@@ -139,17 +140,18 @@ extension EnvironmentValues {
     @Entry var routePresentation: RoutePresentation = .sheet
 }
 
-/// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba, o Menu lateral e, por cima, a folha da
-/// rota aberta (módulos do Menu, registros, links e notificações) com a pilha dela. Traduz os links da web.
+/// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba e, por cima, a folha da rota aberta
+/// (módulos do Menu, registros, links e notificações) com a pilha dela. Traduz os links da web.
 @MainActor
 @Observable
 final class AppRouter {
     var tab: AppTab = .agenda
     var paths: [AppTab: NavigationPath] = [:]
     var sheet: RouteSheet?
+    /// A Pesquisa global, que abre em tela inteira (decisão do dono do produto em 30/11/2026), com a mesma pilha das
+    /// folhas (`sheetPath`); nunca fica aberta junto com uma folha.
+    var fullScreen: RouteSheet?
     var sheetPath = NavigationPath()
-    /// Menu lateral aberto (o botão do topo à esquerda das abas). Fecha sozinho ao abrir uma rota ou trocar de aba.
-    var menuOpen = false
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
@@ -161,37 +163,45 @@ final class AppRouter {
         paths = [:]
         tab = .agenda
         sheet = nil
+        fullScreen = nil
         sheetPath = NavigationPath()
-        menuOpen = false
     }
-
-    func openMenu() { menuOpen = true }
-
-    func closeMenu() { menuOpen = false }
 
     /// Toque numa aba: tocar na aba atual volta à raiz dela.
     func select(_ tab: AppTab) {
         if self.tab == tab { paths[tab] = NavigationPath() }
         self.tab = tab
-        menuOpen = false
     }
 
     /// Abre a rota em folha sobre as abas; um módulo com aba (Agenda, Processos, Notificações) abre a aba.
     func present(_ route: AppRoute) {
-        menuOpen = false
         if case let .module(name) = route, let tab = Self.tab(forModule: name) {
             sheet = nil
+            fullScreen = nil
             paths[tab] = NavigationPath()
             self.tab = tab
             return
         }
-        sheetPath = NavigationPath()
-        sheet = RouteSheet(route: route)
+        // Com uma apresentação aberta, a rota entra na pilha dela: fechar uma e abrir a outra na mesma transação (folha e
+        // tela inteira saem do mesmo lugar) pode ser descartado pelo SwiftUI.
+        if case .module("search") = route {
+            if sheet != nil {
+                sheetPath.append(route)
+            } else {
+                sheetPath = NavigationPath()
+                fullScreen = RouteSheet(route: route)
+            }
+        } else if fullScreen != nil {
+            sheetPath.append(route)
+        } else {
+            sheetPath = NavigationPath()
+            sheet = RouteSheet(route: route)
+        }
     }
 
-    /// Empilha a rota na folha aberta; sem folha, abre a rota em folha.
+    /// Empilha a rota na folha (ou na Pesquisa em tela inteira) aberta; sem nenhuma, abre a rota em folha.
     func push(_ route: AppRoute) {
-        if sheet != nil {
+        if sheet != nil || fullScreen != nil {
             sheetPath.append(route)
         } else {
             present(route)

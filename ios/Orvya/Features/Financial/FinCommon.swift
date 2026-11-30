@@ -492,7 +492,7 @@ struct FinQRCode: View {
     }
 }
 
-/// Valor longo (linha digitável, Pix, link) com copiar e compartilhar.
+/// Valor longo (linha digitável, Pix, link) com o botão de copiar.
 struct FinCopyRow: View {
     let label: String
     let value: String
@@ -505,19 +505,14 @@ struct FinCopyRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.orvya(.caption)).foregroundStyle(.secondary)
             Text(value).font(.orvya(.footnote).monospaced()).textSelection(.enabled).lineLimit(4)
-            HStack(spacing: 16) {
-                Button {
-                    FinClipboard.copy(value, toasts: toasts, message: copiedMessage)
-                } label: {
-                    Label("Copiar", systemImage: OrvyaIcon.copy)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("\(identifier).copiar")
-                ShareLink(item: value) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("\(identifier).compartilhar")
+            Button {
+                FinClipboard.copy(value, toasts: toasts, message: copiedMessage)
+            } label: {
+                Label("Copiar", systemImage: OrvyaIcon.copy)
             }
+            .buttonStyle(.borderless)
             .font(.orvya(.subheadline))
+            .accessibilityIdentifier("\(identifier).copiar")
         }
     }
 }

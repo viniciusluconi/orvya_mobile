@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-// ODSign › Assinaturas eletrônicas: lista de envelopes (busca, situação, remetente, processo, ordenação, lote).
+// ODSign › Assinaturas eletrônicas: lista de envelopes (pesquisa, ações de cada envelope e puxar para sincronizar).
 
 /// Pedido para abrir o Configurar envelope (novo, cópia de outro envelope ou já com um contato).
 struct OdsignComposeSeed: Identifiable, Hashable {
@@ -65,11 +65,10 @@ struct OdsignHomeView: View {
     @Environment(ToastCenter.self) private var toasts
 
     @State private var connection: Loader<OdsignConnection>?
-    @State private var counts: OdsignCounts?
     @State private var loader: PagedLoader<OdsignEnvelope>?
+    /// Começa no padrão a cada abertura (todas as situações, alterados mais recentes); só a pesquisa a muda.
     @State private var query = OdsignListQuery()
     @State private var search = ""
-    @State private var matter: SuggestOption?
     @State private var center = OdsignActionCenter()
     @State private var opened: String?
     @State private var editMode: EditMode = .inactive
@@ -77,9 +76,6 @@ struct OdsignHomeView: View {
     @State private var bulkVoid = false
     @State private var bulkLink = false
     @State private var bulkDelete = false
-    @State private var exporting = FilePreviewer()
-    @State private var showSettings = false
-    @State private var pickingMatter = false
     /// Consulta do carregador atual: na volta do detalhe, a mesma lista é relida sem trocar de carregador.
     @State private var loadedQuery: OdsignListQuery?
 
@@ -120,7 +116,6 @@ struct OdsignHomeView: View {
                 loadedQuery = q
                 await l.reload()
             }
-            counts = try? await service.counts()
         }
         .task(id: search) {
             try? await Task.sleep(nanoseconds: 350_000_000)
@@ -128,22 +123,10 @@ struct OdsignHomeView: View {
             let term = search.trimmingCharacters(in: .whitespaces)
             if (query.q ?? "") != term { query.q = term.isEmpty ? nil : term }
         }
-        .onChange(of: matter) { _, m in query.matterId = m?.id }
         .sheet(item: $center.compose) { seed in
             OdsignComposeView(seed: seed) { id in
                 Task { await reloadAll() }
                 opened = id
-            }
-        }
-        .filePreview(exporting)
-        .navigationDestination(isPresented: $showSettings) { OdsignSettingsView() }
-        .sheet(isPresented: $pickingMatter) {
-            NavigationStack {
-                SuggestSearchList(type: .matter, title: "Processo") { option in
-                    matter = option
-                    pickingMatter = false
-                }
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { pickingMatter = false } }.orvyaHeaderTint() } }
             }
         }
     }
@@ -151,7 +134,6 @@ struct OdsignHomeView: View {
     private func reloadAll() async {
         await connection?.load()
         await loader?.reload()
-        counts = try? await service.counts()
     }
 
     @ViewBuilder
@@ -170,8 +152,8 @@ struct OdsignHomeView: View {
                     } else if let error = loader.error, loader.items.isEmpty {
                         ErrorStateView(error: error) { await loader.reload() }
                     } else if loader.items.isEmpty {
-                        EmptyStateView(title: query.folder == "deleted" ? "Nenhum envelope excluído" : (filtered ? "Nenhum envelope encontrado" : "Nenhum envelope ainda"),
-                                       message: filtered ? "Limpe os filtros para ver todos os envelopes." : nil, systemImage: "signature")
+                        EmptyStateView(title: filtered ? "Nenhum envelope encontrado" : "Nenhum envelope ainda",
+                                       message: filtered ? "Limpe a pesquisa para ver todos os envelopes." : nil, systemImage: "signature")
                     }
                     ForEach(loader.items) { e in
                         Button { if editMode == .inactive { opened = e.id } } label: { OdsignEnvelopeRow(envelope: e) }
@@ -194,14 +176,8 @@ struct OdsignHomeView: View {
                     }
                     if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
                 }
-            } header: {
-                HStack {
-                    // Enquanto a lista carrega, sem o "0 envelopes".
-                    if let total = loader?.total { Text("\(total) \(total == 1 ? "envelope" : "envelopes")") }
-                    Spacer()
-                    if let at = c.lastSyncAt { Text("Atualizado \(BR.relative(at))") }
-                }
             }
+            // Sem cabeçalho: a contagem de envelopes e o "Atualizado há…" saíram a pedido do dono do produto (30/11/2026).
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -216,28 +192,18 @@ struct OdsignHomeView: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            // Uma cápsula só à direita: o "Mais" (filtros e demais ações) e, por último, enviar para assinatura.
-            ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                Menu {
-                    filterMenu
-                    Divider()
-                    if editMode == .inactive {
-                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
-                    }
-                    Button { Task { await syncNow() } } label: { Label("Atualizar com o ODSign", systemImage: "arrow.triangle.2.circlepath") }
-                        .disabled(!c.connected)
-                    Button { Task { await exportCSV() } } label: { Label("Exportar CSV", systemImage: "square.and.arrow.down") }
-                    if c.canManage {
-                        Button { showSettings = true } label: { Label("Configurações do ODSign", systemImage: "gearshape") }
-                    }
-                } label: {
-                    Label("Mais", systemImage: filtered ? OrvyaIcon.filter : "ellipsis")
-                }
-                .accessibilityIdentifier("odsign.menu")
-                Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: OrvyaIcon.signature) }
+            // À direita, só o "Novo" (enviar para assinatura), em azul com o texto branco: no iOS 26, a cápsula de vidro
+            // azul; antes, a cápsula azul do sistema. O "…" (filtros, Selecionar, Atualizar com o ODSign, Exportar CSV e
+            // Configurações do ODSign) saiu a pedido do dono do produto (30/11/2026); sincronizar é puxar a lista.
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("Novo") { center.compose = OdsignComposeSeed() }
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.capsule)
+                    .tint(Color.buttonPrimary)
                     .disabled(!writable)
+                    .accessibilityLabel("Enviar para assinatura")
                     .accessibilityIdentifier("platform.novo")
-            }.orvyaHeaderTint() }
+            }
             if editMode == .active {
                 ToolbarItemGroup(placement: .bottomBar) {
                     Button("Concluir") { editMode = .inactive; selection = [] }
@@ -283,47 +249,13 @@ struct OdsignHomeView: View {
             }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("Os envelopes vão para os Excluídos, de onde podem voltar; na conta ODSign, continuam como estão. Os em curso ficam de fora: anule antes.")
+            Text("Os envelopes vão para os Excluídos, de onde podem voltar pelo Orvya na web; na conta ODSign, continuam como estão. Os em curso ficam de fora: anule antes.")
         }
         .filePreview(center.previewer)
     }
 
-    private var filtered: Bool { query.folder != "all" || query.sender != "all" || query.matterId != nil || query.q != nil }
-
-    @ViewBuilder private var filterMenu: some View {
-        Picker("Situação", selection: $query.folder) {
-            Text("Todas\(counts.map { " (\($0.all))" } ?? "")").tag("all")
-            ForEach(OdsignCatalog.situations, id: \.value) { s in
-                Text("\(s.label)\(counts.map { " (\($0.count(for: s.value)))" } ?? "")").tag(s.value)
-            }
-        }
-        Toggle("Enviados por mim", isOn: Binding(get: { query.sender == "mine" }, set: { query.sender = $0 ? "mine" : "all" }))
-        Picker("Ordenar", selection: Binding(get: { "\(query.sort):\(query.dir)" }, set: { v in
-            let parts = v.split(separator: ":").map(String.init)
-            query.sort = parts.first ?? "updated"
-            query.dir = parts.last ?? "desc"
-        })) {
-            Text(query.folder == "deleted" ? "Excluídos mais recentes" : "Alterados mais recentes").tag("updated:desc")
-            Text(query.folder == "deleted" ? "Excluídos mais antigos" : "Alterados mais antigos").tag("updated:asc")
-            Text("Nome (A–Z)").tag("subject:asc")
-            Text("Nome (Z–A)").tag("subject:desc")
-            Text("Estado").tag("status:asc")
-        }
-        Button { pickingMatter = true } label: {
-            Label(matter.map { "Processo: \($0.label)" } ?? "Filtrar por processo", systemImage: "folder")
-        }
-        if matter != nil { Button("Todos os processos") { matter = nil } }
-        if filtered {
-            // Não apaga nada: sem o vermelho de ação destrutiva.
-            Button {
-                search = ""
-                matter = nil
-                query = OdsignListQuery()
-            } label: {
-                Label("Limpar filtros", systemImage: "xmark.circle")
-            }
-        }
-    }
+    /// Sem o menu de filtros, só a pesquisa filtra a lista (e se limpa no X de limpar ou no fechar da pesquisa).
+    private var filtered: Bool { query.q != nil }
 
     private func bulkMenu(_ c: OdsignConnection) -> some View {
         let writable = center.writable(connected: c.connected, readOnly: readOnly)
@@ -422,7 +354,7 @@ struct OdsignHomeView: View {
     }
 
     private func deleteMessage(_ e: OdsignEnvelope) -> String {
-        let base = "“\(e.subject)” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar."
+        let base = "“\(e.subject)” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar pelo Orvya na web."
         switch e.status {
         case "created": return base + " Na conta ODSign, o rascunho continua em Rascunhos."
         case "completed": return base + " Na conta ODSign, o envelope e o documento assinado continuam guardados."
@@ -482,28 +414,14 @@ struct OdsignHomeView: View {
         let service = service
         let id = e.id
         center.deleting = nil
-        if await center.run(toasts, "Envelope excluído do Orvya. Para vê-lo de novo, filtre pela situação Excluídos.", { _ = try await service.delete(id: id); return nil }) {
+        // Sem o filtro de situação na lista do app, o aviso não manda mais filtrar pelos Excluídos.
+        if await center.run(toasts, "Envelope excluído do Orvya.", { _ = try await service.delete(id: id); return nil }) {
             await reloadAll()
         }
     }
-
-    private func syncNow() async {
-        let service = service
-        _ = await center.run(toasts, "A lista já estava em dia com o ODSign.") {
-            let r = try await service.sync()
-            return r.imported + r.updated > 0 ? "Lista atualizada: \(r.imported) novo(s) e \(r.updated) alterado(s)." : nil
-        }
-        await reloadAll()
-    }
-
-    private func exportCSV() async {
-        let service = service
-        let q = query
-        await exporting.open({ try await service.exportCSV(q) }, toasts: toasts)
-    }
 }
 
-/// Linha do envelope: assunto, destinatários, vínculos e o estado (progresso em curso).
+/// Linha do envelope: assunto, destinatários, vínculos, o selo da situação e, nos em curso, quem falta.
 struct OdsignEnvelopeRow: View {
     let envelope: OdsignEnvelope
 
@@ -518,12 +436,11 @@ struct OdsignEnvelopeRow: View {
             }
             Text(envelope.recipientsText.isEmpty ? "Sem destinatários" : "Para: \(envelope.recipientsText)")
                 .font(.orvya(.subheadline)).foregroundStyle(.secondary).lineLimit(2)
+            // O selo da situação em todos os estados, como o de "Concluído"; nos pendentes, a barra de progresso saiu a
+            // pedido do dono do produto (30/11/2026) e embaixo do selo fica quem falta (o VoiceOver lê os dois).
+            StatusBadge(text: envelope.label, tone: PlatformTone.envelope(envelope.status))
             if envelope.inProgress {
-                ProgressView(value: Double(max(4, envelope.progress)), total: 100)
-                    .accessibilityLabel("Progresso das assinaturas: \(envelope.progress)%")
                 Text(envelope.waitingText).font(.orvya(.caption)).foregroundStyle(.secondary)
-            } else {
-                StatusBadge(text: envelope.label, tone: PlatformTone.envelope(envelope.status))
             }
             let links = [envelope.contact?.name.map { "Contato: \($0)" }, envelope.matter.map { "Processo: \($0.title)" }, envelope.deletedBy?.name.map { "Excluído por \($0)" }].compactMap { $0 }
             if !links.isEmpty { Text(links.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
@@ -544,7 +461,7 @@ struct OdsignConnectionBanner: View {
                     .listRowSeparator(.hidden)
             } else {
                 BannerView(text: (status == "REVOKED" ? "A conexão foi desfeita no ODSign. " : "A conexão com o ODSign está parada. ")
-                           + (connection.canManage ? "Reconecte em Configurações do ODSign. Os envelopes e os vínculos continuam aqui." : "Peça a um administrador do escritório para reconectar o ODSign."),
+                           + (connection.canManage ? "Reconecte pelo Orvya na web, em Configurações do ODSign. Os envelopes e os vínculos continuam aqui." : "Peça a um administrador do escritório para reconectar o ODSign."),
                            tone: .danger, systemImage: "exclamationmark.triangle")
                     .listRowSeparator(.hidden)
             }

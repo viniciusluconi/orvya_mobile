@@ -157,6 +157,8 @@ struct PublicationAssignSheet: View {
                 } label: {
                     Label("Adicionar atividade", systemImage: "plus")
                 }
+                // Campo cinza de adicionar, sem o texto azul de link.
+                .orvyaAddField()
                 .accessibilityIdentifier("publications.atribuir.adicionar")
             }
         } else {

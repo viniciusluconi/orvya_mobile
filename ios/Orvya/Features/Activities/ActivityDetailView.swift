@@ -14,7 +14,6 @@ struct ActivityDetailView: View {
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
     @State private var state: LoadState<ActivityDetail> = .idle
     @State private var center = ActivityActionCenter()
     @State private var directory = ActivityDirectory.shared
@@ -176,10 +175,11 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// Legenda do tipo na cor dele e, embaixo, o círculo de concluir (ou o ícone do registro) com o título grande.
+    /// Legenda do tipo na cor dele e, embaixo, o círculo de concluir (ou o ícone do registro) com o título grande; à
+    /// esquerda, a barra na cor do tipo, como o detalhe do evento no Calendário do iPhone.
     private func titleRow(_ a: Activity, p: ActivityPermissions) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            TypeCaption(text: a.type.label, tint: a.type.tint)
+            TypeCaption(text: a.type.label, tint: a.type.tint, systemImage: a.type.systemImage)
                 .padding(.leading, Self.iconColumn)
                 .accessibilityHidden(true)
             HStack(alignment: .center, spacing: 0) {
@@ -202,6 +202,13 @@ struct ActivityDetailView: View {
                     .accessibilityIdentifier("activities.detalhe.titulo")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+        .padding(.leading, 14)
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(a.type.tint)
+                .frame(width: 4)
+                .accessibilityHidden(true)
         }
     }
 
@@ -476,7 +483,10 @@ struct ActivityDetailView: View {
 
     @ToolbarContentBuilder private func toolbarItems(_ d: ActivityDetail, p: ActivityPermissions) -> some ToolbarContent {
         let a = d.activity
-        // Uma cápsula só, como a do Astrea: editar, compartilhar e o "…", que abre a folha com as demais ações.
+        // O "…" só aparece quando há ações para a folha (sem permissão de editar nem de excluir, ela ficaria vazia).
+        let hasMoreActions = !sheetActions(d, p: p).isEmpty
+        // Uma cápsula só, como a do Astrea: editar e o "…", que abre a folha com as demais ações. O compartilhar e o
+        // lembrete por WhatsApp saíram a pedido do dono do produto (30/11/2026).
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if p.canEdit {
                 Button {
@@ -486,22 +496,20 @@ struct ActivityDetailView: View {
                 }
                 .accessibilityIdentifier("activities.editar")
             }
-            if !a.isRecord {
-                ShareLink(item: ActivityReminder.message(d, session.activityTimeZone)) {
-                    Label("Compartilhar lembrete", systemImage: "square.and.arrow.up")
+            if hasMoreActions {
+                Button {
+                    showActions = true
+                } label: {
+                    Label("Mais ações", systemImage: "ellipsis")
                 }
+                .accessibilityIdentifier("activities.mais")
             }
-            Button {
-                showActions = true
-            } label: {
-                Label("Mais ações", systemImage: "ellipsis")
-            }
-            .accessibilityIdentifier("activities.mais")
         }.orvyaHeaderTint() }
     }
 
     /// Ações do "…": as que não ficam fixas (concluir e cancelar estão embaixo e editar no topo), com as mesmas permissões
-    /// da linha das listas; a destrutiva por último, em vermelho.
+    /// da linha das listas; a destrutiva por último, em vermelho. Copiar título e o lembrete por WhatsApp saíram a pedido
+    /// do dono do produto (30/11/2026).
     private func sheetActions(_ d: ActivityDetail, p: ActivityPermissions) -> [SheetAction] {
         let a = d.activity
         var actions: [SheetAction] = []
@@ -510,13 +518,6 @@ struct ActivityDetailView: View {
             actions.append(SheetAction(title: "Alterar responsável", systemImage: OrvyaIcon.responsible) { center.changeResponsible(a) })
             actions.append(SheetAction(title: "Alterar prioridade", systemImage: OrvyaIcon.priority) { choosingPriority = true })
         }
-        if !a.isRecord, let url = ActivityReminder.whatsappURL(d, session.activityTimeZone) {
-            actions.append(SheetAction(title: "Lembrete por WhatsApp", systemImage: "message") { openURL(url) })
-        }
-        actions.append(SheetAction(title: "Copiar título", systemImage: OrvyaIcon.copy) {
-            UIPasteboard.general.string = a.title
-            toasts.success("Título copiado.")
-        })
         if p.canDelete {
             actions.append(SheetAction(title: "Excluir", systemImage: OrvyaIcon.delete, role: .destructive, identifier: "activities.excluir") { center.delete(a) })
         }

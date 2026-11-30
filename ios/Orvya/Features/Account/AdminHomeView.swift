@@ -2,8 +2,9 @@ import OrvyaKit
 import PhotosUI
 import SwiftUI
 
-/// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Equipe, Acesso, Tabelas, Feriados,
-/// Segurança e os atalhos para Modelos de documento e Publicações, nas mesmas linhas do Menu lateral.
+/// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Equipe, Acesso e o atalho para as
+/// Publicações, nas mesmas linhas do Menu. Tabelas, Feriados, Segurança e Modelos de documento saíram do app em
+/// 30/11/2026 (decisão do dono do produto); as telas continuam no código.
 struct AdminHomeView: View {
     @Environment(SessionStore.self) private var session
 
@@ -16,7 +17,7 @@ struct AdminHomeView: View {
                 .navigationTitle("Configurações")
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            // Mesmas linhas do Menu lateral: ícone cinza de 28 pt e o nome em peso médio, sem divisórias.
+            // Mesmas linhas do Menu: ícone cinza de 28 pt e o nome em peso médio, sem divisórias.
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     if me?.isReadOnly == true {
@@ -32,20 +33,9 @@ struct AdminHomeView: View {
                     NavigationLink { AdminAccessView() } label: { MenuRowLabel(title: "Acesso", icon: .symbol("person.badge.key")) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.access")
-                    NavigationLink { AdminTablesView() } label: { MenuRowLabel(title: "Tabelas", icon: .symbol("list.bullet.rectangle")) }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("admin.tables")
-                    NavigationLink { AdminHolidaysView() } label: { MenuRowLabel(title: "Feriados", icon: .symbol("calendar.badge.exclamationmark")) }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("admin.holidays")
-                    NavigationLink { AdminSecurityView() } label: { MenuRowLabel(title: "Segurança", icon: .symbol("lock.shield")) }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("admin.security")
-                    MenuSectionTitle(title: "Outras configurações")
-                    NavigationLink(value: AppRoute.module("documents")) { MenuRowLabel(title: "Modelos de documento", icon: .symbol("doc.richtext")) }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("admin.documents")
+                    // Tabelas, Feriados, Segurança e Modelos de documento saíram a pedido do dono do produto (30/11/2026).
                     if me?.feature("publications") == true {
+                        MenuSectionTitle(title: "Outras configurações")
                         NavigationLink(value: AppRoute.module("publications")) { MenuRowLabel(title: "Publicações", icon: .symbol("newspaper")) }
                             .buttonStyle(RowPressStyle())
                             .accessibilityIdentifier("admin.publications")
@@ -186,6 +176,7 @@ struct AdminOfficeView: View {
             PhotosPicker(selection: $logoItem, matching: .images) {
                 Label(hasLogo ? "Trocar logotipo" : "Enviar logotipo", systemImage: "square.and.arrow.up")
             }
+            .orvyaAddField()
             .disabled(readOnly || runner.isRunning)
             if hasLogo {
                 Button(role: .destructive) { confirmRemoveLogo = true } label: { DestructiveLabel("Remover", systemImage: OrvyaIcon.delete) }

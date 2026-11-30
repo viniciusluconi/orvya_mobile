@@ -204,7 +204,9 @@ struct OdsignComposeView: View {
                 .onMove { docs.move(fromOffsets: $0, toOffset: $1); dirty = true }
                 if docs.count < rules.maxFiles {
                     AttachmentPicker(files: $picked, maxFiles: rules.maxFiles - docs.count, allowedTypes: allowedTypes, label: "Carregar arquivos")
+                    // Campo cinza de adicionar, como o "Carregar arquivos" acima (sem o texto azul de link).
                     Button { pickingDocuments = true } label: { Label("Escolher dos documentos do Orvya", systemImage: "doc.text") }
+                        .orvyaAddField()
                         .accessibilityIdentifier("odsign.documentosOrvya")
                 }
                 FieldErrorText(message: errors["documents"])
@@ -242,6 +244,7 @@ struct OdsignComposeView: View {
                         recipients.append(OdsignRecipientDraft(routingOrder: signingOrder ? recipients.count + 1 : nil))
                         dirty = true
                     } label: { Label("Adicionar destinatário", systemImage: "person.badge.plus") }
+                        .orvyaAddField()
                         .accessibilityIdentifier("odsign.adicionarDestinatario")
                 }
             } header: {
@@ -280,6 +283,7 @@ struct OdsignComposeView: View {
                     fields.append(OdsignFieldDraft())
                     dirty = true
                 } label: { Label("Adicionar campo", systemImage: "plus") }
+                .orvyaAddField()
                 if errors.keys.contains(where: { $0.hasPrefix("fields") }) {
                     FieldErrorText(message: errors.first { $0.key.hasPrefix("fields") }?.value)
                 }
@@ -652,6 +656,8 @@ struct OdsignRecipientEditor: View {
                             }
                             Button("Outro documento") { draft.attachments.append(OdsignAttachmentDraft()) }
                         } label: { Label("Pedir documento", systemImage: "plus") }
+                        // Campo cinza de adicionar (o menu de sugestões abre ao tocar), sem o texto azul de link.
+                        .orvyaAddField()
                     }
                     FieldErrorText(message: e("attachmentRequests"))
                 } header: {

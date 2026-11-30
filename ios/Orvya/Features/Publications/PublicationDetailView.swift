@@ -317,6 +317,8 @@ struct PublicationDetailView: View {
                 } label: {
                     Label(received ? "Adicionar sem concluir" : "Adicionar atividade", systemImage: "plus")
                 }
+                // Campo cinza de adicionar, sem o texto azul de link.
+                .orvyaAddField()
                 .accessibilityLabel(received ? "Adicionar atividade sem concluir a publicação" : "Adicionar atividade")
                 .accessibilityIdentifier("publications.adicionarAtividade")
             }
@@ -414,13 +416,14 @@ struct PublicationDetailView: View {
                     .disabled(neighbors?.nextId == nil)
                     .accessibilityLabel("Próxima publicação")
                     .accessibilityIdentifier("publications.proxima")
-                shareMenu(p)
+                copyMenu(p)
             }.orvyaHeaderTint() }
         }
     }
 
-    /// Copiar e compartilhar (antes eram ícones pequenos nos cabeçalhos das seções).
-    @ViewBuilder private func shareMenu(_ p: Publication) -> some View {
+    /// Copiar o número do processo e o texto (antes eram ícones pequenos nos cabeçalhos das seções). O compartilhar do
+    /// texto saiu a pedido do dono do produto (30/11/2026): o app não tem botões de encaminhar conteúdo.
+    @ViewBuilder private func copyMenu(_ p: Publication) -> some View {
         let text = PubText.plain(p.content)
         if p.processNumber != nil || !text.isEmpty {
             Menu {
@@ -433,7 +436,6 @@ struct PublicationDetailView: View {
                     Button { pubCopy(text, message: "Texto da publicação copiado.", toasts: toasts) } label: {
                         Label("Copiar texto", systemImage: OrvyaIcon.copy)
                     }
-                    ShareLink(item: text) { Label("Compartilhar texto", systemImage: "square.and.arrow.up") }
                 }
             } label: {
                 Label("Mais ações", systemImage: "ellipsis")

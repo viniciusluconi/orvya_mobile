@@ -202,6 +202,7 @@ struct RgpsBenefitsView: View {
                 Button {
                     model.setArray("periodosContribuicao", periods + [.object(Self.newPeriod())])
                 } label: { Label("Incluir período", systemImage: "plus") }
+                    .orvyaAddField()
                     .accessibilityIdentifier("calculations.rgps.periodo.incluir")
             }
         } header: {
@@ -265,6 +266,7 @@ struct RgpsBenefitsView: View {
                     expandedPcd.insert(rows.count)
                     model.setArray("periodosPcd", rows + [.object(["dataInicial": .string(""), "dataFinal": .string(""), "grauDeficiencia": .string("LEVE")])])
                 } label: { Label("Incluir período de deficiência", systemImage: "plus") }
+                    .orvyaAddField()
             }
         } header: {
             Text("Períodos de deficiência")
@@ -344,6 +346,8 @@ struct RgpsPeriodEditor: View {
                         Text(n == 0 ? "Incluir" : "\(n) salários")
                     }
                 }
+                // Linha de valor, como as demais do formulário: o rótulo em cinza escuro, sem o azul de botão.
+                .foregroundStyle(Color.orvyaInk)
                 .accessibilityIdentifier("calculations.rgps.periodo.salarios")
             }
         }

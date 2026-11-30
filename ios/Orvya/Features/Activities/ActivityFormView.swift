@@ -202,7 +202,8 @@ private struct ActivityFormContent: View {
                             .multilineTextAlignment(.leading)
                             .lineLimit(4)
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.down")
+                        // Seta para a direita nos campos, não para baixo (pedido do dono do produto em 30/11/2026).
+                        Image(systemName: "chevron.right")
                             .font(.orvya(.footnote, weight: .semibold))
                             .foregroundStyle(Color.orvyaIcon)
                             .accessibilityHidden(true)
@@ -210,6 +211,14 @@ private struct ActivityFormContent: View {
                     Rectangle()
                         .fill(message == nil ? Color.orvyaLine : Color.statusDanger)
                         .frame(height: 2)
+                }
+                // A barra na cor do tipo à esquerda do título, como o formulário do Calendário do iPhone.
+                .padding(.leading, 14)
+                .overlay(alignment: .leading) {
+                    Capsule()
+                        .fill(type.tint)
+                        .frame(width: 4)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
@@ -427,8 +436,20 @@ private struct ActivityFormContent: View {
                     .foregroundStyle(Color.graphite)
             }
             if type == .task {
+                // Menu suspenso no formato de campo, como a Modalidade (antes eram abas), a pedido do dono do produto
+                // (30/11/2026): o campo mostra a prioridade escolhida e o menu marca a atual.
                 FieldBlock(label: "Prioridade") {
-                    SegmentedChoice(options: priorityOptions, selection: $priority)
+                    Menu {
+                        Picker("Prioridade", selection: $priority) {
+                            ForEach(priorityOptions) { option in
+                                Text(option.title).tag(option.value)
+                            }
+                        }
+                    } label: {
+                        FilledValueLabel(text: priorityTitle, placeholder: ActivityPriority.label(0), systemImage: OrvyaIcon.priority)
+                    }
+                    .accessibilityLabel("Prioridade")
+                    .accessibilityValue(priorityTitle)
                 }
             }
         }
@@ -523,6 +544,11 @@ private struct ActivityFormContent: View {
     /// Alta, Média, Baixa e Sem prioridade, na ordem das listas de escolha do web.
     private var priorityOptions: [ChoiceOption<Int>] {
         ActivityPriority.levels.map { ChoiceOption(value: $0, title: ActivityPriority.label($0)) }
+    }
+
+    /// Texto da prioridade escolhida no campo ("Alta", "Média", "Baixa" ou "Sem prioridade").
+    private var priorityTitle: String {
+        priorityOptions.first { $0.value == priority }?.title ?? ActivityPriority.label(priority)
     }
 
     private var responsibleLabel: String {
@@ -832,7 +858,7 @@ private struct FormMatterField: View {
                     .lineLimit(1)
                 Spacer(minLength: 8)
                 if selection == nil {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: "chevron.right")
                         .font(.orvya(.footnote, weight: .semibold))
                         .foregroundStyle(Color.orvyaIcon)
                         .accessibilityHidden(true)

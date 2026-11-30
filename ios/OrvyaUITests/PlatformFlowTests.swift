@@ -24,7 +24,7 @@ final class PlatformFlowTests: XCTestCase {
     func testNoSuperAdminEntryEvenForPlatformStaff() throws {
         let app = try PlatformUI.launchSignedIn(PlatformUI.superAdmin)
         Shell.openMenu(app)
-        XCTAssertTrue(app.buttons["more.profile"].waitForExistence(timeout: 10), "Menu lateral aberto")
+        XCTAssertTrue(app.buttons["more.profile"].waitForExistence(timeout: 10), "aba Menu aberta")
         for _ in 0..<4 { app.swipeUp() }
         XCTAssertFalse(app.buttons["more.superadmin"].exists, "o Super Admin não faz parte do app do iPhone")
     }

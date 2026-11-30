@@ -30,7 +30,7 @@ Siglas dos arquivos:
 | Ações por linha (adaptação do toque/menus) | não somente leitura | Deslizar: Concluir/Restaurar (esquerda), Dispensar/Não é do escritório (direita); menu de contexto com copiar número | mesmos endpoints | `PL` | — | — | adaptado (o web só trata em lote ou na página; no iPhone a linha ganhou gestos com as mesmas regras e confirmações) |
 | Abrir a publicação com a aba, a busca e o período da lista | idem | Toque na linha (`PublicationListContext`) | `GET /publications/{id}` | `PL` → `PD` | UT | — | implementado |
 | "Analisar com IA" / "Ver análise da IA" na linha | `features.aiAnalysis` | — | módulo AiAnalysis | — | — | inventário D (IA) | fora do iOS (pertence ao módulo AiAnalysis, grupo D; este grupo não implementa a IA) |
-| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some do Menu lateral) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
+| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some da aba Menu) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
 
 ## Publicações — página (`/app/publications/:id`)
 
@@ -38,7 +38,7 @@ Siglas dos arquivos:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Cabeçalho: data, diário, selo, número com copiar, processo vinculado (link) | idem | Primeira seção; link abre o processo (`AppRoute.matter`) | `GET /publications/{id}` | `PS.detail`, `PD` | DT `testDetailWithSearchAndActivities`; IT | — | implementado |
 | Dados: disponibilizada/data, diário, origem, pesquisa (nome · OAB), recebida em, concluída/dispensada por | idem | `InfoRow` no cartão do texto | idem (`search`, `createdAt`) | `PD.textSection` | DT | — | implementado |
-| Texto completo com destaques de prazos e datas e do termo pesquisado; alternar destaques; copiar | idem | Texto selecionável com fundo nos trechos; "Destacar prazos e datas"; copiar e compartilhar | conteúdo em texto (HTML convertido) | `PubText.plain/highlighted`, `PD` | — | mesmas expressões de `publicationText.ts` | implementado |
+| Texto completo com destaques de prazos e datas e do termo pesquisado; alternar destaques; copiar | idem | Texto selecionável com fundo nos trechos; "Destacar prazos e datas"; copiar (o compartilhar saiu em 30/11/2026) | conteúdo em texto (HTML convertido) | `PubText.plain/highlighted`, `PD` | — | mesmas expressões de `publicationText.ts` | implementado |
 | Anterior/próxima na lista de origem e posição "N de M" | idem | Setas na barra; rodapé com a posição | `GET /publications/{id}/neighbors` | `PS.neighbors`, `PD` | IT (posição 1 de 2, próxima) | — | implementado |
 | Processo: vincular ao sugerido pelo CNJ, escolher outro, trocar (sem concluir) | não concluída, não somente leitura | Seção Processo com `EntityPicker` de processos | `POST /publications/{id}/link` | `PS.link`, `PD` | IT (vínculo e 422 com processo inexistente) | — | implementado |
 | "Cadastrar processo" com o CNJ preenchido | idem | Aviso "Nenhum processo cadastrado com o número…" | `/app/matters/new?cnj=` | `PD` | — | `AppRoute` não tem rota de cadastro de processo | adaptado (o cadastro de processo é do módulo Processos; a base não oferece rota de criação compartilhada) |

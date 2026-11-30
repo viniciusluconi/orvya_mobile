@@ -223,9 +223,11 @@ struct ContactImportView: View {
                                 Text(BR.fileSize(file.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
                         }
+                        // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
                         Button { showImporter = true } label: {
                             Label(file == nil ? "Escolher planilha" : "Trocar planilha", systemImage: "folder")
                         }
+                        .orvyaAddField()
                         .accessibilityIdentifier("contacts.import.escolher")
                     }
                 }

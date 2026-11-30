@@ -114,6 +114,8 @@ struct AttachmentPicker: View {
         } label: {
             Label(label, systemImage: "paperclip")
         }
+        // Campo cinza de adicionar, como os demais do app (sem o texto azul de link).
+        .orvyaAddField()
         .accessibilityIdentifier("attachment.add")
         .fileImporter(isPresented: $showImporter, allowedContentTypes: allowedTypes, allowsMultipleSelection: true) { result in
             switch result {

@@ -26,17 +26,14 @@ final class LayoutPreviewTests: XCTestCase {
         app.launch()
         XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
         sleep(2)
-        // O app abre na Agenda; o Menu é lateral, pelo botão do topo à esquerda.
+        // O app abre na Agenda, com o logotipo no topo à esquerda.
         shot(app, "\(prefix)-01-agenda")
 
-        for (module, name) in [("matters", "02-processos"), ("alerts", "03-notificacoes")] {
+        for (module, name) in [("matters", "02-processos"), ("alerts", "03-notificacoes"), ("menu", "04-menu")] {
             Shell.open(app, module)
             sleep(2)
             shot(app, "\(prefix)-\(name)")
         }
-        Shell.openMenu(app)
-        sleep(1)
-        shot(app, "\(prefix)-04-menu")
         guard style == "light" else { return }
 
         app.swipeUp()

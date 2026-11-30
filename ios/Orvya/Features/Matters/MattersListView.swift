@@ -340,29 +340,31 @@ private struct MattersListContent: View {
 
     // MARK: - Barra de ferramentas
 
-    /// Topo no padrão do Astrea: o canto esquerdo fica livre para o botão do Menu (posto pelo `MainShellView` nas raízes
-    /// das abas) e, à direita, uma cápsula só com a seleção, os filtros, as demais opções e o +. Durante a seleção, o "OK"
-    /// fica à direita, no lugar da cápsula, até sair dela.
+    /// Topo no padrão do Astrea: a seleção em círculo à esquerda (vira "OK" durante a seleção) e, à direita, a cápsula
+    /// com os filtros e o +. O "…" (ordenar, andamentos e exportar planilha, lista, fichas e resumo) saiu a pedido do dono
+    /// do produto (30/11/2026).
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        if isSelecting {
-            ToolbarItem(placement: .topBarTrailing) { Group {
-                Button("OK") {
-                    editMode = .inactive
-                    selection = []
-                }
-                .accessibilityIdentifier("matters.selecionar.ok")
-            }.orvyaHeaderTint() }
-        } else {
-            ToolbarItemGroup(placement: .topBarTrailing) { Group {
-                // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento).
-                if !readOnly, !loader.items.isEmpty {
+        // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento); "OK" fica até sair da seleção.
+        if isSelecting || (!readOnly && !loader.items.isEmpty) {
+            ToolbarItem(placement: .topBarLeading) { Group {
+                if isSelecting {
+                    Button("OK") {
+                        editMode = .inactive
+                        selection = []
+                    }
+                    .accessibilityIdentifier("matters.selecionar.ok")
+                } else {
                     Button { editMode = .active } label: {
                         Image(systemName: OrvyaIcon.select)
                     }
                     .accessibilityLabel("Selecionar")
                     .accessibilityIdentifier("matters.selecionar")
                 }
+            }.orvyaHeaderTint() }
+        }
+        if !isSelecting {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button {
                     showFilters = true
                 } label: {
@@ -370,36 +372,6 @@ private struct MattersListContent: View {
                 }
                 .accessibilityLabel(model.filters.activeCount > 0 ? "Filtros (\(model.filters.activeCount))" : "Filtros")
                 .accessibilityIdentifier("matters.filtros")
-                Menu {
-                    Picker("Ordenar", selection: Binding(get: { model.sort }, set: { value in
-                        model.sort = value
-                        selection = []
-                        Task { await loader.reload() }
-                    })) {
-                        ForEach(MatterSort.allCases) { sort in Text(sort.label).tag(sort) }
-                    }
-                    .pickerStyle(.menu)
-                    Button { showHistory = true } label: { Label("Andamentos", systemImage: "clock.arrow.circlepath") }
-                        .accessibilityIdentifier("matters.andamentos")
-                    Section("Exportar") {
-                        Button { export(nil) } label: {
-                            Label("Planilha (XLSX)", systemImage: "tablecells")
-                        }
-                        Button { export("LISTA") } label: {
-                            Label("Lista (PDF)", systemImage: "list.bullet.rectangle")
-                        }
-                        Button { export("FICHA") } label: {
-                            Label("Fichas (PDF)", systemImage: "doc.richtext")
-                        }
-                        Button { export("RESUMO") } label: {
-                            Label("Resumo (PDF)", systemImage: "chart.bar.doc.horizontal")
-                        }
-                    }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-                .accessibilityLabel("Mais opções")
-                .accessibilityIdentifier("matters.mais")
                 if !readOnly {
                     Menu {
                         Button { showNewMatter = true } label: { Label("Processo", systemImage: "briefcase") }

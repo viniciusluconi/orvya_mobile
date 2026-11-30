@@ -2,7 +2,9 @@ import OrvyaKit
 import SwiftUI
 
 /// Pesquisa global (`GET /search`): abas por tipo, mínimo de 2 caracteres (ou o número da ficha), itens recentes por
-/// usuário e escritório. Cada resultado abre a tela nativa do link da web.
+/// usuário e escritório. Cada resultado abre a tela nativa do link da web. Abre em tela inteira, sem o topo: o campo fica
+/// no alto, já com o teclado, e o fechar em círculo à direita dele encerra a pesquisa (no lugar do "Cancelar" do campo
+/// do sistema).
 struct GlobalSearchView: View {
     @Environment(SessionStore.self) private var session
 
@@ -10,7 +12,10 @@ struct GlobalSearchView: View {
     @State private var type: GlobalSearchType = .all
     @State private var state: LoadState<[GlobalSearchResult]> = .idle
     @State private var recents: [GlobalSearchResult] = []
-    @State private var searching = false
+    @FocusState private var fieldFocused: Bool
+    /// O teclado abre sozinho só na primeira vez: ao voltar de um resultado, a lista aparece sem ele.
+    @State private var autoFocused = false
+    @Environment(\.dismiss) private var dismiss
     /// Quem abre a pesquisa pode tratar o resultado escolhido (sem isso, o resultado é empilhado na folha da pesquisa).
     private let onOpen: ((AppRoute) -> Void)?
 
@@ -89,8 +94,11 @@ struct GlobalSearchView: View {
         .listStyle(.insetGrouped)
         .navigationTitle("Pesquisa")
         .navigationBarTitleDisplayMode(.inline)
-        .searchable(text: $query, isPresented: $searching, placement: .navigationBarDrawer(displayMode: .always), prompt: "Pesquisar")
-        .textInputAutocapitalization(.never)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            OrvyaSearchBar(text: $query, prompt: "Pesquisar", focused: $fieldFocused) { dismiss() }
+        }
+        .toolbar(.hidden, for: .navigationBar)
         .task(id: "\(trimmed)|\(type.rawValue)") {
             guard GlobalSearchRules.canSearch(trimmed) else { state = .idle; return }
             try? await Task.sleep(nanoseconds: 300_000_000)
@@ -100,10 +108,11 @@ struct GlobalSearchView: View {
         }
         .onAppear(perform: loadRecents)
         .task {
-            // Com `onOpen`, o campo já abre com o teclado.
-            guard onOpen != nil else { return }
+            // A pesquisa abre já com o teclado (depois da animação de entrada), só na primeira vez.
+            guard !autoFocused else { return }
+            autoFocused = true
             try? await Task.sleep(nanoseconds: 450_000_000)
-            searching = true
+            fieldFocused = true
         }
         .accessibilityIdentifier("account.lista")
     }

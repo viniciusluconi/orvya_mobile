@@ -28,7 +28,7 @@ enum PublicationsUITest {
         return app
     }
 
-    /// Abre um módulo pelo Menu lateral (`more.<módulo>`).
+    /// Abre um módulo pela aba Menu (`more.<módulo>`).
     @MainActor
     static func openMore(_ app: XCUIApplication, module: String) {
         Shell.open(app, module)

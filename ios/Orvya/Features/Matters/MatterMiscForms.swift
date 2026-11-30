@@ -182,7 +182,8 @@ struct MatterConsultationFormView: View {
                             if on { clientIds.insert(o.id) } else { clientIds.remove(o.id) }
                         }))
                     }
-                    MatterSuggestField(title: "Adicionar cliente", type: .contact, selection: $adding, placeholder: "Buscar contato")
+                    // Campo cinza de adicionar, como o "Adicionar cliente" do atendimento criado pelo contato.
+                    MatterSuggestField(title: "Adicionar cliente", type: .contact, selection: $adding, addField: true)
                     FieldErrorText(message: localErrors["clientIds"] ?? runner.message(for: "clientIds"))
                 }
                 Section {

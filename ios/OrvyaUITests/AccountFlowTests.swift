@@ -80,28 +80,6 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertFalse(row.waitForExistence(timeout: 3))
     }
 
-    func testAdminTitleItemCreateAndDelete() throws {
-        let app = try AccountUI.launchSignedIn()
-        AccountUI.openMore(app, "admin")
-        XCTAssertTrue(app.buttons["admin.tables"].waitForExistence(timeout: 10))
-        app.buttons["admin.tables"].tap()
-        let add = app.buttons["account.novo"]
-        XCTAssertTrue(add.waitForExistence(timeout: 15))
-        add.tap()
-        let name = "Título \(AccountUI.suffix())"
-        let field = app.textFields["admin.titleItem.name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(name)
-        app.buttons["account.salvar"].tap()
-        let cell = app.staticTexts[name]
-        XCTAssertTrue(cell.waitForExistence(timeout: 15))
-        cell.swipeLeft()
-        app.buttons["Excluir"].firstMatch.tap()
-        AccountUI.tapDialogButton(app, "Excluir")
-        XCTAssertTrue(app.staticTexts["Item excluído."].waitForExistence(timeout: 15))
-    }
-
     func testAdminAccessListsTheSignedInUser() throws {
         let app = try AccountUI.launchSignedIn()
         AccountUI.openMore(app, "admin")
@@ -127,7 +105,8 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["support.helpCenter"].waitForExistence(timeout: 15))
 
         AccountUI.openMore(app, "search")
-        let field = app.searchFields.firstMatch
+        // A Pesquisa abre em tela inteira com o campo do app (`search.field`), não o do sistema.
+        let field = app.textFields["search.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()
         field.typeText("a")

@@ -93,7 +93,11 @@ struct AgendaScreen: View {
     @State private var showIcal = false
     @State private var previewer = FilePreviewer()
     @State private var scroll = ScrollRequest()
-    @ScaledMetric(relativeTo: .title) private var dayColumnWidth: CGFloat = 48
+    /// Linhas da lista na tela, por dia (cabeçalhos e cartões): o primeiro dia visível vira o dia escolhido, e o círculo
+    /// azul da faixa da semana acompanha a rolagem.
+    @State private var visibleRows: [LocalDate: Int] = [:]
+    /// Até quando a rolagem pedida por toque (faixa, setas, "Hoje") manda no dia escolhido, sem a lista corrigi-lo.
+    @State private var followLock = Date.distantPast
     /// Altura de uma linha de texto `.body` (a do botão "Hoje"), para a folga do fim da lista.
     @ScaledMetric(relativeTo: .body) private var bodyLine: CGFloat = 22
 
@@ -106,8 +110,6 @@ struct AgendaScreen: View {
 
     private var tz: TimeZone { session.activityTimeZone }
     private var today: LocalDate { LocalDate(Date(), timeZone: tz) }
-    /// Coluna do dia na lista: acompanha o Dynamic Type, com limite para sobrar espaço aos cartões.
-    private var dayColumn: CGFloat { min(dayColumnWidth, 88) }
 
     private var period: ClosedRange<LocalDate> {
         if mode == .list, let range { return range }
@@ -145,7 +147,10 @@ struct AgendaScreen: View {
     }
 
     var body: some View {
-        Group {
+        // Topo fixo em cima da lista (não por cima dela): Lista ou Mês, o mês com as setas e a faixa da semana. A lista
+        // começa embaixo dele, e as linhas que rolam para cima saem da tela de verdade, o que mantém o dia visível certo.
+        VStack(spacing: 0) {
+            if !moduleEmpty { header }
             if moduleEmpty {
                 StateMessageView(title: "Gerencie todas as atividades do seu escritório",
                                  message: "Tarefas, eventos, prazos e audiências da equipe em um só lugar.",
@@ -155,13 +160,11 @@ struct AgendaScreen: View {
                         .buttonStyle(.borderedProminent)
                         .padding(.top, 6)
                 }
+                .frame(maxHeight: .infinity)
             } else {
                 content
+                    .frame(maxHeight: .infinity)
             }
-        }
-        // Topo fixo: Lista ou Mês, o mês com as setas e a faixa da semana.
-        .safeAreaInset(edge: .top, spacing: 0) {
-            if !moduleEmpty { header }
         }
         // Título compacto e central, como no Astrea: o ano do período (ou o título do atalho que abriu a agenda).
         .navigationTitle(barTitle)
@@ -205,7 +208,7 @@ struct AgendaScreen: View {
     /// Topo fixo: as faixas de contexto (somente leitura, acesso de suporte, teste grátis; ficavam no Início, que saiu),
     /// Lista ou Mês, o mês com as setas na cor do texto, a faixa da semana (na lista) e o aviso de corte.
     private var header: some View {
-        let counts = Dictionary(grouping: items) { $0.scheduleDay(timeZone: tz)?.iso ?? "" }.mapValues(\.count)
+        let byDay = Dictionary(grouping: items) { $0.scheduleDay(timeZone: tz)?.iso ?? "" }
         return VStack(spacing: 6) {
             SessionBanners()
                 .padding(.horizontal, 16)
@@ -217,7 +220,8 @@ struct AgendaScreen: View {
             .padding(.horizontal, 16)
             monthHeader
             if mode == .list && !overdue {
-                AgendaWeekStrip(selected: anchor, today: today, count: { counts[$0.iso] ?? 0 }) { day in
+                AgendaWeekStrip(selected: anchor, today: today, count: { byDay[$0.iso]?.count ?? 0 },
+                                colors: { Self.typeColors(byDay[$0.iso] ?? []) }) { day in
                     select(day)
                 }
                 .padding(.horizontal, 8)
@@ -408,14 +412,18 @@ struct AgendaScreen: View {
 
     @ViewBuilder private var listRows: some View {
         let days = dayGroups
-        // A coluna do dia ganha o mês quando a lista passa de um mês (atrasadas e alguns intervalos).
-        let showsMonth = shownPeriod.map { $0.lowerBound.month != $0.upperBound.month || $0.lowerBound.year != $0.upperBound.year } ?? true
         if days.isEmpty {
             emptyRow(overdue ? "Nenhuma atividade atrasada." : "Nenhuma atividade no período.")
         }
         ForEach(days) { g in
-            dayHeader(g, showsMonth: showsMonth)
-            ForEach(g.items) { a in card(a) }
+            dayHeader(g)
+                .onAppear { rowShown(g.day) }
+                .onDisappear { rowHidden(g.day) }
+            ForEach(g.items) { a in
+                card(a)
+                    .onAppear { rowShown(g.day) }
+                    .onDisappear { rowHidden(g.day) }
+            }
         }
     }
 
@@ -423,7 +431,7 @@ struct AgendaScreen: View {
         let byDay = Dictionary(grouping: items) { $0.scheduleDay(timeZone: tz)?.iso ?? "" }
         AgendaMonthGrid(month: anchor, selected: anchor, today: today,
                         count: { byDay[$0.iso]?.count ?? 0 },
-                        colors: { Array(Set((byDay[$0.iso] ?? []).map(\.type))).sorted { $0.rawValue < $1.rawValue }.map(\.tint) }) { day in
+                        colors: { (byDay[$0.iso] ?? []).map(\.type.tint) }) { day in
             select(day)
         }
         // Deslizar para os lados troca o mês; o gesto simultâneo não trava a rolagem vertical da lista.
@@ -437,37 +445,73 @@ struct AgendaScreen: View {
         .agendaRow(EdgeInsets(top: 4, leading: 8, bottom: 8, trailing: 8))
         .selectionDisabled()
         let dayItems = byDay[anchor.iso] ?? []
-        dayHeader(ActivityDayGroup(day: anchor, items: dayItems), showsMonth: false)
+        dayHeader(ActivityDayGroup(day: anchor, items: dayItems))
         ForEach(dayItems) { a in card(a) }
     }
 
-    /// Cabeçalho do dia, como no Astrea: a coluna do dia à esquerda e, nos dias vazios, "Sem atividades neste dia".
-    private func dayHeader(_ g: ActivityDayGroup, showsMonth: Bool) -> some View {
-        HStack(alignment: .center, spacing: 14) {
-            AgendaDayColumn(day: g.day, today: today, showsMonth: showsMonth)
-                .frame(width: dayColumn)
+    /// Cabeçalho do dia, como na lista do Calendário do iPhone: "Segunda-feira – 7 de dez." em seminegrito (hoje em azul,
+    /// com "Hoje") e, nos dias vazios, "Sem atividades" à direita.
+    private func dayHeader(_ g: ActivityDayGroup) -> some View {
+        let isToday = g.day == today
+        let title = g.day.map { AgendaDayText.dayTitle($0, today: today) } ?? "Sem data"
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(isToday ? "Hoje · \(title)" : title)
+                .font(.orvya(.subheadline, weight: .semibold))
+                .foregroundStyle(isToday ? Color.brandPrimary : Color.orvyaInk)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Spacer(minLength: 8)
             if g.items.isEmpty {
-                Text("Sem atividades neste dia")
-                    .font(.orvya(.subheadline))
+                Text("Sem atividades")
+                    .font(.orvya(.footnote))
                     .foregroundStyle(Color.graphite)
-                    .frame(maxWidth: .infinity)
-            } else {
-                Spacer(minLength: 0)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(g.items.isEmpty ? "\(g.title(today: today)), sem atividades" : g.title(today: today))
         .accessibilityAddTraits(.isHeader)
-        .agendaRow(EdgeInsets(top: 12, leading: 16, bottom: 6, trailing: 16))
+        .agendaRow(EdgeInsets(top: 14, leading: 16, bottom: 4, trailing: 16))
         .selectionDisabled()
         .id(g.day.map { Self.dayRowID($0) } ?? "dia-sem-data")
     }
 
-    /// Cartão da atividade à direita da coluna do dia (só o horário: a data já está na coluna).
+    /// Cores dos tipos do dia, sem repetir e na ordem em que aparecem (até três pontos na faixa da semana).
+    static func typeColors(_ items: [Activity]) -> [Color] {
+        var seen: [ActivityType] = []
+        for a in items where !seen.contains(a.type) { seen.append(a.type) }
+        return seen.prefix(3).map(\.tint)
+    }
+
+    /// Cartão da atividade em largura inteira, embaixo do cabeçalho do dia (só o horário: a data já está no cabeçalho).
     private func card(_ a: Activity) -> some View {
         ActivityRow(activity: a, center: center, showsDate: false, bordered: true, showsResponsible: false)
             .activityRowActions(a, center: center)
-            .agendaRow(EdgeInsets(top: 4, leading: 16 + dayColumn + 14, bottom: 6, trailing: 16))
+            .agendaRow(EdgeInsets(top: 4, leading: 16, bottom: 6, trailing: 16))
+    }
+
+    // MARK: Dia visível
+
+    private func rowShown(_ day: LocalDate?) {
+        guard let day, mode == .list else { return }
+        visibleRows[day, default: 0] += 1
+        followScroll()
+    }
+
+    private func rowHidden(_ day: LocalDate?) {
+        guard let day else { return }
+        let n = (visibleRows[day] ?? 0) - 1
+        visibleRows[day] = n > 0 ? n : nil
+        followScroll()
+    }
+
+    /// Na lista, o dia escolhido (o círculo azul da faixa da semana) acompanha o primeiro dia visível enquanto se rola;
+    /// logo depois de uma rolagem pedida por toque, espera ela terminar. Fica dentro do período mostrado, para a troca
+    /// não recarregar a lista.
+    private func followScroll() {
+        // Com uma rolagem pedida ainda pendente (a carga do período não chegou), quem manda é ela.
+        guard mode == .list, !overdue, scroll.day == nil, Date() >= followLock,
+              let first = visibleRows.keys.min(), first != anchor, period.contains(first) else { return }
+        anchor = first
     }
 
     private func emptyRow(_ text: String) -> some View {
@@ -485,12 +529,14 @@ struct AgendaScreen: View {
     // MARK: Rolagem
 
     private func requestScroll(to day: LocalDate, animated: Bool = true) {
+        followLock = Date().addingTimeInterval(0.8)
         scroll = ScrollRequest(day: day, animated: animated, token: scroll.token + 1)
     }
 
     /// Tenta de novo o pedido pendente no próximo ciclo (a lista acabou de aparecer ou de receber outro período).
     private func retryScroll() {
         guard scroll.day != nil else { return }
+        followLock = Date().addingTimeInterval(0.8)
         scroll.animated = false
         scroll.token += 1
     }
@@ -500,6 +546,8 @@ struct AgendaScreen: View {
         guard let target = scroll.day, shownQuery == query else { return }
         let animated = scroll.animated
         scroll.day = nil
+        // A rolagem que vai acontecer agora não corrige o dia escolhido enquanto anda.
+        followLock = Date().addingTimeInterval(0.8)
         guard mode == .list, dayGroups.contains(where: { $0.day == target }) else { return }
         if animated {
             withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(Self.dayRowID(target), anchor: .top) }
@@ -512,14 +560,14 @@ struct AgendaScreen: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         if !editMode.isEditing {
-            // Tudo à direita, numa cápsula só (no iOS 26, a de vidro): filtros, as demais ações da agenda e adicionar. O
-            // canto esquerdo fica livre para o botão do Menu, que o `MainShellView` põe nas raízes das abas.
+            // À direita, numa cápsula só (no iOS 26, a de vidro): filtros e adicionar. O botão "Mais" (seleção, atrasadas,
+            // comentários recentes, lixeira, assinatura do calendário e planilha) saiu a pedido do dono do produto
+            // (30/11/2026). No canto esquerdo da raiz da aba fica o logotipo do Orvya (`orvyaLogoInBar`, do `MainShellView`).
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button { showFilters = true } label: {
                     Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: OrvyaIcon.filter)
                 }
                 .accessibilityIdentifier("activities.filtros")
-                moreMenu
                 AddActivityMenu(center: center, context: { context(for: overdue ? today : anchor) })
             }.orvyaHeaderTint() }
         }
@@ -535,32 +583,6 @@ struct AgendaScreen: View {
                 ActivityBulkMenu(chosen: items.filter { selection.contains($0.id) }, bulk: bulk) { failed in finishBulk(failed) }
             }
         }
-    }
-
-    /// Demais ações da agenda: seleção em lote, atrasadas (e a volta a todas), comentários recentes, lixeira, assinatura e
-    /// planilha.
-    private var moreMenu: some View {
-        Menu {
-            if !session.activityReadOnly {
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
-            }
-            // Nas atrasadas, o mesmo item leva de volta ao período (os filtros em etiqueta, com o X, saíram da agenda).
-            if overdue {
-                Button { leaveOverdue() } label: { Label("Todas as atividades", systemImage: "calendar") }
-                    .accessibilityIdentifier("activities.agenda.todas")
-            } else {
-                Button { overdue = true; mode = .list } label: { Label("Atividades atrasadas", systemImage: "exclamationmark.triangle") }
-                    .accessibilityIdentifier("activities.agenda.atrasadas")
-            }
-            Button { router.push(ActivitiesRoute.comments) } label: { Label("Comentários recentes", systemImage: "text.bubble") }
-            Button { router.push(ActivitiesRoute.trash) } label: { Label("Lixeira", systemImage: "trash") }
-                .accessibilityIdentifier("activities.agenda.lixeira")
-            Button { showIcal = true } label: { Label("Assinar no calendário", systemImage: "calendar.badge.plus") }
-            Button { export() } label: { Label("Exportar planilha", systemImage: "tablecells") }
-        } label: {
-            Label("Mais", systemImage: "ellipsis")
-        }
-        .accessibilityIdentifier("activities.agenda.mais")
     }
 
     private func finishBulk(_ failed: [String]) {
@@ -639,6 +661,16 @@ private enum AgendaDayText {
         return name.capitalizedFirst
     }
 
+    /// "Segunda-feira – 7 de dez." (em outro ano, "– 7 de dez. de 2027"), como a lista do Calendário do iPhone.
+    static func dayTitle(_ day: LocalDate, today: LocalDate) -> String {
+        let weekdays = ActivityClock.calendar(.utc).weekdaySymbols
+        let index = ActivityClock.weekday(day) - 1
+        let name = weekdays.indices.contains(index) ? weekdays[index].capitalizedFirst : ""
+        let month = shortMonths.indices.contains(day.month - 1) ? shortMonths[day.month - 1].lowercased(with: BR.locale) : ""
+        let year = day.year == today.year ? "" : " de \(day.year)"
+        return "\(name) – \(day.day) de \(month)\(year)"
+    }
+
     /// "NOV" ou, em outro ano, "NOV 2025".
     static func shortMonth(_ day: LocalDate, today: LocalDate) -> String {
         let raw = shortMonths.indices.contains(day.month - 1) ? shortMonths[day.month - 1] : ""
@@ -649,12 +681,14 @@ private enum AgendaDayText {
 
 // MARK: - Semana
 
-/// Faixa da semana do Astrea (domingo a sábado, como a agenda do web): o dia da semana em caixa alta, o dia escolhido num
-/// círculo azul claro, hoje em azul e um ponto sob os dias com atividade no período carregado. Deslizar troca a semana.
+/// Faixa da semana (domingo a sábado, como a agenda do web), no jeito do Calendário do iPhone: o dia da semana em caixa
+/// alta, o dia escolhido no círculo azul cheio com o número em branco, hoje em azul e, embaixo, até três pontos nas cores
+/// dos tipos de atividade do dia. Deslizar troca a semana.
 private struct AgendaWeekStrip: View {
     let selected: LocalDate
     let today: LocalDate
     let count: (LocalDate) -> Int
+    var colors: (LocalDate) -> [Color] = { _ in [] }
     let onSelect: (LocalDate) -> Void
 
     @ScaledMetric(relativeTo: .title3) private var scaledCircle: CGFloat = 40
@@ -691,16 +725,24 @@ private struct AgendaWeekStrip: View {
                 Text(String(day.day))
                     .font(.orvya(.title3, weight: isSelected || isToday ? .semibold : .regular))
                     .monospacedDigit()
-                    .foregroundStyle(isSelected || isToday ? Color.brandPrimary : Color.orvyaInk)
+                    .foregroundStyle(isSelected ? Color.white : isToday ? Color.brandPrimary : Color.orvyaInk)
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
                     .frame(width: circle, height: circle)
                     .background {
-                        if isSelected { Circle().fill(Color.orvyaBlue100) }
+                        if isSelected { Circle().fill(Color.brandPrimary) }
                     }
-                Circle()
-                    .fill(n > 0 ? Color.brandPrimary : Color.clear)
-                    .frame(width: 6, height: 6)
+                HStack(spacing: 3) {
+                    let dots = colors(day)
+                    if dots.isEmpty {
+                        Circle().fill(n > 0 ? Color.brandPrimary : Color.clear).frame(width: 5, height: 5)
+                    } else {
+                        ForEach(Array(dots.enumerated()), id: \.offset) { _, c in
+                            Circle().fill(c).frame(width: 5, height: 5)
+                        }
+                    }
+                }
+                .frame(height: 6)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 2)
@@ -719,44 +761,12 @@ private struct AgendaWeekStrip: View {
     }
 }
 
-/// Coluna do dia na lista da agenda, como no Astrea: o dia da semana em caixa alta e o número grande em negrito (em azul
-/// hoje); o mês aparece embaixo quando a lista passa de um mês.
-private struct AgendaDayColumn: View {
-    let day: LocalDate?
-    let today: LocalDate
-    let showsMonth: Bool
-
-    var body: some View {
-        if let day {
-            VStack(spacing: 0) {
-                Text(AgendaDayText.weekday(day))
-                    .font(.orvya(.caption, weight: .semibold))
-                Text(String(day.day))
-                    .font(.orvya(.title, weight: .bold))
-                    .monospacedDigit()
-                if showsMonth {
-                    Text(AgendaDayText.shortMonth(day, today: today))
-                        .font(.orvya(.caption2, weight: .medium))
-                        .foregroundStyle(Color.graphite)
-                }
-            }
-            .foregroundStyle(day == today ? Color.brandPrimary : Color.orvyaInk)
-            .lineLimit(1)
-            .minimumScaleFactor(0.6)
-        } else {
-            Text("SEM DATA")
-                .font(.orvya(.caption, weight: .semibold))
-                .foregroundStyle(Color.orvyaInk)
-                .multilineTextAlignment(.center)
-        }
-    }
-}
-
 // MARK: - Mês
 
 /// Grade do mês (domingo a sábado, como o web): linhas e colunas fixas (uma grade preguiçosa dentro da linha da lista
-/// calcula mal a altura e distorce as células). O dia escolhido fica no círculo azul claro e hoje em azul; embaixo do
-/// número, as cores dos tipos de atividade do dia.
+/// calcula mal a altura e distorce as células). No jeito do Calendário do iPhone: o dia escolhido no círculo azul cheio,
+/// hoje em azul, sábado e domingo em grafite e, embaixo do número, uma barra por atividade na cor do tipo (até duas, com
+/// "+N" para as demais).
 struct AgendaMonthGrid: View {
     let month: LocalDate
     let selected: LocalDate?
@@ -802,9 +812,10 @@ struct AgendaMonthGrid: View {
     private func cell(_ day: LocalDate) -> some View {
         let n = count(day)
         let inMonth = day.month == month.month
-        let dots = colors(day)
+        let bars = colors(day)
         let isSelected = day == selected
         let isToday = day == today
+        let weekend = [1, 7].contains(ActivityClock.weekday(day))
         return Button { onSelect(day) } label: {
             VStack(spacing: 3) {
                 Text(String(day.day))
@@ -812,21 +823,27 @@ struct AgendaMonthGrid: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
-                    .foregroundStyle(isSelected || isToday ? Color.brandPrimary : inMonth ? Color.orvyaInk : Color.graphite.opacity(0.6))
+                    .foregroundStyle(isSelected ? Color.white : isToday ? Color.brandPrimary
+                                     : !inMonth ? Color.graphite.opacity(0.6) : weekend ? Color.graphite : Color.orvyaInk)
                     .frame(width: circle, height: circle)
                     .background {
-                        if isSelected { Circle().fill(Color.orvyaBlue100) }
+                        if isSelected { Circle().fill(Color.brandPrimary) }
                     }
-                HStack(spacing: 2) {
-                    if dots.isEmpty {
-                        if n > 0 { Circle().fill(Color.brandPrimary).frame(width: 5, height: 5) }
+                VStack(spacing: 2) {
+                    if bars.isEmpty {
+                        if n > 0 { Capsule().fill(Color.brandPrimary).frame(width: circle * 0.8, height: 3) }
                     } else {
-                        ForEach(Array(dots.prefix(3).enumerated()), id: \.offset) { _, c in
-                            Circle().fill(c).frame(width: 5, height: 5)
+                        ForEach(Array(bars.prefix(2).enumerated()), id: \.offset) { _, c in
+                            Capsule().fill(c.opacity(inMonth ? 1 : 0.5)).frame(width: circle * 0.8, height: 3)
+                        }
+                        if n > 2 {
+                            Text("+\(n - 2)")
+                                .font(.orvya(size: 9, weight: .medium))
+                                .foregroundStyle(Color.graphite)
                         }
                     }
                 }
-                .frame(height: 5)
+                .frame(height: 20, alignment: .top)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 2)
@@ -952,9 +969,6 @@ struct AgendaIcalSheet: View {
                                 UIPasteboard.general.string = feed.url
                                 toasts.success("Link copiado.")
                             } label: { Label("Copiar link", systemImage: OrvyaIcon.copy) }
-                            if let url = URL(string: feed.url) {
-                                ShareLink(item: url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
-                            }
                             if let outlook = outlookURL(feed.url) {
                                 Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
                             }

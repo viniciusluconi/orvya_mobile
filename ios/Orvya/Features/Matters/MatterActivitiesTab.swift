@@ -233,15 +233,15 @@ struct MatterActivityFormView: View {
                     }
                     .accessibilityIdentifier("matters.atividade.titulo")
                     FieldErrorText(message: localErrors["titleItemId"] ?? runner.message(for: "titleItemId") ?? runner.message(for: "title"))
-                    HStack {
-                        TextField("Novo título", text: $newTitle)
-                            .submitLabel(.done)
-                            .onSubmit { Task { await createTitle() } }
-                        // .borderless: sem ele, tocar em qualquer ponto da linha (inclusive no campo) aciona o botão.
-                        Button("Adicionar") { Task { await createTitle() } }
-                            .buttonStyle(.borderless)
-                            .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
+                    TextField("Novo título", text: $newTitle)
+                        .submitLabel(.done)
+                        .onSubmit { Task { await createTitle() } }
+                    // Campo cinza de adicionar, na linha de baixo do novo título (sem o texto azul de link).
+                    Button { Task { await createTitle() } } label: {
+                        Label("Adicionar", systemImage: "plus")
                     }
+                    .orvyaAddField()
+                    .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
                 }
                 dateSection
                 if type == "HEARING" { hearingSection }

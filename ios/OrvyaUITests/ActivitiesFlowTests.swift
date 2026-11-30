@@ -1,6 +1,6 @@
 import XCTest
 
-/// Fluxos principais de Atividades, Agenda, Menu lateral e Avisos contra o backend do CI (seed de demonstração).
+/// Fluxos principais de Atividades, Agenda, Menu e Avisos contra o backend do CI (seed de demonstração).
 @MainActor
 final class ActivitiesFlowTests: XCTestCase {
     /// Cria uma tarefa pela Agenda (com título novo na tabela), abre, conclui, reabre e exclui.
@@ -63,14 +63,15 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(ActivitiesUI.waitGone(app.staticTexts["activities.detalhe.titulo"], timeout: 20), "o detalhe fecha depois de excluir")
     }
 
-    /// O app abre na Agenda (o Início e a aba Menu saíram); o Menu lateral, pelo botão do topo à esquerda, traz os
-    /// demais módulos.
-    func testAppOpensOnAgendaWithSideMenu() throws {
+    /// O app abre na Agenda (o Início saiu), com o logotipo do Orvya no topo à esquerda; a aba Menu traz os demais
+    /// módulos.
+    func testAppOpensOnAgendaWithLogoAndMenuTab() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
         XCTAssertTrue(app.segmentedControls["activities.agenda.modo"].waitForExistence(timeout: 20), "a Agenda é a tela de abertura")
+        XCTAssertTrue(app.descendants(matching: .any)["agenda.logo"].firstMatch.exists, "o logotipo fica no topo da Agenda")
         XCTAssertFalse(app.tabBars.buttons["Início"].exists)
-        XCTAssertFalse(app.tabBars.buttons["Menu"].exists, "o Menu é lateral, não uma aba")
+        XCTAssertTrue(app.tabBars.buttons["Menu"].exists, "o Menu é a última aba")
         Shell.openMenu(app)
         XCTAssertTrue(app.buttons["more.contacts"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["more.workspace"].exists)

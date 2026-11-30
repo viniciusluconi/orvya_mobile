@@ -775,7 +775,6 @@ struct AIAnalysisContent: View {
         if !r.remarks.isEmpty { Section("Observações para o advogado") { Text(r.remarks) } }
         Section(r.title.isEmpty ? "Minuta" : r.title) {
             Text(AIText.plain(r.html)).textSelection(.enabled)
-            ShareLink(item: AIText.plain(r.html)) { Label("Compartilhar texto", systemImage: "square.and.arrow.up") }
         }
         listSection("Para completar ou conferir", r.pending)
         flagsSection(r.flags)

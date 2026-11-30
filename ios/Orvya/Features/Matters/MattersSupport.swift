@@ -161,43 +161,60 @@ struct MatterSuggestField: View {
     var placeholder = "Selecionar"
     var exclude: Set<String> = []
     var identifier: String?
+    /// Campo cinza de adicionar (o "+" e o título, sem o valor) para a escolha que se soma a uma lista ("Adicionar
+    /// cliente"); sem ele, a linha com o título e o valor escolhido.
+    var addField = false
 
     @State var presented = false
 
     var body: some View {
-        Button {
-            presented = true
-        } label: {
-            LabeledContent(title) {
-                Text(selection?.label ?? placeholder)
-                    .foregroundStyle(selection == nil ? Color.graphite : Color.orvyaInk)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.trailing)
-            }
-            // A linha inteira responde ao toque mesmo com estilo .plain (vários campos na mesma linha do formulário).
-            .contentShape(Rectangle())
-        }
-        .foregroundStyle(Color.orvyaInk)
-        .accessibilityIdentifier(identifier ?? "matters.picker.\(type.rawValue)")
-        .sheet(isPresented: $presented) {
-            NavigationStack {
-                MatterSuggestList(type: type, title: title, creatable: creatable, exclude: exclude) { option in
-                    selection = option
-                    presented = false
-                }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
-                    if selection != nil {
-                        ToolbarItem(placement: .destructiveAction) { Group {
-                            Button("Limpar") {
-                                selection = nil
-                                presented = false
-                            }
-                        }.orvyaHeaderTint() }
+        trigger
+            .accessibilityIdentifier(identifier ?? "matters.picker.\(type.rawValue)")
+            .sheet(isPresented: $presented) {
+                NavigationStack {
+                    MatterSuggestList(type: type, title: title, creatable: creatable, exclude: exclude) { option in
+                        selection = option
+                        presented = false
+                    }
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
+                        if selection != nil {
+                            ToolbarItem(placement: .destructiveAction) { Group {
+                                Button("Limpar") {
+                                    selection = nil
+                                    presented = false
+                                }
+                            }.orvyaHeaderTint() }
+                        }
                     }
                 }
+                .presentationDetents([.large])
             }
-            .presentationDetents([.large])
+    }
+
+    @ViewBuilder
+    private var trigger: some View {
+        if addField {
+            Button {
+                presented = true
+            } label: {
+                Label(title, systemImage: "plus")
+            }
+            .orvyaAddField()
+        } else {
+            Button {
+                presented = true
+            } label: {
+                LabeledContent(title) {
+                    Text(selection?.label ?? placeholder)
+                        .foregroundStyle(selection == nil ? Color.graphite : Color.orvyaInk)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.trailing)
+                }
+                // A linha inteira responde ao toque mesmo com estilo .plain (vários campos na mesma linha do formulário).
+                .contentShape(Rectangle())
+            }
+            .foregroundStyle(Color.orvyaInk)
         }
     }
 }
@@ -221,11 +238,15 @@ struct MatterSuggestList: View {
     var body: some View {
         List {
             if creatable, !trimmed.isEmpty, !results.contains(where: { $0.label.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                // Campo cinza de adicionar, sem o texto azul de link. O rótulo de acessibilidade fica explícito: os testes
+                // de interface separam este botão dos resultados pelo começo "Adicionar".
                 Button {
                     onSelect(SuggestOption(id: "new:\(trimmed)", label: trimmed, sublabel: "Novo"))
                 } label: {
                     Label("Adicionar “\(trimmed)”", systemImage: "plus")
                 }
+                .orvyaAddField()
+                .accessibilityLabel("Adicionar “\(trimmed)”")
                 .accessibilityIdentifier("matters.suggest.create")
             }
             if let error {

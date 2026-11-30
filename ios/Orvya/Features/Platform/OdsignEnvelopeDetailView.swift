@@ -111,7 +111,7 @@ struct OdsignEnvelopeDetailView: View {
             Button("Excluir", role: .destructive) { Task { await remove(e) } }
             Button("Cancelar", role: .cancel) {}
         } message: {
-            Text("“\(e.subject)” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar. Na conta ODSign, o envelope continua como está.")
+            Text("“\(e.subject)” sai da lista, do contato e do processo vinculados e vai para os Excluídos, de onde pode voltar pelo Orvya na web. Na conta ODSign, o envelope continua como está.")
         }
     }
 
@@ -264,12 +264,10 @@ struct OdsignEnvelopeDetailView: View {
                                 .compactMap { $0?.nilIfBlank }.joined(separator: " · "))
                                 .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
+                        // Só copiar: o compartilhar do histórico saiu a pedido do dono do produto (30/11/2026).
                         .contextMenu {
                             Button { UIPasteboard.general.string = eventText(ev); toasts.success("Evento copiado.") } label: { Label("Copiar evento", systemImage: OrvyaIcon.copy) }
                         }
-                    }
-                    if !list.isEmpty {
-                        ShareLink(item: list.map(eventText).joined(separator: "\n")) { Label("Compartilhar o histórico", systemImage: "square.and.arrow.up") }
                     }
                 }
                 .frame(minHeight: 44)
@@ -414,7 +412,8 @@ struct OdsignEnvelopeDetailView: View {
     private func remove(_ e: OdsignEnvelope) async {
         let service = service
         let id = e.id
-        if await center.run(toasts, "Envelope excluído do Orvya. Para vê-lo de novo, filtre pela situação Excluídos.", { _ = try await service.delete(id: id); return nil }) {
+        // A lista do app não filtra mais por situação: o aviso não manda filtrar pelos Excluídos.
+        if await center.run(toasts, "Envelope excluído do Orvya.", { _ = try await service.delete(id: id); return nil }) {
             dismiss()
         }
     }

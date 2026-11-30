@@ -247,10 +247,6 @@ struct ChargesListView: View {
     private func rowMenu(_ r: FinChargeRow) -> some View {
         if let link = r.paymentLink, let url = URL(string: link) {
             Link(destination: url) { Label(r.isCarnet ? "Visualizar carnê" : "Abrir cobrança", systemImage: "safari") }
-            ShareLink(item: link) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
-            if let wa = FinWhatsApp.url(phone: nil, text: FinWhatsApp.text(r, link: link)) {
-                Link(destination: wa) { Label("Compartilhar por WhatsApp", systemImage: "message") }
-            }
         }
         if r.isPrintable { Button { Task { await boletos([r]) } } label: { Label(r.isCarnet ? "Baixar PDF" : "Imprimir boleto", systemImage: "printer") } }
         if access.canWrite {
@@ -351,9 +347,6 @@ struct ChargesListView: View {
                     Button { bulkAction = .settle } label: { Label("Marcar como pagas", systemImage: OrvyaIcon.complete) }
                     Button { bulkAction = .note } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) }
                     Button { bulkAction = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") }
-                }
-                Button { bulkAction = .share } label: { Label("Compartilhar por WhatsApp", systemImage: "message") }
-                if efi {
                     Button { startReview(.replicate, chosen.filter(\.isCarnet)) } label: { Label("Replicar carnês", systemImage: OrvyaIcon.duplicate) }
                     Button { startReview(.link, chosen.filter(linkable)) } label: { Label("Vincular a lançamentos", systemImage: "link") }
                 }

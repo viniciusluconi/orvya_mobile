@@ -78,12 +78,10 @@ struct DocumentDetailView: View {
                 .accessibilityIdentifier("documents.detail.header")
             }
             Section {
+                // Sem o "Compartilhar link": os botões de encaminhar e enviar saíram do app (decisão do dono do produto).
                 if d.isLink {
                     Button { if let url = d.linkURL { openURL(url) } } label: { Label("Abrir link", systemImage: "safari") }
                         .accessibilityIdentifier("documents.detail.abrir")
-                    if let url = d.linkURL {
-                        ShareLink(item: url) { Label("Compartilhar link", systemImage: "square.and.arrow.up") }
-                    }
                 } else {
                     Button { Task { await DocumentsOpener.open(d, service: service, previewer: previewer, toasts: toasts, openURL: openURL) } } label: {
                         Label(d.isStandardHTML ? "Visualizar PDF" : "Abrir", systemImage: "eye")
@@ -389,9 +387,11 @@ private struct DocxTemplateSheet: View {
                     } else if let source = template?.sourceName {
                         Button { downloadCurrent() } label: { Label("Baixar \(source)", systemImage: "square.and.arrow.down") }
                     }
+                    // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
                     Button { showImporter = true } label: {
                         Label(file == nil && template == nil ? "Escolher arquivo Word" : "Trocar arquivo Word", systemImage: "folder")
                     }
+                    .orvyaAddField()
                     .disabled(inspecting || runner.isRunning)
                     if inspecting { ProgressView("Conferindo o arquivo…") }
                     FieldErrorText(message: fileError ?? runner.message(for: "file"))
@@ -565,6 +565,8 @@ private struct HTMLTemplateSheet: View {
                         } label: {
                             Label("Inserir variável", systemImage: "curlybraces")
                         }
+                        // Campo cinza de adicionar (o rótulo do menu segue o estilo de botão), sem o texto azul.
+                        .orvyaAddField()
                     } header: {
                         Text("Conteúdo")
                     } footer: {

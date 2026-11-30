@@ -3,13 +3,14 @@ import SwiftUI
 
 /// Linha de atividade das listas (agenda e outras listas de atividades), no padrão do Astrea: a legenda do tipo na cor dele, o
 /// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora da agenda, o responsável,
-/// com os selos de situação e o resultado. Na lista por dia da agenda vira cartão com borda fina.
+/// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone: fundo no tom
+/// do tipo, a barra do tipo à esquerda e o horário (início e fim) à direita.
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
     let center: ActivityActionCenter
     var showsDate = true
-    /// Cartão com borda fina (lista por dia da agenda) no lugar da linha entre divisórias.
+    /// Bloco no tom do tipo (lista por dia da agenda) no lugar da linha entre divisórias.
     var bordered = false
     /// Responsável na linha da data (a agenda não mostra, por decisão do dono do produto em 29/11/2026).
     var showsResponsible = true
@@ -35,25 +36,65 @@ struct ActivityRow: View {
 
     @ViewBuilder private var label: some View {
         if bordered {
-            details
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay {
-                    RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous)
-                        .strokeBorder(Color.orvyaLine, lineWidth: 1)
-                }
+            // Como os eventos do Calendário do iPhone: o fundo no tom claro do tipo, a barra do tipo à esquerda (o recorte
+            // arredondado do cartão acompanha) e o horário à direita.
+            HStack(alignment: .top, spacing: 12) {
+                details
+                timeColumn
+            }
+            .padding(.vertical, 12)
+            .padding(.leading, 16)
+            .padding(.trailing, 14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(activity.type.tint.opacity(0.12))
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(activity.type.tint)
+                    .frame(width: 4)
+                    .accessibilityHidden(true)
+            }
         } else {
             details
+        }
+    }
+
+    /// Horário à direita do bloco: o início em cima e o fim embaixo, em grafite; sem hora marcada, "dia inteiro".
+    @ViewBuilder private var timeColumn: some View {
+        let a = activity
+        let tz = session.activityTimeZone
+        if a.hasScheduledTime, let start = a.startAt {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(BR.time(start, timeZone: tz))
+                    .font(.orvya(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.orvyaInk)
+                if let end = a.endAt {
+                    Text(BR.time(end, timeZone: tz))
+                        .font(.orvya(.footnote))
+                        .foregroundStyle(Color.graphite)
+                }
+            }
+            .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize()
+            .accessibilityElement(children: .combine)
+        } else if !a.isRecord {
+            Text("dia inteiro")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+                .lineLimit(1)
+                .fixedSize()
         }
     }
 
     private var details: some View {
         let a = activity
         let tz = session.activityTimeZone
-        let when = whenText(a, tz)
+        // No bloco da agenda, o horário fica na coluna da direita (`timeColumn`).
+        let when = bordered && !showsDate ? nil : whenText(a, tz)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .center, spacing: 6) {
-                TypeCaption(text: a.type.label, tint: a.type.tint)
+                // O ícone do tipo antes da legenda, sempre na cor do tipo.
+                TypeCaption(text: a.type.label, tint: a.type.tint, systemImage: a.type.systemImage)
                     .accessibilityLabel(a.type.label)
                 PriorityMark(value: a.priority)
                 Spacer(minLength: 4)

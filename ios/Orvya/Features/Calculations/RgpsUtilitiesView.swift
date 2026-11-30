@@ -496,6 +496,7 @@ struct RgpsTcSimulatorView: View {
                     }
                 }
                 Button { periods.append(RgpsTcPeriod()) } label: { Label("Incluir período", systemImage: "plus") }
+                    .orvyaAddField()
             }
             Section("Resultado") {
                 switch result {
@@ -632,6 +633,7 @@ struct RgpsPdfSplitterView: View {
                 } label: {
                     Label(file == nil ? "Selecionar PDF" : "Trocar PDF", systemImage: "doc.badge.plus")
                 }
+                .orvyaAddField()
                 .accessibilityIdentifier("calculations.segmentador.arquivo")
                 if let file { Text("\(file.name) · \(BR.fileSize(file.size))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                 TextField("1-3, 4, 5-12", text: $ranges)

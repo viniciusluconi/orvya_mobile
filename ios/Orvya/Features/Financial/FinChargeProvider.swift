@@ -433,6 +433,7 @@ struct FinEfiCertificateSection: View {
                         .font(.orvya(.footnote))
                     if canEdit {
                         Button { importing = true } label: { Label("Enviar certificado (.p12)", systemImage: "doc.badge.plus") }
+                            .orvyaAddField()
                             .disabled(running)
                             .accessibilityIdentifier("financial.certificado.enviar")
                     } else {

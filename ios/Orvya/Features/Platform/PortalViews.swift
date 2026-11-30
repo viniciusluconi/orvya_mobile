@@ -600,7 +600,9 @@ private struct PortalProfileForm: View {
                     }
                     .onDelete { phones.remove(atOffsets: $0) }
                     if phones.count < PortalProfileUpdate.maxPhones {
+                        // Campos cinza de adicionar (telefone, e-mail e endereço), sem o texto azul de link.
                         Button { phones.append(PortalPhone()) } label: { Label("Adicionar telefone", systemImage: "plus") }
+                            .orvyaAddField()
                             .accessibilityIdentifier("portal.adicionarTelefone")
                     }
                 }
@@ -621,6 +623,7 @@ private struct PortalProfileForm: View {
                     .onDelete { emails.remove(atOffsets: $0) }
                     if emails.count < PortalProfileUpdate.maxEmails {
                         Button { emails.append(PortalEmail()) } label: { Label("Adicionar e-mail", systemImage: "plus") }
+                            .orvyaAddField()
                     }
                 }
                 ForEach(addresses.indices, id: \.self) { i in
@@ -650,6 +653,7 @@ private struct PortalProfileForm: View {
                 if addresses.count < PortalProfileUpdate.maxAddresses {
                     Section {
                         Button { addresses.append(PortalAddress()) } label: { Label("Adicionar endereço", systemImage: "plus") }
+                            .orvyaAddField()
                     } header: {
                         if addresses.isEmpty { Text("Endereços") }
                     }

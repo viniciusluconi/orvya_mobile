@@ -242,6 +242,7 @@ struct RgpsArrearsView: View {
                 Button {
                     model.setArray("outroDebitos", items + [.object(["data": .string(""), "valor": .null, "descricao": .string("")])])
                 } label: { Label("Incluir débito", systemImage: "plus") }
+                    .orvyaAddField()
             }
         } header: {
             Text("Outros débitos")
@@ -329,6 +330,7 @@ struct RgpsBenefitListSection: View {
                 Button {
                     model.setArray(path, items + [RgpsArrearsView.newBenefit()])
                 } label: { Label(paid ? "Incluir benefício pago" : "Incluir benefício devido", systemImage: "plus") }
+                    .orvyaAddField()
             }
         } header: {
             Text(title)

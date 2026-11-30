@@ -250,14 +250,13 @@ struct ContactFormView: View {
 
     private var phones: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ContactSectionHeader(title: "Telefones", systemImage: "phone") {
-                addButton("Adicionar telefone", identifier: "contacts.form.addPhone", enabled: input.phones.count < 20) {
-                    input.phones.append(ContactPhone())
-                }
-            }
+            ContactSectionHeader(title: "Telefones", systemImage: "phone")
             ForEach(Array(input.phones.indices), id: \.self) { i in
                 if i > 0 { OrvyaDivider() }
                 phoneItem(i)
+            }
+            addButton("Adicionar telefone", identifier: "contacts.form.addPhone", enabled: input.phones.count < 20) {
+                input.phones.append(ContactPhone())
             }
         }
         .padding(.vertical, 24)
@@ -287,14 +286,13 @@ struct ContactFormView: View {
 
     private var emails: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ContactSectionHeader(title: "E-mails", systemImage: "envelope") {
-                addButton("Adicionar e-mail", identifier: "contacts.form.addEmail", enabled: input.emails.count < 20) {
-                    input.emails.append(ContactEmail())
-                }
-            }
+            ContactSectionHeader(title: "E-mails", systemImage: "envelope")
             ForEach(Array(input.emails.indices), id: \.self) { i in
                 if i > 0 { OrvyaDivider() }
                 emailItem(i)
+            }
+            addButton("Adicionar e-mail", identifier: "contacts.form.addEmail", enabled: input.emails.count < 20) {
+                input.emails.append(ContactEmail())
             }
         }
         .padding(.vertical, 24)
@@ -323,13 +321,12 @@ struct ContactFormView: View {
 
     private var websites: some View {
         VStack(alignment: .leading, spacing: 20) {
-            ContactSectionHeader(title: "Sites", systemImage: "globe") {
-                addButton("Adicionar site", identifier: "contacts.form.addWebsite", enabled: input.websites.count < 10) {
-                    input.websites.append(ContactWebsite())
-                }
-            }
+            ContactSectionHeader(title: "Sites", systemImage: "globe")
             ForEach(Array(input.websites.indices), id: \.self) { i in
                 websiteItem(i)
+            }
+            addButton("Adicionar site", identifier: "contacts.form.addWebsite", enabled: input.websites.count < 10) {
+                input.websites.append(ContactWebsite())
             }
         }
         .padding(.vertical, 24)
@@ -360,14 +357,14 @@ struct ContactFormView: View {
             if i > 0 { OrvyaDivider() }
             addressBlock(i)
         }
+        // Campo cinza de adicionar, como o dos telefones (o esmaecido no limite vem do próprio campo).
         Button {
             input.addresses.append(ContactAddress())
         } label: {
             Label("Adicionar endereço", systemImage: "plus")
         }
-        .buttonStyle(.orvyaSecondary)
+        .orvyaAddField()
         .disabled(input.addresses.count >= 10)
-        .opacity(input.addresses.count >= 10 ? 0.5 : 1)
         .accessibilityIdentifier("contacts.form.addAddress")
     }
 
@@ -537,16 +534,13 @@ struct ContactFormView: View {
         }
     }
 
-    /// "+" azul do cabeçalho das seções com itens (telefones, e-mails e sites).
+    /// Campo cinza de adicionar no fim das seções com itens (telefones, e-mails e sites), no lugar do "+" azul do
+    /// cabeçalho; esmaecido no limite de itens.
     private func addButton(_ label: String, identifier: String, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: "plus")
-                .font(.orvya(.title2))
-                .foregroundStyle(enabled ? Color.brandPrimary : Color.orvyaIcon.opacity(0.4))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
+            Label(label, systemImage: "plus")
         }
-        .buttonStyle(PressDimStyle())
+        .orvyaAddField()
         .disabled(!enabled)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
@@ -730,8 +724,8 @@ struct ContactFormView: View {
 
 // MARK: - Componentes do formulário
 
-/// Cabeçalho de seção no padrão do Astrea: ícone azul, título em seminegrito e, à direita, o "+" azul das seções com
-/// itens ou o chevron das recolhíveis.
+/// Cabeçalho de seção no padrão do Astrea: ícone azul, título em seminegrito e, à direita, o chevron das recolhíveis (o
+/// adicionar das seções com itens é o campo cinza do fim da seção).
 private struct ContactSectionHeader<Trailing: View>: View {
     let title: String
     let systemImage: String
@@ -773,9 +767,11 @@ private struct ContactCollapsibleHeader: View {
             withAnimation(.easeInOut(duration: 0.2)) { isExpanded.toggle() }
         } label: {
             ContactSectionHeader(title: title, systemImage: systemImage) {
-                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                // Seta para a direita que gira para baixo ao abrir, como o disclosure do iOS (decisão do dono do produto).
+                Image(systemName: "chevron.right")
                     .font(.orvya(.body, weight: .semibold))
                     .foregroundStyle(Color.brandPrimary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
                     .frame(width: 44, height: 44)
                     .accessibilityHidden(true)
             }

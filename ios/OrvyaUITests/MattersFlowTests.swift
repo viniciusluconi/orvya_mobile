@@ -15,7 +15,8 @@ final class MattersFlowTests: XCTestCase {
         search.tap()
         search.typeText("zzz-\(mattersUniqueTag())")
         XCTAssertTrue(app.staticTexts["Nenhum processo encontrado"].waitForExistence(timeout: 15))
-        app.buttons["Cancelar"].firstMatch.tap()
+        // A pesquisa em tela inteira fecha pelo X em círculo à direita do campo (não há mais "Cancelar").
+        app.buttons["search.cancel"].firstMatch.tap()
 
         // Filtros: encerrados aparecem como etiqueta e podem ser removidos.
         app.buttons["matters.filtros"].tap()

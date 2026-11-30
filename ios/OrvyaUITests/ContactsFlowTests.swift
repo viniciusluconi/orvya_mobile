@@ -26,7 +26,7 @@ enum ContactsUITest {
         return app
     }
 
-    /// Abre um módulo pelo Menu lateral (`more.<módulo>`).
+    /// Abre um módulo pela aba Menu (`more.<módulo>`).
     @MainActor
     static func openModule(_ app: XCUIApplication, _ module: String) {
         Shell.open(app, module)

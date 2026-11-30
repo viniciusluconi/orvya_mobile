@@ -432,9 +432,9 @@ extension View {
 }
 
 extension AppRouter {
-    /// Empilha uma tela interna do grupo na folha aberta ou, sem folha, na pilha da aba atual.
+    /// Empilha uma tela interna do grupo na folha (ou na Pesquisa em tela inteira) aberta ou, sem elas, na pilha da aba.
     func push(_ route: ActivitiesRoute) {
-        if sheet != nil {
+        if sheet != nil || fullScreen != nil {
             sheetPath.append(route)
         } else {
             var path = paths[tab] ?? NavigationPath()

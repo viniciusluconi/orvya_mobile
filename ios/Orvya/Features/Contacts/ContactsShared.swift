@@ -159,10 +159,11 @@ struct ContactsOptionalDateField: View {
                 .accessibilityLabel("Limpar \(title.lowercased())")
             }
         } else {
+            // "Adicionar" em grafite, como o espaço reservado dos demais seletores (sem o texto azul de link).
             Button {
                 date = LocalDate.today
             } label: {
-                LabeledContent(title) { Text("Adicionar").foregroundStyle(Color.brandPrimary) }
+                LabeledContent(title) { Text("Adicionar").foregroundStyle(Color.graphite) }
             }
             .foregroundStyle(Color.orvyaInk)
         }
@@ -224,11 +225,13 @@ struct ContactsMultiContactPicker: View {
                 .accessibilityLabel("Remover \(option.label)")
             }
         }
+        // Campo cinza de adicionar, sem o texto azul de link.
         Button {
             presented = true
         } label: {
             Label(addLabel, systemImage: "plus")
         }
+        .orvyaAddField()
         .accessibilityIdentifier("picker.contacts.add")
         .sheet(isPresented: $presented) {
             NavigationStack {

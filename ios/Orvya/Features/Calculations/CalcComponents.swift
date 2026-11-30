@@ -239,6 +239,7 @@ struct CalcMultiEntityPicker: View {
             } label: {
                 Label(ids.isEmpty ? "Adicionar" : "Adicionar outro", systemImage: "plus")
             }
+            .orvyaAddField()
         }
         .sheet(isPresented: $adding) {
             NavigationStack {

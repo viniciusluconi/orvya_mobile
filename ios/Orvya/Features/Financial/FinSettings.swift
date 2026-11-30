@@ -651,6 +651,7 @@ struct FinBillingSettingsForm: View {
                     .onDelete { taxes.remove(atOffsets: $0) }
                     if taxes.count < 10 {
                         Button { taxes.append(TaxRow(name: "", pct: "", min: "")) } label: { Label("Adicionar retenção", systemImage: "plus") }
+                            .orvyaAddField()
                     }
                 } header: {
                     Text("Retenções")

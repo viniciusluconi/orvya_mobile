@@ -26,7 +26,7 @@ enum AccountUI {
         return app
     }
 
-    /// Abre um módulo pela barra de abas, pelo Menu lateral (`more.<módulo>`) ou por link (os que saíram do Menu, como plano e
+    /// Abre um módulo pela barra de abas, pela aba Menu (`more.<módulo>`) ou por link (os que saíram do Menu, como plano e
     /// suporte); a pesquisa fica no topo do Menu.
     static func openMore(_ app: XCUIApplication, _ module: String) {
         switch module {

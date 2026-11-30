@@ -52,6 +52,8 @@ struct PublicationImportSheet: View {
                         } label: {
                             Label(fileName ?? "Escolher arquivo .csv ou .json", systemImage: "doc")
                         }
+                        // Campo cinza, como o "Anexar" (sem o texto azul de link); escolhido, mostra o nome do arquivo.
+                        .orvyaAddField()
                         .accessibilityIdentifier("publications.importar.arquivo")
                         if fileName != nil {
                             Button("Remover arquivo", role: .destructive) { fileName = nil; fileText = nil }

@@ -225,11 +225,13 @@ struct MatterFormView: View {
                         )
                     }
                     if pole != "THIRD" {
+                        // Campo cinza de adicionar, sem o texto azul de link.
                         Button {
                             addParty(pole)
                         } label: {
                             Label(pole == "ACTIVE" ? "Adicionar ao polo ativo" : "Adicionar ao polo passivo", systemImage: "plus")
                         }
+                        .orvyaAddField()
                         .accessibilityIdentifier("matters.form.parte.\(pole.lowercased())")
                     }
                 } header: {

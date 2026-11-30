@@ -82,12 +82,21 @@ struct FilterCardBar<Content: View>: View {
 struct TypeCaption: View {
     let text: String
     var tint: Color = .brandPrimary
+    /// Ícone pequeno antes do texto, na mesma cor (o do tipo da atividade).
+    var systemImage: String?
 
     var body: some View {
-        Text(text.uppercased(with: Locale(identifier: "pt_BR")))
-            .font(.orvya(.caption, weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(tint)
+        HStack(spacing: 4) {
+            if let systemImage {
+                Image(systemName: systemImage)
+                    .font(.orvya(.caption2, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            Text(text.uppercased(with: Locale(identifier: "pt_BR")))
+                .font(.orvya(.caption, weight: .semibold))
+                .tracking(0.8)
+        }
+        .foregroundStyle(tint)
     }
 }
 
@@ -152,7 +161,8 @@ struct FilledValueLabel: View {
                 .lineLimit(1)
             Spacer(minLength: 8)
             if showsDisclosure {
-                Image(systemName: "chevron.down")
+                // Seta para a direita nos campos de escolha (decisão do dono do produto em 30/11/2026).
+                Image(systemName: "chevron.right")
                     .font(.orvya(.footnote, weight: .semibold))
                     .foregroundStyle(Color.orvyaIcon)
                     .accessibilityHidden(true)
@@ -377,5 +387,47 @@ extension View {
         } else {
             buttonStyle(HeaderCircleButtonStyle())
         }
+    }
+}
+
+/// Campo de adicionar (anexos, itens, pessoas, telefones, partes...): desenhado como os campos preenchidos dos
+/// formulários, em cinza névoa e cantos suaves, com o ícone em cinza e o texto em cinza escuro, sem o azul de link
+/// (decisão do dono do produto em 30/11/2026). Vale para `Button` e `Menu` (o rótulo de um `Menu` segue o estilo de botão).
+struct AddFieldButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .labelStyle(AddFieldLabelStyle())
+            .font(.orvya(.body))
+            .foregroundStyle(Color.orvyaInk)
+            .lineLimit(2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .orvyaFieldBackground()
+            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+            .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+/// Ícone em cinza numa coluna de 24 pt e o texto ao lado, dentro do campo de adicionar.
+private struct AddFieldLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.icon
+                .foregroundStyle(Color.orvyaIcon)
+                .frame(width: 24)
+            configuration.title
+                .foregroundStyle(Color.orvyaInk)
+        }
+    }
+}
+
+extension View {
+    /// Campo de adicionar (`AddFieldButtonStyle`). Dentro de listas e formulários, a linha perde o fundo e a divisória
+    /// para o campo cinza aparecer sozinho, como os demais campos; fora delas, os modificadores de linha não fazem nada.
+    func orvyaAddField() -> some View {
+        buttonStyle(AddFieldButtonStyle())
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
     }
 }

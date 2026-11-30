@@ -331,6 +331,7 @@ private struct ContactsAsyncRows<T: Sendable, Rows: View>: View {
     }
 }
 
+/// "Adicionar documento", "Adicionar atendimento"... das abas: o campo cinza de adicionar, sem o texto azul de link.
 private struct ContactsAddRow: View {
     let label: String
     let identifier: String
@@ -338,6 +339,7 @@ private struct ContactsAddRow: View {
 
     var body: some View {
         Button(action: action) { Label(label, systemImage: "plus") }
+            .orvyaAddField()
             .accessibilityIdentifier(identifier)
     }
 }

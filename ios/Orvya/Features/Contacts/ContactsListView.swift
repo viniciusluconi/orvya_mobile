@@ -304,7 +304,7 @@ struct ContactsListView: View {
     /// "Notificações" do menu da linha: abre o contato direto na aba Notificações, como o botão da lista do web
     /// (`/app/contacts/:id/notifications`). Fora de uma folha, abre o contato pela rota comum.
     private func openNotifications(_ c: Contact) {
-        if router.sheet != nil {
+        if router.sheet != nil || router.fullScreen != nil {
             router.sheetPath.append(ContactNotificationsRoute(id: c.id))
         } else {
             router.push(.contact(id: c.id))
