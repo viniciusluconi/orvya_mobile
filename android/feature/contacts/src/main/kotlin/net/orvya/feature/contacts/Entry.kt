@@ -1,37 +1,29 @@
 package net.orvya.feature.contacts
 
 import androidx.compose.runtime.Composable
-import net.orvya.core.nav.OrvyaScreen
-import net.orvya.core.ui.EmptyStateView
 
-// Pontos de entrada do módulo usados pelo :app (RouteDestination e barra de abas). Provisório: substituído pelas telas portadas do iOS.
+// Pontos de entrada do módulo usados pelo :app (RouteDestination e Menu): telas portadas de `Features/Contacts` do iOS.
 
+/** Lista de contatos (`/app/contacts`). */
 @Composable
-fun ContactsListView() {
-    OrvyaScreen(title = "Contatos") { EmptyStateView("Contatos") }
-}
+fun ContactsListView() = ContactsListScreen()
 
+/** Detalhe do contato (`/app/contacts/:id`). */
 @Composable
-fun ContactDetailView(id: String) {
-    OrvyaScreen(title = "Contato") { EmptyStateView("Contato") }
-}
+fun ContactDetailView(id: String) = ContactDetailScreen(id)
 
+/** Lista de atendimentos (`/app/consultations`). */
 @Composable
-fun ConsultationsListView() {
-    OrvyaScreen(title = "Atendimentos") { EmptyStateView("Atendimentos") }
-}
+fun ConsultationsListView() = ConsultationsListScreen()
 
+/** Detalhe do atendimento (`/app/consultations/:id`). */
 @Composable
-fun ConsultationDetailView(id: String) {
-    OrvyaScreen(title = "Atendimento") { EmptyStateView("Atendimento") }
-}
+fun ConsultationDetailView(id: String) = ConsultationDetailScreen(id)
 
+/** Lista de documentos (`/app/documents`). */
 @Composable
-fun DocumentsListView() {
-    OrvyaScreen(title = "Documentos") { EmptyStateView("Documentos") }
-}
+fun DocumentsListView() = DocumentsListScreen()
 
+/** Detalhe do documento (`/app/documents/:id`). */
 @Composable
-fun DocumentDetailView(id: String) {
-    OrvyaScreen(title = "Documento") { EmptyStateView("Documento") }
-}
+fun DocumentDetailView(id: String) = DocumentDetailScreen(id)
