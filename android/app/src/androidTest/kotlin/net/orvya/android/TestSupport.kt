@@ -7,7 +7,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
 
@@ -43,3 +45,15 @@ fun ComposeTestRule.waitForText(text: String, timeoutMs: Long = 15_000) {
 
 fun SemanticsNodeInteractionsProvider.exists(tag: String): Boolean =
     onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+/** Sem sessão o app abre na tela inicial: "Já tenho uma conta" leva à entrada. */
+fun ComposeTestRule.openLogin(timeoutMs: Long = 15_000) {
+    waitUntil(timeoutMs) {
+        onAllNodesWithTag("welcome.login", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() ||
+            onAllNodesWithTag("login.email", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
+    if (onAllNodesWithTag("login.email", useUnmergedTree = true).fetchSemanticsNodes().isEmpty()) {
+        onNodeWithTag("welcome.login").performClick()
+    }
+    waitForTag("login.email", timeoutMs)
+}

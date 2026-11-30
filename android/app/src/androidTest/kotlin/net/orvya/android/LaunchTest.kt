@@ -12,15 +12,31 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Sem servidor: o app abre na entrada (sem sessão salva) com os campos, o Google e a recuperação de senha. */
+/**
+ * Sem servidor: o app abre na tela inicial (sem sessão salva); "Já tenho uma conta" leva à entrada, com os campos, o
+ * Google, a recuperação de senha e o X que volta à tela inicial.
+ */
 @RunWith(AndroidJUnit4::class)
 class LaunchTest {
     @get:Rule
     val rule = createAndroidComposeRule<MainActivity>()
 
     @Test
+    fun opensOnWelcomeScreen() {
+        rule.waitForTag("welcome")
+        rule.onNodeWithTag("welcome.start").assertIsDisplayed()
+        rule.onNodeWithTag("welcome.login").assertIsDisplayed()
+        rule.onNodeWithText("na palma da mão", substring = true).assertIsDisplayed()
+        rule.screenshot("00-boas-vindas")
+        rule.onNodeWithTag("welcome.login").performClick()
+        rule.waitForTag("login.close")
+        rule.onNodeWithTag("login.close").performClick()
+        rule.waitForTag("welcome.login")
+    }
+
+    @Test
     fun opensOnLoginScreen() {
-        rule.waitForTag("login.email")
+        rule.openLogin()
         rule.onNodeWithTag("login.email").assertIsDisplayed()
         rule.onNodeWithTag("login.password").assertIsDisplayed()
         rule.onNodeWithTag("login.submit").assertIsNotEnabled()
@@ -31,7 +47,7 @@ class LaunchTest {
 
     @Test
     fun forgotPasswordOpensAndGoesBack() {
-        rule.waitForTag("login.forgot")
+        rule.openLogin()
         rule.onNodeWithTag("login.forgot").performClick()
         rule.waitForTag("forgot.email")
         rule.onNodeWithText("Recuperar senha").assertIsDisplayed()
@@ -43,7 +59,7 @@ class LaunchTest {
 
     @Test
     fun inviteDialogOpens() {
-        rule.waitForTag("login.invite")
+        rule.openLogin()
         rule.onNodeWithTag("login.invite").performClick()
         rule.waitForText("Abrir convite")
         rule.screenshot("03-convite")

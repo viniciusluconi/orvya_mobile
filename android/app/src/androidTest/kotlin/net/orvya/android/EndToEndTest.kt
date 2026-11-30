@@ -27,7 +27,7 @@ class EndToEndTest {
     fun requireBackend() = assumeTrue("Sem backend de integração", E2E.enabled)
 
     private fun login() {
-        rule.waitForTag("login.email", 30_000)
+        rule.openLogin(30_000)
         rule.onNodeWithTag("login.email").performTextInput(E2E.email)
         rule.onNodeWithTag("login.password").performTextInput(E2E.password)
         rule.onNodeWithTag("login.submit").performClick()

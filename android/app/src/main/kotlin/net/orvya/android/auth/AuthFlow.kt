@@ -2,6 +2,15 @@ package net.orvya.android.auth
 
 import android.net.Uri
 import androidx.compose.foundation.Image
+import net.orvya.core.ui.sfIcon
+import net.orvya.core.ui.pressDim
+import net.orvya.android.BuildConfig
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -96,17 +105,29 @@ fun AuthFlowView(google: GoogleAuthState, inviteToken: String?, onInviteHandled:
             onInviteHandled()
         }
     }
-    NavStackHost(stack) {
+    val session = LocalSession.current
+    val context = LocalContext.current
+    fun openLogin() = stack.push {
         LoginView(
             google = google,
             onForgot = { stack.push { ForgotPasswordView() } },
             onInvite = { token -> stack.push { AcceptInviteView(token) } },
+            onClose = { stack.pop() },
+        )
+    }
+    // Aviso da sessão (expirada, encerrada em outro aparelho): vai direto para a entrada, onde o aviso aparece.
+    LaunchedEffect(Unit) { if (session.notice != null && stack.depth == 0) openLogin() }
+    NavStackHost(stack) {
+        WelcomeView(
+            // O cadastro de escritório fica na web (como no iOS).
+            onStart = { GoogleSignIn.open(context, "${BuildConfig.ORVYA_BASE_URL}/signup", android.graphics.Color.WHITE) },
+            onLogin = { openLogin() },
         )
     }
 }
 
 @Composable
-fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) -> Unit) {
+fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) -> Unit, onClose: (() -> Unit)? = null) {
     val session = LocalSession.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
@@ -162,7 +183,15 @@ fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) 
             Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = OrvyaLayout.margin, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Box(Modifier.fillMaxWidth().padding(top = 64.dp, bottom = 28.dp), contentAlignment = Alignment.Center) {
+            if (onClose != null) {
+                // Fechar (o X em círculo no alto à esquerda): volta à tela inicial.
+                Box(
+                    Modifier.size(44.dp).border(1.dp, c.line, CircleShape).clip(CircleShape)
+                        .pressDim(true, onClick = onClose).semantics { contentDescription = "Fechar" }.testTag("login.close"),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(sfIcon("xmark"), contentDescription = null, tint = c.ink, modifier = Modifier.size(22.dp)) }
+            }
+            Box(Modifier.fillMaxWidth().padding(top = if (onClose != null) 20.dp else 64.dp, bottom = 28.dp), contentAlignment = Alignment.Center) {
                 OrvyaLogo(height = 64.dp)
             }
             session.notice?.let { BannerView(it, tone = StatusTone.INFO, icon = "info") }

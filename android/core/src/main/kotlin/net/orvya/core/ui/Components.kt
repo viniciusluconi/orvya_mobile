@@ -57,11 +57,13 @@ private const val ORVYA_LOGO_ASPECT = 777.982544f / 226.514992f
  * pela proporção do desenho: só com a altura, o `Image` ficaria preso à largura natural do vetor (82 dp) e não cresceria.
  */
 @Composable
-fun OrvyaLogo(height: Dp = 32.dp, modifier: Modifier = Modifier) {
+fun OrvyaLogo(height: Dp = 32.dp, modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color? = null) {
     Image(
         painter = painterResource(R.drawable.orvya_logo),
         contentDescription = "Orvya",
         modifier = modifier.height(height).aspectRatio(ORVYA_LOGO_ASPECT),
+        // Sobre fundo escuro fixo (a tela inicial), a logo vai em branco nos dois temas.
+        colorFilter = tint?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) },
     )
 }
 

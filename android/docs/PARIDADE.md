@@ -6,7 +6,7 @@ folha sobre as abas, formulários em folha com o X à esquerda e a ação princi
 
 | Grupo iOS | Módulo Android | Telas | Testes |
 | --- | --- | --- | --- |
-| Auth, Shell | `:app` | Entrar (e-mail e senha, Google), recuperar senha, convite, barra de abas, Menu, rotas, bloqueio, push | interface (emulador) |
+| Auth, Shell | `:app` | Tela inicial (boas-vindas: "Começar agora" abre o cadastro na web), entrar (e-mail e senha, Google), recuperar senha, convite, barra de abas, Menu, rotas, bloqueio, push | interface (emulador) |
 | Activities | `:feature:activities` | Agenda (lista e mês), detalhe, formulários de atividade e registro, ações, Notificações, sugestões de audiência, comentários recentes | unidade e integração |
 | Matters | `:feature:matters` | Lista, filtros, formulário completo e por grupo, detalhe com Visão geral, Andamentos, Atividades, Documentos e Financeiro | unidade e integração |
 | Contacts | `:feature:contacts` | Contatos (lista, detalhe com abas, formulário, mescla, importação CSV), Documentos (lista, detalhe, envio, modelos), Atendimentos | unidade e integração |
@@ -42,3 +42,9 @@ Os testes de integração rodam contra um backend de testes com seed sintético 
 Seguem fora do app Android pelo mesmo motivo (o dono do produto retirou as entradas no iOS em 29 e 30/11/2026), com os
 serviços portados: lixeira e seleção em lote da Agenda, assinatura iCal, seleção em lote e andamentos globais de Processos,
 configurações e seleção em lote do ODSign, filtros do Financeiro, Equipes/Tabelas/Feriados nas Configurações.
+
+## Diferenças aprovadas
+
+A tela inicial (boas-vindas) foi aprovada pelo dono do produto em 30/11/2026 primeiro no Android: fundo no azul primário com
+as linhas do destaque de orvya.net, fonte Inter, a agenda do dia como ilustração e os botões "Começar agora" e "Já tenho uma
+conta". A entrada passou a ter o X que volta a ela. O iOS recebeu a especificação para seguir o mesmo layout.
