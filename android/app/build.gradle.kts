@@ -21,6 +21,14 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Capturas de tela dos testes de interface saem pelo TestStorage (vão para build/outputs/connected_android_test_additional_output).
+        testInstrumentationRunnerArguments["useTestStorageService"] = "true"
+        // Cada teste roda isolado, com os dados do app apagados (sessão de um teste não vaza para o outro).
+        testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        // Testes de ponta a ponta: servidor e senha das contas de demonstração (vazios pulam os testes contra o backend).
+        testInstrumentationRunnerArguments["orvyaE2EUrl"] = (findProperty("orvya.e2eUrl") as String?) ?: ""
+        testInstrumentationRunnerArguments["orvyaE2EPassword"] = (findProperty("orvya.e2ePassword") as String?) ?: ""
+        testInstrumentationRunnerArguments["orvyaE2EEmail"] = (findProperty("orvya.e2eEmail") as String?) ?: ""
         buildConfigField("String", "ORVYA_BASE_URL", "\"$baseUrl\"")
         manifestPlaceholders["usesCleartext"] = baseUrl.startsWith("http://").toString()
 
@@ -68,6 +76,7 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    testOptions { execution = "ANDROIDX_TEST_ORCHESTRATOR"; animationsDisabled = true }
     packaging { resources.excludes += setOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/versions/9/OSGI-INF/MANIFEST.MF") }
     lint {
         abortOnError = true
@@ -97,5 +106,9 @@ dependencies {
     androidTestImplementation(libs.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.test.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.test.storage)
+    androidTestUtil(libs.androidx.test.services)
+    androidTestUtil(libs.androidx.test.orchestrator)
     debugImplementation(libs.compose.ui.test.manifest)
 }
