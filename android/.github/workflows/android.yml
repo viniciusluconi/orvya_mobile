@@ -42,7 +42,23 @@ jobs:
           ./gradlew --version
       - name: Testes de unidade (kit e módulos)
         run: ./gradlew :kit:test testDebugUnitTest --continue --console=plain
+      # Chave de upload do Google Play (segredo em base64). Sem ela (pull request de fork), o Release sai sem assinatura.
+      - name: Chave de upload
+        env:
+          KEYSTORE_B64: ${{ secrets.ORVYA_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ORVYA_UPLOAD_STORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          fi
       - name: Compilação Debug, Release (R8) e pacote AAB
+        env:
+          ORVYA_UPLOAD_PASSWORD: ${{ secrets.ORVYA_UPLOAD_PASSWORD }}
+          # Firebase Cloud Messaging (push) do projeto do Orvya.
+          ORVYA_FCM_APP_ID: ${{ vars.ORVYA_FCM_APP_ID }}
+          ORVYA_FCM_SENDER_ID: ${{ vars.ORVYA_FCM_SENDER_ID }}
+          ORVYA_FCM_PROJECT_ID: ${{ vars.ORVYA_FCM_PROJECT_ID }}
+          ORVYA_FCM_API_KEY: ${{ secrets.ORVYA_FCM_API_KEY }}
         run: ./gradlew assembleDebug assembleRelease bundleRelease --console=plain -Porvya.versionCode=${{ github.run_number }}
       - name: Lint (Release)
         run: ./gradlew :app:lintRelease --console=plain

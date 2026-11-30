@@ -56,6 +56,11 @@ Testes de interface de ponta a ponta no CI: defina a variável de repositório `
 acessível pela internet) e o segredo `ORVYA_E2E_PASSWORD` (senha das contas de demonstração), ou informe `backend_url` ao
 disparar o workflow manualmente. Sem eles, o CI roda só os testes de interface sem servidor.
 
-Push: defina `ORVYA_FCM_APP_ID`, `ORVYA_FCM_API_KEY`, `ORVYA_FCM_SENDER_ID` e `ORVYA_FCM_PROJECT_ID` no build (projeto do
-Firebase do Orvya) e as credenciais FCM no backend. Assinatura do Release: `ORVYA_UPLOAD_STORE`, `ORVYA_UPLOAD_PASSWORD`
-(e opcionalmente `ORVYA_UPLOAD_ALIAS`, `ORVYA_UPLOAD_KEY_PASSWORD`).
+Push: defina `ORVYA_FCM_APP_ID`, `ORVYA_FCM_API_KEY`, `ORVYA_FCM_SENDER_ID` e `ORVYA_FCM_PROJECT_ID` no build (app
+`net.orvya.android` no Firebase do projeto `lunar-subject-505108-f6`, "Orvya Google Auth") e as credenciais FCM no backend
+(`FCM_PROJECT_ID`, `FCM_CLIENT_EMAIL`, `FCM_PRIVATE_KEY`). Assinatura do Release: `ORVYA_UPLOAD_STORE`,
+`ORVYA_UPLOAD_PASSWORD` (e opcionalmente `ORVYA_UPLOAD_ALIAS`, `ORVYA_UPLOAD_KEY_PASSWORD`).
+
+No GitHub Actions, o build Release lê as variáveis de repositório `ORVYA_FCM_APP_ID`, `ORVYA_FCM_SENDER_ID` e
+`ORVYA_FCM_PROJECT_ID` e os segredos `ORVYA_FCM_API_KEY`, `ORVYA_UPLOAD_KEYSTORE_B64` (keystore de upload em base64) e
+`ORVYA_UPLOAD_PASSWORD`; o AAB assinado sai no artefato `android-build-<sha>`, pronto para o Play Console.
