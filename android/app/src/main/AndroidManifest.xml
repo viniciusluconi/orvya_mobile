@@ -42,8 +42,9 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="orvya" android:host="auth" android:path="/google" />
             </intent-filter>
-            <!-- Links do Orvya (convites, avisos por e-mail). -->
-            <intent-filter android:autoVerify="false">
+            <!-- Links do Orvya (convites, avisos por e-mail). Verificados pelo assetlinks.json de app.orvya.net (certificado
+                 de assinatura do Google Play): no app instalado pela loja, abrem direto no app, sem perguntar. -->
+            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
