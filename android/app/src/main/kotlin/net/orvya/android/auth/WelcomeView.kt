@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import net.orvya.core.nav.LocalLayerActive
 import net.orvya.core.theme.InterFamily
 import net.orvya.core.ui.OrvyaLogo
 import net.orvya.core.ui.pressDim
@@ -127,12 +128,17 @@ fun WelcomeView(onStart: () -> Unit, onLogin: () -> Unit) {
     }
 }
 
-/** Fundo azul escuro: os ícones das barras do sistema ficam brancos enquanto a tela inicial aparece. */
+/**
+ * Fundo azul escuro: os ícones das barras do sistema ficam brancos enquanto a tela inicial é a camada ativa (a pilha da
+ * entrada continua desenhando a raiz por baixo da tela seguinte, que tem fundo claro).
+ */
 @Composable
 private fun LightSystemBarIcons() {
     val view = LocalView.current
+    val active = LocalLayerActive.current
     if (view.isInEditMode) return
-    DisposableEffect(view) {
+    DisposableEffect(view, active) {
+        if (!active) return@DisposableEffect onDispose {}
         val window = (view.context as? Activity)?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, view) }
         val status = controller?.isAppearanceLightStatusBars

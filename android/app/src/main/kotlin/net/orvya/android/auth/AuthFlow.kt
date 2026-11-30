@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import net.orvya.core.ui.sfIcon
 import net.orvya.core.ui.pressDim
-import net.orvya.android.BuildConfig
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.draw.clip
@@ -106,34 +105,38 @@ fun AuthFlowView(google: GoogleAuthState, inviteToken: String?, onInviteHandled:
         }
     }
     val session = LocalSession.current
-    val context = LocalContext.current
-    fun openLogin() = stack.push {
+    fun openLogin(email: String = "") = stack.push {
         LoginView(
             google = google,
             onForgot = { stack.push { ForgotPasswordView() } },
             onInvite = { token -> stack.push { AcceptInviteView(token) } },
             onClose = { stack.pop() },
+            initialEmail = email,
+        )
+    }
+    fun openSignup() = stack.push {
+        SignupFlowView(
+            onClose = { stack.pop() },
+            // "Já tem uma conta?" ou o e-mail que já tem conta: troca o cadastro pela entrada, com o e-mail preenchido.
+            onLogin = { email -> stack.pop(1); openLogin(email) },
+            onForgot = { stack.push { ForgotPasswordView() } },
         )
     }
     // Aviso da sessão (expirada, encerrada em outro aparelho): vai direto para a entrada, onde o aviso aparece.
     LaunchedEffect(Unit) { if (session.notice != null && stack.depth == 0) openLogin() }
     NavStackHost(stack) {
-        WelcomeView(
-            // O cadastro de escritório fica na web (como no iOS).
-            onStart = { GoogleSignIn.open(context, "${BuildConfig.ORVYA_BASE_URL}/signup", android.graphics.Color.WHITE) },
-            onLogin = { openLogin() },
-        )
+        WelcomeView(onStart = { openSignup() }, onLogin = { openLogin() })
     }
 }
 
 @Composable
-fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) -> Unit, onClose: (() -> Unit)? = null) {
+fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) -> Unit, onClose: (() -> Unit)? = null, initialEmail: String = "") {
     val session = LocalSession.current
     val context = LocalContext.current
     val focus = LocalFocusManager.current
     val scope = rememberCoroutineScope()
     val runner = rememberActionRunner()
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf(initialEmail) }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var showInvite by remember { mutableStateOf(false) }

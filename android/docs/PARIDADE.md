@@ -6,7 +6,7 @@ folha sobre as abas, formulários em folha com o X à esquerda e a ação princi
 
 | Grupo iOS | Módulo Android | Telas | Testes |
 | --- | --- | --- | --- |
-| Auth, Shell | `:app` | Tela inicial (boas-vindas: "Começar agora" abre o cadastro na web), entrar (e-mail e senha, Google), recuperar senha, convite, barra de abas, Menu, rotas, bloqueio, push | interface (emulador) |
+| Auth, Shell | `:app` | Tela inicial (boas-vindas), criar conta (nome e e-mail, carteira, celular, senha e código por e-mail), entrar (e-mail e senha, Google), recuperar senha, convite, barra de abas, Menu, rotas, bloqueio, push | interface (emulador) |
 | Activities | `:feature:activities` | Agenda (lista e mês), detalhe, formulários de atividade e registro, ações, Notificações, sugestões de audiência, comentários recentes | unidade e integração |
 | Matters | `:feature:matters` | Lista, filtros, formulário completo e por grupo, detalhe com Visão geral, Andamentos, Atividades, Documentos e Financeiro | unidade e integração |
 | Contacts | `:feature:contacts` | Contatos (lista, detalhe com abas, formulário, mescla, importação CSV), Documentos (lista, detalhe, envio, modelos), Atendimentos | unidade e integração |
@@ -48,3 +48,7 @@ configurações e seleção em lote do ODSign, filtros do Financeiro, Equipes/Ta
 A tela inicial (boas-vindas) foi aprovada pelo dono do produto em 30/11/2026 primeiro no Android: fundo no azul primário com
 as linhas do destaque de orvya.net, fonte Inter, a agenda do dia como ilustração e os botões "Começar agora" e "Já tenho uma
 conta". A entrada passou a ter o X que volta a ela. O iOS recebeu a especificação para seguir o mesmo layout.
+
+Criar conta também existe só no Android (o iOS deixa o cadastro na web): as mesmas etapas e regras do `SignupPage` do web
+e a mesma API (`POST /auth/signup`, `/auth/signup/verify` e `/auth/signup/resend`); o escritório nasce na confirmação do
+código, que já abre a sessão. O cadastro pelo Google e a configuração inicial (`/boas-vindas` do web) seguem na web.

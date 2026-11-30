@@ -379,6 +379,7 @@ fun FilledTextField(
     enabled: Boolean = true,
     inputTag: String? = null,
     trailing: (@Composable () -> Unit)? = null,
+    visualTransformation: androidx.compose.ui.text.input.VisualTransformation = androidx.compose.ui.text.input.VisualTransformation.None,
 ) {
     Row(modifier.fillMaxWidth().fieldBackground(error, pill), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) {
@@ -397,6 +398,7 @@ fun FilledTextField(
             onImeAction = onImeAction,
             secure = secure,
             enabled = enabled,
+            visualTransformation = visualTransformation,
         )
         if (trailing != null) trailing()
     }
