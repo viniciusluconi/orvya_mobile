@@ -1,9 +1,9 @@
 import OrvyaKit
 import SwiftUI
 
-/// Aba Menu, no padrão do Astrea: a pessoa no topo (abre a Conta), os módulos do escritório numa lista direta, sem
-/// títulos de grupo nem divisórias, com as mesmas regras de plano e perfil do menu da web, e Sair no fim; a Pesquisa
-/// global fica na lupa do topo. Cada módulo abre em folha sobre as abas. Atendimentos, Cálculos, Relatórios, Painéis,
+/// Aba Menu, no padrão do Astrea: a pessoa no topo (abre a Conta), as abas da barra (abrem a aba) e os módulos do
+/// escritório numa lista direta, sem títulos de grupo, com as mesmas regras de plano e perfil do menu da web, e Sair no
+/// fim; a Pesquisa global fica na lupa do topo. Cada módulo abre em folha sobre as abas. Atendimentos, Cálculos, Relatórios, Painéis,
 /// Plano de uso, Ajuda e suporte e os Recentes ficam fora do app (decisão do dono do produto em 29/11/2026).
 struct OfficeMenuView: View {
     @Environment(SessionStore.self) private var session
@@ -17,6 +17,11 @@ struct OfficeMenuView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 profileRow
                     .padding(.bottom, 8)
+                // As abas também ficam no Menu, na ordem da barra (pedido do dono do produto em 30/11/2026); o toque abre a aba.
+                ForEach(tabItems, id: \.self) { tab in
+                    MenuRow(title: tab.title, icon: .symbol(tab.systemImage)) { router.present(.module(tab.rawValue)) }
+                        .accessibilityIdentifier("more.\(tab.rawValue)")
+                }
                 ForEach(items, id: \.self) { d in
                     MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
                         .accessibilityIdentifier("more.\(d.module)")
@@ -88,14 +93,16 @@ struct OfficeMenuView: View {
         .accessibilityIdentifier("more.profile")
     }
 
-    /// Os módulos do Menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões); Agenda,
-    /// Processos e Notificações ficam nas abas.
+    /// As abas da barra (Agenda, Processos, Publicações quando a pessoa tem acesso, Notificações), repetidas no topo do Menu.
+    private var tabItems: [AppTab] {
+        AppTab.allCases.filter { $0 != .menu && router.availableTabs.contains($0) }
+    }
+
+    /// Os demais módulos do Menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões).
     private var items: [AppDestination] {
         let me = session.me
         let member = session.member
-        var out: [AppDestination] = []
-        if me?.feature("publications") == true && member?.can(.publicationsAccess) == true { out.append(.publications) }
-        out += [.contacts, .documents]
+        var out: [AppDestination] = [.contacts, .documents]
         if me?.feature("lawsuitSearch") == true { out.append(.lawsuitSearch) }
         if me?.feature("odsign") == true { out.append(.odsign) }
         if member?.can(.financialAccess) == true {
@@ -124,7 +131,7 @@ struct MenuSectionTitle: View {
     }
 }
 
-/// Linha do Menu: ícone cinza e o nome do módulo em peso médio, sem seta, com a divisória de 2 pt embaixo.
+/// Linha do Menu: ícone cinza e o nome do módulo em peso médio, sem seta, com a divisória de 3 pt embaixo.
 struct MenuRow: View {
     let title: String
     let icon: MenuIcon

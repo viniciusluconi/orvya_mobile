@@ -42,7 +42,7 @@ final class ActivitiesFlowTests: XCTestCase {
         row.tap()
 
         XCTAssertTrue(app.staticTexts["activities.detalhe.titulo"].waitForExistence(timeout: 15), "detalhe da atividade")
-        let complete = app.buttons["activities.concluir"]
+        let complete = app.buttons["activities.acoes.concluir"]
         XCTAssertTrue(complete.waitForExistence(timeout: 10))
         complete.tap()
         let result = app.textFields["activities.conclusao.resultado"]
@@ -51,11 +51,11 @@ final class ActivitiesFlowTests: XCTestCase {
             result.typeText("Concluída pelo teste de interface.")
         }
         app.buttons["activities.conclusao.confirmar"].tap()
-        let reopen = app.buttons["activities.reabrir"]
+        let reopen = app.buttons["activities.acoes.reabrir"]
         XCTAssertTrue(reopen.waitForExistence(timeout: 20), "concluída, a ação passa a ser Reabrir")
         reopen.tap()
         ActivitiesUI.confirmDialog(app, id: "activities.reabrir.confirmar", label: "Reabrir")
-        XCTAssertTrue(app.buttons["activities.concluir"].waitForExistence(timeout: 20), "reaberta")
+        XCTAssertTrue(app.buttons["activities.acoes.concluir"].waitForExistence(timeout: 20), "reaberta")
 
         app.buttons["activities.mais"].tap()
         ActivitiesUI.tapMenuItem(app, id: "activities.excluir", label: "Excluir")

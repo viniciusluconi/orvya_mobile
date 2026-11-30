@@ -13,7 +13,7 @@ Siglas dos arquivos:
 
 | Funcionalidade web | Perfil/plano | Fluxo iOS | Contrato | Implementação | Teste | Evidência | Situação |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Abas Recebidas/Concluídas/Dispensadas com contadores | `publications.access` + plano `publications` | Menu › Publicações; seletor segmentado com a contagem | `GET /publications/counts` | `PS.counts`, `PL` | DT `testCountsNeighborsSuggestions`; IT `testCountsAndListsDecodeForEveryTabAndPeriod`; UT `testPublicationsListOpensDetailAndSettings` | IT confere total da lista = contador de cada aba | implementado |
+| Abas Recebidas/Concluídas/Dispensadas com contadores | `publications.access` + plano `publications` | Aba Publicações (entre Processos e Notificações); seletor segmentado com a contagem | `GET /publications/counts` | `PS.counts`, `PL` | DT `testCountsNeighborsSuggestions`; IT `testCountsAndListsDecodeForEveryTabAndPeriod`; UT `testPublicationsListOpensDetailAndSettings` | IT confere total da lista = contador de cada aba | implementado |
 | Filtro de período (7/30/90 dias, 12 meses, todo) | idem | Menu ⋯ › Período; faixa "Limpar" | `GET /publications?period=` | `PS.list`, `PL` | IT (todos os períodos) | — | implementado |
 | Busca por conteúdo, diário ou CNJ (≥4 dígitos) | idem | `.searchable` com espera de 350 ms e Enter | `GET /publications?q=` | `PS.list`, `PL` | DT `testServiceSendsQueryAndTreatmentPaths`; IT (busca pelo sufixo); UT | — | implementado |
 | Paginação por cursor | idem | Rolagem infinita, puxar para atualizar | `limit`/`cursor` → `{items,nextCursor,total}` | `PagedLoader`, `PL` | DT `testListPageDecodes` | — | implementado |

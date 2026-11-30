@@ -548,7 +548,7 @@ struct RgpsEditorChrome: ViewModifier {
             .interactiveDismissDisabled(model.dirty && model.editable(readOnly: readOnly))
             .disabled(model.runner.isRunning)
             // "Salvar rascunho" e o cálculo fixos embaixo, como no rodapé do web.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .orvyaBottomInset {
                 if showsActions { actionBar }
             }
             .toolbar {

@@ -200,7 +200,7 @@ struct FinEntriesSection: View {
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.lista")
-        .safeAreaInset(edge: .bottom) { if editMode.isEditing { bulkBar } }
+        .orvyaBottomInset { if editMode.isEditing { bulkBar } }
     }
 
     @ViewBuilder
@@ -268,7 +268,7 @@ struct FinEntriesSection: View {
     private var bulkBar: some View {
         let total = list.total ?? list.items.count
         let allSelected = !selection.isEmpty && selection.count >= total
-        return HStack {
+        return SelectionBottomBar {
             Button(selectingAll ? "Carregando…" : allSelected ? "Limpar seleção" : "Selecionar todos (\(total))") {
                 if allSelected {
                     selection = []
@@ -289,11 +289,6 @@ struct FinEntriesSection: View {
             .disabled(selection.isEmpty || bulkRunning)
             .accessibilityIdentifier("financial.lote")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
-        .background(Color.orvyaCanvas)
-        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     // MARK: - Barra

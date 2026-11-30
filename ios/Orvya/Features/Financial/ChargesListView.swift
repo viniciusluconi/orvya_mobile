@@ -224,7 +224,7 @@ struct ChargesListView: View {
             await reloadAll()
         }
         .toolbar { toolbar }
-        .safeAreaInset(edge: .bottom) { if editMode.isEditing { bulkBar } }
+        .orvyaBottomInset { if editMode.isEditing { bulkBar } }
     }
 
     private var summaryGrid: some View {
@@ -326,7 +326,7 @@ struct ChargesListView: View {
 
     private var bulkBar: some View {
         let allSelected = !selection.isEmpty && selection.count >= total
-        return HStack {
+        return SelectionBottomBar {
             Button(selectingAll ? "Carregando…" : allSelected ? "Limpar seleção" : "Selecionar todas (\(total))") {
                 if allSelected {
                     selection = []
@@ -357,11 +357,6 @@ struct ChargesListView: View {
             .disabled(selection.isEmpty)
             .accessibilityIdentifier("financial.cobrancas.lote")
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
-        .background(Color.orvyaCanvas)
-        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     @ViewBuilder

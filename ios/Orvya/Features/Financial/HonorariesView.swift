@@ -189,10 +189,10 @@ struct FinHonorariesList: View {
                 }
             }.orvyaHeaderTint() }
         }
-        .safeAreaInset(edge: .bottom) {
+        .orvyaBottomInset {
             if editMode.isEditing {
                 let allSelected = !list.items.isEmpty && selection.count >= list.items.count
-                HStack {
+                SelectionBottomBar {
                     Button(allSelected ? "Limpar seleção" : "Selecionar todos") {
                         selection = allSelected ? [] : Set(list.items.map(\.id))
                     }
@@ -200,11 +200,6 @@ struct FinHonorariesList: View {
                     Spacer()
                     Button("Excluir honorários (\(selection.count))", role: .destructive) { bulkDelete = true }.disabled(selection.isEmpty)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                // Barra opaca com a linha fina do web por cima (sem o material translúcido).
-                .background(Color.orvyaCanvas)
-                .overlay(alignment: .top) { OrvyaDivider() }
             }
         }
         .task(id: key) {

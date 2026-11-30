@@ -54,7 +54,9 @@ struct MatterMovementsTab: View {
                             MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
                                               showActions: true, open: open, onChanged: { await changed() })
                                 .id(mv.id)
-                                .listRowBackground(highlighted == mv.id ? Color.orvyaBlue100 : nil)
+                                // O realce do andamento aberto por link fica no fundo com a divisória (um fundo próprio tirava a
+                                // divisória de todos os andamentos).
+                                .listRowBackground(OrvyaRowDividerBackground(fill: highlighted == mv.id ? Color.orvyaBlue100 : Color.orvyaCanvas))
                                 .task { await loadMoreIfNeeded(mv) }
                         }
                         if loadingMore {

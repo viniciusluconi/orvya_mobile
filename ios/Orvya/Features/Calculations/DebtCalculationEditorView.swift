@@ -146,7 +146,7 @@ struct DebtCalculationEditorView: View {
         .accessibilityIdentifier("calculations.editor")
         // "Salvar rascunho" e "Salvar e calcular" fixos embaixo, como no rodapé do web (a barra de abas fica escondida).
         // Sem permissão para alterar, a barra não aparece: os dois botões ficariam sempre desabilitados.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .orvyaBottomInset {
             if editable { actionBar }
         }
     }

@@ -67,7 +67,7 @@ struct FinChargeProviderView: View {
         let showWizard = !data.enabled || replacing
         formBody(data, showWizard: showWizard)
             .scrollDismissesKeyboard(.interactively)
-            .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(showWizard: showWizard) }
+            .orvyaBottomInset { actionBar(showWizard: showWizard) }
     }
 
     /// Ação principal fixa embaixo (só para quem pode alterar): no credenciamento, "Salvar credenciamento" (e "Cancelar

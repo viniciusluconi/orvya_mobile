@@ -323,7 +323,7 @@ struct FinChargeInvoiceSheet: View {
                 }.orvyaHeaderTint() }
             }
             // "Emitir nota fiscal" fixo embaixo só no formulário de emissão; a nota já emitida é só leitura.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .orvyaBottomInset {
                 if view.value?.canIssue == true {
                     BottomActionBar {
                         Button { Task { await issue() } } label: {
@@ -812,7 +812,7 @@ struct FinChargeActionSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
             }
             // A ação fixa embaixo.
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            .orvyaBottomInset {
                 BottomActionBar {
                     Button { Task { await run() } } label: {
                         if running {

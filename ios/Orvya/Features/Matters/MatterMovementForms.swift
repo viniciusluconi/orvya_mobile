@@ -307,22 +307,16 @@ private struct MattersHistoryContent: View {
                 }
             }.orvyaHeaderTint() }
         }
-        .safeAreaInset(edge: .bottom) {
-            // Barra opaca da seleção, com a linha fina por cima (como a da lista de processos).
+        .orvyaBottomInset {
+            // Barra da seleção (cápsula de vidro no iOS 26), como a da lista de processos.
             if editMode == .active {
-                VStack(spacing: 0) {
-                    OrvyaDivider()
-                    HStack {
-                        Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                        Spacer()
-                        Button("Excluir", role: .destructive) { askDelete = true }
-                            .font(.orvya(.body, weight: .medium))
-                            .disabled(selection.isEmpty || deleting)
-                    }
-                    .padding(.horizontal)
-                    .padding(.vertical, 12)
+                SelectionBottomBar {
+                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    Spacer()
+                    Button("Excluir", role: .destructive) { askDelete = true }
+                        .font(.orvya(.body, weight: .medium))
+                        .disabled(selection.isEmpty || deleting)
                 }
-                .background(Color.orvyaCanvas)
             }
         }
         .confirmDelete("Excluir andamentos?", message: "Somente os andamentos manuais que você pode excluir serão excluídos. Esta ação não poderá ser desfeita.", isPresented: $askDelete) {

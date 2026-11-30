@@ -160,7 +160,7 @@ struct ContactFormView: View {
         }
     }
 
-    /// Divisória entre as seções (a de 2 pt do app).
+    /// Divisória entre as seções (a de 3 pt do app).
     private var sectionDivider: some View {
         OrvyaDivider()
     }

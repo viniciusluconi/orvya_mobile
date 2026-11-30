@@ -4,9 +4,9 @@ import SwiftUI
 /// Linha de atividade das listas (agenda e outras listas de atividades), no padrão do Astrea: a legenda do tipo na cor dele, o
 /// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora da agenda, o responsável,
 /// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone, sem fundo e sem
-/// cantos arredondados: a barra na cor do tipo à esquerda, "[Tipo] Título" numa linha, as partes (ou o assunto do
-/// atendimento) na linha de baixo, as duas com "..." quando não cabem, e o horário (início e fim) à direita (pedido do
-/// dono do produto em 30/11/2026).
+/// cantos arredondados: a barra na cor do tipo à esquerda, só o título numa linha (sem o tipo, que a barra já mostra), as
+/// partes (ou o assunto do atendimento) na linha de baixo, as duas com "..." quando não cabem, e o horário (início e fim) à
+/// direita (pedido do dono do produto em 30/11/2026).
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
@@ -87,12 +87,13 @@ struct ActivityRow: View {
         }
     }
 
-    /// Texto do bloco da agenda: "[Tipo] Título" e, embaixo, as partes do processo (ou o assunto do atendimento), cada um
-    /// numa linha só, com "..." no fim quando não cabe. Situação (concluída, cancelada, atrasada) vai na leitura de tela.
+    /// Texto do bloco da agenda: só o título e, embaixo, as partes do processo (ou o assunto do atendimento), cada um
+    /// numa linha só, com "..." no fim quando não cabe. O tipo e a situação (concluída, cancelada, atrasada) vão na leitura
+    /// de tela.
     private var blockDetails: some View {
         let a = activity
         return VStack(alignment: .leading, spacing: 2) {
-            Text("[\(a.type.label)] \(a.title)")
+            Text(a.title)
                 .font(.orvya(.body, weight: .semibold))
                 .strikethrough(!a.isOpen)
                 .foregroundStyle(a.isOpen ? Color.orvyaInk : Color.graphite)
@@ -108,7 +109,7 @@ struct ActivityRow: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityValue([a.isDone ? "Concluída" : nil, a.isCanceled ? "Cancelada" : nil, a.isLate ? "Atrasada" : nil,
+        .accessibilityValue([a.type.label, a.isDone ? "Concluída" : nil, a.isCanceled ? "Cancelada" : nil, a.isLate ? "Atrasada" : nil,
                              a.isRecurring ? "Recorrente" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 

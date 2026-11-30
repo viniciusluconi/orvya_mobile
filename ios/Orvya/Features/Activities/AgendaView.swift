@@ -638,7 +638,7 @@ struct AgendaScreen: View {
 }
 
 private extension View {
-    /// Linha da agenda com a divisória de 2 pt do app embaixo (no lugar do separador do sistema), com as margens informadas.
+    /// Linha da agenda com a divisória de 3 pt do app embaixo (no lugar do separador do sistema), com as margens informadas.
     func agendaRow(_ insets: EdgeInsets) -> some View {
         listRowInsets(insets)
             .listRowSeparator(.hidden)

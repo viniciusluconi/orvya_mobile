@@ -171,7 +171,7 @@ private struct MattersListContent: View {
                 if let item = rowDelete { Task { await deleteRow(item) } }
             }
             .navigationDestination(isPresented: $showHistory) { MattersHistoryView() }
-            .safeAreaInset(edge: .bottom) { bulkBar }
+            .orvyaBottomInset { bulkBar }
             .filePreview(previewer)
     }
 
@@ -288,7 +288,9 @@ private struct MattersListContent: View {
         .listRowSeparatorTint(Color.orvyaLine)
         .alignmentGuide(.listRowSeparatorLeading) { _ in 16 }
         .alignmentGuide(.listRowSeparatorTrailing) { d in d[.trailing] - 16 }
-        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+        // Importante de um lado e Encerrar (ou Ativar) do outro (pedido do dono do produto em 30/11/2026): deslizar para a
+        // direita marca como importante; para a esquerda, encerra.
+        .swipeActions(edge: .leading, allowsFullSwipe: false) {
             if !readOnly, canEdit(item) {
                 Button {
                     Task { await toggleImportant(item) }
@@ -296,6 +298,10 @@ private struct MattersListContent: View {
                     Label(item.isImportant ? "Desmarcar" : "Importante", systemImage: item.isImportant ? OrvyaIcon.unimportant : OrvyaIcon.important)
                 }
                 .tint(.statusDanger)
+            }
+        }
+        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+            if !readOnly, canEdit(item) {
                 Button {
                     Task { await toggleStatus(item) }
                 } label: {
@@ -377,27 +383,20 @@ private struct MattersListContent: View {
 
     // MARK: - Lote
 
-    /// Barra opaca do lote (progresso ou ações da seleção), com a linha fina por cima, sobre a barra de abas.
+    /// Barra do lote (progresso ou ações da seleção): cápsula de vidro no iOS 26 e, antes, a barra opaca com a linha por cima.
     @ViewBuilder
     private var bulkBar: some View {
         if let progress = model.bulkProgress {
-            VStack(spacing: 0) {
-                OrvyaDivider()
+            SelectionBottomBar {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(model.bulkMessage ?? "Processando…").font(.orvya(.footnote))
                     ProgressView(value: progress)
                 }
-                .padding(.horizontal)
-                .padding(.vertical, 12)
+                .padding(.vertical, 8)
                 .accessibilityIdentifier("matters.lote.progresso")
             }
-            .background(Color.orvyaCanvas)
         } else if isSelecting {
-            VStack(spacing: 0) {
-                OrvyaDivider()
-                bulkActions
-            }
-            .background(Color.orvyaCanvas)
+            SelectionBottomBar { bulkActions }
         }
     }
 
@@ -436,8 +435,6 @@ private struct MattersListContent: View {
                 .accessibilityIdentifier("matters.lote.todos")
             }
         }
-        .padding(.horizontal)
-        .padding(.vertical, 12)
     }
 
     private func bulk(_ action: MatterBulkAction, clientId: String? = nil, responsibleId: String? = nil) async {

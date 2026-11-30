@@ -5,12 +5,13 @@ import SwiftUI
 /// Abas do escritório no iPhone, no padrão do Astrea: Agenda (a de abertura), Processos, Notificações e Menu. Os demais
 /// módulos abrem pelo Menu, em folha sobre as abas. O Início saiu do app em 29/11/2026 (decisão do dono do produto).
 enum AppTab: String, Hashable, CaseIterable {
-    case agenda, matters, alerts, menu
+    case agenda, matters, publications, alerts, menu
 
     var title: String {
         switch self {
         case .agenda: "Agenda"
         case .matters: "Processos"
+        case .publications: "Publicações"
         case .alerts: "Notificações"
         case .menu: "Menu"
         }
@@ -20,13 +21,15 @@ enum AppTab: String, Hashable, CaseIterable {
         switch self {
         case .agenda: "calendar"
         case .matters: "folder"
+        case .publications: "doc.text"
         case .alerts: "bell"
-        case .menu: "line.3.horizontal"
+        // A grade de quatro quadrados, da mesma altura e peso dos outros ícones (as três linhas ficavam finas e baixas).
+        case .menu: "square.grid.2x2"
         }
     }
 }
 
-/// Módulos do escritório (os do menu da web): Agenda e Processos têm aba; os demais ficam no Menu.
+/// Módulos do escritório (os do menu da web): Agenda, Processos e Publicações têm aba; os demais ficam no Menu.
 enum AppDestination: String, Hashable, CaseIterable {
     case matters, agenda, publications
     case contacts, consultations, documents, lawsuitSearch, odsign
@@ -98,6 +101,7 @@ enum AppDestination: String, Hashable, CaseIterable {
         switch self {
         case .agenda: .agenda
         case .matters: .matters
+        case .publications: .publications
         default: nil
         }
     }
@@ -150,6 +154,9 @@ extension EnvironmentValues {
 final class AppRouter {
     var tab: AppTab = .agenda
     var paths: [AppTab: NavigationPath] = [:]
+    /// Abas mostradas para a pessoa (Publicações só com o recurso no plano e a permissão); um módulo sem aba visível abre
+    /// em folha.
+    var availableTabs: Set<AppTab> = Set(AppTab.allCases)
     var sheet: RouteSheet?
     /// A Pesquisa global, que abre em tela inteira (decisão do dono do produto em 30/11/2026), com a mesma pilha das
     /// folhas (`sheetPath`); nunca fica aberta junto com uma folha.
@@ -176,9 +183,9 @@ final class AppRouter {
         self.tab = tab
     }
 
-    /// Abre a rota em folha sobre as abas; um módulo com aba (Agenda, Processos, Notificações) abre a aba.
+    /// Abre a rota em folha sobre as abas; um módulo com aba (Agenda, Processos, Publicações, Notificações) abre a aba.
     func present(_ route: AppRoute) {
-        if case let .module(name) = route, let tab = Self.tab(forModule: name) {
+        if case let .module(name) = route, let tab = Self.tab(forModule: name), availableTabs.contains(tab) {
             sheet = nil
             fullScreen = nil
             paths[tab] = NavigationPath()

@@ -1,8 +1,9 @@
 import OrvyaKit
 import SwiftUI
+import UIKit
 
 /// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Agenda, a de abertura,
-/// Processos, Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a
+/// Processos, Publicações (com o recurso no plano e a permissão), Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a
 /// folha da rota aberta por cima (módulos do Menu, registros, links e notificações). A raiz da Agenda leva o logotipo do
 /// Orvya no topo à esquerda.
 struct MainShellView: View {
@@ -18,6 +19,11 @@ struct MainShellView: View {
             Tab(value: AppTab.matters) {
                 stack(.matters) { MattersListView() }
             } label: { TabLabel(tab: .matters) }
+            if showsPublications {
+                Tab(value: AppTab.publications) {
+                    stack(.publications) { PublicationsListView() }
+                } label: { TabLabel(tab: .publications) }
+            }
             Tab(value: AppTab.alerts) {
                 stack(.alerts) { AlertsView() }
             } label: { TabLabel(tab: .alerts) }
@@ -34,6 +40,15 @@ struct MainShellView: View {
             RouteSheetView(sheet: sheet)
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
+        .onChange(of: showsPublications, initial: true) { _, shows in
+            router.availableTabs = shows ? Set(AppTab.allCases) : Set(AppTab.allCases).subtracting([.publications])
+            if !shows && router.tab == .publications { router.tab = .agenda }
+        }
+    }
+
+    /// Publicações tem aba só com o recurso no plano e a permissão de acesso (as mesmas regras do menu da web).
+    private var showsPublications: Bool {
+        session.me?.feature("publications") == true && session.member?.can(.publicationsAccess) == true
     }
 
     /// Pilha da aba: título centralizado e compacto (como os do Astrea) e os registros abertos em folha.
@@ -86,7 +101,9 @@ private struct BarLogo: View {
     }
 }
 
-/// Rótulo das abas com o ícone em contorno (a barra do iOS aplica `.fill` aos SF Symbols por padrão).
+/// Rótulo das abas com o ícone sempre em contorno, selecionado ou não. A barra do iOS aplica `.fill` aos SF Symbols, e
+/// o `symbolVariants` do ambiente só valia depois do primeiro toque (na abertura do app os ícones vinham cheios). Por
+/// isso o ícone vai como imagem pronta do UIKit (modelo, na cor da barra), que a barra não troca pela variante cheia.
 struct TabLabel: View {
     let title: String
     let systemImage: String
@@ -102,8 +119,15 @@ struct TabLabel: View {
     }
 
     var body: some View {
-        Label(title, systemImage: systemImage)
-            .environment(\.symbolVariants, .none)
+        Label {
+            Text(title)
+        } icon: {
+            Image(uiImage: Self.outlineIcon(systemImage))
+        }
+    }
+
+    private static func outlineIcon(_ name: String) -> UIImage {
+        (UIImage(systemName: name) ?? UIImage()).withRenderingMode(.alwaysTemplate)
     }
 }
 

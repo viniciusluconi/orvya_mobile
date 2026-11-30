@@ -312,10 +312,10 @@ struct DateChip: View {
     }
 }
 
-/// Divisória única do app (decisão do dono do produto em 30/11/2026): 2 pt em cinza claro (`orvyaDivider`), entre as
+/// Divisória única do app (decisão do dono do produto em 30/11/2026): 3 pt em cinza claro (`orvyaDivider`), entre as
 /// linhas das listas, os itens do Menu, as seções e acima das barras fixas. `vertical` para separar lado a lado.
 struct OrvyaDivider: View {
-    static let thickness: CGFloat = 2
+    static let thickness: CGFloat = 3
     var vertical = false
 
     var body: some View {
@@ -326,11 +326,14 @@ struct OrvyaDivider: View {
     }
 }
 
-/// Fundo da linha de lista com a divisória de 2 pt embaixo, entre as margens do app (`OrvyaLayout.margin`). O fundo
+/// Fundo da linha de lista com a divisória de 3 pt embaixo, entre as margens do app (`OrvyaLayout.margin`). O fundo
 /// cobre a célula inteira, então a divisória fica no limite da linha, com o recuo que a linha tiver.
 struct OrvyaRowDividerBackground: View {
+    /// Fundo da linha (o realce azul de um item aberto por link, por exemplo); a divisória continua embaixo.
+    var fill: Color = .orvyaCanvas
+
     var body: some View {
-        Color.orvyaCanvas
+        fill
             .overlay(alignment: .bottom) {
                 OrvyaDivider().padding(.horizontal, OrvyaLayout.margin)
             }
@@ -338,7 +341,7 @@ struct OrvyaRowDividerBackground: View {
 }
 
 extension View {
-    /// Troca o separador fino do sistema pela divisória de 2 pt do app em todas as linhas de uma `List`/`Form`. Vai no
+    /// Troca o separador fino do sistema pela divisória de 3 pt do app em todas as linhas de uma `List`/`Form`. Vai no
     /// `Group` que envolve o conteúdo de cada lista; linha com fundo próprio (`listRowBackground`, ex.: avisos e
     /// indicadores de fundo transparente) fica sem divisória.
     func orvyaRowDividers() -> some View {

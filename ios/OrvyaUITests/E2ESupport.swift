@@ -88,7 +88,8 @@ enum Shell {
     /// Rótulo da aba de cada módulo ou identificador (as abas do sistema são encontradas pelo rótulo). O Início saiu do
     /// app: a Agenda é a aba de abertura.
     static let tabs: [String: String] = [
-        "agenda": "Agenda", "matters": "Processos", "alerts": "Notificações", "menu": "Menu",
+        "agenda": "Agenda", "matters": "Processos", "publications": "Publicações", "alerts": "Notificações",
+        "menu": "Menu",
         "portal.tab.processos": "Meus processos", "portal.tab.pagamentos": "Pagamentos",
         "portal.tab.novidades": "Novidades", "portal.tab.perfil": "Meu perfil",
     ]

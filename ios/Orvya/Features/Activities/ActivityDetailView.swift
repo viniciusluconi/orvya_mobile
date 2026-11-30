@@ -2,8 +2,8 @@ import OrvyaKit
 import SwiftUI
 import UIKit
 
-/// Página da atividade (`ActivityOverlay` do web) no padrão do Astrea: no topo, a legenda do tipo, o círculo de concluir
-/// ao lado do título, o selo da data e as linhas de dados; depois as observações, o resultado e os anexos. Concluir e
+/// Página da atividade (`ActivityOverlay` do web) no padrão do Astrea: no topo, só o título (com a barra na cor do tipo),
+/// o selo da data e as linhas de dados; depois as observações, o resultado e os anexos. Concluir e
 /// cancelar ficam fixos embaixo, editar fica na cápsula do topo e as demais ações na folha do "…". Registros mostram só o
 /// texto, os anexos, a data e quem registrou.
 struct ActivityDetailView: View {
@@ -29,7 +29,6 @@ struct ActivityDetailView: View {
     @State private var choosingPriority = false
 
     /// Coluna dos ícones do cabeçalho: a mesma do `MetaRow` (ícone de 28 pt e 16 pt até o texto).
-    private static let iconColumn: CGFloat = 44
 
     var body: some View {
         Group {
@@ -115,7 +114,7 @@ struct ActivityDetailView: View {
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("activities.detalhe")
-        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(a, p: p) }
+        .orvyaBottomInset { actionBar(a, p: p) }
         .toolbar { toolbarItems(d, p: p) }
         .orvyaActionSheet(isPresented: $showActions) { sheetActions(d, p: p) }
         .confirmationDialog("Prioridade", isPresented: $choosingPriority, titleVisibility: .visible) {
@@ -139,7 +138,7 @@ struct ActivityDetailView: View {
 
     // MARK: - Cabeçalho
 
-    /// Cabeçalho do Astrea, sem cartão: legenda do tipo, círculo de concluir e título, selo da data e linhas de dados.
+    /// Cabeçalho do Astrea, sem cartão: só o título (com a barra do tipo), o selo da data e as linhas de dados.
     /// Quem pode editar toca na data, no responsável ou na prioridade para alterar.
     @ViewBuilder private func header(_ d: ActivityDetail, p: ActivityPermissions) -> some View {
         let a = d.activity
@@ -147,7 +146,7 @@ struct ActivityDetailView: View {
         let when = ActivityText.when(a, tz).nilIfBlank ?? "Sem data"
         let editable = p.canEdit && !a.isRecord
         Section {
-            titleRow(a, p: p)
+            titleRow(a)
                 .modifier(DetailPlainRow(top: 4, bottom: 12))
             DetailEditableRow(editable: editable, hint: "Reagendar", action: { center.reschedule(a) }) {
                 MetaRow(systemImage: "calendar") { DateChip(text: when, late: a.isLate) }
@@ -178,69 +177,25 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// Legenda do tipo na cor dele e, embaixo, o círculo de concluir (ou o ícone do registro) com o título grande; à
-    /// esquerda, a barra na cor do tipo, como o detalhe do evento no Calendário do iPhone.
-    private func titleRow(_ a: Activity, p: ActivityPermissions) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TypeCaption(text: a.type.label, tint: a.type.tint, systemImage: a.type.systemImage)
-                .padding(.leading, Self.iconColumn)
-                .accessibilityHidden(true)
-            HStack(alignment: .center, spacing: 0) {
-                if a.isRecord {
-                    Image(systemName: a.type.systemImage)
-                        .font(.orvya(.title3))
-                        .foregroundStyle(Color.orvyaIcon)
-                        .frame(width: 28)
-                        .frame(width: Self.iconColumn, alignment: .leading)
-                        .accessibilityHidden(true)
-                } else {
-                    completionButton(a, p: p)
-                }
-                Text(a.title)
-                    .font(.orvya(.title, weight: .bold))
-                    .strikethrough(a.isDone)
-                    .foregroundStyle(Color.orvyaInk)
-                    .textSelection(.enabled)
-                    .accessibilityValue(a.type.label)
-                    .accessibilityIdentifier("activities.detalhe.titulo")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+    /// Só o título grande, com a barra na cor do tipo à esquerda, como o detalhe do evento no Calendário do iPhone. Sem
+    /// a legenda do tipo, o ícone e o círculo de concluir (pedido do dono do produto em 30/11/2026): concluir e reabrir
+    /// ficam nos botões fixos embaixo, e o tipo vai na leitura de tela.
+    private func titleRow(_ a: Activity) -> some View {
+        Text(a.title)
+            .font(.orvya(.title, weight: .bold))
+            .strikethrough(a.isDone)
+            .foregroundStyle(Color.orvyaInk)
+            .textSelection(.enabled)
+            .accessibilityValue(a.type.label)
+            .accessibilityIdentifier("activities.detalhe.titulo")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, 14)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(a.type.tint)
+                    .frame(width: 4)
+                    .accessibilityHidden(true)
             }
-        }
-        .padding(.leading, 14)
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(a.type.tint)
-                .frame(width: 4)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// Círculo de concluir com o contorno na cor do tipo; concluída, preenchido com o check (tocar reabre, com
-    /// confirmação). Cancelada, o X em grafite.
-    private func completionButton(_ a: Activity, p: ActivityPermissions) -> some View {
-        let busy = center.busyIds.contains(a.id)
-        let symbol = a.isOpen ? "circle" : (a.isCanceled ? "xmark.circle.fill" : "checkmark.circle.fill")
-        return Button {
-            center.toggleCompletion(a)
-        } label: {
-            ZStack {
-                if busy {
-                    ProgressView()
-                } else {
-                    Image(systemName: symbol)
-                        .font(.orvya(.title2))
-                        .foregroundStyle(a.isCanceled ? Color.graphite : a.type.tint)
-                }
-            }
-            .frame(width: 28, height: 44)
-            .frame(width: Self.iconColumn, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressDimStyle())
-        .disabled(!p.canComplete || busy)
-        .opacity(p.canComplete ? 1 : 0.4)
-        .accessibilityLabel(a.isOpen ? "Concluir" : "Reabrir")
-        .accessibilityIdentifier(a.isOpen ? "activities.concluir" : "activities.reabrir")
     }
 
     /// Demais dados da atividade, cada um numa linha de ícone, rótulo e valor (os vazios não aparecem).
@@ -528,7 +483,7 @@ struct ActivityDetailView: View {
     }
 }
 
-/// Linha sem cartão (cabeçalho e observações), na margem do conteúdo, com a divisória de 2 pt do app embaixo.
+/// Linha sem cartão (cabeçalho e observações), na margem do conteúdo, com a divisória de 3 pt do app embaixo.
 private struct DetailPlainRow: ViewModifier {
     var top: CGFloat = 8
     var bottom: CGFloat = 8

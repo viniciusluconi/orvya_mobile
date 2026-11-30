@@ -248,7 +248,7 @@ struct ContactImportView: View {
                     Button(result == nil ? "Cancelar" : "Concluir") { dismiss() }.disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) { importBar }
+            .orvyaBottomInset { importBar }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { picked in
                 switch picked {
                 case let .success(url):

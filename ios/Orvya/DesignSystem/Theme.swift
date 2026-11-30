@@ -167,8 +167,8 @@ enum OrvyaChrome {
         toolbar.compactScrollEdgeAppearance = tools
 
         if #unavailable(iOS 26.0) {
-            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a divisória de 2 pt do app por cima (imagem
-            // modelo de 2 pt tingida pela cor da divisória, que acompanha o tema).
+            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a divisória de 3 pt do app por cima (imagem
+            // modelo de 3 pt tingida pela cor da divisória, que acompanha o tema).
             let tabs = UITabBarAppearance()
             tabs.configureWithOpaqueBackground()
             tabs.backgroundColor = .orvyaCanvas
@@ -183,64 +183,94 @@ enum OrvyaChrome {
     }
 }
 
-/// Botão principal: pílula do iOS (como o "Novo" do sistema, decisão do dono do produto em 30/11/2026) em largura total,
-/// Azul Profundo e texto branco em seminegrito nos dois temas (5,0:1).
-struct PrimaryButtonStyle: ButtonStyle {
+extension EnvironmentValues {
+    /// Ligado pelas barras fixas embaixo (`BottomActionBar`): no iOS 26 os botões `.orvyaPrimary`, `.orvyaSecondary` e
+    /// `.orvyaDanger` dentro delas viram os botões de vidro do sistema (Liquid Glass).
+    @Entry var orvyaGlassButtons = false
+}
+
+/// Tipo do botão em pílula: principal (azul), secundário (cinza com texto azul) ou destrutivo (vermelho).
+enum OrvyaPillKind { case primary, secondary, danger }
+
+/// Botão em pílula em largura total (como o "Novo" do sistema, decisão do dono do produto em 30/11/2026). Nas barras fixas
+/// embaixo, no iOS 26, vira o botão de vidro do sistema, no tamanho grande: o principal e o destrutivo em vidro tingido
+/// (`.glassProminent`, azul ou vermelho, texto branco) e o secundário em vidro claro com o texto azul (`.glass`), com a
+/// transparência, o brilho e a resposta ao toque do Liquid Glass (pedido do dono do produto em 30/11/2026). Fora delas, ou
+/// antes do iOS 26, a pílula preenchida.
+struct OrvyaPillButtonStyle: PrimitiveButtonStyle {
+    let kind: OrvyaPillKind
+    @Environment(\.orvyaGlassButtons) private var glass
+
+    @ViewBuilder func makeBody(configuration: Configuration) -> some View {
+        if #available(iOS 26.0, *) {
+            if glass {
+                glassButton(configuration)
+            } else {
+                filledButton(configuration)
+            }
+        } else {
+            filledButton(configuration)
+        }
+    }
+
+    private func filledButton(_ configuration: Configuration) -> some View {
+        Button(role: configuration.role) { configuration.trigger() } label: { configuration.label }
+            .buttonStyle(FilledPillStyle(kind: kind))
+    }
+
+    @available(iOS 26.0, *)
+    @ViewBuilder private func glassButton(_ configuration: Configuration) -> some View {
+        let button = Button(role: configuration.role) { configuration.trigger() } label: {
+            configuration.label
+                .font(.orvya(.body, weight: kind == .secondary ? .medium : .semibold))
+                .frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .controlSize(.large)
+        .buttonBorderShape(.capsule)
+        switch kind {
+        case .primary: button.buttonStyle(.glassProminent).tint(Color.buttonPrimary)
+        case .danger: button.buttonStyle(.glassProminent).tint(Color.statusDanger)
+        case .secondary: button.buttonStyle(.glass).tint(Color.brandPrimary)
+        }
+    }
+}
+
+/// Pílula preenchida: principal em Azul Profundo e destrutivo em vermelho, com texto branco em seminegrito (5,0:1);
+/// secundário no cinza névoa com texto azul. Desabilitado: cinza com texto escuro (cerca de 6:1).
+private struct FilledPillStyle: ButtonStyle {
+    let kind: OrvyaPillKind
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.orvya(.body, weight: .semibold))
-            // Desabilitado: cinza com texto escuro (cerca de 6:1), em vez do azul translúcido com texto branco.
-            .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
+            .font(.orvya(.body, weight: kind == .secondary ? .medium : .semibold))
+            .foregroundStyle(foreground)
             .frame(maxWidth: .infinity, minHeight: 52)
-            .background(isEnabled ? Color.buttonPrimary.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
-                        in: Capsule())
+            .background(background.opacity(configuration.isPressed ? (kind == .secondary ? 0.6 : 0.8) : 1), in: Capsule())
             .contentShape(Capsule())
+    }
+
+    private var foreground: Color {
+        if kind == .secondary { return Color.brandPrimary }
+        return isEnabled ? Color.white : Self.disabledText
+    }
+
+    private var background: Color {
+        switch kind {
+        case .secondary: Color.orvyaSoft
+        case .primary: isEnabled ? Color.buttonPrimary : Color(.systemGray5)
+        case .danger: isEnabled ? Color.statusDanger : Color(.systemGray5)
+        }
     }
 
     private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })
 }
 
-/// Botão secundário: o mesmo formato, preenchido no cinza névoa, com texto azul.
-struct SecondaryButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.orvya(.body, weight: .medium))
-            .foregroundStyle(Color.brandPrimary)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(Color.orvyaSoft.opacity(configuration.isPressed ? 0.6 : 1),
-                        in: Capsule())
-            .contentShape(Capsule())
-    }
-}
-
-/// Botão de ação destrutiva (anular, cancelar a atividade, excluir): o mesmo formato do principal, em vermelho com texto
-/// branco.
-struct DangerButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.orvya(.body, weight: .semibold))
-            .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
-            .frame(maxWidth: .infinity, minHeight: 52)
-            .background(isEnabled ? Color.statusDanger.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
-                        in: Capsule())
-            .contentShape(Capsule())
-    }
-
-    private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })
-}
-
-extension ButtonStyle where Self == DangerButtonStyle {
-    static var orvyaDanger: DangerButtonStyle { DangerButtonStyle() }
-}
-
-extension ButtonStyle where Self == PrimaryButtonStyle {
-    static var orvyaPrimary: PrimaryButtonStyle { PrimaryButtonStyle() }
-}
-
-extension ButtonStyle where Self == SecondaryButtonStyle {
-    static var orvyaSecondary: SecondaryButtonStyle { SecondaryButtonStyle() }
+extension PrimitiveButtonStyle where Self == OrvyaPillButtonStyle {
+    /// Botão principal (azul).
+    static var orvyaPrimary: OrvyaPillButtonStyle { OrvyaPillButtonStyle(kind: .primary) }
+    /// Botão secundário (cinza com texto azul; vidro claro nas barras de baixo do iOS 26).
+    static var orvyaSecondary: OrvyaPillButtonStyle { OrvyaPillButtonStyle(kind: .secondary) }
+    /// Botão de ação destrutiva (anular, cancelar a atividade, excluir), em vermelho.
+    static var orvyaDanger: OrvyaPillButtonStyle { OrvyaPillButtonStyle(kind: .danger) }
 }

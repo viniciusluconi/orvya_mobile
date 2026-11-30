@@ -122,25 +122,19 @@ struct MatterDocumentsTab: View {
             guard !Task.isCancelled else { return }
             q = term
         }
-        .safeAreaInset(edge: .bottom) {
-            // Barra opaca da seleção, com a linha fina por cima (como a da lista de processos).
+        .orvyaBottomInset {
+            // Barra da seleção (cápsula de vidro no iOS 26), como a da lista de processos.
             if editMode == .active {
-                VStack(spacing: 0) {
-                    OrvyaDivider()
-                    HStack {
-                        Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                        Spacer()
-                        Button("Excluir", role: .destructive) {
-                            askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
-                            if askDelete.isEmpty { toasts.info("Você não pode excluir os documentos selecionados.") }
-                        }
-                        .font(.orvya(.body, weight: .medium))
-                        .disabled(selection.isEmpty || deleting)
+                SelectionBottomBar {
+                    Text(matterSelectionText(selection.count)).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    Spacer()
+                    Button("Excluir", role: .destructive) {
+                        askDelete = items.filter { selection.contains($0.id) && $0.canEdit == true }
+                        if askDelete.isEmpty { toasts.info("Você não pode excluir os documentos selecionados.") }
                     }
-                    .padding(.horizontal)
-                    .padding(.vertical, 12)
+                    .font(.orvya(.body, weight: .medium))
+                    .disabled(selection.isEmpty || deleting)
                 }
-                .background(Color.orvyaCanvas)
             }
         }
         .confirmDelete(askDelete.count == 1 ? "Excluir documento?" : "Excluir \(askDelete.count) documentos?",

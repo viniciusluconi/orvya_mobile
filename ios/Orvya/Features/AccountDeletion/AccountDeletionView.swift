@@ -81,7 +81,7 @@ struct AccountDeletionView: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         // O pedido fica fixo embaixo, em vermelho, como nas demais folhas; o diálogo confirma antes de excluir.
-        .safeAreaInset(edge: .bottom, spacing: 0) {
+        .orvyaBottomInset {
             if !requested && p.mode != .blocked {
                 let title = p.mode == .immediate ? "Excluir minha conta" : "Pedir a exclusão da conta"
                 BottomActionBar {

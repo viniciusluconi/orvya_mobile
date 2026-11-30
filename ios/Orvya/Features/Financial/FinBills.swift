@@ -432,7 +432,7 @@ struct FinIssuedBills: View {
                 }
             }.orvyaHeaderTint() }
         }
-        .safeAreaInset(edge: .bottom) { if editMode.isEditing { bulkBar } }
+        .orvyaBottomInset { if editMode.isEditing { bulkBar } }
         .task(id: key) { await load() }
         .refreshable { await load() }
         .filePreview(previewer)
@@ -475,7 +475,7 @@ struct FinIssuedBills: View {
         // "Selecionar todas" pega só as faturas visíveis: com a busca, as escondidas não entram nas ações em lote.
         let visible = Set(visibleBills.map(\.id))
         let allSelected = !visible.isEmpty && visible.isSubset(of: selection)
-        return HStack {
+        return SelectionBottomBar {
             Button(allSelected ? "Limpar seleção" : "Selecionar todas") {
                 selection = allSelected ? [] : visible
             }
@@ -494,11 +494,6 @@ struct FinIssuedBills: View {
             }
             .disabled(selectedBills.isEmpty || running)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        // Barra opaca com a linha fina do web por cima (sem o material translúcido).
-        .background(Color.orvyaCanvas)
-        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     private func load() async {
