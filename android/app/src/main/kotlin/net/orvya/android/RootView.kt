@@ -161,7 +161,7 @@ private fun AppLockOverlay() {
     if (!AppLock.isLocked) return
     val session = LocalSession.current
     val scope = rememberCoroutineScope()
-    val activity = LocalContext.current as? FragmentActivity
+    val activity = androidx.activity.compose.LocalActivity.current as? FragmentActivity
     Column(
         Modifier.fillMaxSize().background(Orvya.colors.canvas).padding(horizontal = OrvyaLayout.margin),
         verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
