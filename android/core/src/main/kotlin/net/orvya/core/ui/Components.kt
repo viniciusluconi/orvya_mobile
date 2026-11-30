@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,13 +49,19 @@ import net.orvya.core.theme.w
 import net.orvya.kit.ApiError
 import net.orvya.kit.initials
 
-/** Logo horizontal oficial (vetorial, com a versão branca no tema escuro). */
+/** Proporção do desenho da logo horizontal (viewport do `orvya_logo.xml`). */
+private const val ORVYA_LOGO_ASPECT = 777.982544f / 226.514992f
+
+/**
+ * Logo horizontal oficial (vetorial, com a versão branca no tema escuro), na altura pedida. A largura acompanha a altura
+ * pela proporção do desenho: só com a altura, o `Image` ficaria preso à largura natural do vetor (82 dp) e não cresceria.
+ */
 @Composable
 fun OrvyaLogo(height: Dp = 32.dp, modifier: Modifier = Modifier) {
     Image(
         painter = painterResource(R.drawable.orvya_logo),
         contentDescription = "Orvya",
-        modifier = modifier.height(height),
+        modifier = modifier.height(height).aspectRatio(ORVYA_LOGO_ASPECT),
     )
 }
 

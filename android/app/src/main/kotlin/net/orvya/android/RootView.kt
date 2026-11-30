@@ -109,7 +109,7 @@ fun SplashView() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OrvyaSymbol(64.dp)
+        OrvyaSymbol(96.dp)
         Spacer(Modifier.height(24.dp))
         ProgressSpinner()
     }
