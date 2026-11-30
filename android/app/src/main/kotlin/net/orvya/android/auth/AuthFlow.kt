@@ -162,8 +162,8 @@ fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) 
             Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = OrvyaLayout.margin, vertical = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Box(Modifier.fillMaxWidth().padding(top = 72.dp, bottom = 28.dp), contentAlignment = Alignment.Center) {
-                OrvyaLogo(height = 56.dp)
+            Box(Modifier.fillMaxWidth().padding(top = 64.dp, bottom = 28.dp), contentAlignment = Alignment.Center) {
+                OrvyaLogo(height = 76.dp)
             }
             session.notice?.let { BannerView(it, tone = StatusTone.INFO, icon = "info") }
             FieldBlock("E-mail", error = runner.message("email")) {

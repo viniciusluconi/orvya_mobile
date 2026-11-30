@@ -1,7 +1,6 @@
 package net.orvya.core.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,17 +30,17 @@ import net.orvya.core.theme.StatusTone
 import net.orvya.core.theme.w
 
 /**
- * Logotipo horizontal do Orvya no topo à esquerda da raiz da Agenda, numa pílula do tamanho de dois botões do cabeçalho.
- * Use em `leading` da tela da Agenda.
+ * Logotipo horizontal do Orvya no topo à esquerda da raiz da Agenda, direto sobre a barra (sem fundo), cabendo antes do
+ * título centralizado. Use em `leading` da tela da Agenda.
  */
 @Composable
 fun BarLogo() {
     Box(
-        Modifier.padding(start = 8.dp).size(width = 80.dp, height = 36.dp).background(Orvya.colors.soft, CircleShape)
-            .semantics { heading() }.testTag("agenda.logo"),
+        Modifier.padding(start = 12.dp).height(36.dp).semantics { heading() }.testTag("agenda.logo"),
         contentAlignment = Alignment.Center,
     ) {
-        OrvyaLogo(height = 19.dp, modifier = Modifier.offset(y = (-2).dp))
+        // A descendente do "y" puxa o desenho para baixo; o deslocamento centraliza a altura das letras na barra.
+        OrvyaLogo(height = 24.dp, modifier = Modifier.offset(y = (-2).dp))
     }
 }
 
