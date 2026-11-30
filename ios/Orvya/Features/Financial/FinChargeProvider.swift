@@ -101,111 +101,114 @@ struct FinChargeProviderView: View {
 
     private func formBody(_ data: FinChargeProvider, showWizard: Bool) -> some View {
         Form {
-            if let name = data.accountName { Section { InfoRow(label: "Conta financeira", value: name) } }
-            FinFormError(runner: runner)
-            if data.enabled && !replacing {
-                Section("Conta credenciada no \(label)") {
-                    InfoRow(label: "Provedor", value: label)
-                    InfoRow(label: "Ambiente", value: FinChargeLabels.environment(provider: provider, data.environment))
-                    InfoRow(label: efi ? "Client_Id" : "Chave de API", value: data.environment == "SIMULATED" ? "Não se aplica (modo simulado)" : data.keyMasked)
-                    if !efi { InfoRow(label: "Wallet", value: data.walletId) }
-                    InfoRow(label: "Situação", value: statusLabel(data.status))
-                    InfoRow(label: "Credenciada em", value: BR.dateTime(data.credentialedAt, timeZone: session.finAccess.timeZone))
-                    InfoRow(label: "Último evento recebido", value: data.lastEventAt.map { BR.dateTime($0, timeZone: session.finAccess.timeZone) } ?? "Nenhum evento recebido ainda")
-                    if data.environment == "SIMULATED" {
-                        BannerView(text: "Modo simulado: os boletos e Pix emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info")
-                    }
-                    if canEdit {
-                        Button(efi ? "Trocar credenciais" : "Trocar chave") { replacing = true; test = nil }
-                        Button("Remover credenciamento", role: .destructive) { confirmDisconnect = true }
-                    }
-                }
-                if efi && data.environment != "SIMULATED" {
-                    FinEfiCertificateSection(accountId: accountId, canEdit: canEdit)
-                }
-                if efi {
-                    Section {
-                        NavigationLink { FinEfiStatementView(accountId: accountId) } label: { Label("Saldo e extrato da conta Efí", systemImage: "list.bullet.rectangle.portrait") }
-                    }
-                }
-            }
-            if showWizard {
-                Section("1. Conta \(label)") {
-                    if !data.enabled {
-                        Picker("Provedor", selection: $provider) {
-                            Text("Asaas").tag("ASAAS")
-                            Text("Efí Bank").tag("EFI")
+            Group {
+                if let name = data.accountName { Section { InfoRow(label: "Conta financeira", value: name) } }
+                FinFormError(runner: runner)
+                if data.enabled && !replacing {
+                    Section("Conta credenciada no \(label)") {
+                        InfoRow(label: "Provedor", value: label)
+                        InfoRow(label: "Ambiente", value: FinChargeLabels.environment(provider: provider, data.environment))
+                        InfoRow(label: efi ? "Client_Id" : "Chave de API", value: data.environment == "SIMULATED" ? "Não se aplica (modo simulado)" : data.keyMasked)
+                        if !efi { InfoRow(label: "Wallet", value: data.walletId) }
+                        InfoRow(label: "Situação", value: statusLabel(data.status))
+                        InfoRow(label: "Credenciada em", value: BR.dateTime(data.credentialedAt, timeZone: session.finAccess.timeZone))
+                        InfoRow(label: "Último evento recebido", value: data.lastEventAt.map { BR.dateTime($0, timeZone: session.finAccess.timeZone) } ?? "Nenhum evento recebido ainda")
+                        if data.environment == "SIMULATED" {
+                            BannerView(text: "Modo simulado: os boletos e Pix emitidos são fictícios e o pagamento pode ser simulado na própria cobrança.", tone: .info, systemImage: "info")
                         }
-                        .pickerStyle(.segmented)
-                        .disabled(!canEdit)
-                        .onChange(of: provider) { _, _ in clearSecrets() }
+                        if canEdit {
+                            Button(efi ? "Trocar credenciais" : "Trocar chave") { replacing = true; test = nil }
+                            Button("Remover credenciamento", role: .destructive) { confirmDisconnect = true }
+                        }
                     }
-                    Picker("Ambiente", selection: $env) {
-                        Text("Produção").tag("PRODUCTION")
-                        Text(efi ? "Homologação (testes)" : "Sandbox (testes)").tag("SANDBOX")
-                        if data.simulatedAvailable == true { Text("Simulado (demonstração)").tag("SIMULATED") }
+                    if efi && data.environment != "SIMULATED" {
+                        FinEfiCertificateSection(accountId: accountId, canEdit: canEdit)
                     }
-                    .disabled(!canEdit)
-                    .onChange(of: env) { _, _ in test = nil }
-                    if env == "SIMULATED" {
-                        Text("A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do \(label).").font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    } else if efi {
-                        TextField("Client_Id", text: $clientId).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(!canEdit)
-                            .onChange(of: clientId) { _, _ in test = nil }
-                        FieldErrorText(message: runner.message(for: "clientId") ?? (clientId.contains(" ") ? "Não pode conter espaços." : nil))
-                        SecureField("Client_Secret", text: $clientSecret).disabled(!canEdit)
-                            .onChange(of: clientSecret) { _, _ in test = nil }
-                        FieldErrorText(message: runner.message(for: "clientSecret"))
-                        Text("Na conta Efí: API › Aplicações › sua aplicação (credenciais de \(env == "PRODUCTION" ? "produção" : "homologação")), com os escopos da API Cobranças. Para o boleto sair com QR Code Pix (Bolix), ative o Bolix nas configurações de boletos da conta Efí.")
-                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    } else {
-                        SecureField("Chave de API", text: $apiKey).disabled(!canEdit)
-                            .onChange(of: apiKey) { _, _ in test = nil }
-                        FieldErrorText(message: runner.message(for: "apiKey") ?? keyProblem)
-                        Text("No Asaas: Integrações › Chaves de API. A chave começa com \(env == "PRODUCTION" ? "$aact_prod_" : "$aact_hmlg_").").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    if efi {
+                        Section {
+                            NavigationLink { FinEfiStatementView(accountId: accountId) } label: { Label("Saldo e extrato da conta Efí", systemImage: "list.bullet.rectangle.portrait") }
+                        }
                     }
                 }
-                if env != "SIMULATED" {
-                    Section {
-                        Button("Testar conexão") { Task { await runTest() } }
-                            .disabled(!canEdit || !credentialsFilled || runner.isRunning)
-                        if let t = test {
-                            if t.ok {
-                                Label(efi ? "Conectado — credenciais válidas" : "Conectado — Wallet \(t.walletId ?? "—")", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
-                                if let b = t.balance { Text("Saldo disponível \(BR.money(b))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                            } else {
-                                Label(t.error ?? "Falha na conexão.", systemImage: "xmark").foregroundStyle(Color.statusDanger)
+                if showWizard {
+                    Section("1. Conta \(label)") {
+                        if !data.enabled {
+                            Picker("Provedor", selection: $provider) {
+                                Text("Asaas").tag("ASAAS")
+                                Text("Efí Bank").tag("EFI")
+                            }
+                            .pickerStyle(.segmented)
+                            .disabled(!canEdit)
+                            .onChange(of: provider) { _, _ in clearSecrets() }
+                        }
+                        Picker("Ambiente", selection: $env) {
+                            Text("Produção").tag("PRODUCTION")
+                            Text(efi ? "Homologação (testes)" : "Sandbox (testes)").tag("SANDBOX")
+                            if data.simulatedAvailable == true { Text("Simulado (demonstração)").tag("SIMULATED") }
+                        }
+                        .disabled(!canEdit)
+                        .onChange(of: env) { _, _ in test = nil }
+                        if env == "SIMULATED" {
+                            Text("A plataforma está em modo de demonstração: cobranças fictícias, sem credencial do \(label).").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        } else if efi {
+                            TextField("Client_Id", text: $clientId).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(!canEdit)
+                                .onChange(of: clientId) { _, _ in test = nil }
+                            FieldErrorText(message: runner.message(for: "clientId") ?? (clientId.contains(" ") ? "Não pode conter espaços." : nil))
+                            SecureField("Client_Secret", text: $clientSecret).disabled(!canEdit)
+                                .onChange(of: clientSecret) { _, _ in test = nil }
+                            FieldErrorText(message: runner.message(for: "clientSecret"))
+                            Text("Na conta Efí: API › Aplicações › sua aplicação (credenciais de \(env == "PRODUCTION" ? "produção" : "homologação")), com os escopos da API Cobranças. Para o boleto sair com QR Code Pix (Bolix), ative o Bolix nas configurações de boletos da conta Efí.")
+                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        } else {
+                            SecureField("Chave de API", text: $apiKey).disabled(!canEdit)
+                                .onChange(of: apiKey) { _, _ in test = nil }
+                            FieldErrorText(message: runner.message(for: "apiKey") ?? keyProblem)
+                            Text("No Asaas: Integrações › Chaves de API. A chave começa com \(env == "PRODUCTION" ? "$aact_prod_" : "$aact_hmlg_").").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        }
+                    }
+                    if env != "SIMULATED" {
+                        Section {
+                            Button("Testar conexão") { Task { await runTest() } }
+                                .disabled(!canEdit || !credentialsFilled || runner.isRunning)
+                            if let t = test {
+                                if t.ok {
+                                    Label(efi ? "Conectado — credenciais válidas" : "Conectado — Wallet \(t.walletId ?? "—")", systemImage: "checkmark").foregroundStyle(Color.statusSuccess)
+                                    if let b = t.balance { Text("Saldo disponível \(BR.money(b))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                                } else {
+                                    Label(t.error ?? "Falha na conexão.", systemImage: "xmark").foregroundStyle(Color.statusDanger)
+                                }
+                            }
+                        } header: {
+                            Text("2. Testar conexão")
+                        } footer: {
+                            // O "Salvar credenciamento" fica embaixo e só libera depois do teste.
+                            if canEdit && test?.ok != true { Text("Teste a conexão antes de salvar.") }
+                        }
+                    }
+                }
+                settingsSection(wizard: showWizard)
+                Section(efi ? "Notificações" : "Webhook") {
+                    if efi {
+                        Text("A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a cadastrar no painel da Efí.")
+                            .font(.orvya(.footnote))
+                    } else {
+                        Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e Pix.").font(.orvya(.footnote))
+                        if let url = data.webhookUrl {
+                            FinCopyRow(label: "Endereço do webhook", value: url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook")
+                        }
+                        if data.enabled {
+                            InfoRow(label: "Status", value: statusLabel(data.status))
+                            if data.status == "WEBHOOK_PENDING" && canEdit {
+                                Button("Já cadastrei — verificar") { Task { await verify() } }.disabled(runner.isRunning)
                             }
                         }
-                    } header: {
-                        Text("2. Testar conexão")
-                    } footer: {
-                        // O "Salvar credenciamento" fica embaixo e só libera depois do teste.
-                        if canEdit && test?.ok != true { Text("Teste a conexão antes de salvar.") }
                     }
                 }
-            }
-            settingsSection(wizard: showWizard)
-            Section(efi ? "Notificações" : "Webhook") {
-                if efi {
-                    Text("A Efí não usa webhook cadastrado na conta: cada cobrança emitida pelo Orvya informa a URL de notificação, e o Orvya consulta a Efí a cada aviso para dar baixa nos boletos pagos. Não há nada a cadastrar no painel da Efí.")
-                        .font(.orvya(.footnote))
-                } else {
-                    Text("O Orvya cadastra automaticamente o webhook na sua conta Asaas para receber as baixas de boletos e Pix.").font(.orvya(.footnote))
-                    if let url = data.webhookUrl {
-                        FinCopyRow(label: "Endereço do webhook", value: url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook")
-                    }
-                    if data.enabled {
-                        InfoRow(label: "Status", value: statusLabel(data.status))
-                        if data.status == "WEBHOOK_PENDING" && canEdit {
-                            Button("Já cadastrei — verificar") { Task { await verify() } }.disabled(runner.isRunning)
-                        }
-                    }
+                if !canEdit {
+                    Section { BannerView(text: "Somente administradores com acesso ao financeiro podem alterar o credenciamento.", tone: .neutral, systemImage: "lock") }
                 }
             }
-            if !canEdit {
-                Section { BannerView(text: "Somente administradores com acesso ao financeiro podem alterar o credenciamento.", tone: .neutral, systemImage: "lock") }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
     }
@@ -385,14 +388,17 @@ struct FinWebhookManualSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("Não foi possível cadastrar o webhook automaticamente (por exemplo, limite de 10 webhooks na conta). No painel do Asaas, em Integrações › Webhooks, crie um webhook com os dados abaixo. O token é exibido somente agora.")
-                        .font(.orvya(.footnote))
+                Group {
+                    Section {
+                        Text("Não foi possível cadastrar o webhook automaticamente (por exemplo, limite de 10 webhooks na conta). No painel do Asaas, em Integrações › Webhooks, crie um webhook com os dados abaixo. O token é exibido somente agora.")
+                            .font(.orvya(.footnote))
+                    }
+                    Section {
+                        FinCopyRow(label: "URL", value: manual.url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook.url")
+                        FinCopyRow(label: "Token de autenticação", value: manual.token, copiedMessage: "Token copiado.", identifier: "financial.webhook.token")
+                    }
                 }
-                Section {
-                    FinCopyRow(label: "URL", value: manual.url, copiedMessage: "Endereço copiado.", identifier: "financial.webhook.url")
-                    FinCopyRow(label: "Token de autenticação", value: manual.token, copiedMessage: "Token copiado.", identifier: "financial.webhook.token")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Cadastrar webhook")
@@ -571,55 +577,58 @@ struct FinEfiStatementView: View {
 
     var body: some View {
         List {
-            Section {
-                if let b = balance.value {
-                    InfoRow(label: "Saldo disponível", value: BR.money(b.available))
-                    if let blocked = b.blocked { InfoRow(label: "Bloqueado", value: BR.money(blocked)) }
-                    if let at = b.at { Text("Consultado \(BR.relative(at))").font(.orvya(.caption)).foregroundStyle(.secondary) }
-                } else if let e = balance.error {
-                    Text((e as? APIError)?.userMessage ?? APIError.genericMessage).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                } else {
-                    ProgressView()
+            Group {
+                Section {
+                    if let b = balance.value {
+                        InfoRow(label: "Saldo disponível", value: BR.money(b.available))
+                        if let blocked = b.blocked { InfoRow(label: "Bloqueado", value: BR.money(blocked)) }
+                        if let at = b.at { Text("Consultado \(BR.relative(at))").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                    } else if let e = balance.error {
+                        Text((e as? APIError)?.userMessage ?? APIError.genericMessage).font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    } else {
+                        ProgressView()
+                    }
+                } header: { Text("Saldo") }
+                Section {
+                    Picker("Período", selection: $period) { ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    Picker("Tipo", selection: $direction) {
+                        Text("Entradas e saídas").tag("")
+                        Text("Entradas").tag("IN")
+                        Text("Saídas").tag("OUT")
+                    }
+                    if let t = statement?.totals {
+                        InfoRow(label: "Entradas", value: BR.money(t.in))
+                        InfoRow(label: "Saídas", value: BR.money(t.out))
+                        InfoRow(label: "Resultado", value: BR.money(t.net))
+                    }
                 }
-            } header: { Text("Saldo") }
-            Section {
-                Picker("Período", selection: $period) { ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) } }
-                Picker("Tipo", selection: $direction) {
-                    Text("Entradas e saídas").tag("")
-                    Text("Entradas").tag("IN")
-                    Text("Saídas").tag("OUT")
-                }
-                if let t = statement?.totals {
-                    InfoRow(label: "Entradas", value: BR.money(t.in))
-                    InfoRow(label: "Saídas", value: BR.money(t.out))
-                    InfoRow(label: "Resultado", value: BR.money(t.net))
-                }
-            }
-            Section("Movimentações") {
-                if let error, lines.isEmpty {
-                    ErrorStateView(error: error) { await reload() }
-                } else if lines.isEmpty && statement != nil {
-                    Text("Nenhuma movimentação no período.").foregroundStyle(.secondary)
-                }
-                ForEach(lines) { l in
-                    // Só as movimentações com comprovante (Pix e devoluções) são tocáveis: as demais eram botões sem ação.
-                    Group {
-                        if Self.hasReceipt(l) {
-                            Button {
-                                Task { await previewer.open({ try await session.finCharges.efiReceipt(accountId: accountId, lineId: l.id) }, toasts: toasts) }
-                            } label: {
+                Section("Movimentações") {
+                    if let error, lines.isEmpty {
+                        ErrorStateView(error: error) { await reload() }
+                    } else if lines.isEmpty && statement != nil {
+                        Text("Nenhuma movimentação no período.").foregroundStyle(.secondary)
+                    }
+                    ForEach(lines) { l in
+                        // Só as movimentações com comprovante (Pix e devoluções) são tocáveis: as demais eram botões sem ação.
+                        Group {
+                            if Self.hasReceipt(l) {
+                                Button {
+                                    Task { await previewer.open({ try await session.finCharges.efiReceipt(accountId: accountId, lineId: l.id) }, toasts: toasts) }
+                                } label: {
+                                    lineRow(l)
+                                }
+                            } else {
                                 lineRow(l)
                             }
-                        } else {
-                            lineRow(l)
+                        }
+                        .task {
+                            if l.id == lines.last?.id { await loadMore() }
                         }
                     }
-                    .task {
-                        if l.id == lines.last?.id { await loadMore() }
-                    }
+                    if loadingMore { ProgressView() }
                 }
-                if loadingMore { ProgressView() }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

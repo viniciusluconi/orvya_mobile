@@ -40,14 +40,17 @@ struct FinEntryFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let saved, let chargeError {
-                    Section {
-                        Text("O lançamento \(saved.description) foi salvo. Tentar de novo emite só a cobrança, sem duplicar o lançamento.")
-                        Label(chargeError.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger)
-                    } header: { Text("Lançamento salvo; cobrança pendente") }
-                } else {
-                    fields
+                Group {
+                    if let saved, let chargeError {
+                        Section {
+                            Text("O lançamento \(saved.description) foi salvo. Tentar de novo emite só a cobrança, sem duplicar o lançamento.")
+                            Label(chargeError.userMessage, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger)
+                        } header: { Text("Lançamento salvo; cobrança pendente") }
+                    } else {
+                        fields
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -266,32 +269,35 @@ struct FinTransferFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    Picker("Conta de origem", selection: $fromAccountId) {
-                        Text("Selecione").tag("")
-                        ForEach(lookups.activeAccounts) { Text($0.name).tag($0.id) }
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        Picker("Conta de origem", selection: $fromAccountId) {
+                            Text("Selecione").tag("")
+                            ForEach(lookups.activeAccounts) { Text($0.name).tag($0.id) }
+                        }
+                        FieldErrorText(message: runner.message(for: "fromAccountId"))
+                        Picker("Conta de destino", selection: $toAccountId) {
+                            Text("Selecione").tag("")
+                            ForEach(lookups.activeAccounts) { Text($0.name).tag($0.id) }
+                        }
+                        FieldErrorText(message: runner.message(for: "toAccountId"))
                     }
-                    FieldErrorText(message: runner.message(for: "fromAccountId"))
-                    Picker("Conta de destino", selection: $toAccountId) {
-                        Text("Selecione").tag("")
-                        ForEach(lookups.activeAccounts) { Text($0.name).tag($0.id) }
+                    Section {
+                        DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
+                        FinMoneyField(title: "Valor", text: $value, error: runner.message(for: "value"))
+                        TextField("Descrição", text: $descriptionText, prompt: Text("Ex.: Reforço de caixa"))
+                            .accessibilityIdentifier("financial.descricao")
+                        FieldErrorText(message: runner.message(for: "description"))
+                        TextField("Número do documento", text: $documentNumber)
+                        FinMemberPicker(title: "Responsável", members: lookups.members, selection: $responsibleId, fallbackName: session.finAccess.userName)
+                        FieldErrorText(message: runner.message(for: "responsibleId"))
                     }
-                    FieldErrorText(message: runner.message(for: "toAccountId"))
+                    Section {
+                        Button("Salvar e adicionar outra") { Task { await save(another: true) } }.disabled(runner.isRunning)
+                    }
                 }
-                Section {
-                    DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
-                    FinMoneyField(title: "Valor", text: $value, error: runner.message(for: "value"))
-                    TextField("Descrição", text: $descriptionText, prompt: Text("Ex.: Reforço de caixa"))
-                        .accessibilityIdentifier("financial.descricao")
-                    FieldErrorText(message: runner.message(for: "description"))
-                    TextField("Número do documento", text: $documentNumber)
-                    FinMemberPicker(title: "Responsável", members: lookups.members, selection: $responsibleId, fallbackName: session.finAccess.userName)
-                    FieldErrorText(message: runner.message(for: "responsibleId"))
-                }
-                Section {
-                    Button("Salvar e adicionar outra") { Task { await save(another: true) } }.disabled(runner.isRunning)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

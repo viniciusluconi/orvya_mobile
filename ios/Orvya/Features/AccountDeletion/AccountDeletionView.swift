@@ -28,52 +28,55 @@ struct AccountDeletionView: View {
 
     @ViewBuilder private func content(_ p: AccountDeletionPreview) -> some View {
         Form {
-            if requested {
-                Section {
-                    Label("Pedido enviado", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusSuccess)
-                    Text("Enviamos a confirmação para \(session.me?.user.email ?? "o seu e-mail"). A equipe de suporte vai combinar com você o destino dos dados do escritório e concluir a exclusão em até 15 dias.")
-                }
-            } else {
-                switch p.mode {
-                case .immediate:
+            Group {
+                if requested {
                     Section {
-                        Text("A sua conta e os seus vínculos com escritórios serão excluídos e você sairá de todos os aparelhos. Os registros que pertencem aos escritórios (processos, atividades e documentos) continuam com eles; as suas responsabilidades passam a um administrador.")
-                        Text("Esta ação não pode ser desfeita.").fontWeight(.semibold)
+                        Label("Pedido enviado", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusSuccess)
+                        Text("Enviamos a confirmação para \(session.me?.user.email ?? "o seu e-mail"). A equipe de suporte vai combinar com você o destino dos dados do escritório e concluir a exclusão em até 15 dias.")
                     }
-                case .request:
-                    Section {
-                        Text("Você é titular de \(p.ownedOffices.map(\.name).joined(separator: ", ")). Como o escritório tem dados de clientes e uma assinatura, a exclusão é concluída pela equipe de suporte, que vai combinar com você a exportação, a transferência da titularidade ou o encerramento do escritório, em até 15 dias.")
-                    }
-                case .blocked:
-                    Section("Antes de excluir") {
-                        ForEach(p.reasons, id: \.message) { r in
-                            Label(r.message, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusWarning)
+                } else {
+                    switch p.mode {
+                    case .immediate:
+                        Section {
+                            Text("A sua conta e os seus vínculos com escritórios serão excluídos e você sairá de todos os aparelhos. Os registros que pertencem aos escritórios (processos, atividades e documentos) continuam com eles; as suas responsabilidades passam a um administrador.")
+                            Text("Esta ação não pode ser desfeita.").fontWeight(.semibold)
+                        }
+                    case .request:
+                        Section {
+                            Text("Você é titular de \(p.ownedOffices.map(\.name).joined(separator: ", ")). Como o escritório tem dados de clientes e uma assinatura, a exclusão é concluída pela equipe de suporte, que vai combinar com você a exportação, a transferência da titularidade ou o encerramento do escritório, em até 15 dias.")
+                        }
+                    case .blocked:
+                        Section("Antes de excluir") {
+                            ForEach(p.reasons, id: \.message) { r in
+                                Label(r.message, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusWarning)
+                            }
                         }
                     }
-                }
-                if p.mode != .blocked {
-                    Section("Confirmação") {
-                        if p.requiresPassword {
-                            SecureField("Sua senha", text: $password)
-                                .textContentType(.password)
-                                .accessibilityIdentifier("accountDeletion.password")
-                            FieldErrorText(message: runner.message(for: "password"))
-                        } else {
-                            TextField("Digite o e-mail da conta", text: $confirmEmail)
-                                .keyboardType(.emailAddress)
-                                .textContentType(.emailAddress)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            FieldErrorText(message: runner.message(for: "confirmEmail"))
+                    if p.mode != .blocked {
+                        Section("Confirmação") {
+                            if p.requiresPassword {
+                                SecureField("Sua senha", text: $password)
+                                    .textContentType(.password)
+                                    .accessibilityIdentifier("accountDeletion.password")
+                                FieldErrorText(message: runner.message(for: "password"))
+                            } else {
+                                TextField("Digite o e-mail da conta", text: $confirmEmail)
+                                    .keyboardType(.emailAddress)
+                                    .textContentType(.emailAddress)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                FieldErrorText(message: runner.message(for: "confirmEmail"))
+                            }
+                            TextField("Motivo (opcional)", text: $reason, axis: .vertical)
+                                .lineLimit(2...4)
                         }
-                        TextField("Motivo (opcional)", text: $reason, axis: .vertical)
-                            .lineLimit(2...4)
-                    }
-                    if let e = runner.error, e.fieldMessages.isEmpty {
-                        Section { Text(e.userMessage).foregroundStyle(Color.statusDanger) }
+                        if let e = runner.error, e.fieldMessages.isEmpty {
+                            Section { Text(e.userMessage).foregroundStyle(Color.statusDanger) }
+                        }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

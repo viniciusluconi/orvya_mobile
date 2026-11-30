@@ -73,20 +73,23 @@ struct LawsuitNewSearchView: View {
 
     private var form: some View {
         Form {
-            Section {
-                Picker("Tipo de busca", selection: $kind) {
-                    ForEach(LawsuitSearchKind.allCases, id: \.self) { k in Text(shortLabel(k)).tag(k) }
+            Group {
+                Section {
+                    Picker("Tipo de busca", selection: $kind) {
+                        ForEach(LawsuitSearchKind.allCases, id: \.self) { k in Text(shortLabel(k)).tag(k) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("lawsuit.nova.tipo")
+                    Text(kind.description).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("lawsuit.nova.tipo")
-                Text(kind.description).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                switch kind {
+                case .cnj: cnjSections
+                case .oab: oabSections
+                case .source: sourceSections
+                }
+                quotaSection
             }
-            switch kind {
-            case .cnj: cnjSections
-            case .oab: oabSections
-            case .source: sourceSections
-            }
-            quotaSection
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

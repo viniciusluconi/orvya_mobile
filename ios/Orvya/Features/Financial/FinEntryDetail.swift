@@ -76,85 +76,88 @@ struct FinEntryDetailView: View {
 
     private func content(_ e: FinEntry) -> some View {
         List {
-            Section {
-                Text(e.description).font(.orvya(.headline)).lineLimit(3)
-                LabeledContent("Valor") {
-                    Text(BR.money(e.value)).font(.orvya(.title3).monospacedDigit().weight(.semibold))
-                        .foregroundStyle(e.isIn ? Color.statusSuccess : Color.statusDanger)
-                }
-                LabeledContent("Situação") { StatusBadge(text: e.statusLabel, tone: .finEntry(e.status)) }
-                InfoRow(label: "Vencimento", value: BR.date(e.dueDate))
-                if let s = e.settledAt { InfoRow(label: e.isIn ? "Recebida em" : "Paga em", value: BR.date(s)) }
-                InfoRow(label: e.isIn ? "Recebida de" : "Paga para", value: e.counterpart?.name ?? "—")
-                InfoRow(label: "Conta", value: e.account?.name ?? lookups.account(e.accountId)?.name)
-                InfoRow(label: "Tipo", value: e.kindLabel)
-                InfoRow(label: "Categoria", value: e.category?.name)
-                InfoRow(label: "Centro de custo", value: e.costCenter?.name ?? "—")
-                InfoRow(label: "Número do documento", value: e.documentNumber)
-                if let m = e.matter {
-                    NavigationLink(value: AppRoute.matter(id: m.id)) { InfoRow(label: "Processo", value: m.title ?? "Processo") }
-                }
-                if let b = e.bill { InfoRow(label: "Fatura", value: "Nº \(b.number)") }
-                if e.recurrenceGroupId != nil { InfoRow(label: "Recorrência", value: "Mensal") }
-            }
-            if e.transfer {
-                Section { BannerView(text: "Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.", tone: .neutral, systemImage: "info") }
-            }
-            if e.billId != nil {
-                Section { BannerView(text: "Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.", tone: .neutral, systemImage: "info") }
-            }
-            if let c = e.charge { FinChargeInfoSection(charge: c) }
-
-            Section {
-                ForEach(e.attachments ?? [], id: \.index) { att in
-                    Button {
-                        Task { await previewer.open({ try await session.finService.downloadEntryAttachment(e.id, index: att.index, name: att.name) }, toasts: toasts) }
-                    } label: {
-                        Label(att.name, systemImage: "doc")
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if access.canWrite, att.id != nil {
-                            Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        }
-                    }
-                }
-                if access.canWrite {
-                    if uploading {
-                        HStack { ProgressView(); Text("Enviando documentos…").foregroundStyle(.secondary) }
-                    } else {
-                        AttachmentPicker(files: $files, label: "Anexar documentos")
-                    }
-                }
-            } header: {
-                Text("Anexos do lançamento")
-            } footer: {
-                if access.canWrite { Text("Os anexos são salvos na hora.") }
-            }
-
-            if access.canWrite {
+            Group {
                 Section {
-                    if !e.transfer {
-                        Button {
-                            if e.settled { unsettling = true } else { settling = true }
-                        } label: {
-                            Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? OrvyaIcon.reopen : OrvyaIcon.complete)
-                        }
-                        .accessibilityIdentifier("financial.baixar")
-                        Button { editing = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                            .accessibilityIdentifier("financial.editar")
+                    Text(e.description).font(.orvya(.headline)).lineLimit(3)
+                    LabeledContent("Valor") {
+                        Text(BR.money(e.value)).font(.orvya(.title3).monospacedDigit().weight(.semibold))
+                            .foregroundStyle(e.isIn ? Color.statusSuccess : Color.statusDanger)
                     }
-                    // Habilitado também no lançamento de fatura: o toque explica que a exclusão é pela fatura (o botão
-                    // desabilitado não dizia o motivo).
-                    Button(role: .destructive) {
-                        if e.billId != nil {
-                            toasts.error("Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.")
-                        } else {
-                            deleting = e
+                    LabeledContent("Situação") { StatusBadge(text: e.statusLabel, tone: .finEntry(e.status)) }
+                    InfoRow(label: "Vencimento", value: BR.date(e.dueDate))
+                    if let s = e.settledAt { InfoRow(label: e.isIn ? "Recebida em" : "Paga em", value: BR.date(s)) }
+                    InfoRow(label: e.isIn ? "Recebida de" : "Paga para", value: e.counterpart?.name ?? "—")
+                    InfoRow(label: "Conta", value: e.account?.name ?? lookups.account(e.accountId)?.name)
+                    InfoRow(label: "Tipo", value: e.kindLabel)
+                    InfoRow(label: "Categoria", value: e.category?.name)
+                    InfoRow(label: "Centro de custo", value: e.costCenter?.name ?? "—")
+                    InfoRow(label: "Número do documento", value: e.documentNumber)
+                    if let m = e.matter {
+                        RouteLink(AppRoute.matter(id: m.id)) { InfoRow(label: "Processo", value: m.title ?? "Processo") }
+                    }
+                    if let b = e.bill { InfoRow(label: "Fatura", value: "Nº \(b.number)") }
+                    if e.recurrenceGroupId != nil { InfoRow(label: "Recorrência", value: "Mensal") }
+                }
+                if e.transfer {
+                    Section { BannerView(text: "Transferências são sempre realizadas. Para alterar a transferência, exclua-a e crie outra.", tone: .neutral, systemImage: "info") }
+                }
+                if e.billId != nil {
+                    Section { BannerView(text: "Lançamento gerado por uma fatura. A baixa segue as regras da fatura vinculada.", tone: .neutral, systemImage: "info") }
+                }
+                if let c = e.charge { FinChargeInfoSection(charge: c) }
+
+                Section {
+                    ForEach(e.attachments ?? [], id: \.index) { att in
+                        Button {
+                            Task { await previewer.open({ try await session.finService.downloadEntryAttachment(e.id, index: att.index, name: att.name) }, toasts: toasts) }
+                        } label: {
+                            Label(att.name, systemImage: "doc")
                         }
-                    } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        .accessibilityIdentifier("financial.excluir")
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if access.canWrite, att.id != nil {
+                                Button(role: .destructive) { removingAttachment = att } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            }
+                        }
+                    }
+                    if access.canWrite {
+                        if uploading {
+                            HStack { ProgressView(); Text("Enviando documentos…").foregroundStyle(.secondary) }
+                        } else {
+                            AttachmentPicker(files: $files, label: "Anexar documentos")
+                        }
+                    }
+                } header: {
+                    Text("Anexos do lançamento")
+                } footer: {
+                    if access.canWrite { Text("Os anexos são salvos na hora.") }
+                }
+
+                if access.canWrite {
+                    Section {
+                        if !e.transfer {
+                            Button {
+                                if e.settled { unsettling = true } else { settling = true }
+                            } label: {
+                                Label(e.settled ? "Desfazer baixa" : (e.isIn ? "Marcar como recebida" : "Marcar como paga"), systemImage: e.settled ? OrvyaIcon.reopen : OrvyaIcon.complete)
+                            }
+                            .accessibilityIdentifier("financial.baixar")
+                            Button { editing = true } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                .accessibilityIdentifier("financial.editar")
+                        }
+                        // Habilitado também no lançamento de fatura: o toque explica que a exclusão é pela fatura (o botão
+                        // desabilitado não dizia o motivo).
+                        Button(role: .destructive) {
+                            if e.billId != nil {
+                                toasts.error("Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.")
+                            } else {
+                                deleting = e
+                            }
+                        } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            .accessibilityIdentifier("financial.excluir")
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

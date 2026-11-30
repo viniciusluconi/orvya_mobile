@@ -185,18 +185,21 @@ struct AccountTypeToConfirmSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(message)
-                    if let warning { Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger) }
+                Group {
+                    Section {
+                        Text(message)
+                        if let warning { Label(warning, systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusDanger) }
+                    }
+                    Section {
+                        TextField(expected, text: $typed)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("account.confirmText")
+                    } header: {
+                        Text("Digite \(expected) para confirmar")
+                    }
                 }
-                Section {
-                    TextField(expected, text: $typed)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("account.confirmText")
-                } header: {
-                    Text("Digite \(expected) para confirmar")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

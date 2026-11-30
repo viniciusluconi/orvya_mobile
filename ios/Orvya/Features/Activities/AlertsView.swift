@@ -144,9 +144,12 @@ struct AlertsView: View {
             ErrorStateView(error: error) { await reloadAll() }
         } else if loader.items.isEmpty {
             List {
-                EmptyStateView(title: emptyTitle, systemImage: "bell.slash")
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                Group {
+                    EmptyStateView(title: emptyTitle, systemImage: "bell.slash")
+                        .listRowBackground(Color.clear)
+                        .listRowSeparator(.hidden)
+                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.plain)
@@ -154,17 +157,20 @@ struct AlertsView: View {
         } else {
             let groups = dayGroups(loader.items)
             List(selection: $selection) {
-                ForEach(groups, id: \.title) { g in
-                    Section(g.title) {
-                        ForEach(g.items) { a in
-                            row(a, loader: loader)
+                Group {
+                    ForEach(groups, id: \.title) { g in
+                        Section(g.title) {
+                            ForEach(g.items) { a in
+                                row(a, loader: loader)
+                            }
                         }
                     }
+                    if loader.isLoadingMore {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                            .listRowSeparator(.hidden)
+                    }
                 }
-                if loader.isLoadingMore {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                        .listRowSeparator(.hidden)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.plain)
@@ -476,7 +482,7 @@ private struct AlertRow: View {
                                 .buttonStyle(.borderless)
                                 .accessibilityHint(s.isLowConfidence ? "Sugestão com baixa confiança: confira a data no andamento." : "")
                                 Button { onVote(s, true) } label: {
-                                    Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup")
+                                    Image(systemName: s.feedback == "UP" ? "hand.thumbsup.fill" : "hand.thumbsup").orvyaActionIcon()
                                         .frame(minWidth: 44, minHeight: 44)
                                         .contentShape(Rectangle())
                                 }
@@ -485,7 +491,7 @@ private struct AlertRow: View {
                                 .accessibilityLabel("Sugestão correta")
                                 .accessibilityAddTraits(s.feedback == "UP" ? .isSelected : [])
                                 Button { onVote(s, false) } label: {
-                                    Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown")
+                                    Image(systemName: s.feedback == "DOWN" ? "hand.thumbsdown.fill" : "hand.thumbsdown").orvyaActionIcon()
                                         .frame(minWidth: 44, minHeight: 44)
                                         .contentShape(Rectangle())
                                 }
@@ -591,41 +597,44 @@ struct HearingSuggestionReviewSheet: View {
         let canApply = s.canApply && !session.activityReadOnly && (s.action == "CREATE" || !activityId.isEmpty)
         NavigationStack {
             Form {
-                Section {
-                    Text(s.eventLabel).font(.orvya(.headline))
-                    if let m = alert.matter { Text(m.title).foregroundStyle(Color.graphite) }
-                }
-                Section {
-                    LabeledContent("Tipo", value: s.title)
-                    LabeledContent("Data", value: s.date.map { BR.date($0) } ?? "Não identificada")
-                    LabeledContent("Horário", value: s.time ?? "Não identificado")
-                    if let m = s.modality { LabeledContent("Modalidade", value: ActivityModality.label(m)) }
-                    InfoRow(label: "Local", value: s.location)
-                    InfoRow(label: "Fórum", value: s.courthouse)
-                    InfoRow(label: "Sala", value: s.courtRoom)
-                    InfoRow(label: "Link", value: s.meetingUrl)
-                }
-                if let excerpt = s.excerpt?.nilIfBlank {
-                    Section("Andamento") { Text(excerpt).font(.orvya(.footnote)).textSelection(.enabled) }
-                }
-                if s.event == "RESCHEDULED" && s.action == "CREATE" {
-                    Section { Text("Não há audiência ativa neste processo: a sugestão é criar uma nova.") }
-                }
-                if s.action != "CREATE" {
-                    Section("Audiência ativa") {
-                        Picker("Audiência ativa", selection: $activityId) {
-                            Text("Selecione a audiência").tag("")
-                            ForEach(candidates) { c in
-                                Text(c.title + (c.startAt.map { " · " + BR.dateTime($0, timeZone: tz) } ?? "")).tag(c.id)
+                Group {
+                    Section {
+                        Text(s.eventLabel).font(.orvya(.headline))
+                        if let m = alert.matter { Text(m.title).foregroundStyle(Color.graphite) }
+                    }
+                    Section {
+                        LabeledContent("Tipo", value: s.title)
+                        LabeledContent("Data", value: s.date.map { BR.date($0) } ?? "Não identificada")
+                        LabeledContent("Horário", value: s.time ?? "Não identificado")
+                        if let m = s.modality { LabeledContent("Modalidade", value: ActivityModality.label(m)) }
+                        InfoRow(label: "Local", value: s.location)
+                        InfoRow(label: "Fórum", value: s.courthouse)
+                        InfoRow(label: "Sala", value: s.courtRoom)
+                        InfoRow(label: "Link", value: s.meetingUrl)
+                    }
+                    if let excerpt = s.excerpt?.nilIfBlank {
+                        Section("Andamento") { Text(excerpt).font(.orvya(.footnote)).textSelection(.enabled) }
+                    }
+                    if s.event == "RESCHEDULED" && s.action == "CREATE" {
+                        Section { Text("Não há audiência ativa neste processo: a sugestão é criar uma nova.") }
+                    }
+                    if s.action != "CREATE" {
+                        Section("Audiência ativa") {
+                            Picker("Audiência ativa", selection: $activityId) {
+                                Text("Selecione a audiência").tag("")
+                                ForEach(candidates) { c in
+                                    Text(c.title + (c.startAt.map { " · " + BR.dateTime($0, timeZone: tz) } ?? "")).tag(c.id)
+                                }
                             }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
+                    }
+                    if !s.canApply || session.activityReadOnly {
+                        Section { Text("Seu acesso permite consultar esta sugestão.").foregroundStyle(Color.graphite) }
                     }
                 }
-                if !s.canApply || session.activityReadOnly {
-                    Section { Text("Seu acesso permite consultar esta sugestão.").foregroundStyle(Color.graphite) }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .disabled(saving)

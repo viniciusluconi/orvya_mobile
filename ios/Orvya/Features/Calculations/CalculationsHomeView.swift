@@ -20,28 +20,31 @@ struct CalculationsHomeView: View {
                 DebtCalculationsListView()
             } else {
                 List {
-                    if let integration, !integration.active, let message = integration.message {
-                        Section { BannerView(text: message, tone: .warning) }
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                    Group {
+                        if let integration, !integration.active, let message = integration.message {
+                            Section { BannerView(text: message, tone: .warning) }
+                                .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                                .listRowBackground(Color.clear)
+                        }
+                        Section {
+                            card("Atualização judicial", "Correção, juros e honorários de débitos.", "doc.text.magnifyingglass", .brandNavy, id: "atualizacao") {
+                                DebtCalculationsListView(pushed: true)
+                            }
+                            card("Utilidades", "Tempo, prescrição, simuladores e PDF.", "wrench.and.screwdriver", .graphite, id: "utilidades") {
+                                RgpsUtilitiesView()
+                            }
+                            card("RGPS Benefícios", "Tempo de contribuição e RMI.", "clock", .brandPrimary, id: "beneficios") {
+                                RgpsBenefitsView(id: nil)
+                            }
+                            card("RGPS Atrasados", "Atrasados e valor da causa.", "dollarsign", .statusWarning, id: "atrasados") {
+                                RgpsArrearsView(id: nil)
+                            }
+                            card("Meus cálculos", "Cálculos salvos do escritório.", "folder", .statusSuccess, id: "meus") {
+                                SavedCalculationsView()
+                            }
+                        }
                     }
-                    Section {
-                        card("Atualização judicial", "Correção, juros e honorários de débitos.", "doc.text.magnifyingglass", .brandNavy, id: "atualizacao") {
-                            DebtCalculationsListView(pushed: true)
-                        }
-                        card("Utilidades", "Tempo, prescrição, simuladores e PDF.", "wrench.and.screwdriver", .graphite, id: "utilidades") {
-                            RgpsUtilitiesView()
-                        }
-                        card("RGPS Benefícios", "Tempo de contribuição e RMI.", "clock", .brandPrimary, id: "beneficios") {
-                            RgpsBenefitsView(id: nil)
-                        }
-                        card("RGPS Atrasados", "Atrasados e valor da causa.", "dollarsign", .statusWarning, id: "atrasados") {
-                            RgpsArrearsView(id: nil)
-                        }
-                        card("Meus cálculos", "Cálculos salvos do escritório.", "folder", .statusSuccess, id: "meus") {
-                            SavedCalculationsView()
-                        }
-                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .navigationTitle("Cálculos")
@@ -207,21 +210,24 @@ struct DebtCalculationsListView: View {
                 EmptyStateView(title: "Nenhum cálculo encontrado", systemImage: "line.3.horizontal.decrease")
             } else {
                 List(selection: $selection) {
-                    if model.filtering, let total = loader.total {
-                        Text("\(total) de \(model.grandTotal ?? total) cálculos")
-                            .font(.orvya(.footnote))
-                            .foregroundStyle(.secondary)
-                            .listRowSeparator(.hidden)
-                            .selectionDisabled()
+                    Group {
+                        if model.filtering, let total = loader.total {
+                            Text("\(total) de \(model.grandTotal ?? total) cálculos")
+                                .font(.orvya(.footnote))
+                                .foregroundStyle(.secondary)
+                                .listRowSeparator(.hidden)
+                                .selectionDisabled()
+                        }
+                        ForEach(loader.items) { item in
+                            row(item)
+                                .tag(item.id)
+                                .task { await loader.loadMoreIfNeeded(current: item) }
+                        }
+                        if loader.isLoadingMore {
+                            HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                        }
                     }
-                    ForEach(loader.items) { item in
-                        row(item)
-                            .tag(item.id)
-                            .task { await loader.loadMoreIfNeeded(current: item) }
-                    }
-                    if loader.isLoadingMore {
-                        HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .listStyle(.plain)
@@ -415,7 +421,10 @@ struct CalcShareSheet: View {
     var body: some View {
         NavigationStack {
             List(urls, id: \.self) { url in
-                ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc.richtext") }
+                Group {
+                    ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc.richtext") }
+                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos")

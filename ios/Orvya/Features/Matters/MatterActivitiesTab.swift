@@ -40,42 +40,45 @@ struct MatterActivitiesTab: View {
 
     var body: some View {
         List {
-            Section {
-                if loading && items.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if let error, items.isEmpty {
-                    ErrorStateView(error: error) { await reload() }
-                        .listRowBackground(Color.clear)
-                } else if items.isEmpty {
-                    EmptyStateView(title: "Nenhuma atividade", systemImage: "checklist")
-                        .listRowBackground(Color.clear)
-                }
-                ForEach(items) { a in
-                    NavigationLink(value: AppRoute.activity(id: a.id)) {
-                        MatterActivityRowView(activity: a, responsibleName: responsibleName(a), timeZone: tz)
+            Group {
+                Section {
+                    if loading && items.isEmpty {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    } else if let error, items.isEmpty {
+                        ErrorStateView(error: error) { await reload() }
+                            .listRowBackground(Color.clear)
+                    } else if items.isEmpty {
+                        EmptyStateView(title: "Nenhuma atividade", systemImage: "checklist")
+                            .listRowBackground(Color.clear)
                     }
-                    .task { await loadMore(a) }
-                }
-                if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: {
-                MatterSectionHeader(title: total.map { $0 == 1 ? "1 atividade" : "\(BR.integer($0)) atividades" } ?? "Atividades") {
-                    if !createTypes.isEmpty {
-                        Menu {
-                            ForEach(createTypes, id: \.self) { t in
-                                Button {
-                                    open(t == "RECORD" ? .record : .activity(type: t, movementId: nil, suggestion: nil))
-                                } label: {
-                                    Label(MatterActivityLabels.type(t), systemImage: MatterActivityIcons.symbol(t))
-                                }
-                            }
-                        } label: {
-                            MatterHeaderIcon("plus")
+                    ForEach(items) { a in
+                        RouteLink(AppRoute.activity(id: a.id)) {
+                            MatterActivityRowView(activity: a, responsibleName: responsibleName(a), timeZone: tz)
                         }
-                        .accessibilityLabel("Adicionar atividade")
-                        .accessibilityIdentifier("matters.atividades.adicionar")
+                        .task { await loadMore(a) }
+                    }
+                    if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                } header: {
+                    MatterSectionHeader(title: total.map { $0 == 1 ? "1 atividade" : "\(BR.integer($0)) atividades" } ?? "Atividades") {
+                        if !createTypes.isEmpty {
+                            Menu {
+                                ForEach(createTypes, id: \.self) { t in
+                                    Button {
+                                        open(t == "RECORD" ? .record : .activity(type: t, movementId: nil, suggestion: nil))
+                                    } label: {
+                                        Label(MatterActivityLabels.type(t), systemImage: MatterActivityIcons.symbol(t))
+                                    }
+                                }
+                            } label: {
+                                MatterHeaderIcon("plus")
+                            }
+                            .accessibilityLabel("Adicionar atividade")
+                            .accessibilityIdentifier("matters.atividades.adicionar")
+                        }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -214,50 +217,53 @@ struct MatterActivityFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                if let loadError {
-                    Section { ErrorStateView(error: loadError) { await prepare(force: true) } }
-                }
-                Section {
-                    LabeledContent("Processo", value: matter.title)
-                    if let suggestion {
-                        Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    if let loadError {
+                        Section { ErrorStateView(error: loadError) { await prepare(force: true) } }
+                    }
+                    Section {
+                        LabeledContent("Processo", value: matter.title)
+                        if let suggestion {
+                            Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        }
+                    }
+                    Section("Título") {
+                        Picker("Título", selection: $titleItemId) {
+                            Text("Selecione").tag("")
+                            ForEach(titleItems) { item in Text(item.name).tag(item.id) }
+                        }
+                        .accessibilityIdentifier("matters.atividade.titulo")
+                        FieldErrorText(message: localErrors["titleItemId"] ?? runner.message(for: "titleItemId") ?? runner.message(for: "title"))
+                        TextField("Novo título", text: $newTitle)
+                            .submitLabel(.done)
+                            .onSubmit { Task { await createTitle() } }
+                        // Campo cinza de adicionar, na linha de baixo do novo título (sem o texto azul de link).
+                        Button { Task { await createTitle() } } label: {
+                            Label("Adicionar", systemImage: "plus")
+                        }
+                        .orvyaAddField()
+                        .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
+                    }
+                    dateSection
+                    if type == "HEARING" { hearingSection }
+                    Section {
+                        MatterSuggestField(title: "Responsável", type: .responsible, selection: $responsible, placeholder: "Usuário ou equipe", identifier: "matters.atividade.responsavel")
+                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
+                        Picker("Prioridade", selection: $priority) {
+                            ForEach(MatterActivityLabels.priorities, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                        // Tarefa vai para a lista padrão (obrigatória no backend), sem escolha na tela.
+                        if type == "TASK" { FieldErrorText(message: runner.message(for: "taskListId")) }
+                    }
+                    Section("Descrição") {
+                        TextField("Observações", text: $description, axis: .vertical)
+                            .lineLimit(3...10)
                     }
                 }
-                Section("Título") {
-                    Picker("Título", selection: $titleItemId) {
-                        Text("Selecione").tag("")
-                        ForEach(titleItems) { item in Text(item.name).tag(item.id) }
-                    }
-                    .accessibilityIdentifier("matters.atividade.titulo")
-                    FieldErrorText(message: localErrors["titleItemId"] ?? runner.message(for: "titleItemId") ?? runner.message(for: "title"))
-                    TextField("Novo título", text: $newTitle)
-                        .submitLabel(.done)
-                        .onSubmit { Task { await createTitle() } }
-                    // Campo cinza de adicionar, na linha de baixo do novo título (sem o texto azul de link).
-                    Button { Task { await createTitle() } } label: {
-                        Label("Adicionar", systemImage: "plus")
-                    }
-                    .orvyaAddField()
-                    .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
-                }
-                dateSection
-                if type == "HEARING" { hearingSection }
-                Section {
-                    MatterSuggestField(title: "Responsável", type: .responsible, selection: $responsible, placeholder: "Usuário ou equipe", identifier: "matters.atividade.responsavel")
-                    FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
-                    Picker("Prioridade", selection: $priority) {
-                        ForEach(MatterActivityLabels.priorities, id: \.value) { Text($0.label).tag($0.value) }
-                    }
-                    // Tarefa vai para a lista padrão (obrigatória no backend), sem escolha na tela.
-                    if type == "TASK" { FieldErrorText(message: runner.message(for: "taskListId")) }
-                }
-                Section("Descrição") {
-                    TextField("Observações", text: $description, axis: .vertical)
-                        .lineLimit(3...10)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Adicionar \(typeLabel.lowercased())")
@@ -432,22 +438,25 @@ struct MatterRecordFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    Section { LabeledContent("Processo", value: matter.title) }
+                    Section("Registro") {
+                        TextField("Texto do registro", text: $text, axis: .vertical)
+                            .lineLimit(4...14)
+                            .accessibilityIdentifier("matters.registro.texto")
+                        FieldErrorText(message: emptyError ?? runner.message(for: "contentHtml"))
+                    }
+                    Section {
+                        MatterMemberField(title: "Responsável", userId: $responsibleId)
+                        DatePicker("Data", selection: $day, displayedComponents: .date)
+                        Toggle("Informar hora", isOn: $hasTime)
+                        if hasTime { DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute) }
+                    }
                 }
-                Section { LabeledContent("Processo", value: matter.title) }
-                Section("Registro") {
-                    TextField("Texto do registro", text: $text, axis: .vertical)
-                        .lineLimit(4...14)
-                        .accessibilityIdentifier("matters.registro.texto")
-                    FieldErrorText(message: emptyError ?? runner.message(for: "contentHtml"))
-                }
-                Section {
-                    MatterMemberField(title: "Responsável", userId: $responsibleId)
-                    DatePicker("Data", selection: $day, displayedComponents: .date)
-                    Toggle("Informar hora", isOn: $hasTime)
-                    if hasTime { DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute) }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Adicionar registro")

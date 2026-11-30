@@ -63,32 +63,35 @@ struct PlanUsageView: View {
     private func list(_ o: SubscriptionOverview) -> some View {
         let tz = session.me?.timeZone ?? .saoPaulo
         List {
-            if o.mode == "SIMULATED" || o.mode == "SANDBOX" {
-                Section {
-                    BannerView(text: o.mode == "SIMULATED" ? "Ambiente de demonstração: as faturas são simuladas." : "Ambiente sandbox: as faturas são de teste.", tone: .info, systemImage: "testtube.2")
+            Group {
+                if o.mode == "SIMULATED" || o.mode == "SANDBOX" {
+                    Section {
+                        BannerView(text: o.mode == "SIMULATED" ? "Ambiente de demonstração: as faturas são simuladas." : "Ambiente sandbox: as faturas são de teste.", tone: .info, systemImage: "testtube.2")
+                    }
+                    .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                    .listRowBackground(Color.clear)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-            if o.tenant.readOnly {
-                Section {
-                    BannerView(text: "O escritório está em modo somente leitura. A regularização da assinatura é feita no Orvya pelo navegador.", tone: .warning, systemImage: "lock")
+                if o.tenant.readOnly {
+                    Section {
+                        BannerView(text: "O escritório está em modo somente leitura. A regularização da assinatura é feita no Orvya pelo navegador.", tone: .warning, systemImage: "lock")
+                    }
+                    .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                    .listRowBackground(Color.clear)
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-            if let overdue = o.overdueInvoice {
-                Section {
-                    NavigationLink { InvoiceDetailView(invoice: overdue) } label: {
-                        Label("Fatura vencida em \(BR.date(overdue.dueDate, timeZone: .saoPaulo)): \(overdue.title).", systemImage: "exclamationmark.triangle")
-                            .font(.orvya(.subheadline))
-                            .foregroundStyle(Color.statusDanger)
+                if let overdue = o.overdueInvoice {
+                    Section {
+                        NavigationLink { InvoiceDetailView(invoice: overdue) } label: {
+                            Label("Fatura vencida em \(BR.date(overdue.dueDate, timeZone: .saoPaulo)): \(overdue.title).", systemImage: "exclamationmark.triangle")
+                                .font(.orvya(.subheadline))
+                                .foregroundStyle(Color.statusDanger)
+                        }
                     }
                 }
+                subscriptionSection(o, tz: tz)
+                usageSection(o)
+                invoicesSection(tz: tz)
             }
-            subscriptionSection(o, tz: tz)
-            usageSection(o)
-            invoicesSection(tz: tz)
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .refreshable { await load() }
@@ -252,19 +255,22 @@ struct PlanCancelSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Motivo", selection: $reason) {
-                        Text("Selecione").tag("")
-                        ForEach(SubscriptionOverview.cancelReasons, id: \.self) { Text($0).tag($0) }
+                Group {
+                    Section {
+                        Picker("Motivo", selection: $reason) {
+                            Text("Selecione").tag("")
+                            ForEach(SubscriptionOverview.cancelReasons, id: \.self) { Text($0).tag($0) }
+                        }
+                        .accessibilityIdentifier("plan.cancel.reason")
+                        FieldErrorText(message: runner.message(for: "reason"))
+                        TextField("Detalhes", text: $detail, axis: .vertical)
+                            .lineLimit(3...8)
+                        FieldErrorText(message: runner.message(for: "detail"))
+                    } footer: {
+                        Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
                     }
-                    .accessibilityIdentifier("plan.cancel.reason")
-                    FieldErrorText(message: runner.message(for: "reason"))
-                    TextField("Detalhes", text: $detail, axis: .vertical)
-                        .lineLimit(3...8)
-                    FieldErrorText(message: runner.message(for: "detail"))
-                } footer: {
-                    Text("O cancelamento vale no fim do período já pago. Até lá, o escritório continua com acesso.")
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -317,28 +323,31 @@ struct InvoiceDetailView: View {
         AccountLoadView(state: state, retry: load) { i in
             let tz = session.me?.timeZone ?? .saoPaulo
             List {
-                Section {
-                    LabeledContent("Descrição", value: i.title)
-                    LabeledContent("Tipo", value: i.kindLabel)
-                    LabeledContent("Vencimento", value: BR.date(i.dueDate, timeZone: .saoPaulo))
-                    LabeledContent("Situação") { StatusBadge(text: i.statusLabel, tone: PlanUsageView.invoiceTone(i.status)) }
-                    InfoRow(label: "Forma", value: i.billingTypeLabel)
-                    InfoRow(label: "Pago em", value: i.paidAt.map { BR.dateTime($0, timeZone: tz) })
-                    InfoRow(label: "Cancelada em", value: i.canceledAt.map { BR.dateTime($0, timeZone: tz) })
-                    InfoRow(label: "Emissão", value: i.issuanceLabel)
-                    InfoRow(label: "Criada em", value: i.createdAt.map { BR.dateTime($0, timeZone: tz) })
-                }
-                if let reason = i.failureReason?.nilIfBlank {
-                    Section("Observação") { Text(reason) }
-                }
-                if i.simulated == true {
-                    Section { Text("Fatura simulada (ambiente de demonstração).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                }
-                if i.isOpen {
+                Group {
                     Section {
-                        Text("O pagamento das faturas do Orvya é feito pelo navegador, no Plano de uso.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        LabeledContent("Descrição", value: i.title)
+                        LabeledContent("Tipo", value: i.kindLabel)
+                        LabeledContent("Vencimento", value: BR.date(i.dueDate, timeZone: .saoPaulo))
+                        LabeledContent("Situação") { StatusBadge(text: i.statusLabel, tone: PlanUsageView.invoiceTone(i.status)) }
+                        InfoRow(label: "Forma", value: i.billingTypeLabel)
+                        InfoRow(label: "Pago em", value: i.paidAt.map { BR.dateTime($0, timeZone: tz) })
+                        InfoRow(label: "Cancelada em", value: i.canceledAt.map { BR.dateTime($0, timeZone: tz) })
+                        InfoRow(label: "Emissão", value: i.issuanceLabel)
+                        InfoRow(label: "Criada em", value: i.createdAt.map { BR.dateTime($0, timeZone: tz) })
+                    }
+                    if let reason = i.failureReason?.nilIfBlank {
+                        Section("Observação") { Text(reason) }
+                    }
+                    if i.simulated == true {
+                        Section { Text("Fatura simulada (ambiente de demonstração).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                    }
+                    if i.isOpen {
+                        Section {
+                            Text("O pagamento das faturas do Orvya é feito pelo navegador, no Plano de uso.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .refreshable { await load() }

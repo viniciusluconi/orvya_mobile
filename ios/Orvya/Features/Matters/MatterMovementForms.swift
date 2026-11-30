@@ -62,49 +62,52 @@ struct MatterMovementFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                if matter == nil {
-                    Section {
-                        MatterSuggestField(title: "Processo", type: .matter, selection: $picked, placeholder: "Selecionar")
-                        FieldErrorText(message: localErrors["matter"])
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
                     }
-                } else if let matter {
-                    Section { LabeledContent("Processo", value: matter.title) }
-                }
-                Section("Andamento") {
-                    TextField("Texto do andamento", text: $text, axis: .vertical)
-                        .lineLimit(4...14)
-                        .accessibilityIdentifier("matters.andamento.texto")
-                    FieldErrorText(message: localErrors["contentHtml"] ?? runner.message(for: "contentHtml"))
-                    if movement != nil, movement.map({ $0.contentHtml.contains("<strong") || $0.contentHtml.contains("<em") || $0.contentHtml.contains("<ul") }) == true {
-                        Text("A formatação (negrito, listas) é substituída por texto simples ao salvar pelo app.")
-                            .font(.orvya(.footnote))
-                            .foregroundStyle(Color.graphite)
+                    if matter == nil {
+                        Section {
+                            MatterSuggestField(title: "Processo", type: .matter, selection: $picked, placeholder: "Selecionar")
+                            FieldErrorText(message: localErrors["matter"])
+                        }
+                    } else if let matter {
+                        Section { LabeledContent("Processo", value: matter.title) }
                     }
-                }
-                Section {
-                    MatterMemberField(title: "Responsável", userId: $responsibleId, identifier: "matters.andamento.responsavel")
-                    FieldErrorText(message: runner.message(for: "responsibleId"))
-                    DatePicker("Data", selection: $day, displayedComponents: .date)
-                    Toggle("Informar hora", isOn: $hasTime)
-                    if hasTime {
-                        DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute)
-                    }
-                    FieldErrorText(message: runner.message(for: "date") ?? runner.message(for: "time"))
-                    if !instances.isEmpty {
-                        Picker("Instância", selection: $instanceId) {
-                            Text("Processo principal").tag("")
-                            ForEach(instances) { i in Text(i.label).tag(i.id) }
+                    Section("Andamento") {
+                        TextField("Texto do andamento", text: $text, axis: .vertical)
+                            .lineLimit(4...14)
+                            .accessibilityIdentifier("matters.andamento.texto")
+                        FieldErrorText(message: localErrors["contentHtml"] ?? runner.message(for: "contentHtml"))
+                        if movement != nil, movement.map({ $0.contentHtml.contains("<strong") || $0.contentHtml.contains("<em") || $0.contentHtml.contains("<ul") }) == true {
+                            Text("A formatação (negrito, listas) é substituída por texto simples ao salvar pelo app.")
+                                .font(.orvya(.footnote))
+                                .foregroundStyle(Color.graphite)
                         }
                     }
+                    Section {
+                        MatterMemberField(title: "Responsável", userId: $responsibleId, identifier: "matters.andamento.responsavel")
+                        FieldErrorText(message: runner.message(for: "responsibleId"))
+                        DatePicker("Data", selection: $day, displayedComponents: .date)
+                        Toggle("Informar hora", isOn: $hasTime)
+                        if hasTime {
+                            DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute)
+                        }
+                        FieldErrorText(message: runner.message(for: "date") ?? runner.message(for: "time"))
+                        if !instances.isEmpty {
+                            Picker("Instância", selection: $instanceId) {
+                                Text("Processo principal").tag("")
+                                ForEach(instances) { i in Text(i.label).tag(i.id) }
+                            }
+                        }
+                    }
+                    Section {
+                        Toggle("Compartilhar com o cliente no portal", isOn: $share)
+                            .accessibilityIdentifier("matters.andamento.compartilhar")
+                        FieldErrorText(message: runner.message(for: "shareWithClient"))
+                    }
                 }
-                Section {
-                    Toggle("Compartilhar com o cliente no portal", isOn: $share)
-                        .accessibilityIdentifier("matters.andamento.compartilhar")
-                    FieldErrorText(message: runner.message(for: "shareWithClient"))
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(movement == nil ? "Adicionar andamento" : "Editar andamento")
@@ -207,56 +210,59 @@ private struct MattersHistoryContent: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                Picker("Fonte", selection: Binding(get: { model.source }, set: { value in
-                    model.source = value
-                    Task { await loader.reload() }
-                })) {
-                    Text("Todos").tag("ALL")
-                    Text("Manuais").tag("MANUAL")
-                    Text("Automáticos").tag("AUTOMATIC")
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .selectionDisabled()
-                .accessibilityIdentifier("matters.historico.fonte")
-                if let q = model.q {
-                    Button {
-                        model.q = nil
+            Group {
+                Section {
+                    Picker("Fonte", selection: Binding(get: { model.source }, set: { value in
+                        model.source = value
                         Task { await loader.reload() }
-                    } label: {
-                        Label("Busca: \(q)", systemImage: "xmark")
+                    })) {
+                        Text("Todos").tag("ALL")
+                        Text("Manuais").tag("MANUAL")
+                        Text("Automáticos").tag("AUTOMATIC")
                     }
-                    .selectionDisabled()
-                    .accessibilityLabel("Remover busca \(q)")
-                }
-            }
-            if !loader.loadedOnce && loader.isLoading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-            } else if let error = loader.error, loader.items.isEmpty {
-                ErrorStateView(error: error) { await loader.reload() }
+                    .pickerStyle(.segmented)
                     .listRowBackground(Color.clear)
-            } else if loader.items.isEmpty {
-                Group {
-                    if model.q != nil || model.source != "ALL" {
-                        EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "magnifyingglass")
-                    } else {
-                        EmptyStateView(title: "Nenhum andamento", message: "Os andamentos manuais e os dos tribunais aparecem aqui.", systemImage: "clock.arrow.circlepath")
+                    .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                    .selectionDisabled()
+                    .accessibilityIdentifier("matters.historico.fonte")
+                    if let q = model.q {
+                        Button {
+                            model.q = nil
+                            Task { await loader.reload() }
+                        } label: {
+                            Label("Busca: \(q)", systemImage: "xmark")
+                        }
+                        .selectionDisabled()
+                        .accessibilityLabel("Remover busca \(q)")
                     }
                 }
-                .listRowBackground(Color.clear)
+                if !loader.loadedOnce && loader.isLoading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if let error = loader.error, loader.items.isEmpty {
+                    ErrorStateView(error: error) { await loader.reload() }
+                        .listRowBackground(Color.clear)
+                } else if loader.items.isEmpty {
+                    Group {
+                        if model.q != nil || model.source != "ALL" {
+                            EmptyStateView(title: "Nenhum andamento encontrado", systemImage: "magnifyingglass")
+                        } else {
+                            EmptyStateView(title: "Nenhum andamento", message: "Os andamentos manuais e os dos tribunais aparecem aqui.", systemImage: "clock.arrow.circlepath")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                }
+                ForEach(loader.items) { mv in
+                    MatterMovementRow(movement: mv, matter: nil, showMatter: true, query: model.q ?? "", showActions: true, open: nil,
+                                      onChanged: { await movementsChanged() },
+                                      onEdit: { editing = $0 },
+                                      onCreateActivity: { movement, kind in
+                                          activity = MatterActivityRequest(matter: MatterChoice(id: movement.matterId, title: movement.matter?.title ?? "Processo"), type: kind, movementId: movement.id)
+                                      })
+                        .task { await loader.loadMoreIfNeeded(current: mv) }
+                }
+                if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
             }
-            ForEach(loader.items) { mv in
-                MatterMovementRow(movement: mv, matter: nil, showMatter: true, query: model.q ?? "", showActions: true, open: nil,
-                                  onChanged: { await movementsChanged() },
-                                  onEdit: { editing = $0 },
-                                  onCreateActivity: { movement, kind in
-                                      activity = MatterActivityRequest(matter: MatterChoice(id: movement.matterId, title: movement.matter?.title ?? "Processo"), type: kind, movementId: movement.id)
-                                  })
-                    .task { await loader.loadMoreIfNeeded(current: mv) }
-            }
-            if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

@@ -88,56 +88,59 @@ struct AdminMembersList: View {
         let seats = usage?.seats
         AccountLoadView(state: state, retry: load) { members in
             List(selection: $selection) {
-                Section {
-                    Toggle("Apenas ativos", isOn: $activeOnly)
-                    if let seats {
-                        LabeledContent("Vagas", value: "\(seats.used) de \(Int(seats.max)) \(seats.max == 1 ? "usuário" : "usuários")")
-                        if !seats.hasAvailable {
-                            Text("Para adicionar mais usuários, é preciso um plano com mais vagas. Fale com o administrador da assinatura.")
-                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                Group {
+                    Section {
+                        Toggle("Apenas ativos", isOn: $activeOnly)
+                        if let seats {
+                            LabeledContent("Vagas", value: "\(seats.used) de \(Int(seats.max)) \(seats.max == 1 ? "usuário" : "usuários")")
+                            if !seats.hasAvailable {
+                                Text("Para adicionar mais usuários, é preciso um plano com mais vagas. Fale com o administrador da assinatura.")
+                                    .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    Section {
+                        if members.isEmpty {
+                            Text("Nenhum usuário encontrado").foregroundStyle(.secondary)
+                        }
+                        ForEach(members) { m in
+                            // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                            Group {
+                                if editMode.isEditing || readOnly {
+                                    row(m)
+                                } else {
+                                    Button { form = .edit(m) } label: { row(m) }
+                                        .foregroundStyle(Color.orvyaInk)
+                                }
+                            }
+                                .tag(m.id)
+                                // Ícones e cores das mesmas ações do menu de contexto, nas cores do Orvya.
+                                .swipeActions(edge: .trailing) {
+                                    if !readOnly {
+                                        if m.canDelete {
+                                            Button(role: .destructive) { confirmDelete = m } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                        }
+                                        if m.canDeactivate {
+                                            Button { confirmDeactivate = m } label: { Label("Desativar", systemImage: "person.fill.xmark") }
+                                                .tint(Color.statusWarning)
+                                        }
+                                        if m.canReactivate {
+                                            Button { Task { await setStatus(m, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
+                                                .tint(Color.statusSuccess)
+                                        }
+                                    }
+                                }
+                                .swipeActions(edge: .leading) {
+                                    if !readOnly, m.canResend {
+                                        Button { Task { await resend(m) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
+                                            .tint(Color.brandPrimary)
+                                    }
+                                }
+                                .contextMenu { menu(m) }
                         }
                     }
                 }
-                Section {
-                    if members.isEmpty {
-                        Text("Nenhum usuário encontrado").foregroundStyle(.secondary)
-                    }
-                    ForEach(members) { m in
-                        // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
-                        Group {
-                            if editMode.isEditing || readOnly {
-                                row(m)
-                            } else {
-                                Button { form = .edit(m) } label: { row(m) }
-                                    .foregroundStyle(Color.orvyaInk)
-                            }
-                        }
-                            .tag(m.id)
-                            // Ícones e cores das mesmas ações do menu de contexto, nas cores do Orvya.
-                            .swipeActions(edge: .trailing) {
-                                if !readOnly {
-                                    if m.canDelete {
-                                        Button(role: .destructive) { confirmDelete = m } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                    }
-                                    if m.canDeactivate {
-                                        Button { confirmDeactivate = m } label: { Label("Desativar", systemImage: "person.fill.xmark") }
-                                            .tint(Color.statusWarning)
-                                    }
-                                    if m.canReactivate {
-                                        Button { Task { await setStatus(m, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
-                                            .tint(Color.statusSuccess)
-                                    }
-                                }
-                            }
-                            .swipeActions(edge: .leading) {
-                                if !readOnly, m.canResend {
-                                    Button { Task { await resend(m) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
-                                        .tint(Color.brandPrimary)
-                                }
-                            }
-                            .contextMenu { menu(m) }
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.editMode, $editMode)
@@ -321,63 +324,66 @@ struct AdminMemberFormSheet: View {
         let info = AccessProfileInfo.of(profile)
         NavigationStack {
             Form {
-                Section {
-                    TextField("Nome", text: $name)
-                        .textInputAutocapitalization(.words)
-                        .disabled(member != nil)
-                        .accessibilityIdentifier("admin.member.name")
-                    FieldErrorText(message: runner.message(for: "name"))
-                    TextField("E-mail", text: $email)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .disabled(member != nil)
-                        .accessibilityIdentifier("admin.member.email")
-                    FieldErrorText(message: runner.message(for: "email"))
-                } footer: {
-                    if member != nil { Text("O próprio usuário altera o nome no perfil.") }
-                }
-                Section {
-                    Picker("Perfil de acesso", selection: $profile) {
-                        ForEach(AccessProfile.allCases, id: \.self) { p in Text(p.label).tag(p) }
+                Group {
+                    Section {
+                        TextField("Nome", text: $name)
+                            .textInputAutocapitalization(.words)
+                            .disabled(member != nil)
+                            .accessibilityIdentifier("admin.member.name")
+                        FieldErrorText(message: runner.message(for: "name"))
+                        TextField("E-mail", text: $email)
+                            .keyboardType(.emailAddress)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .disabled(member != nil)
+                            .accessibilityIdentifier("admin.member.email")
+                        FieldErrorText(message: runner.message(for: "email"))
+                    } footer: {
+                        if member != nil { Text("O próprio usuário altera o nome no perfil.") }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    FieldErrorText(message: runner.message(for: "profile"))
-                } header: {
-                    Text("Perfil de acesso")
-                }
-                Section {
-                    Text("\(profile.label) — \(info.usage)").font(.orvya(.footnote))
-                    LabeledContent("Nível de permissões", value: info.level).font(.orvya(.footnote))
-                    ForEach(info.can, id: \.self) { Label($0, systemImage: "checkmark").font(.orvya(.footnote)) }
-                    ForEach(info.cannot, id: \.self) { Label($0, systemImage: "xmark").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
-                }
-                Section {
-                    if profile != .collaborator {
-                        Toggle(isOn: $isAdmin) {
-                            VStack(alignment: .leading) {
-                                Text("Administrador do escritório")
-                                Text("Pode configurar o Orvya, criar usuários e editar perfis de acesso.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                    Section {
+                        Picker("Perfil de acesso", selection: $profile) {
+                            ForEach(AccessProfile.allCases, id: \.self) { p in Text(p.label).tag(p) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        FieldErrorText(message: runner.message(for: "profile"))
+                    } header: {
+                        Text("Perfil de acesso")
+                    }
+                    Section {
+                        Text("\(profile.label) — \(info.usage)").font(.orvya(.footnote))
+                        LabeledContent("Nível de permissões", value: info.level).font(.orvya(.footnote))
+                        ForEach(info.can, id: \.self) { Label($0, systemImage: "checkmark").font(.orvya(.footnote)) }
+                        ForEach(info.cannot, id: \.self) { Label($0, systemImage: "xmark").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
+                    }
+                    Section {
+                        if profile != .collaborator {
+                            Toggle(isOn: $isAdmin) {
+                                VStack(alignment: .leading) {
+                                    Text("Administrador do escritório")
+                                    Text("Pode configurar o Orvya, criar usuários e editar perfis de acesso.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
                             }
                         }
-                    }
-                    FieldErrorText(message: runner.message(for: "isAdmin"))
-                    Toggle(isOn: $financial) {
-                        VStack(alignment: .leading) {
-                            Text("Acesso ao módulo financeiro")
-                            Text("Lançamentos, faturas, fluxo de caixa, contas e centros de custo.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        FieldErrorText(message: runner.message(for: "isAdmin"))
+                        Toggle(isOn: $financial) {
+                            VStack(alignment: .leading) {
+                                Text("Acesso ao módulo financeiro")
+                                Text("Lançamentos, faturas, fluxo de caixa, contas e centros de custo.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                            }
                         }
-                    }
-                    Toggle(isOn: $honoraries) {
-                        VStack(alignment: .leading) {
-                            Text("Acesso aos honorários fora do módulo financeiro")
-                            Text("Honorários nos contatos e na aba Honorários do Financeiro.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        Toggle(isOn: $honoraries) {
+                            VStack(alignment: .leading) {
+                                Text("Acesso aos honorários fora do módulo financeiro")
+                                Text("Honorários nos contatos e na aba Honorários do Financeiro.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                            }
                         }
+                    } footer: {
+                        if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
                     }
-                } footer: {
-                    if member == nil { Text("O convite chega por e-mail e vale por 7 dias.") }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -453,42 +459,45 @@ struct AdminPortalClientsList: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { clients in
             List(selection: $selection) {
-                Section {
-                    if clients.isEmpty {
-                        EmptyStateView(title: "Nenhum cliente no portal", message: "Convide clientes para acompanharem processos, documentos e faturas pelo portal.", systemImage: "person.crop.rectangle")
-                            .listRowBackground(Color.clear)
-                    }
-                    ForEach(clients) { c in
-                        row(c)
-                            .tag(c.id)
-                            .swipeActions(edge: .trailing) {
-                                if !readOnly {
-                                    if c.status != "INACTIVE" {
-                                        Button(role: .destructive) { confirmDeactivate = c } label: { Label("Desativar", systemImage: "person.fill.xmark") }
+                Group {
+                    Section {
+                        if clients.isEmpty {
+                            EmptyStateView(title: "Nenhum cliente no portal", message: "Convide clientes para acompanharem processos, documentos e faturas pelo portal.", systemImage: "person.crop.rectangle")
+                                .listRowBackground(Color.clear)
+                        }
+                        ForEach(clients) { c in
+                            row(c)
+                                .tag(c.id)
+                                .swipeActions(edge: .trailing) {
+                                    if !readOnly {
+                                        if c.status != "INACTIVE" {
+                                            Button(role: .destructive) { confirmDeactivate = c } label: { Label("Desativar", systemImage: "person.fill.xmark") }
+                                        }
+                                        if c.canReactivate {
+                                            Button { Task { await setStatus(c, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
+                                                .tint(Color.statusSuccess)
+                                        }
                                     }
-                                    if c.canReactivate {
-                                        Button { Task { await setStatus(c, .active) } } label: { Label("Reativar", systemImage: "person.fill.checkmark") }
-                                            .tint(Color.statusSuccess)
+                                }
+                                .swipeActions(edge: .leading) {
+                                    if !readOnly, c.canResend {
+                                        Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
+                                            .tint(Color.brandPrimary)
                                     }
                                 }
-                            }
-                            .swipeActions(edge: .leading) {
-                                if !readOnly, c.canResend {
-                                    Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") }
-                                        .tint(Color.brandPrimary)
+                                .contextMenu {
+                                    if !readOnly {
+                                        if c.canResend { Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") } }
+                                        if c.status != "INACTIVE" { Button(role: .destructive) { confirmDeactivate = c } label: { DestructiveLabel("Desativar acesso", systemImage: "person.fill.xmark") } }
+                                        if c.canReactivate { Button { Task { await setStatus(c, .active) } } label: { Label("Reativar acesso", systemImage: "person.fill.checkmark") } }
+                                    }
                                 }
-                            }
-                            .contextMenu {
-                                if !readOnly {
-                                    if c.canResend { Button { Task { await resend(c) } } label: { Label("Reenviar convite", systemImage: "paperplane") } }
-                                    if c.status != "INACTIVE" { Button(role: .destructive) { confirmDeactivate = c } label: { DestructiveLabel("Desativar acesso", systemImage: "person.fill.xmark") } }
-                                    if c.canReactivate { Button { Task { await setStatus(c, .active) } } label: { Label("Reativar acesso", systemImage: "person.fill.checkmark") } }
-                                }
-                            }
+                        }
+                    } footer: {
+                        Text("Clientes do portal não ocupam vagas de usuário.")
                     }
-                } footer: {
-                    Text("Clientes do portal não ocupam vagas de usuário.")
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.editMode, $editMode)
@@ -616,22 +625,25 @@ struct AdminPortalClientSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    EntityPicker(title: "Cliente", type: .client, selection: $contact, placeholder: "Encontre um cliente")
-                    FieldErrorText(message: runner.message(for: "contactId"))
-                    HStack {
-                        TextField("E-mail", text: Binding(get: { email }, set: { email = $0; manual = true }))
-                            .keyboardType(.emailAddress)
-                            .textContentType(.emailAddress)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .accessibilityIdentifier("admin.portal.email")
-                        if looking { ProgressView() }
+                Group {
+                    Section {
+                        EntityPicker(title: "Cliente", type: .client, selection: $contact, placeholder: "Encontre um cliente")
+                        FieldErrorText(message: runner.message(for: "contactId"))
+                        HStack {
+                            TextField("E-mail", text: Binding(get: { email }, set: { email = $0; manual = true }))
+                                .keyboardType(.emailAddress)
+                                .textContentType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .accessibilityIdentifier("admin.portal.email")
+                            if looking { ProgressView() }
+                        }
+                        FieldErrorText(message: runner.message(for: "email"))
+                    } footer: {
+                        Text("O cliente recebe por e-mail o link para criar a senha.")
                     }
-                    FieldErrorText(message: runner.message(for: "email"))
-                } footer: {
-                    Text("O cliente recebe por e-mail o link para criar a senha.")
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

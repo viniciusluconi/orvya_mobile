@@ -1,8 +1,9 @@
 import OrvyaKit
 import SwiftUI
 
-/// Visão geral do processo no iPhone: próximas atividades, dados processuais e partes e envolvidos (o título fica na
-/// barra de navegação; andamentos, documentos e financeiro estão nas próprias abas).
+/// Visão geral do processo no iPhone: dados processuais e partes e envolvidos (o título fica na barra de navegação;
+/// andamentos, documentos e financeiro estão nas próprias abas). O bloco "Próximas atividades" saiu a pedido do dono
+/// do produto (30/11/2026); as atividades seguem na aba Atividades.
 struct MatterOverviewTab: View {
     let overview: MatterOverview
     let refreshToken: Int
@@ -22,9 +23,11 @@ struct MatterOverviewTab: View {
 
     var body: some View {
         List {
-            upcomingSection
-            dataSection
-            partiesSection
+            Group {
+                dataSection
+                partiesSection
+            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -39,82 +42,6 @@ struct MatterOverviewTab: View {
         if let docs = try? await linked.contactDocuments(ids: ids) {
             documents = Dictionary(docs.map { ($0.id, $0.label) }, uniquingKeysWith: { a, _ in a })
         }
-    }
-
-    // MARK: - Próximas atividades
-
-    private var createTypes: [String] {
-        guard !readOnly else { return [] }
-        return ["DEADLINE", "HEARING", "TASK", "EVENT"].filter { t in ActivityType(rawValue: t).map { session.member?.canCreateActivity($0) ?? false } ?? false }
-    }
-
-    private var upcomingSection: some View {
-        Section {
-            if overview.nextActivities.items.isEmpty {
-                Text("Nenhuma atividade em aberto").foregroundStyle(Color.graphite)
-            }
-            ForEach(overview.nextActivities.items) { a in
-                NavigationLink(value: AppRoute.activity(id: a.id)) {
-                    HStack(alignment: .top, spacing: 10) {
-                        Image(systemName: MatterActivityIcons.symbol(a.type))
-                            .foregroundStyle(Color.orvyaIcon)
-                            .frame(width: 22)
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(a.title).lineLimit(2)
-                            HStack(spacing: 6) {
-                                let hint = activityHint(a)
-                                Text(activityWhen(a))
-                                    .foregroundStyle(hint?.late == true ? Color.statusDanger : Color.graphite)
-                                if let hint { StatusBadge(text: hint.label, tone: hint.late ? .danger : hint.soon ? .warning : .neutral) }
-                            }
-                            .font(.orvya(.footnote))
-                            .monospacedDigit()
-                        }
-                        Spacer(minLength: 0)
-                        if let name = a.responsibleName { AvatarView(name: name, size: 26) }
-                    }
-                }
-                .accessibilityLabel("\(MatterActivityLabels.type(a.type)): \(a.title), \(activityWhen(a))")
-            }
-            if overview.nextActivities.open > 0 {
-                Button("Ver todas (\(overview.nextActivities.open))") { select(.activities, nil) }
-            }
-        } header: {
-            MatterSectionHeader(title: "Próximas atividades") {
-                if !createTypes.isEmpty {
-                    Menu {
-                        ForEach(createTypes, id: \.self) { t in
-                            Button { open(.activity(type: t, movementId: nil, suggestion: nil)) } label: {
-                                Label(MatterActivityLabels.type(t), systemImage: MatterActivityIcons.symbol(t))
-                            }
-                        }
-                    } label: {
-                        MatterHeaderIcon("plus")
-                    }
-                    .accessibilityLabel("Adicionar atividade")
-                }
-            }
-        }
-    }
-
-    private func activityWhen(_ a: MatterNextActivity) -> String {
-        if let s = a.startAt, a.allDay != true { return BR.dateTime(s, timeZone: tz) }
-        if let d = a.dueDate { return BR.date(d) }
-        if let s = a.startAt { return BR.date(s, timeZone: tz) }
-        return "Sem data"
-    }
-
-    private func activityHint(_ a: MatterNextActivity) -> (label: String, late: Bool, soon: Bool)? {
-        let day: LocalDate?
-        if let d = a.dueDate { day = d } else if let s = a.startAt { day = LocalDate(s, timeZone: a.allDay == true ? .utc : tz) } else { day = nil }
-        guard let day else { return nil }
-        let today = LocalDate(Date(), timeZone: tz)
-        let diff = Int((day.utcDate.timeIntervalSince(today.utcDate) / 86_400).rounded())
-        if diff < 0 { return a.dueDate != nil ? ("Vencida", true, false) : nil }
-        if diff == 0 { return ("Hoje", false, true) }
-        if diff == 1 { return ("Amanhã", false, true) }
-        return diff <= 7 ? ("Em \(diff) dias", false, false) : nil
     }
 
     // MARK: - Dados processuais
@@ -145,7 +72,7 @@ struct MatterOverviewTab: View {
             InfoRow(label: "Criado em", value: m.createdAt.map { BR.date($0, timeZone: tz) })
             InfoRow(label: "Criado por", value: m.createdByName)
             if let origin = m.fromConsultation {
-                NavigationLink(value: AppRoute.consultation(id: origin.id)) {
+                RouteLink(AppRoute.consultation(id: origin.id)) {
                     LabeledContent("Atendimento de origem", value: origin.subject)
                 }
             }
@@ -208,7 +135,7 @@ struct MatterOverviewTab: View {
             ForEach(["ACTIVE", "PASSIVE", "OTHER"], id: \.self) { key in
                 ForEach(groups(pole: key == "OTHER" ? nil : key)) { group in
                     ForEach(showAllParties ? group.parties : Array(group.parties.prefix(4))) { p in
-                        NavigationLink(value: AppRoute.contact(id: p.contactId)) {
+                        RouteLink(AppRoute.contact(id: p.contactId)) {
                             partyRow(p, role: group.role)
                         }
                     }

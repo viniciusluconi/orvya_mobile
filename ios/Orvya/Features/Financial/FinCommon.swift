@@ -366,12 +366,12 @@ struct FinMonthNav: View {
 
     var body: some View {
         HStack {
-            Button { shift(-1) } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }
+            Button { shift(-1) } label: { Image(systemName: "chevron.left").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("Mês anterior")
             Spacer()
             Text(FinFormat.monthTitle(year, month)).font(.orvya(.headline))
             Spacer()
-            Button { shift(1) } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }
+            Button { shift(1) } label: { Image(systemName: "chevron.right").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }
                 .accessibilityLabel("Próximo mês")
         }
         .buttonStyle(.borderless)
@@ -556,16 +556,19 @@ struct FinChargeResultSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if charge.simulated == true {
-                    Section { BannerView(text: "Ambiente simulado: a cobrança é fictícia.", tone: .info, systemImage: "info") }
-                }
-                if let value = charge.value {
-                    Section {
-                        InfoRow(label: "Valor", value: BR.money(value))
-                        InfoRow(label: "Vencimento", value: BR.date(charge.dueDate))
+                Group {
+                    if charge.simulated == true {
+                        Section { BannerView(text: "Ambiente simulado: a cobrança é fictícia.", tone: .info, systemImage: "info") }
                     }
+                    if let value = charge.value {
+                        Section {
+                            InfoRow(label: "Valor", value: BR.money(value))
+                            InfoRow(label: "Vencimento", value: BR.date(charge.dueDate))
+                        }
+                    }
+                    FinChargeInfoSection(charge: charge)
                 }
-                FinChargeInfoSection(charge: charge)
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Cobrança emitida")
@@ -589,13 +592,16 @@ struct FinFilesSheet: View, Identifiable {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ForEach(urls, id: \.self) { url in
-                        ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc") }
+                Group {
+                    Section {
+                        ForEach(urls, id: \.self) { url in
+                            ShareLink(item: url) { Label(url.lastPathComponent, systemImage: "doc") }
+                        }
+                    } footer: {
+                        Text("Toque num arquivo para compartilhar, imprimir ou salvar em Arquivos.")
                     }
-                } footer: {
-                    Text("Toque num arquivo para compartilhar, imprimir ou salvar em Arquivos.")
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(title)

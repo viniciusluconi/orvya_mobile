@@ -16,30 +16,33 @@ struct ActivityTrashView: View {
         let tz = session.activityTimeZone
         let readOnly = session.activityReadOnly
         List(selection: $selection) {
-            Section {
-                ForEach(items) { a in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(a.title).lineLimit(2)
-                        Text("\(a.type.label) · Exclusão definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
-                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                    }
-                    .swipeActions {
-                        if !readOnly {
-                            Button { Task { await restore([a]) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
-                                .tint(Color.brandPrimary)
+            Group {
+                Section {
+                    ForEach(items) { a in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(a.title).lineLimit(2)
+                            Text("\(a.type.label) · Exclusão definitiva em \(BR.date(a.purgeAt, timeZone: tz))")
+                                .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        }
+                        .swipeActions {
+                            if !readOnly {
+                                Button { Task { await restore([a]) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
+                                    .tint(Color.brandPrimary)
+                            }
+                        }
+                        .contextMenu {
+                            if !readOnly {
+                                Button { Task { await restore([a]) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
+                            }
                         }
                     }
-                    .contextMenu {
-                        if !readOnly {
-                            Button { Task { await restore([a]) } } label: { Label("Restaurar", systemImage: "arrow.uturn.backward") }
-                        }
+                } footer: {
+                    if !items.isEmpty {
+                        Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
                     }
-                }
-            } footer: {
-                if !items.isEmpty {
-                    Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay {

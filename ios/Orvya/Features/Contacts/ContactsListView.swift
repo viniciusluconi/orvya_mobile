@@ -145,60 +145,63 @@ struct ContactsListView: View {
 
     private var list: some View {
         List(selection: $selection) {
-            if !editMode.isEditing {
-                filtersHeader
-            }
-            if model.filters.isFiltering || editMode.isEditing {
-                Section {
-                    HStack {
-                        Text(countText).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                        Spacer()
-                        if model.filters.isFiltering {
-                            Button("Limpar filtros") { model.filters = ContactFilters() }
-                                .font(.orvya(.footnote))
-                                .buttonStyle(.borderless)
-                                .accessibilityIdentifier("contacts.limparFiltros")
+            Group {
+                if !editMode.isEditing {
+                    filtersHeader
+                }
+                if model.filters.isFiltering || editMode.isEditing {
+                    Section {
+                        HStack {
+                            Text(countText).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                            Spacer()
+                            if model.filters.isFiltering {
+                                Button("Limpar filtros") { model.filters = ContactFilters() }
+                                    .font(.orvya(.footnote))
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("contacts.limparFiltros")
+                            }
                         }
                     }
                 }
+                if loader.items.isEmpty {
+                    EmptyStateView(title: "Nenhum contato encontrado", systemImage: "magnifyingglass")
+                        .listRowSeparator(.hidden)
+                }
+                ForEach(loader.items) { c in
+                    ContactRowLink(contact: c)
+                        .tag(c.id)
+                        .accessibilityIdentifier("contacts.row.\(c.id)")
+                        .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+                        .listRowSeparatorTint(Color.orvyaLine)
+                        .task { await loader.loadMoreIfNeeded(current: c) }
+                        .swipeActions(edge: .trailing) {
+                            if !readOnly, c.canDelete == true {
+                                Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            }
+                            if !readOnly, c.canEdit == true {
+                                Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                    .tint(Color.brandPrimary)
+                            }
+                        }
+                        .contextMenu {
+                            if !readOnly, c.canEdit == true {
+                                Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                            }
+                            Button {
+                                openNotifications(c)
+                            } label: {
+                                Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
+                            }
+                            if !readOnly, c.canDelete == true {
+                                Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                            }
+                        }
+                }
+                if loader.isLoadingMore {
+                    HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                }
             }
-            if loader.items.isEmpty {
-                EmptyStateView(title: "Nenhum contato encontrado", systemImage: "magnifyingglass")
-                    .listRowSeparator(.hidden)
-            }
-            ForEach(loader.items) { c in
-                ContactRowLink(contact: c)
-                    .tag(c.id)
-                    .accessibilityIdentifier("contacts.row.\(c.id)")
-                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-                    .listRowSeparatorTint(Color.orvyaLine)
-                    .task { await loader.loadMoreIfNeeded(current: c) }
-                    .swipeActions(edge: .trailing) {
-                        if !readOnly, c.canDelete == true {
-                            Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        }
-                        if !readOnly, c.canEdit == true {
-                            Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                                .tint(Color.brandPrimary)
-                        }
-                    }
-                    .contextMenu {
-                        if !readOnly, c.canEdit == true {
-                            Button { editing = c } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                        }
-                        Button {
-                            openNotifications(c)
-                        } label: {
-                            Label((c.notificationsCount ?? 0) > 0 ? "Notificações (\(c.notificationsCount ?? 0))" : "Notificações", systemImage: "bell")
-                        }
-                        if !readOnly, c.canDelete == true {
-                            Button(role: .destructive) { deleting = c } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
-                        }
-                    }
-            }
-            if loader.isLoadingMore {
-                HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -419,9 +422,10 @@ private struct ContactRowLink: View {
 
     var body: some View {
         switch presentation {
-        case .push:
+        case .push, .pushView:
             ZStack(alignment: .leading) {
-                NavigationLink(value: AppRoute.contact(id: contact.id)) {
+                // `RouteLink` empilha pelo valor ou, fora do caminho do roteador (`.pushView`), pelo destino.
+                RouteLink(.contact(id: contact.id)) {
                     EmptyView()
                 }
                 .opacity(0)
@@ -491,22 +495,25 @@ private struct ContactsFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Tipo", selection: $draft.isClient) {
-                    Text("Todos").tag(ContactFilters.ClientFilter.all)
-                    Text("Cliente").tag(ContactFilters.ClientFilter.client)
-                    Text("Contato").tag(ContactFilters.ClientFilter.contact)
-                }
-                Picker("Notificações", selection: $draft.notifications) {
-                    Text("Todos").tag(ContactFilters.NotificationFilter.all)
-                    Text("Com notificação").tag(ContactFilters.NotificationFilter.with)
-                    Text("Sem notificação").tag(ContactFilters.NotificationFilter.without)
-                }
-                Picker("Tipo de notificação", selection: $draft.notificationType) {
-                    Text("Todas").tag("")
-                    ForEach(ContactsOption.list(ContactLabels.notificationTypes)) { item in
-                        Text(item.label).tag(item.value)
+                Group {
+                    Picker("Tipo", selection: $draft.isClient) {
+                        Text("Todos").tag(ContactFilters.ClientFilter.all)
+                        Text("Cliente").tag(ContactFilters.ClientFilter.client)
+                        Text("Contato").tag(ContactFilters.ClientFilter.contact)
+                    }
+                    Picker("Notificações", selection: $draft.notifications) {
+                        Text("Todos").tag(ContactFilters.NotificationFilter.all)
+                        Text("Com notificação").tag(ContactFilters.NotificationFilter.with)
+                        Text("Sem notificação").tag(ContactFilters.NotificationFilter.without)
+                    }
+                    Picker("Tipo de notificação", selection: $draft.notificationType) {
+                        Text("Todas").tag("")
+                        ForEach(ContactsOption.list(ContactLabels.notificationTypes)) { item in
+                            Text(item.label).tag(item.value)
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros dos contatos")

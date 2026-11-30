@@ -38,31 +38,34 @@ struct ConsultationFormSheet: View {
                     ErrorStateView(error: loadError) { await load() }
                 } else {
                     Form {
-                        Section {
-                            ContactsMultiContactPicker(title: "Clientes", selection: $clients)
-                            FieldErrorText(message: err("clientIds"))
-                        } header: {
-                            Text("Clientes")
-                        }
-                        Section {
-                            TextField("Assunto", text: $subject, prompt: Text("Digite o assunto do atendimento"), axis: .vertical)
-                                .lineLimit(1...3)
-                                .accessibilityIdentifier("consultations.form.subject")
-                                .onChange(of: subject) { _, v in if v.count > 300 { subject = String(v.prefix(300)) } }
-                            FieldErrorText(message: err("subject"))
-                            EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: "Nenhum")
-                            FieldErrorText(message: err("matterId"))
-                        }
-                        if editId == nil {
+                        Group {
                             Section {
-                                TextField("Primeiro registro", text: $note, prompt: Text("Registre a conversa ou reunião com o cliente"), axis: .vertical)
-                                    .lineLimit(4...12)
-                                    .accessibilityIdentifier("consultations.form.note")
-                                FieldErrorText(message: err("noteHtml"))
+                                ContactsMultiContactPicker(title: "Clientes", selection: $clients)
+                                FieldErrorText(message: err("clientIds"))
                             } header: {
-                                Text("Primeiro registro")
+                                Text("Clientes")
+                            }
+                            Section {
+                                TextField("Assunto", text: $subject, prompt: Text("Digite o assunto do atendimento"), axis: .vertical)
+                                    .lineLimit(1...3)
+                                    .accessibilityIdentifier("consultations.form.subject")
+                                    .onChange(of: subject) { _, v in if v.count > 300 { subject = String(v.prefix(300)) } }
+                                FieldErrorText(message: err("subject"))
+                                EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: "Nenhum")
+                                FieldErrorText(message: err("matterId"))
+                            }
+                            if editId == nil {
+                                Section {
+                                    TextField("Primeiro registro", text: $note, prompt: Text("Registre a conversa ou reunião com o cliente"), axis: .vertical)
+                                        .lineLimit(4...12)
+                                        .accessibilityIdentifier("consultations.form.note")
+                                    FieldErrorText(message: err("noteHtml"))
+                                } header: {
+                                    Text("Primeiro registro")
+                                }
                             }
                         }
+                        .orvyaRowDividers()
                     }
                     .orvyaCanvas()
                     .scrollDismissesKeyboard(.interactively)
@@ -190,47 +193,50 @@ struct ContactsMatterSheet: View {
 
     private var form: some View {
         Form {
-            if let title {
-                Section { InfoRow(label: "Origem", value: title, systemImage: "bubble.left.and.text.bubble.right") }
-            }
-            Section {
-                Picker("Tipo", selection: $type) {
-                    Text("Judicial").tag("LAWSUIT")
-                    Text("Extrajudicial").tag("CASE")
+            Group {
+                if let title {
+                    Section { InfoRow(label: "Origem", value: title, systemImage: "bubble.left.and.text.bubble.right") }
                 }
-                .pickerStyle(.segmented)
-                if type == "LAWSUIT" {
-                    TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = ContactsMasks.cnj($0) }),
-                              prompt: Text("0000000-00.0000.0.00.0000"))
-                        .keyboardType(.numberPad)
-                    FieldErrorText(message: runner.message(for: "cnjNumber"))
-                }
-            }
-            Section {
-                ForEach(clients) { c in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label(c.name, systemImage: "person")
-                        EntityPicker(title: "Qualificação", type: .stakeholderRole,
-                                     selection: Binding(get: { roles[c.id] }, set: { roles[c.id] = $0 }), placeholder: "Selecione")
+                Section {
+                    Picker("Tipo", selection: $type) {
+                        Text("Judicial").tag("LAWSUIT")
+                        Text("Extrajudicial").tag("CASE")
+                    }
+                    .pickerStyle(.segmented)
+                    if type == "LAWSUIT" {
+                        TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = ContactsMasks.cnj($0) }),
+                                  prompt: Text("0000000-00.0000.0.00.0000"))
+                            .keyboardType(.numberPad)
+                        FieldErrorText(message: runner.message(for: "cnjNumber"))
                     }
                 }
-                FieldErrorText(message: runner.message(for: "parties"))
-            } header: {
-                Text("Clientes")
-            } footer: {
-                Text("Cada cliente precisa de uma qualificação (ex.: Autor, Requerente).")
-            }
-            Section {
-                ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
-                FieldErrorText(message: runner.message(for: "responsibleId"))
-                Picker("Visibilidade", selection: $visibility) {
-                    Text("Público").tag("PUBLIC")
-                    Text("Privado").tag("PRIVATE")
+                Section {
+                    ForEach(clients) { c in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(c.name, systemImage: "person")
+                            EntityPicker(title: "Qualificação", type: .stakeholderRole,
+                                         selection: Binding(get: { roles[c.id] }, set: { roles[c.id] = $0 }), placeholder: "Selecione")
+                        }
+                    }
+                    FieldErrorText(message: runner.message(for: "parties"))
+                } header: {
+                    Text("Clientes")
+                } footer: {
+                    Text("Cada cliente precisa de uma qualificação (ex.: Autor, Requerente).")
+                }
+                Section {
+                    ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
+                    FieldErrorText(message: runner.message(for: "responsibleId"))
+                    Picker("Visibilidade", selection: $visibility) {
+                        Text("Público").tag("PUBLIC")
+                        Text("Privado").tag("PRIVATE")
+                    }
+                }
+                Section("Observações") {
+                    TextField("Observações", text: $notes, axis: .vertical).lineLimit(3...10)
                 }
             }
-            Section("Observações") {
-                TextField("Observações", text: $notes, axis: .vertical).lineLimit(3...10)
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

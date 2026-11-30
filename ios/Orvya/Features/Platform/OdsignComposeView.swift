@@ -113,8 +113,11 @@ struct OdsignComposeView: View {
             PlatformLoadView(loader: connection) { c in
                 if !c.connected {
                     List {
-                        OdsignConnectionBanner(connection: c)
-                        if c.status == nil { OdsignNotConnectedView(connection: c) }
+                        Group {
+                            OdsignConnectionBanner(connection: c)
+                            if c.status == nil { OdsignNotConnectedView(connection: c) }
+                        }
+                        .orvyaRowDividers()
                     }
                     .orvyaCanvas()
                 } else {
@@ -172,131 +175,134 @@ struct OdsignComposeView: View {
     @ViewBuilder
     private func form(_ c: OdsignConnection) -> some View {
         Form {
-            if !errors.isEmpty {
-                Section { BannerView(text: errors["envelope"] ?? "Revise os campos indicados.", tone: .danger, systemImage: "exclamationmark.triangle") }
-            }
-            if let note = prefillNote { Section { BannerView(text: note, tone: .info, systemImage: "doc.on.doc") } }
-            if let usage = c.plan?.usage("envelopes") {
-                Section {
-                    if let limit = usage.limit, (usage.remaining ?? 0) <= 0 {
-                        BannerView(text: "O limite de \(limit) envelopes do mês do plano \(c.plan?.name ?? "") do ODSign foi atingido. O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano; o rascunho continua disponível.", tone: .warning, systemImage: "exclamationmark")
-                    } else {
-                        Text("Plano \(c.plan?.name ?? "") do ODSign: \(usage.limit == nil ? "\(usage.used) envelopes no mês, sem limite" : "\(usage.used) de \(usage.limit ?? 0) envelopes no mês").")
-                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
-                    }
+            Group {
+                if !errors.isEmpty {
+                    Section { BannerView(text: errors["envelope"] ?? "Revise os campos indicados.", tone: .danger, systemImage: "exclamationmark.triangle") }
                 }
-            }
-
-            Section {
-                ForEach(Array(docs.enumerated()), id: \.element.id) { i, d in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(d.name).lineLimit(2)
-                        Text(d.origin).font(.orvya(.caption)).foregroundStyle(.secondary)
-                        FieldErrorText(message: errors["documents.\(i)"])
-                    }
-                    .contextMenu {
-                        if i > 0 { Button { move(i, -1) } label: { Label("Mover para cima", systemImage: "arrow.up") } }
-                        if i < docs.count - 1 { Button { move(i, 1) } label: { Label("Mover para baixo", systemImage: "arrow.down") } }
-                        Button(role: .destructive) { docs.remove(at: i); dirty = true } label: { DestructiveLabel("Remover", systemImage: OrvyaIcon.delete) }
-                    }
-                }
-                .onDelete { docs.remove(atOffsets: $0); dirty = true }
-                .onMove { docs.move(fromOffsets: $0, toOffset: $1); dirty = true }
-                if docs.count < rules.maxFiles {
-                    AttachmentPicker(files: $picked, maxFiles: rules.maxFiles - docs.count, allowedTypes: allowedTypes, label: "Carregar arquivos")
-                    // Campo cinza de adicionar, como o "Carregar arquivos" acima (sem o texto azul de link).
-                    Button { pickingDocuments = true } label: { Label("Escolher dos documentos do Orvya", systemImage: "doc.text") }
-                        .orvyaAddField()
-                        .accessibilityIdentifier("odsign.documentosOrvya")
-                }
-                FieldErrorText(message: errors["documents"])
-            } header: {
-                Text("Documentos")
-            } footer: {
-                Text("\(rules.label) · até \(rules.maxMb) MB por arquivo e \(rules.maxFiles) documentos por envelope. Toque e segure para mudar a ordem.")
-            }
-
-            Section {
-                Toggle("Sou o único signatário", isOn: Binding(get: { soleSigner }, set: { toggleSole($0) }))
-                Toggle("Definir a ordem de assinatura", isOn: $signingOrder).disabled(soleSigner)
-                ForEach(Array(recipients.enumerated()), id: \.element.id) { i, r in
-                    NavigationLink {
-                        OdsignRecipientEditor(draft: $recipients[i], index: i, signingOrder: signingOrder, locked: soleSigner, plan: c.plan, errors: errors, service: service)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(r.name.isEmpty ? "Destinatário \(i + 1)" : r.name)
-                            Text([signingOrder ? "Ordem \(r.routingOrder ?? i + 1)" : nil, OdsignCatalog.recipientTypes.first { $0.value == r.type }?.label,
-                                  r.channel == "email" ? r.email.nilIfBlank : r.phone.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
-                                .font(.orvya(.caption)).foregroundStyle(.secondary)
-                            if errors.keys.contains(where: { $0.hasPrefix("recipients.\(i).") }) {
-                                Text("Revise os dados deste destinatário.").font(.orvya(.caption)).foregroundStyle(Color.statusDanger)
-                            }
+                if let note = prefillNote { Section { BannerView(text: note, tone: .info, systemImage: "doc.on.doc") } }
+                if let usage = c.plan?.usage("envelopes") {
+                    Section {
+                        if let limit = usage.limit, (usage.remaining ?? 0) <= 0 {
+                            BannerView(text: "O limite de \(limit) envelopes do mês do plano \(c.plan?.name ?? "") do ODSign foi atingido. O ODSign recusa novos envios até o próximo mês ou até a conta mudar de plano; o rascunho continua disponível.", tone: .warning, systemImage: "exclamationmark")
+                        } else {
+                            Text("Plano \(c.plan?.name ?? "") do ODSign: \(usage.limit == nil ? "\(usage.used) envelopes no mês, sem limite" : "\(usage.used) de \(usage.limit ?? 0) envelopes no mês").")
+                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
                         }
                     }
-                    .accessibilityIdentifier("odsign.destinatario.\(i)")
                 }
-                .onDelete { offsets in
-                    guard recipients.count > offsets.count else { return }
-                    for i in offsets.sorted(by: >) { removeRecipient(i) }
+
+                Section {
+                    ForEach(Array(docs.enumerated()), id: \.element.id) { i, d in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.name).lineLimit(2)
+                            Text(d.origin).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            FieldErrorText(message: errors["documents.\(i)"])
+                        }
+                        .contextMenu {
+                            if i > 0 { Button { move(i, -1) } label: { Label("Mover para cima", systemImage: "arrow.up") } }
+                            if i < docs.count - 1 { Button { move(i, 1) } label: { Label("Mover para baixo", systemImage: "arrow.down") } }
+                            Button(role: .destructive) { docs.remove(at: i); dirty = true } label: { DestructiveLabel("Remover", systemImage: OrvyaIcon.delete) }
+                        }
+                    }
+                    .onDelete { docs.remove(atOffsets: $0); dirty = true }
+                    .onMove { docs.move(fromOffsets: $0, toOffset: $1); dirty = true }
+                    if docs.count < rules.maxFiles {
+                        AttachmentPicker(files: $picked, maxFiles: rules.maxFiles - docs.count, allowedTypes: allowedTypes, label: "Carregar arquivos")
+                        // Campo cinza de adicionar, como o "Carregar arquivos" acima (sem o texto azul de link).
+                        Button { pickingDocuments = true } label: { Label("Escolher dos documentos do Orvya", systemImage: "doc.text") }
+                            .orvyaAddField()
+                            .accessibilityIdentifier("odsign.documentosOrvya")
+                    }
+                    FieldErrorText(message: errors["documents"])
+                } header: {
+                    Text("Documentos")
+                } footer: {
+                    Text("\(rules.label) · até \(rules.maxMb) MB por arquivo e \(rules.maxFiles) documentos por envelope. Toque e segure para mudar a ordem.")
                 }
-                if !soleSigner && recipients.count < OdsignCatalog.maxRecipients {
+
+                Section {
+                    Toggle("Sou o único signatário", isOn: Binding(get: { soleSigner }, set: { toggleSole($0) }))
+                    Toggle("Definir a ordem de assinatura", isOn: $signingOrder).disabled(soleSigner)
+                    ForEach(Array(recipients.enumerated()), id: \.element.id) { i, r in
+                        NavigationLink {
+                            OdsignRecipientEditor(draft: $recipients[i], index: i, signingOrder: signingOrder, locked: soleSigner, plan: c.plan, errors: errors, service: service)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.name.isEmpty ? "Destinatário \(i + 1)" : r.name)
+                                Text([signingOrder ? "Ordem \(r.routingOrder ?? i + 1)" : nil, OdsignCatalog.recipientTypes.first { $0.value == r.type }?.label,
+                                      r.channel == "email" ? r.email.nilIfBlank : r.phone.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
+                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                if errors.keys.contains(where: { $0.hasPrefix("recipients.\(i).") }) {
+                                    Text("Revise os dados deste destinatário.").font(.orvya(.caption)).foregroundStyle(Color.statusDanger)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("odsign.destinatario.\(i)")
+                    }
+                    .onDelete { offsets in
+                        guard recipients.count > offsets.count else { return }
+                        for i in offsets.sorted(by: >) { removeRecipient(i) }
+                    }
+                    if !soleSigner && recipients.count < OdsignCatalog.maxRecipients {
+                        Button {
+                            recipients.append(OdsignRecipientDraft(routingOrder: signingOrder ? recipients.count + 1 : nil))
+                            dirty = true
+                        } label: { Label("Adicionar destinatário", systemImage: "person.badge.plus") }
+                            .orvyaAddField()
+                            .accessibilityIdentifier("odsign.adicionarDestinatario")
+                    }
+                } header: {
+                    Text("Destinatários")
+                } footer: {
+                    Text(signingOrder ? "Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo número recebem juntos. Lembretes e validade seguem os padrões da conta no ODSign." : "Lembretes e validade seguem os padrões da conta no ODSign.")
+                }
+
+                Section("Vincular no Orvya") {
+                    EntityPicker(title: "Contato", type: .contact, selection: $contact)
+                    FieldErrorText(message: errors["contactId"])
+                    EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
+                    FieldErrorText(message: errors["matterId"])
+                    Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: Binding(get: { autoArchive ?? true }, set: { autoArchive = $0 }))
+                }
+
+                Section {
+                    TextField("Assunto", text: Binding(get: { subject }, set: { subject = String($0.prefix(100)); subjectTouched = true; dirty = true }))
+                        .accessibilityIdentifier("odsign.assunto")
+                    FieldErrorText(message: errors["subject"])
+                    TextField("Mensagem (opcional)", text: $message, axis: .vertical)
+                        .lineLimit(3...8)
+                    FieldErrorText(message: errors["message"])
+                } header: {
+                    Text("Mensagem")
+                } footer: {
+                    Text("O assunto vai no convite: inclua o número do contrato ou do processo. A mensagem aparece no convite e na tela de assinatura.")
+                }
+
+                Section {
+                    ForEach($fields) { $f in
+                        OdsignFieldEditor(field: $f, recipients: recipients, docs: docs)
+                    }
+                    .onDelete { fields.remove(atOffsets: $0) }
                     Button {
-                        recipients.append(OdsignRecipientDraft(routingOrder: signingOrder ? recipients.count + 1 : nil))
+                        fields.append(OdsignFieldDraft())
                         dirty = true
-                    } label: { Label("Adicionar destinatário", systemImage: "person.badge.plus") }
-                        .orvyaAddField()
-                        .accessibilityIdentifier("odsign.adicionarDestinatario")
+                    } label: { Label("Adicionar campo", systemImage: "plus") }
+                    .orvyaAddField()
+                    if errors.keys.contains(where: { $0.hasPrefix("fields") }) {
+                        FieldErrorText(message: errors.first { $0.key.hasPrefix("fields") }?.value)
+                    }
+                } header: {
+                    Text("Campos no documento")
+                } footer: {
+                    Text("Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do canto superior esquerdo (A4: 595 × 842).")
                 }
-            } header: {
-                Text("Destinatários")
-            } footer: {
-                Text(signingOrder ? "Cada ordem recebe o convite quando todos da anterior concluírem; destinatários com o mesmo número recebem juntos. Lembretes e validade seguem os padrões da conta no ODSign." : "Lembretes e validade seguem os padrões da conta no ODSign.")
-            }
 
-            Section("Vincular no Orvya") {
-                EntityPicker(title: "Contato", type: .contact, selection: $contact)
-                FieldErrorText(message: errors["contactId"])
-                EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                FieldErrorText(message: errors["matterId"])
-                Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: Binding(get: { autoArchive ?? true }, set: { autoArchive = $0 }))
-            }
-
-            Section {
-                TextField("Assunto", text: Binding(get: { subject }, set: { subject = String($0.prefix(100)); subjectTouched = true; dirty = true }))
-                    .accessibilityIdentifier("odsign.assunto")
-                FieldErrorText(message: errors["subject"])
-                TextField("Mensagem (opcional)", text: $message, axis: .vertical)
-                    .lineLimit(3...8)
-                FieldErrorText(message: errors["message"])
-            } header: {
-                Text("Mensagem")
-            } footer: {
-                Text("O assunto vai no convite: inclua o número do contrato ou do processo. A mensagem aparece no convite e na tela de assinatura.")
-            }
-
-            Section {
-                ForEach($fields) { $f in
-                    OdsignFieldEditor(field: $f, recipients: recipients, docs: docs)
+                Section {
+                } footer: {
+                    Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar envelope.")
                 }
-                .onDelete { fields.remove(atOffsets: $0) }
-                Button {
-                    fields.append(OdsignFieldDraft())
-                    dirty = true
-                } label: { Label("Adicionar campo", systemImage: "plus") }
-                .orvyaAddField()
-                if errors.keys.contains(where: { $0.hasPrefix("fields") }) {
-                    FieldErrorText(message: errors.first { $0.key.hasPrefix("fields") }?.value)
-                }
-            } header: {
-                Text("Campos no documento")
-            } footer: {
-                Text("Opcional. Sem campos, as assinaturas vão para o fim do documento. Posição em pontos PDF, a partir do canto superior esquerdo (A4: 595 × 842).")
             }
-
-            Section {
-            } footer: {
-                Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar envelope.")
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -560,112 +566,115 @@ struct OdsignRecipientEditor: View {
 
     var body: some View {
         Form {
-            Section {
-                EntityPicker(title: "Contato do Orvya", type: .contact, selection: $contact)
-                    .disabled(locked)
-                if let name = draft.contactName {
-                    HStack {
-                        Label(name, systemImage: "person.crop.circle.badge.checkmark").font(.orvya(.subheadline))
-                        Spacer()
-                        Button("Desvincular") { draft.contactId = nil; draft.contactName = nil }.buttonStyle(.borderless)
-                    }
-                }
-            } footer: {
-                Text("Preenche nome, e-mail e celular com os dados do contato e liga o envelope à aba Assinaturas dele.")
-            }
-            Section {
-                if signingOrder {
-                    Stepper("Ordem: \(draft.routingOrder ?? index + 1)", value: Binding(get: { draft.routingOrder ?? index + 1 }, set: { draft.routingOrder = $0 }), in: 1...50)
-                    FieldErrorText(message: e("routingOrder"))
-                }
-                TextField("Nome", text: $draft.name).textContentType(.name).disabled(locked)
-                    .accessibilityIdentifier("odsign.destinatario.nome")
-                FieldErrorText(message: e("name"))
-                Picker("Função no envelope", selection: $draft.type) {
-                    ForEach(OdsignCatalog.recipientTypes, id: \.value) { Text($0.label).tag($0.value) }
-                }
-                Text(OdsignCatalog.recipientTypes.first { $0.value == draft.type }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
-            }
-            Section("Forma de envio") {
-                Picker("Enviar por", selection: $draft.channel) {
-                    ForEach(OdsignCatalog.channels, id: \.value) { c in
-                        Text(availabilityLabel("channels", c.value, c.label, current: draft.channel)).tag(c.value)
-                    }
-                }
-                TextField(draft.channel == "email" ? "E-mail" : "E-mail (opcional com WhatsApp ou SMS)", text: $draft.email)
-                    .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(locked)
-                    .accessibilityIdentifier("odsign.destinatario.email")
-                FieldErrorText(message: e("email"))
-                if draft.phoneNeeded {
-                    TextField("Celular com DDD", text: $draft.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
-                    Text("Com DDD; para outro país, comece com + e o código do país.").font(.orvya(.caption)).foregroundStyle(.secondary)
-                }
-                FieldErrorText(message: e("phone"))
-            }
-            if draft.signs {
-                Section("Autenticação") {
-                    Picker("Forma de autenticação", selection: $draft.authMethod) {
-                        ForEach(OdsignCatalog.authMethods, id: \.value) { m in
-                            let emailOnly = m.value == "email" && draft.channel != "email"
-                            Text(emailOnly ? "\(m.label) (só com envio por e-mail)" : availabilityLabel("auth_methods", m.value, m.label, current: draft.authMethod)).tag(m.value)
+            Group {
+                Section {
+                    EntityPicker(title: "Contato do Orvya", type: .contact, selection: $contact)
+                        .disabled(locked)
+                    if let name = draft.contactName {
+                        HStack {
+                            Label(name, systemImage: "person.crop.circle.badge.checkmark").font(.orvya(.subheadline))
+                            Spacer()
+                            Button("Desvincular") { draft.contactId = nil; draft.contactName = nil }.buttonStyle(.borderless)
                         }
                     }
-                    Text(OdsignCatalog.authMethods.first { $0.value == draft.authMethod }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
-                    FieldErrorText(message: e("authMethod"))
-                    Toggle("Pedir o CPF ou o CNPJ antes de assinar", isOn: $draft.requireTaxId)
-                    Toggle("Exigir código por SMS para abrir o documento", isOn: $draft.smsAuth)
-                    Toggle("Exigir código pelo WhatsApp para abrir o documento", isOn: $draft.whatsappAuth)
+                } footer: {
+                    Text("Preenche nome, e-mail e celular com os dados do contato e liga o envelope à aba Assinaturas dele.")
                 }
                 Section {
-                    ForEach(0..<OdsignCatalog.maxSignAs, id: \.self) { slot in
-                        if slot == 0 || draft.signAs.count >= slot {
-                            Picker(slot == 0 ? "Papel" : "Papel \(slot + 1)", selection: signAsBinding(slot)) {
-                                Text(slot == 0 ? "Assinar" : "Tirar este papel").tag("")
-                                ForEach(OdsignCatalog.signAs.filter { (slot == 0 || !$0.action) && ($0.value == current(slot) || !draft.signAs.contains($0.value)) }, id: \.value) {
-                                    Text($0.label).tag($0.value)
+                    if signingOrder {
+                        Stepper("Ordem: \(draft.routingOrder ?? index + 1)", value: Binding(get: { draft.routingOrder ?? index + 1 }, set: { draft.routingOrder = $0 }), in: 1...50)
+                        FieldErrorText(message: e("routingOrder"))
+                    }
+                    TextField("Nome", text: $draft.name).textContentType(.name).disabled(locked)
+                        .accessibilityIdentifier("odsign.destinatario.nome")
+                    FieldErrorText(message: e("name"))
+                    Picker("Função no envelope", selection: $draft.type) {
+                        ForEach(OdsignCatalog.recipientTypes, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    Text(OdsignCatalog.recipientTypes.first { $0.value == draft.type }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
+                }
+                Section("Forma de envio") {
+                    Picker("Enviar por", selection: $draft.channel) {
+                        ForEach(OdsignCatalog.channels, id: \.value) { c in
+                            Text(availabilityLabel("channels", c.value, c.label, current: draft.channel)).tag(c.value)
+                        }
+                    }
+                    TextField(draft.channel == "email" ? "E-mail" : "E-mail (opcional com WhatsApp ou SMS)", text: $draft.email)
+                        .keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().disabled(locked)
+                        .accessibilityIdentifier("odsign.destinatario.email")
+                    FieldErrorText(message: e("email"))
+                    if draft.phoneNeeded {
+                        TextField("Celular com DDD", text: $draft.phone).keyboardType(.phonePad).textContentType(.telephoneNumber)
+                        Text("Com DDD; para outro país, comece com + e o código do país.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                    }
+                    FieldErrorText(message: e("phone"))
+                }
+                if draft.signs {
+                    Section("Autenticação") {
+                        Picker("Forma de autenticação", selection: $draft.authMethod) {
+                            ForEach(OdsignCatalog.authMethods, id: \.value) { m in
+                                let emailOnly = m.value == "email" && draft.channel != "email"
+                                Text(emailOnly ? "\(m.label) (só com envio por e-mail)" : availabilityLabel("auth_methods", m.value, m.label, current: draft.authMethod)).tag(m.value)
+                            }
+                        }
+                        Text(OdsignCatalog.authMethods.first { $0.value == draft.authMethod }?.hint ?? "").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        FieldErrorText(message: e("authMethod"))
+                        Toggle("Pedir o CPF ou o CNPJ antes de assinar", isOn: $draft.requireTaxId)
+                        Toggle("Exigir código por SMS para abrir o documento", isOn: $draft.smsAuth)
+                        Toggle("Exigir código pelo WhatsApp para abrir o documento", isOn: $draft.whatsappAuth)
+                    }
+                    Section {
+                        ForEach(0..<OdsignCatalog.maxSignAs, id: \.self) { slot in
+                            if slot == 0 || draft.signAs.count >= slot {
+                                Picker(slot == 0 ? "Papel" : "Papel \(slot + 1)", selection: signAsBinding(slot)) {
+                                    Text(slot == 0 ? "Assinar" : "Tirar este papel").tag("")
+                                    ForEach(OdsignCatalog.signAs.filter { (slot == 0 || !$0.action) && ($0.value == current(slot) || !draft.signAs.contains($0.value)) }, id: \.value) {
+                                        Text($0.label).tag($0.value)
+                                    }
                                 }
+                                .disabled(slot > 0 && draft.signAs.contains { OdsignCatalog.signAsActions.contains($0) })
                             }
-                            .disabled(slot > 0 && draft.signAs.contains { OdsignCatalog.signAsActions.contains($0) })
                         }
-                    }
-                    if draft.signAs.contains("other") {
-                        TextField("Nome do papel", text: Binding(get: { draft.signAsLabel }, set: { draft.signAsLabel = String($0.prefix(60)) }))
-                        FieldErrorText(message: e("signAsLabel"))
-                    }
-                    FieldErrorText(message: e("signAs"))
-                    Toggle("Rubricar todas as páginas", isOn: $draft.initials)
-                } header: {
-                    Text("Papel na assinatura")
-                } footer: {
-                    Text(draft.signAs.contains("witness") ? "Testemunha sempre informa o CPF antes de assinar." : "Até 3 papéis. Aprovar, Homologar e Acusar recebimento ficam sozinhos.")
-                }
-                Section {
-                    ForEach($draft.attachments) { $a in
-                        VStack(alignment: .leading) {
-                            TextField("Nome do documento", text: Binding(get: { a.name }, set: { a.name = String($0.prefix(80)) }))
-                            TextField("Instrução (opcional). Ex.: dos últimos 3 meses", text: Binding(get: { a.help }, set: { a.help = String($0.prefix(200)) }))
-                                .font(.orvya(.subheadline))
-                            Toggle("Obrigatório", isOn: $a.required)
+                        if draft.signAs.contains("other") {
+                            TextField("Nome do papel", text: Binding(get: { draft.signAsLabel }, set: { draft.signAsLabel = String($0.prefix(60)) }))
+                            FieldErrorText(message: e("signAsLabel"))
                         }
+                        FieldErrorText(message: e("signAs"))
+                        Toggle("Rubricar todas as páginas", isOn: $draft.initials)
+                    } header: {
+                        Text("Papel na assinatura")
+                    } footer: {
+                        Text(draft.signAs.contains("witness") ? "Testemunha sempre informa o CPF antes de assinar." : "Até 3 papéis. Aprovar, Homologar e Acusar recebimento ficam sozinhos.")
                     }
-                    .onDelete { draft.attachments.remove(atOffsets: $0) }
-                    if draft.attachments.count < OdsignCatalog.maxAttachmentRequests {
-                        Menu {
-                            ForEach(OdsignCatalog.attachmentSuggestions.filter { s in !draft.attachments.contains { $0.name == s } }, id: \.self) { s in
-                                Button(s) { draft.attachments.append(OdsignAttachmentDraft(name: s)) }
+                    Section {
+                        ForEach($draft.attachments) { $a in
+                            VStack(alignment: .leading) {
+                                TextField("Nome do documento", text: Binding(get: { a.name }, set: { a.name = String($0.prefix(80)) }))
+                                TextField("Instrução (opcional). Ex.: dos últimos 3 meses", text: Binding(get: { a.help }, set: { a.help = String($0.prefix(200)) }))
+                                    .font(.orvya(.subheadline))
+                                Toggle("Obrigatório", isOn: $a.required)
                             }
-                            Button("Outro documento") { draft.attachments.append(OdsignAttachmentDraft()) }
-                        } label: { Label("Pedir documento", systemImage: "plus") }
-                        // Campo cinza de adicionar (o menu de sugestões abre ao tocar), sem o texto azul de link.
-                        .orvyaAddField()
+                        }
+                        .onDelete { draft.attachments.remove(atOffsets: $0) }
+                        if draft.attachments.count < OdsignCatalog.maxAttachmentRequests {
+                            Menu {
+                                ForEach(OdsignCatalog.attachmentSuggestions.filter { s in !draft.attachments.contains { $0.name == s } }, id: \.self) { s in
+                                    Button(s) { draft.attachments.append(OdsignAttachmentDraft(name: s)) }
+                                }
+                                Button("Outro documento") { draft.attachments.append(OdsignAttachmentDraft()) }
+                            } label: { Label("Pedir documento", systemImage: "plus") }
+                            // Campo cinza de adicionar (o menu de sugestões abre ao tocar), sem o texto azul de link.
+                            .orvyaAddField()
+                        }
+                        FieldErrorText(message: e("attachmentRequests"))
+                    } header: {
+                        Text("Documentos pedidos a quem assina")
+                    } footer: {
+                        Text("A pessoa envia os documentos ao assinar (exige a funcionalidade no plano do ODSign).")
                     }
-                    FieldErrorText(message: e("attachmentRequests"))
-                } header: {
-                    Text("Documentos pedidos a quem assina")
-                } footer: {
-                    Text("A pessoa envia os documentos ao assinar (exige a funcionalidade no plano do ODSign).")
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -757,28 +766,31 @@ struct OdsignOrvyaDocumentsSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let error {
-                    ErrorStateView(error: error) { await load() }
-                } else if rows.isEmpty && !loading {
-                    EmptyStateView(title: "Nenhum documento com arquivo encontrado", message: query.isEmpty ? nil : "Tente outra descrição ou outro nome de arquivo.", systemImage: "doc")
-                }
-                ForEach(rows) { d in
-                    let ok = allowed.contains(d.fileExtension)
-                    Button {
-                        if picked.contains(d.id) { picked.remove(d.id) } else { picked.insert(d.id) }
-                    } label: {
-                        HStack {
-                            Image(systemName: picked.contains(d.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.brandPrimary).accessibilityHidden(true)
-                            VStack(alignment: .leading) {
-                                Text(d.description).foregroundStyle(Color.orvyaInk)
-                                Text("\(d.name)\(d.sizeBytes.map { " · \(BR.fileSize($0))" } ?? "")\(ok ? "" : (OdsignCatalog.fileExtensions.contains(d.fileExtension) ? " · formato fora do plano do ODSign" : " · formato não aceito pelo ODSign"))")
-                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
+                Group {
+                    if let error {
+                        ErrorStateView(error: error) { await load() }
+                    } else if rows.isEmpty && !loading {
+                        EmptyStateView(title: "Nenhum documento com arquivo encontrado", message: query.isEmpty ? nil : "Tente outra descrição ou outro nome de arquivo.", systemImage: "doc")
+                    }
+                    ForEach(rows) { d in
+                        let ok = allowed.contains(d.fileExtension)
+                        Button {
+                            if picked.contains(d.id) { picked.remove(d.id) } else { picked.insert(d.id) }
+                        } label: {
+                            HStack {
+                                Image(systemName: picked.contains(d.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(Color.brandPrimary).accessibilityHidden(true)
+                                VStack(alignment: .leading) {
+                                    Text(d.description).foregroundStyle(Color.orvyaInk)
+                                    Text("\(d.name)\(d.sizeBytes.map { " · \(BR.fileSize($0))" } ?? "")\(ok ? "" : (OdsignCatalog.fileExtensions.contains(d.fileExtension) ? " · formato fora do plano do ODSign" : " · formato não aceito pelo ODSign"))")
+                                        .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
                             }
                         }
+                        .disabled(!ok)
+                        .accessibilityAddTraits(picked.contains(d.id) ? .isSelected : [])
                     }
-                    .disabled(!ok)
-                    .accessibilityAddTraits(picked.contains(d.id) ? .isSelected : [])
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .overlay { if loading && rows.isEmpty { ProgressView() } }

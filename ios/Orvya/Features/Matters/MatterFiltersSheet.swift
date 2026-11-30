@@ -43,66 +43,69 @@ struct MatterFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Situação") {
-                    Picker("Situação", selection: $f.status) {
-                        ForEach(MatterLabels.statuses, id: \.value) { Text($0.label).tag($0.value) }
+                Group {
+                    Section("Situação") {
+                        Picker("Situação", selection: $f.status) {
+                            ForEach(MatterLabels.statuses, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("matters.filtro.situacao")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("matters.filtro.situacao")
-                }
-                Section("Tipo") {
-                    Toggle("Judicial", isOn: typeBinding("LAWSUIT"))
-                    Toggle("Extrajudicial", isOn: typeBinding("CASE"))
-                    Toggle("Processos importantes", isOn: Binding(get: { f.important == true }, set: { f.important = $0 ? true : nil }))
-                }
-                Section("Período") {
-                    Picker("Tipo de data", selection: $periodKind) {
-                        ForEach(MatterLabels.lastMovementKinds, id: \.value) { Text($0.label).tag($0.value) }
+                    Section("Tipo") {
+                        Toggle("Judicial", isOn: typeBinding("LAWSUIT"))
+                        Toggle("Extrajudicial", isOn: typeBinding("CASE"))
+                        Toggle("Processos importantes", isOn: Binding(get: { f.important == true }, set: { f.important = $0 ? true : nil }))
                     }
-                    Picker("Período", selection: $preset) {
-                        Text("Qualquer data").tag("")
-                        ForEach(Self.presets, id: \.key) { Text($0.label).tag($0.key) }
-                        Text("Definir").tag("custom")
+                    Section("Período") {
+                        Picker("Tipo de data", selection: $periodKind) {
+                            ForEach(MatterLabels.lastMovementKinds, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                        Picker("Período", selection: $preset) {
+                            Text("Qualquer data").tag("")
+                            ForEach(Self.presets, id: \.key) { Text($0.label).tag($0.key) }
+                            Text("Definir").tag("custom")
+                        }
+                        if preset == "custom" {
+                            DatePicker("Do dia", selection: $from, displayedComponents: .date)
+                            DatePicker("Até o dia", selection: $to, in: from..., displayedComponents: .date)
+                        }
                     }
-                    if preset == "custom" {
-                        DatePicker("Do dia", selection: $from, displayedComponents: .date)
-                        DatePicker("Até o dia", selection: $to, in: from..., displayedComponents: .date)
+                    Section("Pessoas") {
+                        Picker("Filtrar por", selection: $personKind) {
+                            Text("Responsável").tag("RESPONSIBLE")
+                            Text("Cliente").tag("CLIENT")
+                            Text("Equipe").tag("TEAM")
+                        }
+                        switch personKind {
+                        case "CLIENT":
+                            MatterSuggestField(title: "Cliente", type: .contact, selection: $client, placeholder: "Todos")
+                        case "TEAM":
+                            MatterSuggestField(title: "Equipe", type: .team, selection: $team, placeholder: "Todas")
+                        default:
+                            MatterMemberField(title: "Responsável", userId: $responsible)
+                            if responsible != nil {
+                                Button("Todos os responsáveis") { responsible = nil }
+                            }
+                        }
                     }
-                }
-                Section("Pessoas") {
-                    Picker("Filtrar por", selection: $personKind) {
-                        Text("Responsável").tag("RESPONSIBLE")
-                        Text("Cliente").tag("CLIENT")
-                        Text("Equipe").tag("TEAM")
+                    Section("Vínculo com o tribunal") {
+                        ForEach(MatterLabels.monitorStatuses, id: \.value) { status in
+                            Toggle(status.label, isOn: Binding(
+                                get: { f.monitorStatus.contains(status.value) },
+                                set: { on in
+                                    f.monitorStatus.removeAll { $0 == status.value }
+                                    if on { f.monitorStatus.append(status.value) }
+                                }))
+                        }
                     }
-                    switch personKind {
-                    case "CLIENT":
-                        MatterSuggestField(title: "Cliente", type: .contact, selection: $client, placeholder: "Todos")
-                    case "TEAM":
-                        MatterSuggestField(title: "Equipe", type: .team, selection: $team, placeholder: "Todas")
-                    default:
-                        MatterMemberField(title: "Responsável", userId: $responsible)
-                        if responsible != nil {
-                            Button("Todos os responsáveis") { responsible = nil }
+                    Section("Grau do processo") {
+                        Picker("Grau", selection: Binding(get: { f.instances.first ?? "ALL" }, set: { f.instances = $0 == "ALL" ? [] : [$0] })) {
+                            ForEach(MatterLabels.instances.filter { $0.value != "OTHER" }, id: \.value) { Text($0.label).tag($0.value) }
+                            Text("Todos").tag("ALL")
                         }
                     }
                 }
-                Section("Vínculo com o tribunal") {
-                    ForEach(MatterLabels.monitorStatuses, id: \.value) { status in
-                        Toggle(status.label, isOn: Binding(
-                            get: { f.monitorStatus.contains(status.value) },
-                            set: { on in
-                                f.monitorStatus.removeAll { $0 == status.value }
-                                if on { f.monitorStatus.append(status.value) }
-                            }))
-                    }
-                }
-                Section("Grau do processo") {
-                    Picker("Grau", selection: Binding(get: { f.instances.first ?? "ALL" }, set: { f.instances = $0 == "ALL" ? [] : [$0] })) {
-                        ForEach(MatterLabels.instances.filter { $0.value != "OTHER" }, id: \.value) { Text($0.label).tag($0.value) }
-                        Text("Todos").tag("ALL")
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros")

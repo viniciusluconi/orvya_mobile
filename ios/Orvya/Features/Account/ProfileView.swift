@@ -15,73 +15,76 @@ struct ProfileView: View {
         let me = session.me
         let member = me?.membership
         List {
-            Section {
-                HStack(spacing: 14) {
-                    AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 48)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(me?.user.displayName ?? "")
-                            .font(.orvya(.headline))
-                            .foregroundStyle(Color.orvyaInk)
-                            .lineLimit(1)
-                        Text(Self.accountLine(email: me?.user.email, office: me?.tenant?.name))
-                            .font(.orvya(.subheadline))
-                            .foregroundStyle(Color.graphite)
-                            .lineLimit(1)
-                    }
-                }
-                .padding(.vertical, 4)
-                .accessibilityElement(children: .combine)
-                if (me?.memberships.count ?? 0) > 1 {
-                    NavigationLink { SwitchTenantView() } label: {
-                        Label {
-                            Text("Trocar de escritório").foregroundStyle(Color.brandPrimary)
-                        } icon: {
-                            Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.brandPrimary)
+            Group {
+                Section {
+                    HStack(spacing: 14) {
+                        AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 48)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(me?.user.displayName ?? "")
+                                .font(.orvya(.headline))
+                                .foregroundStyle(Color.orvyaInk)
+                                .lineLimit(1)
+                            Text(Self.accountLine(email: me?.user.email, office: me?.tenant?.name))
+                                .font(.orvya(.subheadline))
+                                .foregroundStyle(Color.graphite)
+                                .lineLimit(1)
                         }
                     }
-                    .accessibilityIdentifier("more.switchTenant")
-                }
-            }
-            Section("Conta") {
-                NavigationLink { ProfileIdentificationView() } label: { SettingsLabel("Perfil", systemImage: "person") }
-                    .accessibilityIdentifier("profile.identification")
-                NavigationLink { ProfileNotificationsView() } label: { SettingsLabel("Notificações", systemImage: "bell") }
-                    .accessibilityIdentifier("profile.notifications")
-                NavigationLink { ProfileTimeZoneView() } label: {
-                    LabeledContent {
-                        Text(Self.timeZoneLabel(me?.preferences?.timezone))
-                    } label: {
-                        SettingsLabel("Fuso horário", systemImage: "globe.americas")
+                    .padding(.vertical, 4)
+                    .accessibilityElement(children: .combine)
+                    if (me?.memberships.count ?? 0) > 1 {
+                        NavigationLink { SwitchTenantView() } label: {
+                            Label {
+                                Text("Trocar de escritório").foregroundStyle(Color.brandPrimary)
+                            } icon: {
+                                Image(systemName: "arrow.left.arrow.right").foregroundStyle(Color.brandPrimary)
+                            }
+                        }
+                        .accessibilityIdentifier("more.switchTenant")
                     }
                 }
-                .accessibilityIdentifier("profile.timezone")
-                NavigationLink { ProfileSecurityView() } label: { SettingsLabel("Segurança", systemImage: "lock") }
-                    .accessibilityIdentifier("profile.security")
-                NavigationLink { ProfilePrivacyView() } label: { SettingsLabel("Privacidade", systemImage: "hand.raised") }
-                    .accessibilityIdentifier("profile.privacy")
-            }
-            if member?.can(.adminAccess) == true {
-                Section("Escritório") {
-                    NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }
-                        .accessibilityIdentifier("account.admin")
+                Section("Conta") {
+                    NavigationLink { ProfileIdentificationView() } label: { SettingsLabel("Perfil", systemImage: "person") }
+                        .accessibilityIdentifier("profile.identification")
+                    NavigationLink { ProfileNotificationsView() } label: { SettingsLabel("Notificações", systemImage: "bell") }
+                        .accessibilityIdentifier("profile.notifications")
+                    NavigationLink { ProfileTimeZoneView() } label: {
+                        LabeledContent {
+                            Text(Self.timeZoneLabel(me?.preferences?.timezone))
+                        } label: {
+                            SettingsLabel("Fuso horário", systemImage: "globe.americas")
+                        }
+                    }
+                    .accessibilityIdentifier("profile.timezone")
+                    NavigationLink { ProfileSecurityView() } label: { SettingsLabel("Segurança", systemImage: "lock") }
+                        .accessibilityIdentifier("profile.security")
+                    NavigationLink { ProfilePrivacyView() } label: { SettingsLabel("Privacidade", systemImage: "hand.raised") }
+                        .accessibilityIdentifier("profile.privacy")
+                }
+                if member?.can(.adminAccess) == true {
+                    Section("Escritório") {
+                        NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }
+                            .accessibilityIdentifier("account.admin")
+                    }
+                }
+                Section {
+                    Button(role: .destructive) { Task { await session.logout() } } label: {
+                        DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
+                    .accessibilityIdentifier("more.logout")
+                    NavigationLink {
+                        AccountDeletionView()
+                    } label: {
+                        DestructiveLabel("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark")
+                    }
+                    .accessibilityIdentifier("profile.deleteAccount")
+                } footer: {
+                    Text(Self.appVersion)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 12)
                 }
             }
-            Section {
-                Button(role: .destructive) { Task { await session.logout() } } label: {
-                    DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right")
-                }
-                .accessibilityIdentifier("more.logout")
-                NavigationLink {
-                    AccountDeletionView()
-                } label: {
-                    DestructiveLabel("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark")
-                }
-                .accessibilityIdentifier("profile.deleteAccount")
-            } footer: {
-                Text(Self.appVersion)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 12)
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Conta")
@@ -132,71 +135,74 @@ struct ProfileIdentificationView: View {
         let me = session.me
         let dirty = loaded && (name != (me?.user.name ?? "") || nickname != (me?.user.nickname ?? ""))
         Form {
-            Section {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 10) {
-                        ZStack {
-                            AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 96, version: photoVersion)
-                            if photoRunner.isRunning { ProgressView().controlSize(.large) }
-                        }
-                        HStack(spacing: 16) {
-                            PhotosPicker(selection: $photoItem, matching: .images) {
-                                Text(me?.user.hasPhoto == true ? "Alterar foto" : "Enviar foto")
+            Group {
+                Section {
+                    HStack {
+                        Spacer()
+                        VStack(spacing: 10) {
+                            ZStack {
+                                AccountAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 96, version: photoVersion)
+                                if photoRunner.isRunning { ProgressView().controlSize(.large) }
                             }
-                            .disabled(photoRunner.isRunning)
-                            .accessibilityIdentifier("profile.photo")
-                            if me?.user.hasPhoto == true {
-                                Button("Remover foto", role: .destructive) { confirmRemovePhoto = true }
-                                    .disabled(photoRunner.isRunning)
+                            HStack(spacing: 16) {
+                                PhotosPicker(selection: $photoItem, matching: .images) {
+                                    Text(me?.user.hasPhoto == true ? "Alterar foto" : "Enviar foto")
+                                }
+                                .disabled(photoRunner.isRunning)
+                                .accessibilityIdentifier("profile.photo")
+                                if me?.user.hasPhoto == true {
+                                    Button("Remover foto", role: .destructive) { confirmRemovePhoto = true }
+                                        .disabled(photoRunner.isRunning)
+                                }
                             }
+                            .buttonStyle(.borderless)
+                            Text("JPG, PNG ou WEBP de até 5 MB.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
                         }
-                        .buttonStyle(.borderless)
-                        Text("JPG, PNG ou WEBP de até 5 MB.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                        Spacer()
                     }
-                    Spacer()
+                }
+                Section {
+                    TextField("Nome", text: $name)
+                        .textContentType(.name)
+                        .textInputAutocapitalization(.words)
+                        .submitLabel(.next)
+                        .accessibilityIdentifier("profile.name")
+                    FieldErrorText(message: errors["name"])
+                    TextField("Apelido", text: $nickname)
+                        .textContentType(.nickname)
+                        .submitLabel(.done)
+                        .accessibilityIdentifier("profile.nickname")
+                    FieldErrorText(message: errors["nickname"])
+                } header: {
+                    Text("Dados pessoais")
+                } footer: {
+                    Text("O apelido aparece no lugar do nome nas saudações.")
+                }
+                Section {
+                    LabeledContent("E-mail", value: me?.user.email ?? "")
+                    if me?.impersonation == nil {
+                        Button {
+                            showPhone = true
+                        } label: {
+                            LabeledContent("Celular") {
+                                Text(me?.user.phone?.nilIfBlank.map { BR.phone($0) } ?? "Informar")
+                            }
+                        }
+                        .foregroundStyle(Color.orvyaInk)
+                        .accessibilityLabel(me?.user.phone?.nilIfBlank == nil ? "Informar celular" : "Alterar celular")
+                        .accessibilityIdentifier("profile.phone")
+                    } else {
+                        LabeledContent("Celular", value: me?.user.phone?.nilIfBlank.map { BR.phone($0) } ?? "—")
+                    }
+                    Button("Alterar senha") { showPassword = true }
+                        .accessibilityIdentifier("profile.password")
+                } header: {
+                    Text("Acesso")
+                } footer: {
+                    Text("Para alterar o e-mail, procure o suporte.")
                 }
             }
-            Section {
-                TextField("Nome", text: $name)
-                    .textContentType(.name)
-                    .textInputAutocapitalization(.words)
-                    .submitLabel(.next)
-                    .accessibilityIdentifier("profile.name")
-                FieldErrorText(message: errors["name"])
-                TextField("Apelido", text: $nickname)
-                    .textContentType(.nickname)
-                    .submitLabel(.done)
-                    .accessibilityIdentifier("profile.nickname")
-                FieldErrorText(message: errors["nickname"])
-            } header: {
-                Text("Dados pessoais")
-            } footer: {
-                Text("O apelido aparece no lugar do nome nas saudações.")
-            }
-            Section {
-                LabeledContent("E-mail", value: me?.user.email ?? "")
-                if me?.impersonation == nil {
-                    Button {
-                        showPhone = true
-                    } label: {
-                        LabeledContent("Celular") {
-                            Text(me?.user.phone?.nilIfBlank.map { BR.phone($0) } ?? "Informar")
-                        }
-                    }
-                    .foregroundStyle(Color.orvyaInk)
-                    .accessibilityLabel(me?.user.phone?.nilIfBlank == nil ? "Informar celular" : "Alterar celular")
-                    .accessibilityIdentifier("profile.phone")
-                } else {
-                    LabeledContent("Celular", value: me?.user.phone?.nilIfBlank.map { BR.phone($0) } ?? "—")
-                }
-                Button("Alterar senha") { showPassword = true }
-                    .accessibilityIdentifier("profile.password")
-            } header: {
-                Text("Acesso")
-            } footer: {
-                Text("Para alterar o e-mail, procure o suporte.")
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -285,20 +291,23 @@ struct ProfilePhoneSheet: View {
         let current = session.me?.user.phone?.nilIfBlank
         NavigationStack {
             Form {
-                if let current {
-                    Section { LabeledContent("Celular atual", value: BR.phone(current)) }
+                Group {
+                    if let current {
+                        Section { LabeledContent("Celular atual", value: BR.phone(current)) }
+                    }
+                    Section {
+                        TextField("(45) 99999-9999", text: $phone)
+                            .keyboardType(.phonePad)
+                            .textContentType(.telephoneNumber)
+                            .accessibilityIdentifier("profile.phoneField")
+                        FieldErrorText(message: error)
+                    } header: {
+                        Text(current == nil ? "Celular" : "Novo celular")
+                    } footer: {
+                        Text("Com DDD.")
+                    }
                 }
-                Section {
-                    TextField("(45) 99999-9999", text: $phone)
-                        .keyboardType(.phonePad)
-                        .textContentType(.telephoneNumber)
-                        .accessibilityIdentifier("profile.phoneField")
-                    FieldErrorText(message: error)
-                } header: {
-                    Text(current == nil ? "Celular" : "Novo celular")
-                } footer: {
-                    Text("Com DDD.")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -347,24 +356,27 @@ struct ProfilePasswordSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    SecureField("Senha atual", text: $current)
-                        .textContentType(.password)
-                        .accessibilityIdentifier("profile.currentPassword")
-                    FieldErrorText(message: errors["currentPassword"])
+                Group {
+                    Section {
+                        SecureField("Senha atual", text: $current)
+                            .textContentType(.password)
+                            .accessibilityIdentifier("profile.currentPassword")
+                        FieldErrorText(message: errors["currentPassword"])
+                    }
+                    Section {
+                        SecureField("Nova senha", text: $new)
+                            .textContentType(.newPassword)
+                            .accessibilityIdentifier("profile.newPassword")
+                        FieldErrorText(message: errors["newPassword"])
+                        SecureField("Confirmação da nova senha", text: $confirm)
+                            .textContentType(.newPassword)
+                            .accessibilityIdentifier("profile.confirmPassword")
+                        FieldErrorText(message: errors["confirm"])
+                    } footer: {
+                        Text("Mínimo de 6 caracteres. Ao alterar a senha, as demais sessões são encerradas.")
+                    }
                 }
-                Section {
-                    SecureField("Nova senha", text: $new)
-                        .textContentType(.newPassword)
-                        .accessibilityIdentifier("profile.newPassword")
-                    FieldErrorText(message: errors["newPassword"])
-                    SecureField("Confirmação da nova senha", text: $confirm)
-                        .textContentType(.newPassword)
-                        .accessibilityIdentifier("profile.confirmPassword")
-                    FieldErrorText(message: errors["confirm"])
-                } footer: {
-                    Text("Mínimo de 6 caracteres. Ao alterar a senha, as demais sessões são encerradas.")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -432,45 +444,48 @@ struct ProfileNotificationsView: View {
 
     private var form: some View {
         Form {
-            Section {
-                pushRow
-            } header: {
-                Text("Celular")
-            } footer: {
-                Text("A coluna Celular envia o aviso como notificação neste iPhone. Ele só sai quando o aviso também vai para a área de notificações.")
-            }
-            ForEach(NotificationPreferences.rows(odsign: session.me?.flag("odsign") == true)) { row in
+            Group {
                 Section {
-                    Picker(row.label, selection: Binding(get: { draft.value(of: row) }, set: { draft.set($0, for: row) })) {
-                        ForEach(row.options, id: \.value) { option in
-                            Text(option.label).tag(option.value)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    if row.id == "movements" {
-                        Toggle("Processos que sou envolvido", isOn: Binding(get: { draft.movementsInvolved }, set: { draft.setMovementsScope(involved: $0) }))
-                        Toggle("Todos os processos públicos do escritório", isOn: Binding(get: { draft.movementsAllPublic }, set: { draft.setMovementsScope(allPublic: $0) }))
-                    }
-                    if row.pushKeys != nil {
-                        Toggle(isOn: Binding(get: { draft.pushOn(row) }, set: { draft.setPush($0, for: row) })) {
-                            Label("Receber no celular", systemImage: "iphone")
-                        }
-                        .disabled(draft.pushDisabled(row))
-                        .accessibilityLabel("\(row.label): receber no celular")
-                        .accessibilityIdentifier("profile.push.\(row.id)")
-                    }
+                    pushRow
                 } header: {
-                    Text(row.label)
+                    Text("Celular")
                 } footer: {
-                    if row.id == "movements" {
-                        Text("Além dos meus processos, incluir os marcados acima. \(row.hint ?? "")")
-                    } else if let hint = row.hint {
-                        Text(hint)
+                    Text("A coluna Celular envia o aviso como notificação neste iPhone. Ele só sai quando o aviso também vai para a área de notificações.")
+                }
+                ForEach(NotificationPreferences.rows(odsign: session.me?.flag("odsign") == true)) { row in
+                    Section {
+                        Picker(row.label, selection: Binding(get: { draft.value(of: row) }, set: { draft.set($0, for: row) })) {
+                            ForEach(row.options, id: \.value) { option in
+                                Text(option.label).tag(option.value)
+                            }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        if row.id == "movements" {
+                            Toggle("Processos que sou envolvido", isOn: Binding(get: { draft.movementsInvolved }, set: { draft.setMovementsScope(involved: $0) }))
+                            Toggle("Todos os processos públicos do escritório", isOn: Binding(get: { draft.movementsAllPublic }, set: { draft.setMovementsScope(allPublic: $0) }))
+                        }
+                        if row.pushKeys != nil {
+                            Toggle(isOn: Binding(get: { draft.pushOn(row) }, set: { draft.setPush($0, for: row) })) {
+                                Label("Receber no celular", systemImage: "iphone")
+                            }
+                            .disabled(draft.pushDisabled(row))
+                            .accessibilityLabel("\(row.label): receber no celular")
+                            .accessibilityIdentifier("profile.push.\(row.id)")
+                        }
+                    } header: {
+                        Text(row.label)
+                    } footer: {
+                        if row.id == "movements" {
+                            Text("Além dos meus processos, incluir os marcados acima. \(row.hint ?? "")")
+                        } else if let hint = row.hint {
+                            Text(hint)
+                        }
                     }
                 }
+                ProfileWhatsAppSection()
             }
-            ProfileWhatsAppSection()
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         // "Salvar" fixo embaixo, só com as preferências carregadas (carregando ou com erro, a tela não tem a barra).
@@ -591,17 +606,20 @@ struct ProfileTimeZoneView: View {
     var body: some View {
         let current = session.me?.preferences?.timezone ?? "America/Sao_Paulo"
         Form {
-            Section {
-                Picker("Fuso horário", selection: $selected) {
-                    ForEach(TimeZoneOptions.options(including: current), id: \.value) { option in
-                        Text(option.label).tag(option.value)
+            Group {
+                Section {
+                    Picker("Fuso horário", selection: $selected) {
+                        ForEach(TimeZoneOptions.options(including: current), id: \.value) { option in
+                            Text(option.label).tag(option.value)
+                        }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } footer: {
+                    Text("As datas e horas da agenda aparecem neste fuso.")
                 }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            } footer: {
-                Text("As datas e horas da agenda aparecem neste fuso.")
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Fuso horário")
@@ -639,42 +657,45 @@ struct ProfileSecurityView: View {
 
     var body: some View {
         List {
-            Section {
-                Button("Alterar senha") { showPassword = true }
-                    .accessibilityIdentifier("profile.password")
-                AppLockToggle()
-            } header: {
-                Text("Acesso")
-            } footer: {
-                Text("Ao alterar a senha, as demais sessões são encerradas.")
-            }
-            appleSection
-            googleSection
-            Section {
-                switch state {
-                case .idle, .loading:
-                    ProgressView()
-                case let .failed(error):
-                    // Erro em linha, dentro da seção (o estado de tela inteira ficava enorme no meio da lista).
-                    InlineRetryRow(error: error) { await load() }
-                case let .loaded(sessions):
-                    ForEach(sessions) { s in
-                        sessionRow(s)
-                            .swipeActions {
-                                if !s.current {
-                                    Button("Encerrar", role: .destructive) { Task { await revoke([s.id]) } }
-                                }
-                            }
-                    }
-                    if sessions.contains(where: { !$0.current }) {
-                        Button("Encerrar outras sessões", role: .destructive) { confirmOthers = true }
-                            .disabled(runner.isRunning)
-                            .accessibilityIdentifier("profile.revokeOthers")
-                    }
+            Group {
+                Section {
+                    Button("Alterar senha") { showPassword = true }
+                        .accessibilityIdentifier("profile.password")
+                    AppLockToggle()
+                } header: {
+                    Text("Acesso")
+                } footer: {
+                    Text("Ao alterar a senha, as demais sessões são encerradas.")
                 }
-            } header: {
-                Text("Sessões ativas")
+                appleSection
+                googleSection
+                Section {
+                    switch state {
+                    case .idle, .loading:
+                        ProgressView()
+                    case let .failed(error):
+                        // Erro em linha, dentro da seção (o estado de tela inteira ficava enorme no meio da lista).
+                        InlineRetryRow(error: error) { await load() }
+                    case let .loaded(sessions):
+                        ForEach(sessions) { s in
+                            sessionRow(s)
+                                .swipeActions {
+                                    if !s.current {
+                                        Button("Encerrar", role: .destructive) { Task { await revoke([s.id]) } }
+                                    }
+                                }
+                        }
+                        if sessions.contains(where: { !$0.current }) {
+                            Button("Encerrar outras sessões", role: .destructive) { confirmOthers = true }
+                                .disabled(runner.isRunning)
+                                .accessibilityIdentifier("profile.revokeOthers")
+                        }
+                    }
+                } header: {
+                    Text("Sessões ativas")
+                }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Segurança")
@@ -886,23 +907,26 @@ struct ProfilePrivacyView: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { p in
             Form {
-                Section {
-                    Text("O Orvya mede, sem cookie e sem pixel, quais campanhas trazem escritórios: guarda a origem do link pelo qual você chegou e, quando a medição estiver ligada, informa às plataformas de anúncio (Google, Meta e Microsoft) eventos como o cadastro e o pagamento, com o e-mail e o celular transformados em código irreversível.")
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(Color.graphite)
-                    Button("Política de Privacidade") {
-                        if let url = URL(string: "https://orvya.net/privacidade") { openURL(url) }
+                Group {
+                    Section {
+                        Text("O Orvya mede, sem cookie e sem pixel, quais campanhas trazem escritórios: guarda a origem do link pelo qual você chegou e, quando a medição estiver ligada, informa às plataformas de anúncio (Google, Meta e Microsoft) eventos como o cadastro e o pagamento, com o e-mail e o celular transformados em código irreversível.")
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(Color.graphite)
+                        Button("Política de Privacidade") {
+                            if let url = URL(string: "https://orvya.net/privacidade") { openURL(url) }
+                        }
+                    }
+                    Section {
+                        Toggle("Não usar meus dados na medição de anúncios", isOn: Binding(get: { p.adMeasurementOptOut }, set: { v in Task { await save(v) } }))
+                            .disabled(runner.isRunning)
+                            .accessibilityIdentifier("profile.adOptOut")
+                    } footer: {
+                        if p.adMeasurementOptOut, let since = p.since {
+                            Text("Escolha registrada em \(BR.dateTime(since, timeZone: session.me?.timeZone ?? .saoPaulo)). Vale para os envios a partir de agora.")
+                        }
                     }
                 }
-                Section {
-                    Toggle("Não usar meus dados na medição de anúncios", isOn: Binding(get: { p.adMeasurementOptOut }, set: { v in Task { await save(v) } }))
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("profile.adOptOut")
-                } footer: {
-                    if p.adMeasurementOptOut, let since = p.since {
-                        Text("Escolha registrada em \(BR.dateTime(since, timeZone: session.me?.timeZone ?? .saoPaulo)). Vale para os envios a partir de agora.")
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
         }
@@ -936,35 +960,38 @@ struct SwitchTenantView: View {
     var body: some View {
         let me = session.me
         List {
-            Section {
-                ForEach(me?.memberships ?? []) { m in
-                    Button {
-                        Task { await choose(m) }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(m.tenantName).foregroundStyle(Color.orvyaInk)
-                                if m.tenantStatus != "ACTIVE" {
-                                    Text(Self.statusLabel(m.tenantStatus)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+            Group {
+                Section {
+                    ForEach(me?.memberships ?? []) { m in
+                        Button {
+                            Task { await choose(m) }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(m.tenantName).foregroundStyle(Color.orvyaInk)
+                                    if m.tenantStatus != "ACTIVE" {
+                                        Text(Self.statusLabel(m.tenantStatus)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                                    }
+                                }
+                                Spacer()
+                                if switching == m.tenantId {
+                                    ProgressView()
+                                } else if m.tenantId == me?.tenant?.id {
+                                    Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityLabel("Atual")
                                 }
                             }
-                            Spacer()
-                            if switching == m.tenantId {
-                                ProgressView()
-                            } else if m.tenantId == me?.tenant?.id {
-                                Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityLabel("Atual")
-                            }
                         }
+                        .disabled(switching != nil || me?.impersonation != nil)
+                        .accessibilityAddTraits(m.tenantId == me?.tenant?.id ? .isSelected : [])
+                        .accessibilityIdentifier("switchTenant.\(m.tenantId)")
                     }
-                    .disabled(switching != nil || me?.impersonation != nil)
-                    .accessibilityAddTraits(m.tenantId == me?.tenant?.id ? .isSelected : [])
-                    .accessibilityIdentifier("switchTenant.\(m.tenantId)")
-                }
-            } footer: {
-                if me?.impersonation != nil {
-                    Text("Encerre a impersonação antes de trocar de escritório.")
+                } footer: {
+                    if me?.impersonation != nil {
+                        Text("Encerre a impersonação antes de trocar de escritório.")
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Trocar de escritório")

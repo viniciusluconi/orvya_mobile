@@ -47,8 +47,9 @@ struct MainShellView: View {
 }
 
 extension View {
-    /// Logotipo horizontal do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura). No iOS 26, sem o
-    /// vidro de botão em volta: é a marca, não uma ação.
+    /// Logotipo horizontal do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura), dentro de uma pílula
+    /// do tamanho de dois botões do cabeçalho (pedido do dono do produto em 30/11/2026). No iOS 26 a pílula é de vidro,
+    /// desenhada pelo próprio logotipo (o vidro compartilhado da barra fica desligado para não dobrar a cápsula).
     @ViewBuilder func orvyaLogoInBar() -> some View {
         if #available(iOS 26.0, *) {
             toolbar {
@@ -63,12 +64,25 @@ extension View {
     }
 }
 
-/// O logotipo na altura dos botões da barra (a versão branca no tema escuro vem do catálogo).
+/// O logotipo numa pílula do tamanho de dois botões do cabeçalho (88 × 44 pt no vidro do iOS 26; antes dele, 80 × 36 pt
+/// em cinza névoa, como os círculos de 36 pt), com o logotipo na altura que cabe nela (a versão branca no tema escuro vem
+/// do catálogo).
 private struct BarLogo: View {
     var body: some View {
-        OrvyaLogo(height: 24)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier("agenda.logo")
+        Group {
+            if #available(iOS 26.0, *) {
+                OrvyaLogo(height: 18)
+                    .frame(width: 88, height: 44)
+                    .glassEffect(.regular, in: Capsule())
+            } else {
+                OrvyaLogo(height: 16)
+                    .frame(width: 80, height: 36)
+                    .background(Color.orvyaSoft, in: Capsule())
+                    .frame(height: 44)
+            }
+        }
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("agenda.logo")
     }
 }
 

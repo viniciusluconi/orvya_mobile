@@ -76,66 +76,69 @@ struct PublicationSettingsView: View {
 
     @ViewBuilder private func content(_ data: PublicationSearchList) -> some View {
         List(selection: readOnly ? nil : $selection) {
-            Section {
-                LabeledContent("Nomes do plano em uso") {
-                    Text("\(data.used) de \(data.limitCount)").monospacedDigit()
-                }
-                if data.limitCount == 0 {
-                    Label("Seu plano não inclui nomes para pesquisa de publicações.", systemImage: "exclamationmark.triangle")
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(StatusTone.warning.color)
-                }
-                if !data.provider.automatic {
-                    Label("A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", systemImage: "info.circle")
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(Color.graphite)
-                }
-                if data.captureFailures > 0 {
-                    Label((data.captureFailures == 1 ? "A última captura falhou para 1 nome. " : "A última captura falhou para \(data.captureFailures) nomes. ")
-                          + "O diário oficial não respondeu; a próxima captura relê o período, sem perder publicações.", systemImage: "exclamationmark.triangle")
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(StatusTone.warning.color)
-                }
-            }
-            if data.items.isEmpty {
+            Group {
                 Section {
-                    OrvyaUnavailableView {
-                        Label("Nenhum nome cadastrado", systemImage: "newspaper")
-                    } description: {
-                        Text("Cadastre o nome e a OAB a acompanhar nos diários oficiais.")
-                    } actions: {
-                        Button("Cadastrar nome") { form = PubSearchFormItem(search: nil) }
-                            .buttonStyle(.orvyaPrimary)
-                            .frame(maxWidth: 260)
-                            .disabled(readOnly || data.isFull)
-                            .accessibilityIdentifier("publications.pesquisas.novo")
+                    LabeledContent("Nomes do plano em uso") {
+                        Text("\(data.used) de \(data.limitCount)").monospacedDigit()
+                    }
+                    if data.limitCount == 0 {
+                        Label("Seu plano não inclui nomes para pesquisa de publicações.", systemImage: "exclamationmark.triangle")
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(StatusTone.warning.color)
+                    }
+                    if !data.provider.automatic {
+                        Label("A captura automática ainda não está disponível. Use Importar em Publicações (CSV ou JSON).", systemImage: "info.circle")
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(Color.graphite)
+                    }
+                    if data.captureFailures > 0 {
+                        Label((data.captureFailures == 1 ? "A última captura falhou para 1 nome. " : "A última captura falhou para \(data.captureFailures) nomes. ")
+                              + "O diário oficial não respondeu; a próxima captura relê o período, sem perder publicações.", systemImage: "exclamationmark.triangle")
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(StatusTone.warning.color)
                     }
                 }
-            } else {
-                Section("Nomes pesquisados") {
-                    ForEach(data.items) { s in
-                        Button {
-                            if !readOnly, !editMode.isEditing { form = PubSearchFormItem(search: s) }
-                        } label: {
-                            searchRow(s)
+                if data.items.isEmpty {
+                    Section {
+                        OrvyaUnavailableView {
+                            Label("Nenhum nome cadastrado", systemImage: "newspaper")
+                        } description: {
+                            Text("Cadastre o nome e a OAB a acompanhar nos diários oficiais.")
+                        } actions: {
+                            Button("Cadastrar nome") { form = PubSearchFormItem(search: nil) }
+                                .buttonStyle(.orvyaPrimary)
+                                .frame(maxWidth: 260)
+                                .disabled(readOnly || data.isFull)
+                                .accessibilityIdentifier("publications.pesquisas.novo")
                         }
-                        .foregroundStyle(Color.orvyaInk)
-                        .swipeActions(edge: .trailing) {
-                            if !readOnly {
-                                // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação.
-                                Button { toDelete = s } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                    .tint(Color.statusDanger)
+                    }
+                } else {
+                    Section("Nomes pesquisados") {
+                        ForEach(data.items) { s in
+                            Button {
+                                if !readOnly, !editMode.isEditing { form = PubSearchFormItem(search: s) }
+                            } label: {
+                                searchRow(s)
                             }
-                        }
-                        .contextMenu {
-                            if !readOnly {
-                                Button { form = PubSearchFormItem(search: s) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                                Button(role: .destructive) { toDelete = s } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                            .foregroundStyle(Color.orvyaInk)
+                            .swipeActions(edge: .trailing) {
+                                if !readOnly {
+                                    // Sem `role: .destructive`: com ele a lista tira a linha antes da confirmação.
+                                    Button { toDelete = s } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                        .tint(Color.statusDanger)
+                                }
+                            }
+                            .contextMenu {
+                                if !readOnly {
+                                    Button { form = PubSearchFormItem(search: s) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                    Button(role: .destructive) { toDelete = s } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                                }
                             }
                         }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .environment(\.editMode, $editMode)
@@ -272,99 +275,102 @@ struct PublicationSearchFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Tipo de pessoa", selection: $personKind) {
-                        Text("Pessoa física").tag("PF")
-                        Text("Pessoa jurídica").tag("PJ")
-                    }
-                    .pickerStyle(.segmented)
-                    TextField("Nome completo", text: $name)
-                        .textContentType(personKind == "PF" ? UITextContentType.name : UITextContentType.organizationName)
-                        .textInputAutocapitalization(.words)
-                        .accessibilityIdentifier("publications.pesquisa.nome")
-                    FieldErrorText(message: error("name"))
-                    Picker("O nome tem homônimos?", selection: $homonym) {
-                        Text("Selecione").tag(-1)
-                        Text("Sim").tag(1)
-                        Text("Não").tag(0)
-                    }
-                    .accessibilityIdentifier("publications.pesquisa.homonimos")
-                    FieldErrorText(message: error("homonymRisk"))
-                } header: {
-                    Text("Nome para pesquisar")
-                }
-                Section {
-                    TextField(personKind == "PF" ? "OAB (número)" : "OAB (número, opcional)", text: $oabNumber)
-                        .keyboardType(.numberPad)
-                        .accessibilityIdentifier("publications.pesquisa.oab")
-                    FieldErrorText(message: error("oabNumber"))
-                    Picker("UF da OAB", selection: $oabUf) {
-                        Text("Selecione").tag("")
-                        ForEach(PublicationUF.all, id: \.self) { Text($0).tag($0) }
-                    }
-                    FieldErrorText(message: error("oabUf"))
-                    if personKind == "PF" {
-                        TextField("CPF (opcional)", text: $cpf)
-                            .keyboardType(.numberPad)
-                        FieldErrorText(message: error("cpf"))
-                    }
-                } header: {
-                    Text("Dados que separam o nome dos homônimos")
-                }
-                Section {
-                    Picker("Abrangência da busca", selection: $scope) {
-                        ForEach(PublicationSearchScope.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    .onChange(of: scope) { _, newValue in
-                        if newValue == .oneState, states.count > 1 { states = Array(states.prefix(1)) }
-                        if newValue == .all { states = [] }
-                    }
-                } header: {
-                    Text("Abrangência da busca")
-                } footer: {
-                    Text("Inclui sempre os tribunais superiores.")
-                }
-                if scope != .all {
+                Group {
                     Section {
-                        ForEach(PublicationUF.all, id: \.self) { uf in
-                            Button {
-                                toggleState(uf)
-                            } label: {
-                                HStack {
-                                    Text(uf).foregroundStyle(Color.orvyaInk)
-                                    Spacer()
-                                    if states.contains(uf) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
-                                }
-                            }
-                            .accessibilityAddTraits(states.contains(uf) ? .isSelected : [])
+                        Picker("Tipo de pessoa", selection: $personKind) {
+                            Text("Pessoa física").tag("PF")
+                            Text("Pessoa jurídica").tag("PJ")
+                        }
+                        .pickerStyle(.segmented)
+                        TextField("Nome completo", text: $name)
+                            .textContentType(personKind == "PF" ? UITextContentType.name : UITextContentType.organizationName)
+                            .textInputAutocapitalization(.words)
+                            .accessibilityIdentifier("publications.pesquisa.nome")
+                        FieldErrorText(message: error("name"))
+                        Picker("O nome tem homônimos?", selection: $homonym) {
+                            Text("Selecione").tag(-1)
+                            Text("Sim").tag(1)
+                            Text("Não").tag(0)
+                        }
+                        .accessibilityIdentifier("publications.pesquisa.homonimos")
+                        FieldErrorText(message: error("homonymRisk"))
+                    } header: {
+                        Text("Nome para pesquisar")
+                    }
+                    Section {
+                        TextField(personKind == "PF" ? "OAB (número)" : "OAB (número, opcional)", text: $oabNumber)
+                            .keyboardType(.numberPad)
+                            .accessibilityIdentifier("publications.pesquisa.oab")
+                        FieldErrorText(message: error("oabNumber"))
+                        Picker("UF da OAB", selection: $oabUf) {
+                            Text("Selecione").tag("")
+                            ForEach(PublicationUF.all, id: \.self) { Text($0).tag($0) }
+                        }
+                        FieldErrorText(message: error("oabUf"))
+                        if personKind == "PF" {
+                            TextField("CPF (opcional)", text: $cpf)
+                                .keyboardType(.numberPad)
+                            FieldErrorText(message: error("cpf"))
                         }
                     } header: {
-                        Text(scope == .oneState ? "Estado" : "Estados")
-                    } footer: {
-                        FieldErrorText(message: error("states"))
+                        Text("Dados que separam o nome dos homônimos")
                     }
-                }
-                Section {
-                    ForEach(active) { m in
-                        Button {
-                            if recipients.contains(m.userId) { recipients.remove(m.userId) } else { recipients.insert(m.userId) }
-                        } label: {
-                            HStack {
-                                AvatarView(name: m.name, size: 28)
-                                Text(m.name).foregroundStyle(Color.orvyaInk)
-                                Spacer()
-                                if recipients.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
-                            }
+                    Section {
+                        Picker("Abrangência da busca", selection: $scope) {
+                            ForEach(PublicationSearchScope.allCases, id: \.self) { Text($0.label).tag($0) }
                         }
-                        .accessibilityAddTraits(recipients.contains(m.userId) ? .isSelected : [])
+                        .pickerStyle(.inline)
+                        .labelsHidden()
+                        .onChange(of: scope) { _, newValue in
+                            if newValue == .oneState, states.count > 1 { states = Array(states.prefix(1)) }
+                            if newValue == .all { states = [] }
+                        }
+                    } header: {
+                        Text("Abrangência da busca")
+                    } footer: {
+                        Text("Inclui sempre os tribunais superiores.")
                     }
-                } header: {
-                    Text("Quem recebe")
-                } footer: {
-                    FieldErrorText(message: error("recipientIds"))
+                    if scope != .all {
+                        Section {
+                            ForEach(PublicationUF.all, id: \.self) { uf in
+                                Button {
+                                    toggleState(uf)
+                                } label: {
+                                    HStack {
+                                        Text(uf).foregroundStyle(Color.orvyaInk)
+                                        Spacer()
+                                        if states.contains(uf) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                                    }
+                                }
+                                .accessibilityAddTraits(states.contains(uf) ? .isSelected : [])
+                            }
+                        } header: {
+                            Text(scope == .oneState ? "Estado" : "Estados")
+                        } footer: {
+                            FieldErrorText(message: error("states"))
+                        }
+                    }
+                    Section {
+                        ForEach(active) { m in
+                            Button {
+                                if recipients.contains(m.userId) { recipients.remove(m.userId) } else { recipients.insert(m.userId) }
+                            } label: {
+                                HStack {
+                                    AvatarView(name: m.name, size: 28)
+                                    Text(m.name).foregroundStyle(Color.orvyaInk)
+                                    Spacer()
+                                    if recipients.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                                }
+                            }
+                            .accessibilityAddTraits(recipients.contains(m.userId) ? .isSelected : [])
+                        }
+                    } header: {
+                        Text("Quem recebe")
+                    } footer: {
+                        FieldErrorText(message: error("recipientIds"))
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

@@ -179,62 +179,65 @@ struct DashboardOverviewTab: View {
 
     var body: some View {
         List {
-            Section {
-                EntityPicker(title: "Cliente", type: .client, selection: $client, placeholder: "Todos os clientes")
-            } footer: {
-                if let u = DashboardStyle.updated(data?.updatedAt, session.me?.timeZone ?? .saoPaulo) { Text(u) }
-            }
-            if let error, data == nil {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else if let d = data {
-                DashboardCard(title: "Atividades atrasadas do escritório", empty: d.overdue.totals.total == 0, emptyText: "Nenhuma atividade atrasada.") {
-                    DashboardTypeKpis(totals: d.overdue.totals)
-                    DashboardByResponsibleChart(rows: d.overdue.byResponsible)
+            Group {
+                Section {
+                    EntityPicker(title: "Cliente", type: .client, selection: $client, placeholder: "Todos os clientes")
+                } footer: {
+                    if let u = DashboardStyle.updated(data?.updatedAt, session.me?.timeZone ?? .saoPaulo) { Text(u) }
                 }
-                DashboardCard(title: "Movimentação de processos do escritório", empty: d.movement.active == 0, emptyText: "Nenhum processo ativo") {
-                    Picker("Período", selection: $periodDays) {
-                        Text("Últimos 30 dias").tag(30)
-                        Text("Últimos 60 dias").tag(60)
-                        Text("Últimos 90 dias").tag(90)
+                if let error, data == nil {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else if let d = data {
+                    DashboardCard(title: "Atividades atrasadas do escritório", empty: d.overdue.totals.total == 0, emptyText: "Nenhuma atividade atrasada.") {
+                        DashboardTypeKpis(totals: d.overdue.totals)
+                        DashboardByResponsibleChart(rows: d.overdue.byResponsible)
                     }
-                    Picker("Agrupamento", selection: $weekly) {
-                        Text("Por semana").tag(true)
-                        Text("Por mês").tag(false)
-                    }
-                    .pickerStyle(.segmented)
-                    HStack {
-                        LabeledContent("Com movimentação", value: BR.integer(d.movement.withMovement))
-                        Divider()
-                        LabeledContent("Sem movimentação", value: BR.integer(d.movement.withoutMovement))
-                    }
-                    .font(.orvya(.subheadline))
-                    let buckets = weekly ? d.movement.weekly : d.movement.monthly
-                    Chart(buckets) { b in
-                        BarMark(x: .value("Período", b.label), y: .value("Andamentos", b.count))
-                            .foregroundStyle(Color.brandPrimary)
-                    }
-                    .frame(height: 180)
-                    .accessibilityLabel("Andamentos por \(weekly ? "semana" : "mês")")
-                }
-                DashboardCard(title: "Processos do escritório", description: "Ativos ao fim de cada mês.") {
-                    ForEach(d.matters.months) { m in
-                        HStack {
-                            Text(m.label)
-                            Spacer()
-                            Text(BR.integer(m.count)).font(.orvya(.headline).monospacedDigit())
-                            Text("\(m.variation > 0 ? "+" : "")\(CalcMoney.number(m.variation, digits: m.variation.rounded() == m.variation ? 0 : 1))%")
-                                .font(.orvya(.caption).monospacedDigit())
-                                .foregroundStyle(m.variation > 0 ? Color.statusSuccess : m.variation < 0 ? Color.statusDanger : .secondary)
-                                .accessibilityLabel("\(CalcMoney.number(m.variation, digits: 1))% comparado ao mês anterior")
+                    DashboardCard(title: "Movimentação de processos do escritório", empty: d.movement.active == 0, emptyText: "Nenhum processo ativo") {
+                        Picker("Período", selection: $periodDays) {
+                            Text("Últimos 30 dias").tag(30)
+                            Text("Últimos 60 dias").tag(60)
+                            Text("Últimos 90 dias").tag(90)
                         }
+                        Picker("Agrupamento", selection: $weekly) {
+                            Text("Por semana").tag(true)
+                            Text("Por mês").tag(false)
+                        }
+                        .pickerStyle(.segmented)
+                        HStack {
+                            LabeledContent("Com movimentação", value: BR.integer(d.movement.withMovement))
+                            OrvyaDivider(vertical: true)
+                            LabeledContent("Sem movimentação", value: BR.integer(d.movement.withoutMovement))
+                        }
+                        .font(.orvya(.subheadline))
+                        let buckets = weekly ? d.movement.weekly : d.movement.monthly
+                        Chart(buckets) { b in
+                            BarMark(x: .value("Período", b.label), y: .value("Andamentos", b.count))
+                                .foregroundStyle(Color.brandPrimary)
+                        }
+                        .frame(height: 180)
+                        .accessibilityLabel("Andamentos por \(weekly ? "semana" : "mês")")
                     }
-                    Text("Hoje: \(d.matters.lawsuits) \(d.matters.lawsuits == 1 ? "processo judicial" : "processos judiciais") e \(d.matters.cases) \(d.matters.cases == 1 ? "extrajudicial" : "extrajudiciais") ativos.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    DashboardCard(title: "Processos do escritório", description: "Ativos ao fim de cada mês.") {
+                        ForEach(d.matters.months) { m in
+                            HStack {
+                                Text(m.label)
+                                Spacer()
+                                Text(BR.integer(m.count)).font(.orvya(.headline).monospacedDigit())
+                                Text("\(m.variation > 0 ? "+" : "")\(CalcMoney.number(m.variation, digits: m.variation.rounded() == m.variation ? 0 : 1))%")
+                                    .font(.orvya(.caption).monospacedDigit())
+                                    .foregroundStyle(m.variation > 0 ? Color.statusSuccess : m.variation < 0 ? Color.statusDanger : .secondary)
+                                    .accessibilityLabel("\(CalcMoney.number(m.variation, digits: 1))% comparado ao mês anterior")
+                            }
+                        }
+                        Text("Hoje: \(d.matters.lawsuits) \(d.matters.lawsuits == 1 ? "processo judicial" : "processos judiciais") e \(d.matters.cases) \(d.matters.cases == 1 ? "extrajudicial" : "extrajudiciais") ativos.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .task(id: "\(client?.id ?? "")-\(periodDays)") { await load() }
@@ -268,78 +271,81 @@ struct DashboardStrategicTab: View {
 
     var body: some View {
         List {
-            DashboardPeopleFilter(period: $period, people: $people, members: members)
-            if let error, data == nil {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else if let d = data {
-                let periodText = "\(d.period.label)."
-                DashboardCard(title: "Movimentação por responsável", description: periodText,
-                              empty: d.movementByResponsible.insufficient || d.movementByResponsible.items.isEmpty,
-                              emptyText: d.movementByResponsible.insufficient ? "São necessários ao menos 3 responsáveis com processos ativos." : "Nenhuma movimentação no período") {
-                    Chart(d.movementByResponsible.items) { r in
-                        BarMark(x: .value("Andamentos", r.count), y: .value("Responsável", r.name))
-                            .foregroundStyle(Color.brandPrimary)
-                            .annotation(position: .trailing) { Text(BR.integer(r.count)).font(.orvya(.caption2)) }
-                    }
-                    .frame(height: CGFloat(max(96, d.movementByResponsible.items.count * 30 + 16)))
-                }
-                DashboardCard(title: "Atividades a concluir por responsável", description: periodText, empty: d.toDoByResponsible.totals.total == 0, emptyText: "Nenhuma atividade a concluir no período") {
-                    DashboardTypeKpis(totals: d.toDoByResponsible.totals)
-                    DashboardByResponsibleChart(rows: d.toDoByResponsible.items)
-                }
-                DashboardCard(title: "Distribuição de processos ativos por responsável",
-                              description: "\(BR.integer(d.activeMattersByResponsible.total)) processos ativos, independentemente do período.",
-                              empty: d.activeMattersByResponsible.total == 0, emptyText: "Nenhum processo ativo") {
-                    let items = d.activeMattersByResponsible.items
-                    if items.count <= DashboardStyle.series.count {
-                        Chart(Array(items.enumerated()), id: \.offset) { i, item in
-                            SectorMark(angle: .value("Processos", item.count), innerRadius: .ratio(0.55), angularInset: items.count > 1 ? 1.5 : 0)
-                                .foregroundStyle(DashboardStyle.series[i % DashboardStyle.series.count])
-                                .accessibilityLabel(Text(item.name))
-                                .accessibilityValue(Text("\(item.count) processos (\(CalcMoney.number(item.pct ?? 0, digits: 1))%)"))
+            Group {
+                DashboardPeopleFilter(period: $period, people: $people, members: members)
+                if let error, data == nil {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else if let d = data {
+                    let periodText = "\(d.period.label)."
+                    DashboardCard(title: "Movimentação por responsável", description: periodText,
+                                  empty: d.movementByResponsible.insufficient || d.movementByResponsible.items.isEmpty,
+                                  emptyText: d.movementByResponsible.insufficient ? "São necessários ao menos 3 responsáveis com processos ativos." : "Nenhuma movimentação no período") {
+                        Chart(d.movementByResponsible.items) { r in
+                            BarMark(x: .value("Andamentos", r.count), y: .value("Responsável", r.name))
+                                .foregroundStyle(Color.brandPrimary)
+                                .annotation(position: .trailing) { Text(BR.integer(r.count)).font(.orvya(.caption2)) }
                         }
-                        .frame(height: 200)
+                        .frame(height: CGFloat(max(96, d.movementByResponsible.items.count * 30 + 16)))
                     }
-                    ForEach(Array(items.enumerated()), id: \.offset) { i, item in
-                        HStack {
-                            if items.count <= DashboardStyle.series.count {
-                                Circle().fill(DashboardStyle.series[i % DashboardStyle.series.count]).frame(width: 10, height: 10).accessibilityHidden(true)
+                    DashboardCard(title: "Atividades a concluir por responsável", description: periodText, empty: d.toDoByResponsible.totals.total == 0, emptyText: "Nenhuma atividade a concluir no período") {
+                        DashboardTypeKpis(totals: d.toDoByResponsible.totals)
+                        DashboardByResponsibleChart(rows: d.toDoByResponsible.items)
+                    }
+                    DashboardCard(title: "Distribuição de processos ativos por responsável",
+                                  description: "\(BR.integer(d.activeMattersByResponsible.total)) processos ativos, independentemente do período.",
+                                  empty: d.activeMattersByResponsible.total == 0, emptyText: "Nenhum processo ativo") {
+                        let items = d.activeMattersByResponsible.items
+                        if items.count <= DashboardStyle.series.count {
+                            Chart(Array(items.enumerated()), id: \.offset) { i, item in
+                                SectorMark(angle: .value("Processos", item.count), innerRadius: .ratio(0.55), angularInset: items.count > 1 ? 1.5 : 0)
+                                    .foregroundStyle(DashboardStyle.series[i % DashboardStyle.series.count])
+                                    .accessibilityLabel(Text(item.name))
+                                    .accessibilityValue(Text("\(item.count) processos (\(CalcMoney.number(item.pct ?? 0, digits: 1))%)"))
                             }
-                            Text(item.name)
-                            Spacer()
-                            Text("\(BR.integer(item.count)) · \(CalcMoney.number(item.pct ?? 0, digits: 1))%").monospacedDigit().foregroundStyle(.secondary)
+                            .frame(height: 200)
                         }
-                        .font(.orvya(.subheadline))
-                    }
-                }
-                DashboardCard(title: "Atividades concluídas por responsável", description: periodText, empty: d.doneByResponsible.totals.total == 0, emptyText: "Nenhuma atividade concluída no período") {
-                    DashboardTypeKpis(totals: d.doneByResponsible.totals)
-                    DashboardByResponsibleChart(rows: d.doneByResponsible.items)
-                }
-                DashboardCard(title: "Processos cadastrados e encerrados", description: "Últimos 6 meses.", empty: d.mattersCreatedClosed.allSatisfy { $0.created == 0 && $0.closed == 0 }) {
-                    Chart {
-                        ForEach(d.mattersCreatedClosed) { m in
-                            BarMark(x: .value("Mês", m.label), y: .value("Processos", m.created))
-                                .foregroundStyle(by: .value("Série", "Cadastrados"))
-                                .position(by: .value("Série", "Cadastrados"))
-                            BarMark(x: .value("Mês", m.label), y: .value("Processos", m.closed))
-                                .foregroundStyle(by: .value("Série", "Encerrados"))
-                                .position(by: .value("Série", "Encerrados"))
+                        ForEach(Array(items.enumerated()), id: \.offset) { i, item in
+                            HStack {
+                                if items.count <= DashboardStyle.series.count {
+                                    Circle().fill(DashboardStyle.series[i % DashboardStyle.series.count]).frame(width: 10, height: 10).accessibilityHidden(true)
+                                }
+                                Text(item.name)
+                                Spacer()
+                                Text("\(BR.integer(item.count)) · \(CalcMoney.number(item.pct ?? 0, digits: 1))%").monospacedDigit().foregroundStyle(.secondary)
+                            }
+                            .font(.orvya(.subheadline))
                         }
                     }
-                    .chartForegroundStyleScale(domain: ["Cadastrados", "Encerrados"], range: [Color.brandPrimary, Color.statusWarning])
-                    .frame(height: 200)
-                    DisclosureGroup("Ver números") {
-                        ForEach(d.mattersCreatedClosed) { m in
-                            LabeledContent(m.label, value: "\(m.created) cadastrados · \(m.closed) encerrados")
+                    DashboardCard(title: "Atividades concluídas por responsável", description: periodText, empty: d.doneByResponsible.totals.total == 0, emptyText: "Nenhuma atividade concluída no período") {
+                        DashboardTypeKpis(totals: d.doneByResponsible.totals)
+                        DashboardByResponsibleChart(rows: d.doneByResponsible.items)
+                    }
+                    DashboardCard(title: "Processos cadastrados e encerrados", description: "Últimos 6 meses.", empty: d.mattersCreatedClosed.allSatisfy { $0.created == 0 && $0.closed == 0 }) {
+                        Chart {
+                            ForEach(d.mattersCreatedClosed) { m in
+                                BarMark(x: .value("Mês", m.label), y: .value("Processos", m.created))
+                                    .foregroundStyle(by: .value("Série", "Cadastrados"))
+                                    .position(by: .value("Série", "Cadastrados"))
+                                BarMark(x: .value("Mês", m.label), y: .value("Processos", m.closed))
+                                    .foregroundStyle(by: .value("Série", "Encerrados"))
+                                    .position(by: .value("Série", "Encerrados"))
+                            }
+                        }
+                        .chartForegroundStyleScale(domain: ["Cadastrados", "Encerrados"], range: [Color.brandPrimary, Color.statusWarning])
+                        .frame(height: 200)
+                        DisclosureGroup("Ver números") {
+                            ForEach(d.mattersCreatedClosed) { m in
+                                LabeledContent(m.label, value: "\(m.created) cadastrados · \(m.closed) encerrados")
+                            }
                         }
                     }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .task { members = (try? await LookupService(client: session.client).members()) ?? [] }
@@ -371,36 +377,39 @@ struct DashboardPersonalTab: View {
 
     var body: some View {
         List {
-            if let error, data == nil {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else if let d = data {
-                DashboardCard(title: "Atividades concluídas de sua responsabilidade", description: "Últimos 12 meses.", empty: d.totals.total == 0,
-                              emptyText: "Você ainda não concluiu atividades nos últimos 12 meses") {
-                    DashboardTypeKpis(totals: d.totals)
-                    Chart {
-                        ForEach(d.months) { m in
-                            ForEach(DashboardStyle.types) { t in
-                                BarMark(x: .value("Mês", m.label), y: .value("Atividades", m.totals.value(t)))
-                                    .foregroundStyle(by: .value("Tipo", t.plural))
+            Group {
+                if let error, data == nil {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else if let d = data {
+                    DashboardCard(title: "Atividades concluídas de sua responsabilidade", description: "Últimos 12 meses.", empty: d.totals.total == 0,
+                                  emptyText: "Você ainda não concluiu atividades nos últimos 12 meses") {
+                        DashboardTypeKpis(totals: d.totals)
+                        Chart {
+                            ForEach(d.months) { m in
+                                ForEach(DashboardStyle.types) { t in
+                                    BarMark(x: .value("Mês", m.label), y: .value("Atividades", m.totals.value(t)))
+                                        .foregroundStyle(by: .value("Tipo", t.plural))
+                                }
+                            }
+                        }
+                        .chartForegroundStyleScale(domain: DashboardStyle.types.map(\.plural), range: DashboardStyle.types.map(DashboardStyle.color))
+                        .frame(height: 220)
+                        DisclosureGroup("Ver números") {
+                            ForEach(d.months) { m in
+                                LabeledContent(m.label, value: "\(m.totals.total)")
                             }
                         }
                     }
-                    .chartForegroundStyleScale(domain: DashboardStyle.types.map(\.plural), range: DashboardStyle.types.map(DashboardStyle.color))
-                    .frame(height: 220)
-                    DisclosureGroup("Ver números") {
-                        ForEach(d.months) { m in
-                            LabeledContent(m.label, value: "\(m.totals.total)")
-                        }
+                    if let u = DashboardStyle.updated(d.updatedAt, session.me?.timeZone ?? .saoPaulo) {
+                        Text(u).font(.orvya(.footnote)).foregroundStyle(.secondary).listRowBackground(Color.clear)
                     }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-                if let u = DashboardStyle.updated(d.updatedAt, session.me?.timeZone ?? .saoPaulo) {
-                    Text(u).font(.orvya(.footnote)).foregroundStyle(.secondary).listRowBackground(Color.clear)
-                }
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .task { await load() }
@@ -433,23 +442,26 @@ struct DashboardActivitiesView: View {
 
     var body: some View {
         List {
-            DashboardPeopleFilter(period: $period, people: $people, members: members)
-            if let error, data == nil {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else if let d = data {
-                DashboardCard(title: "Atividades a concluir", description: "\(d.period.label).", empty: d.toDo.totals.total == 0, emptyText: "Nenhuma atividade a concluir no período") {
-                    DashboardTypeKpis(totals: d.toDo.totals)
-                    DashboardByResponsibleChart(rows: d.toDo.byResponsible)
+            Group {
+                DashboardPeopleFilter(period: $period, people: $people, members: members)
+                if let error, data == nil {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else if let d = data {
+                    DashboardCard(title: "Atividades a concluir", description: "\(d.period.label).", empty: d.toDo.totals.total == 0, emptyText: "Nenhuma atividade a concluir no período") {
+                        DashboardTypeKpis(totals: d.toDo.totals)
+                        DashboardByResponsibleChart(rows: d.toDo.byResponsible)
+                    }
+                    DashboardCard(title: "Atividades concluídas", description: "Últimos 3 meses.", empty: d.done.totals.total == 0, emptyText: "Nenhuma atividade concluída nos últimos 3 meses") {
+                        DashboardTypeKpis(totals: d.done.totals)
+                        DashboardByResponsibleChart(rows: d.done.byResponsible)
+                    }
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-                DashboardCard(title: "Atividades concluídas", description: "Últimos 3 meses.", empty: d.done.totals.total == 0, emptyText: "Nenhuma atividade concluída nos últimos 3 meses") {
-                    DashboardTypeKpis(totals: d.done.totals)
-                    DashboardByResponsibleChart(rows: d.done.byResponsible)
-                }
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Análise de atividades")

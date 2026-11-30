@@ -66,64 +66,67 @@ struct DocumentDetailView: View {
 
     private func content(_ d: DocumentRecord) -> some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(d.description).font(.orvya(.title3, weight: .semibold)).textSelection(.enabled)
-                    HStack(spacing: 6) {
-                        StatusBadge(text: d.kindLabel, tone: .info)
-                        if d.shareWithClient { StatusBadge(text: "Compartilhado com o cliente", tone: .success) }
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(d.description).font(.orvya(.title3, weight: .semibold)).textSelection(.enabled)
+                        HStack(spacing: 6) {
+                            StatusBadge(text: d.kindLabel, tone: .info)
+                            if d.shareWithClient { StatusBadge(text: "Compartilhado com o cliente", tone: .success) }
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("documents.detail.header")
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("documents.detail.header")
-            }
-            Section {
-                // Sem o "Compartilhar link": os botões de encaminhar e enviar saíram do app (decisão do dono do produto).
-                if d.isLink {
-                    Button { if let url = d.linkURL { openURL(url) } } label: { Label("Abrir link", systemImage: "safari") }
+                Section {
+                    // Sem o "Compartilhar link": os botões de encaminhar e enviar saíram do app (decisão do dono do produto).
+                    if d.isLink {
+                        Button { if let url = d.linkURL { openURL(url) } } label: { Label("Abrir link", systemImage: "safari") }
+                            .accessibilityIdentifier("documents.detail.abrir")
+                    } else {
+                        Button { Task { await DocumentsOpener.open(d, service: service, previewer: previewer, toasts: toasts, openURL: openURL) } } label: {
+                            Label(d.isStandardHTML ? "Visualizar PDF" : "Abrir", systemImage: "eye")
+                        }
                         .accessibilityIdentifier("documents.detail.abrir")
-                } else {
-                    Button { Task { await DocumentsOpener.open(d, service: service, previewer: previewer, toasts: toasts, openURL: openURL) } } label: {
-                        Label(d.isStandardHTML ? "Visualizar PDF" : "Abrir", systemImage: "eye")
+                        if d.isStandardHTML {
+                            Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "arrow.down.doc") }
+                        }
                     }
-                    .accessibilityIdentifier("documents.detail.abrir")
-                    if d.isStandardHTML {
-                        Button { export(d, "docx") } label: { Label("Baixar DOCX", systemImage: "arrow.down.doc") }
+                } footer: {
+                    if !d.isLink { Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.") }
+                }
+                Section("Informações") {
+                    if d.isLink {
+                        InfoRow(label: "Link", value: d.url)
+                    } else if let name = d.fileName {
+                        InfoRow(label: "Arquivo", value: name)
+                        if let size = d.sizeBytes { InfoRow(label: "Tamanho", value: BR.fileSize(size)) }
+                    }
+                    if let t = d.template { InfoRow(label: "Modelo", value: t.title) }
+                    InfoRow(label: "Responsável", value: members.first { $0.userId == d.responsibleId }?.name)
+                    InfoRow(label: "Criado em", value: d.createdAt.map { BR.dateTime($0, timeZone: timeZone) })
+                    InfoRow(label: "Última edição", value: d.updatedAt.map { BR.dateTime($0, timeZone: timeZone) })
+                }
+                if d.matter != nil || d.consultation != nil || d.contact != nil {
+                    Section("Vínculos") {
+                        if let m = d.matter {
+                            RouteLink(AppRoute.matter(id: m.id)) { LabeledContent("Processo", value: m.title) }
+                        }
+                        if let c = d.consultation {
+                            RouteLink(AppRoute.consultation(id: c.id)) { LabeledContent("Atendimento", value: c.subject) }
+                        }
+                        if let p = d.contact {
+                            RouteLink(AppRoute.contact(id: p.id)) { LabeledContent("Pessoa", value: p.name) }
+                        }
                     }
                 }
-            } footer: {
-                if !d.isLink { Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.") }
-            }
-            Section("Informações") {
-                if d.isLink {
-                    InfoRow(label: "Link", value: d.url)
-                } else if let name = d.fileName {
-                    InfoRow(label: "Arquivo", value: name)
-                    if let size = d.sizeBytes { InfoRow(label: "Tamanho", value: BR.fileSize(size)) }
-                }
-                if let t = d.template { InfoRow(label: "Modelo", value: t.title) }
-                InfoRow(label: "Responsável", value: members.first { $0.userId == d.responsibleId }?.name)
-                InfoRow(label: "Criado em", value: d.createdAt.map { BR.dateTime($0, timeZone: timeZone) })
-                InfoRow(label: "Última edição", value: d.updatedAt.map { BR.dateTime($0, timeZone: timeZone) })
-            }
-            if d.matter != nil || d.consultation != nil || d.contact != nil {
-                Section("Vínculos") {
-                    if let m = d.matter {
-                        NavigationLink(value: AppRoute.matter(id: m.id)) { LabeledContent("Processo", value: m.title) }
-                    }
-                    if let c = d.consultation {
-                        NavigationLink(value: AppRoute.consultation(id: c.id)) { LabeledContent("Atendimento", value: c.subject) }
-                    }
-                    if let p = d.contact {
-                        NavigationLink(value: AppRoute.contact(id: p.id)) { LabeledContent("Pessoa", value: p.name) }
+                if d.isStandardHTML, let html = d.contentHtml, !html.isEmpty {
+                    Section("Conteúdo") {
+                        ContactsHTMLText(html: html)
                     }
                 }
             }
-            if d.isStandardHTML, let html = d.contentHtml, !html.isEmpty {
-                Section("Conteúdo") {
-                    ContactsHTMLText(html: html)
-                }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -228,42 +231,45 @@ struct DocumentTemplatesView: View {
 
     private func templatesList(_ list: [DocumentTemplate]) -> some View {
         List {
-            ForEach(list) { t in
-                Button {
-                    guard isAdmin else { download(t); return }
-                    if t.isDocx { docxEditing = DocumentsTemplateRequest(template: t) } else { htmlEditing = DocumentsTemplateRequest(template: t) }
-                } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(t.title).font(.orvya(.body, weight: .semibold)).foregroundStyle(Color.orvyaInk).lineLimit(2)
-                            StatusBadge(text: t.isDocx ? "Word" : "Texto", tone: .neutral)
+            Group {
+                ForEach(list) { t in
+                    Button {
+                        guard isAdmin else { download(t); return }
+                        if t.isDocx { docxEditing = DocumentsTemplateRequest(template: t) } else { htmlEditing = DocumentsTemplateRequest(template: t) }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(t.title).font(.orvya(.body, weight: .semibold)).foregroundStyle(Color.orvyaInk).lineLimit(2)
+                                StatusBadge(text: t.isDocx ? "Word" : "Texto", tone: .neutral)
+                            }
+                            Text([t.authorName, t.updatedAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
+                                .font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
-                        Text([t.authorName, t.updatedAt.map { BR.date($0, timeZone: session.me?.timeZone ?? .saoPaulo) }].compactMap { $0 }.joined(separator: " · "))
-                            .font(.orvya(.caption)).foregroundStyle(.secondary)
                     }
-                }
-                .accessibilityIdentifier("templates.row.\(t.id)")
-                .swipeActions {
-                    if isAdmin {
-                        Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
-                            .tint(Color.brandPrimary)
-                    }
-                }
-                .contextMenu {
-                    Button { download(t) } label: { Label("Baixar modelo", systemImage: "square.and.arrow.down") }
-                    if isAdmin {
-                        Button { if t.isDocx { docxEditing = DocumentsTemplateRequest(template: t) } else { htmlEditing = DocumentsTemplateRequest(template: t) } } label: {
-                            Label("Editar", systemImage: OrvyaIcon.edit)
+                    .accessibilityIdentifier("templates.row.\(t.id)")
+                    .swipeActions {
+                        if isAdmin {
+                            Button(role: .destructive) { deleting = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
+                                .tint(Color.brandPrimary)
                         }
-                        Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
-                        Button { Task { await move(t, by: -1) } } label: { Label("Mover para cima", systemImage: "arrow.up") }
-                        Button { Task { await move(t, by: 1) } } label: { Label("Mover para baixo", systemImage: "arrow.down") }
-                        Button(role: .destructive) { deleting = t } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                    }
+                    .contextMenu {
+                        Button { download(t) } label: { Label("Baixar modelo", systemImage: "square.and.arrow.down") }
+                        if isAdmin {
+                            Button { if t.isDocx { docxEditing = DocumentsTemplateRequest(template: t) } else { htmlEditing = DocumentsTemplateRequest(template: t) } } label: {
+                                Label("Editar", systemImage: OrvyaIcon.edit)
+                            }
+                            Button { Task { await duplicate(t) } } label: { Label("Duplicar", systemImage: OrvyaIcon.duplicate) }
+                            Button { Task { await move(t, by: -1) } } label: { Label("Mover para cima", systemImage: "arrow.up") }
+                            Button { Task { await move(t, by: 1) } } label: { Label("Mover para baixo", systemImage: "arrow.down") }
+                            Button(role: .destructive) { deleting = t } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                        }
                     }
                 }
+                .onMove(perform: moveAction())
             }
-            .onMove(perform: moveAction())
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .refreshable { await load() }
@@ -372,61 +378,64 @@ private struct DocxTemplateSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Título do modelo", text: $title)
-                        .onChange(of: title) { _, v in if v.count > 200 { title = String(v.prefix(200)) } }
-                    FieldErrorText(message: runner.message(for: "title"))
-                    TextField("Nome do arquivo gerado", text: $fileName, prompt: Text("Ex.: Procuração - ${Nome_pessoa}"))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                    FieldErrorText(message: runner.message(for: "fileName"))
-                }
-                Section {
-                    if let file {
-                        Label(file.fileName, systemImage: "doc")
-                    } else if let source = template?.sourceName {
-                        Button { downloadCurrent() } label: { Label("Baixar \(source)", systemImage: "square.and.arrow.down") }
-                    }
-                    // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
-                    Button { showImporter = true } label: {
-                        Label(file == nil && template == nil ? "Escolher arquivo Word" : "Trocar arquivo Word", systemImage: "folder")
-                    }
-                    .orvyaAddField()
-                    .disabled(inspecting || runner.isRunning)
-                    if inspecting { ProgressView("Conferindo o arquivo…") }
-                    FieldErrorText(message: fileError ?? runner.message(for: "file"))
-                } header: {
-                    Text("Arquivo Word (.docx)")
-                } footer: {
-                    Text("Até 10 MB. Para um campo próprio, escreva no Word, por exemplo, ${Valor_acordado}.")
-                }
-                if !variables.isEmpty {
+                Group {
                     Section {
-                        ForEach(variables.indices, id: \.self) { i in
-                            TextField("${\(variables[i].name)}", text: Binding(get: { i < variables.count ? variables[i].label : "" },
-                                                                             set: { v in if i < variables.count { variables[i].label = String(v.prefix(80)) } }))
-                            FieldErrorText(message: runner.message(for: "customVariables.\(i).label"))
+                        TextField("Título do modelo", text: $title)
+                            .onChange(of: title) { _, v in if v.count > 200 { title = String(v.prefix(200)) } }
+                        FieldErrorText(message: runner.message(for: "title"))
+                        TextField("Nome do arquivo gerado", text: $fileName, prompt: Text("Ex.: Procuração - ${Nome_pessoa}"))
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        FieldErrorText(message: runner.message(for: "fileName"))
+                    }
+                    Section {
+                        if let file {
+                            Label(file.fileName, systemImage: "doc")
+                        } else if let source = template?.sourceName {
+                            Button { downloadCurrent() } label: { Label("Baixar \(source)", systemImage: "square.and.arrow.down") }
                         }
+                        // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
+                        Button { showImporter = true } label: {
+                            Label(file == nil && template == nil ? "Escolher arquivo Word" : "Trocar arquivo Word", systemImage: "folder")
+                        }
+                        .orvyaAddField()
+                        .disabled(inspecting || runner.isRunning)
+                        if inspecting { ProgressView("Conferindo o arquivo…") }
+                        FieldErrorText(message: fileError ?? runner.message(for: "file"))
                     } header: {
-                        Text("Variáveis próprias")
+                        Text("Arquivo Word (.docx)")
                     } footer: {
-                        Text("Dê um título a cada variável.")
+                        Text("Até 10 MB. Para um campo próprio, escreva no Word, por exemplo, ${Valor_acordado}.")
                     }
-                }
-                ForEach(groups) { g in
-                    Section(g.title) {
-                        ForEach(g.variables, id: \.name) { v in
-                            Button {
-                                UIPasteboard.general.string = v.token
-                                toasts.info("Variável copiada.")
-                            } label: {
-                                LabeledContent(v.label) { Text(v.token).font(.orvya(.caption).monospaced()).foregroundStyle(.secondary) }
+                    if !variables.isEmpty {
+                        Section {
+                            ForEach(variables.indices, id: \.self) { i in
+                                TextField("${\(variables[i].name)}", text: Binding(get: { i < variables.count ? variables[i].label : "" },
+                                                                                 set: { v in if i < variables.count { variables[i].label = String(v.prefix(80)) } }))
+                                FieldErrorText(message: runner.message(for: "customVariables.\(i).label"))
                             }
-                            .foregroundStyle(Color.orvyaInk)
-                            .accessibilityHint("Copiar")
+                        } header: {
+                            Text("Variáveis próprias")
+                        } footer: {
+                            Text("Dê um título a cada variável.")
+                        }
+                    }
+                    ForEach(groups) { g in
+                        Section(g.title) {
+                            ForEach(g.variables, id: \.name) { v in
+                                Button {
+                                    UIPasteboard.general.string = v.token
+                                    toasts.info("Variável copiada.")
+                                } label: {
+                                    LabeledContent(v.label) { Text(v.token).font(.orvya(.caption).monospaced()).foregroundStyle(.secondary) }
+                                }
+                                .foregroundStyle(Color.orvyaInk)
+                                .accessibilityHint("Copiar")
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -536,43 +545,46 @@ private struct HTMLTemplateSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Título", text: $title, prompt: Text("Ex.: Procuração PF"))
-                        .onChange(of: title) { _, v in if v.count > 200 { title = String(v.prefix(200)) } }
-                    FieldErrorText(message: runner.message(for: "title"))
-                }
-                if keepsRichContent, let html = template?.contentHtml {
+                Group {
                     Section {
-                        ContactsHTMLText(html: html)
-                    } header: {
-                        Text("Conteúdo")
-                    } footer: {
-                        Text("Este modelo tem formatação (negrito, listas, tabelas). O conteúdo é mantido; edite o texto no Orvya para computador.")
+                        TextField("Título", text: $title, prompt: Text("Ex.: Procuração PF"))
+                            .onChange(of: title) { _, v in if v.count > 200 { title = String(v.prefix(200)) } }
+                        FieldErrorText(message: runner.message(for: "title"))
                     }
-                } else {
-                    Section {
-                        TextField("Conteúdo", text: $text, prompt: Text("Escreva o modelo e insira as variáveis"), axis: .vertical)
-                            .lineLimit(8...30)
-                        FieldErrorText(message: runner.message(for: "contentHtml"))
-                        Menu {
-                            ForEach(groups) { g in
-                                Section(g.group) {
-                                    ForEach(g.items, id: \.key) { v in
-                                        Button(v.label) { text += (text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? "" : " ") + "{{\(v.key)}}" }
+                    if keepsRichContent, let html = template?.contentHtml {
+                        Section {
+                            ContactsHTMLText(html: html)
+                        } header: {
+                            Text("Conteúdo")
+                        } footer: {
+                            Text("Este modelo tem formatação (negrito, listas, tabelas). O conteúdo é mantido; edite o texto no Orvya para computador.")
+                        }
+                    } else {
+                        Section {
+                            TextField("Conteúdo", text: $text, prompt: Text("Escreva o modelo e insira as variáveis"), axis: .vertical)
+                                .lineLimit(8...30)
+                            FieldErrorText(message: runner.message(for: "contentHtml"))
+                            Menu {
+                                ForEach(groups) { g in
+                                    Section(g.group) {
+                                        ForEach(g.items, id: \.key) { v in
+                                            Button(v.label) { text += (text.isEmpty || text.hasSuffix(" ") || text.hasSuffix("\n") ? "" : " ") + "{{\(v.key)}}" }
+                                        }
                                     }
                                 }
+                            } label: {
+                                Label("Inserir variável", systemImage: "curlybraces")
                             }
-                        } label: {
-                            Label("Inserir variável", systemImage: "curlybraces")
+                            // Campo cinza de adicionar (o rótulo do menu segue o estilo de botão), sem o texto azul.
+                            .orvyaAddField()
+                        } header: {
+                            Text("Conteúdo")
+                        } footer: {
+                            Text("A variável entra no fim do texto; cada linha vira um parágrafo.")
                         }
-                        // Campo cinza de adicionar (o rótulo do menu segue o estilo de botão), sem o texto azul.
-                        .orvyaAddField()
-                    } header: {
-                        Text("Conteúdo")
-                    } footer: {
-                        Text("A variável entra no fim do texto; cada linha vira um parágrafo.")
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

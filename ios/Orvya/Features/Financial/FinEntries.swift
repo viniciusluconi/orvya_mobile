@@ -37,7 +37,6 @@ struct FinEntriesSection: View {
     @State private var filters: FinEntryListFilters
     @State private var list = FinCursorList<FinEntry, FinEntriesTotals>()
     @State private var hasAny: Bool?
-    @State private var showFilters = false
     @State private var adding: FinAddKind?
     @State private var editing: FinEntry?
     @State private var settling: FinEntry?
@@ -87,7 +86,6 @@ struct FinEntriesSection: View {
             await lookups.load(session, force: true)
             await reload()
         }
-        .sheet(isPresented: $showFilters) { FinEntryFiltersSheet(filters: $filters, lookups: lookups) }
         .sheet(item: $adding) { kind in addSheet(kind) }
         .sheet(item: $editing) { e in
             FinEntryFormView(direction: e.direction, editing: e, lookups: lookups) { _ in Task { await reload() } }
@@ -131,69 +129,73 @@ struct FinEntriesSection: View {
 
     private var listContent: some View {
         List(selection: $selection) {
-            // O mês (e os filtros ativos) numa seção e os indicadores, de fundo transparente, em outra: na mesma seção, a
-            // última linha transparente deixava a cápsula do mês sem os cantos de baixo.
-            Section {
-                FinMonthNav(year: $filters.year, month: $filters.month)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
-                if filters.activeCount > 0 { activeChips }
-            }
-            .selectionDisabled()
-            Section {
-                kpis
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-                    .listRowBackground(Color.clear)
-            }
-            .selectionDisabled()
-
-            // Estados sem o fundo de linha: soltos sobre a tela, como nas demais listas.
-            if !list.loadedOnce && list.loading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if let error = list.error, list.items.isEmpty {
-                ErrorStateView(error: error) { await reload() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if list.items.isEmpty {
-                EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês, a busca ou os filtros.", systemImage: "line.3.horizontal.decrease")
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else {
+            Group {
+                // O mês (e os filtros ativos) numa seção e os indicadores, de fundo transparente, em outra: na mesma seção, a
+                // última linha transparente deixava a cápsula do mês sem os cantos de baixo.
                 Section {
-                    ForEach(list.items) { e in
-                        NavigationLink {
-                            FinEntryDetailView(entryId: e.id, lookups: lookups) { Task { await reload() } }
-                        } label: {
-                            FinEntryRow(entry: e, showAccount: lookups.accounts.count > 1 && filters.accountId.isEmpty)
-                        }
-                        .tag(e.id)
-                        .accessibilityIdentifier("financial.lancamento")
-                        .swipeActions(edge: .leading) {
-                            if access.canWrite && !e.transfer {
-                                if e.settled {
-                                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }.tint(Color.statusWarning)
-                                } else {
-                                    Button { settling = e } label: { Label(e.isIn ? "Recebida" : "Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
+                    // Setas com 44 pt de toque e sem recuo: o desenho da seta fica na margem do app.
+                    FinMonthNav(year: $filters.year, month: $filters.month)
+                        .listRowInsets(EdgeInsets())
+                    if filters.activeCount > 0 { activeChips }
+                }
+                .selectionDisabled()
+                Section {
+                    kpis
+                        .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                        .listRowBackground(Color.clear)
+                }
+                .selectionDisabled()
+
+                // Estados sem o fundo de linha: soltos sobre a tela, como nas demais listas.
+                if !list.loadedOnce && list.loading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if let error = list.error, list.items.isEmpty {
+                    ErrorStateView(error: error) { await reload() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if list.items.isEmpty {
+                    EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês ou a busca.", systemImage: "line.3.horizontal.decrease")
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else {
+                    Section {
+                        ForEach(list.items) { e in
+                            NavigationLink {
+                                FinEntryDetailView(entryId: e.id, lookups: lookups) { Task { await reload() } }
+                            } label: {
+                                FinEntryRow(entry: e, showAccount: lookups.accounts.count > 1 && filters.accountId.isEmpty)
+                            }
+                            .tag(e.id)
+                            .accessibilityIdentifier("financial.lancamento")
+                            .swipeActions(edge: .leading) {
+                                if access.canWrite && !e.transfer {
+                                    if e.settled {
+                                        Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }.tint(Color.statusWarning)
+                                    } else {
+                                        Button { settling = e } label: { Label(e.isIn ? "Recebida" : "Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
+                                    }
                                 }
                             }
-                        }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if access.canWrite {
-                                Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                if !e.transfer {
-                                    Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(Color.brandPrimary)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if access.canWrite {
+                                    Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    if !e.transfer {
+                                        Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(Color.brandPrimary)
+                                    }
                                 }
                             }
+                            .contextMenu { rowMenu(e) }
+                            .task { await list.loadMore(after: e) }
                         }
-                        .contextMenu { rowMenu(e) }
-                        .task { await list.loadMore(after: e) }
+                        if list.loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                    } header: {
+                        Text("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "lançamento" : "lançamentos")")
                     }
-                    if list.loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: {
-                    Text("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "lançamento" : "lançamentos")")
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -308,10 +310,8 @@ struct FinEntriesSection: View {
                 }
                 .accessibilityIdentifier("financial.selecaoFim")
             } else {
-                Button { showFilters = true } label: {
-                    Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: OrvyaIcon.filter)
-                }
-                .accessibilityIdentifier("financial.filtros")
+                // Filtros saíram do Financeiro a pedido do dono do produto (30/11/2026); as etiquetas de filtros que chegam
+                // por link continuam removíveis.
                 if access.canWrite { addMenu(selectable: !list.items.isEmpty) }
             }
         }.orvyaHeaderTint() }
@@ -530,38 +530,41 @@ struct FinEntryFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Conta", selection: $draft.accountId) {
-                    Text("Todas as contas").tag("")
-                    ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
-                }
-                Picker("Categoria", selection: $draft.categoryId) {
-                    Text("Todas as categorias").tag("")
-                    ForEach(lookups.categories?.items ?? []) { c in
-                        Text(c.name).tag(c.id)
-                        ForEach(c.children ?? []) { k in Text("\(c.name) › \(k.name)").tag(k.id) }
+                Group {
+                    Picker("Conta", selection: $draft.accountId) {
+                        Text("Todas as contas").tag("")
+                        ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Categoria", selection: $draft.categoryId) {
+                        Text("Todas as categorias").tag("")
+                        ForEach(lookups.categories?.items ?? []) { c in
+                            Text(c.name).tag(c.id)
+                            ForEach(c.children ?? []) { k in Text("\(c.name) › \(k.name)").tag(k.id) }
+                        }
+                    }
+                    Picker("Centro de custo", selection: $draft.costCenterId) {
+                        Text("Todos os centros de custo").tag("")
+                        ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Tipo", selection: $draft.direction) {
+                        Text("Entradas e saídas").tag("")
+                        Text("Entradas").tag("IN")
+                        Text("Saídas").tag("OUT")
+                    }
+                    Picker("Situação", selection: $draft.status) {
+                        ForEach(Self.statuses) { Text($0.label).tag($0.value) }
+                    }
+                    if draft.activeCount > 0 {
+                        Button("Limpar filtros", role: .destructive) {
+                            draft.accountId = ""
+                            draft.categoryId = ""
+                            draft.costCenterId = ""
+                            draft.direction = ""
+                            draft.status = ""
+                        }
                     }
                 }
-                Picker("Centro de custo", selection: $draft.costCenterId) {
-                    Text("Todos os centros de custo").tag("")
-                    ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
-                }
-                Picker("Tipo", selection: $draft.direction) {
-                    Text("Entradas e saídas").tag("")
-                    Text("Entradas").tag("IN")
-                    Text("Saídas").tag("OUT")
-                }
-                Picker("Situação", selection: $draft.status) {
-                    ForEach(Self.statuses) { Text($0.label).tag($0.value) }
-                }
-                if draft.activeCount > 0 {
-                    Button("Limpar filtros", role: .destructive) {
-                        draft.accountId = ""
-                        draft.categoryId = ""
-                        draft.costCenterId = ""
-                        draft.direction = ""
-                        draft.status = ""
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros")
@@ -596,12 +599,15 @@ struct FinSettleSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
-                    .accessibilityIdentifier("financial.baixa.data")
-                Picker("Conta", selection: $accountId) {
-                    Text("Manter a conta do lançamento").tag("")
-                    ForEach(accounts) { Text($0.name).tag($0.id) }
+                Group {
+                    DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
+                        .accessibilityIdentifier("financial.baixa.data")
+                    Picker("Conta", selection: $accountId) {
+                        Text("Manter a conta do lançamento").tag("")
+                        ForEach(accounts) { Text($0.name).tag($0.id) }
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(title)

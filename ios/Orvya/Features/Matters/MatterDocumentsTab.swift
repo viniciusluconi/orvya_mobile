@@ -33,75 +33,78 @@ struct MatterDocumentsTab: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                // Campo de busca da própria aba (o .searchable ficaria na barra do processo, comum a todas as abas).
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundStyle(Color.orvyaIcon)
-                        .accessibilityHidden(true)
-                    TextField("Pesquisar documentos", text: $term)
-                        .submitLabel(.search)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("matters.documentos.busca")
-                    if !term.isEmpty {
-                        // .borderless: só o X responde, sem o toque na linha limpar o campo.
-                        Button { term = "" } label: {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundStyle(Color.orvyaIcon)
-                                .frame(width: 32, height: 32)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel("Limpar pesquisa")
-                    }
-                }
-                // Busca e tipo não entram na seleção em lote.
-                .selectionDisabled()
-                Picker("Tipo de documento", selection: $kind) {
-                    Text("Todos os tipos").tag(String?.none)
-                    ForEach(MatterDocumentLabels.kinds, id: \.value) { k in Text(k.label).tag(String?.some(k.value)) }
-                }
-                .selectionDisabled()
-            }
-            Section {
-                if loading && items.isEmpty {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if let error, items.isEmpty {
-                    ErrorStateView(error: error) { await reload() }
-                        .listRowBackground(Color.clear)
-                } else if items.isEmpty {
-                    EmptyStateView(title: q.isEmpty && kind == nil ? "Nenhum documento" : "Nenhum documento encontrado", systemImage: "doc")
-                        .listRowBackground(Color.clear)
-                }
-                ForEach(items) { d in
-                    row(d)
-                        .task { await loadMore(d) }
-                }
-                if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-            } header: {
-                MatterSectionHeader(title: total.map { $0 == 1 ? "1 documento" : "\(BR.integer($0)) documentos" } ?? "Documentos") {
-                    HStack(spacing: 4) {
-                        if !readOnly, !items.isEmpty {
-                            Button(editMode == .active ? "OK" : "Selecionar") {
-                                editMode = editMode == .active ? .inactive : .active
-                                selection = []
+            Group {
+                Section {
+                    // Campo de busca da própria aba (o .searchable ficaria na barra do processo, comum a todas as abas).
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(Color.orvyaIcon)
+                            .accessibilityHidden(true)
+                        TextField("Pesquisar documentos", text: $term)
+                            .submitLabel(.search)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("matters.documentos.busca")
+                        if !term.isEmpty {
+                            // .borderless: só o X responde, sem o toque na linha limpar o campo.
+                            Button { term = "" } label: {
+                                Image(systemName: "xmark.circle.fill").orvyaActionIcon()
+                                    .foregroundStyle(Color.orvyaIcon)
+                                    .frame(width: 32, height: 32)
+                                    .contentShape(Rectangle())
                             }
-                            .accessibilityIdentifier("matters.documentos.selecionar")
-                        }
-                        if !readOnly {
-                            Menu {
-                                Button { open(.upload) } label: { Label("Arquivo", systemImage: "doc.badge.plus") }
-                                Button { open(.generate) } label: { Label("Gerar documento", systemImage: "doc.text") }
-                                Button { open(.link) } label: { Label("Link", systemImage: "link") }
-                            } label: {
-                                MatterHeaderIcon("plus")
-                            }
-                            .accessibilityLabel("Adicionar documento")
-                            .accessibilityIdentifier("matters.documentos.adicionar")
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Limpar pesquisa")
                         }
                     }
+                    // Busca e tipo não entram na seleção em lote.
+                    .selectionDisabled()
+                    Picker("Tipo de documento", selection: $kind) {
+                        Text("Todos os tipos").tag(String?.none)
+                        ForEach(MatterDocumentLabels.kinds, id: \.value) { k in Text(k.label).tag(String?.some(k.value)) }
+                    }
+                    .selectionDisabled()
+                }
+                Section {
+                    if loading && items.isEmpty {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    } else if let error, items.isEmpty {
+                        ErrorStateView(error: error) { await reload() }
+                            .listRowBackground(Color.clear)
+                    } else if items.isEmpty {
+                        EmptyStateView(title: q.isEmpty && kind == nil ? "Nenhum documento" : "Nenhum documento encontrado", systemImage: "doc")
+                            .listRowBackground(Color.clear)
+                    }
+                    ForEach(items) { d in
+                        row(d)
+                            .task { await loadMore(d) }
+                    }
+                    if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                } header: {
+                    MatterSectionHeader(title: total.map { $0 == 1 ? "1 documento" : "\(BR.integer($0)) documentos" } ?? "Documentos") {
+                        HStack(spacing: 4) {
+                            if !readOnly, !items.isEmpty {
+                                Button(editMode == .active ? "OK" : "Selecionar") {
+                                    editMode = editMode == .active ? .inactive : .active
+                                    selection = []
+                                }
+                                .accessibilityIdentifier("matters.documentos.selecionar")
+                            }
+                            if !readOnly {
+                                Menu {
+                                    Button { open(.upload) } label: { Label("Arquivo", systemImage: "doc.badge.plus") }
+                                    Button { open(.generate) } label: { Label("Gerar documento", systemImage: "doc.text") }
+                                    Button { open(.link) } label: { Label("Link", systemImage: "link") }
+                                } label: {
+                                    MatterHeaderIcon("plus")
+                                }
+                                .accessibilityLabel("Adicionar documento")
+                                .accessibilityIdentifier("matters.documentos.adicionar")
+                            }
+                        }
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -293,23 +296,26 @@ struct MatterUploadFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    Section {
+                        AttachmentPicker(files: $files)
+                        PickedFilesList(files: $files)
+                        FieldErrorText(message: localError ?? runner.message(for: "files"))
+                    }
+                    Section {
+                        TextField("Descrição", text: $description, axis: .vertical)
+                            .accessibilityIdentifier("matters.documento.descricao")
+                        FieldErrorText(message: runner.message(for: "description"))
+                        LabeledContent("Processo", value: matter.title)
+                        if let client = matter.mainClient { LabeledContent("Cliente", value: client.contactName) }
+                        MatterMemberField(title: "Responsável", userId: $responsibleId)
+                        Toggle("Compartilhar com o cliente no portal", isOn: $share)
+                    }
                 }
-                Section {
-                    AttachmentPicker(files: $files)
-                    PickedFilesList(files: $files)
-                    FieldErrorText(message: localError ?? runner.message(for: "files"))
-                }
-                Section {
-                    TextField("Descrição", text: $description, axis: .vertical)
-                        .accessibilityIdentifier("matters.documento.descricao")
-                    FieldErrorText(message: runner.message(for: "description"))
-                    LabeledContent("Processo", value: matter.title)
-                    if let client = matter.mainClient { LabeledContent("Cliente", value: client.contactName) }
-                    MatterMemberField(title: "Responsável", userId: $responsibleId)
-                    Toggle("Compartilhar com o cliente no portal", isOn: $share)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Enviar documento")
@@ -363,24 +369,27 @@ struct MatterLinkFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    Section {
+                        TextField("Link (https://)", text: $url)
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("matters.link.url")
+                        FieldErrorText(message: runner.message(for: "url"))
+                        TextField("Descrição", text: $description, axis: .vertical)
+                        FieldErrorText(message: runner.message(for: "description"))
+                    }
+                    Section {
+                        MatterMemberField(title: "Responsável", userId: $responsibleId)
+                        Toggle("Compartilhar com o cliente no portal", isOn: $share)
+                    }
                 }
-                Section {
-                    TextField("Link (https://)", text: $url)
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("matters.link.url")
-                    FieldErrorText(message: runner.message(for: "url"))
-                    TextField("Descrição", text: $description, axis: .vertical)
-                    FieldErrorText(message: runner.message(for: "description"))
-                }
-                Section {
-                    MatterMemberField(title: "Responsável", userId: $responsibleId)
-                    Toggle("Compartilhar com o cliente no portal", isOn: $share)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Adicionar link")
@@ -438,42 +447,45 @@ struct MatterGenerateDocumentView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                if let loadError {
-                    Section { ErrorStateView(error: loadError) { await load() } }
-                }
-                Section {
-                    Picker("Modelo", selection: $templateId) {
-                        Text("Selecione").tag("")
-                        ForEach(templates) { t in Text(t.title).tag(t.id) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
                     }
-                    .accessibilityIdentifier("matters.gerar.modelo")
-                    FieldErrorText(message: runner.message(for: "templateId"))
-                    TextField("Título", text: $title, axis: .vertical)
-                    FieldErrorText(message: runner.message(for: "title"))
-                    // Com uma opção só, um controle segmentado de um segmento: mostra o formato como valor.
-                    if pdfAvailable {
-                        Picker("Formato", selection: $format) {
-                            Text("Word (DOCX)").tag("DOCX")
-                            Text("PDF").tag("PDF")
+                    if let loadError {
+                        Section { ErrorStateView(error: loadError) { await load() } }
+                    }
+                    Section {
+                        Picker("Modelo", selection: $templateId) {
+                            Text("Selecione").tag("")
+                            ForEach(templates) { t in Text(t.title).tag(t.id) }
                         }
-                    } else {
-                        LabeledContent("Formato", value: "Word (DOCX)")
+                        .accessibilityIdentifier("matters.gerar.modelo")
+                        FieldErrorText(message: runner.message(for: "templateId"))
+                        TextField("Título", text: $title, axis: .vertical)
+                        FieldErrorText(message: runner.message(for: "title"))
+                        // Com uma opção só, um controle segmentado de um segmento: mostra o formato como valor.
+                        if pdfAvailable {
+                            Picker("Formato", selection: $format) {
+                                Text("Word (DOCX)").tag("DOCX")
+                                Text("PDF").tag("PDF")
+                            }
+                        } else {
+                            LabeledContent("Formato", value: "Word (DOCX)")
+                        }
+                        LabeledContent("Processo", value: matter.title)
+                        if let client = matter.mainClient { LabeledContent("Pessoa", value: client.contactName) }
+                        MatterMemberField(title: "Responsável", userId: $responsibleId)
+                        FieldErrorText(message: runner.message(for: "responsibleId"))
                     }
-                    LabeledContent("Processo", value: matter.title)
-                    if let client = matter.mainClient { LabeledContent("Pessoa", value: client.contactName) }
-                    MatterMemberField(title: "Responsável", userId: $responsibleId)
-                    FieldErrorText(message: runner.message(for: "responsibleId"))
-                }
-                if let vars = template?.customVariables, !vars.isEmpty {
-                    Section("Variáveis do modelo") {
-                        ForEach(vars) { v in
-                            TextField(v.label, text: Binding(get: { values[v.name] ?? "" }, set: { values[v.name] = $0 }), axis: .vertical)
+                    if let vars = template?.customVariables, !vars.isEmpty {
+                        Section("Variáveis do modelo") {
+                            ForEach(vars) { v in
+                                TextField(v.label, text: Binding(get: { values[v.name] ?? "" }, set: { values[v.name] = $0 }), axis: .vertical)
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Gerar documento")

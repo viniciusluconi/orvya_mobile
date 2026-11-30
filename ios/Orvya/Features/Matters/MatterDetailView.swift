@@ -217,7 +217,7 @@ private struct MatterDetailContent: View {
                             .id(t)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.vertical, 1)
             }
             .scrollIndicators(.hidden)

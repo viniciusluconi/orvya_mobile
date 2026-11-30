@@ -30,65 +30,69 @@ struct GlobalSearchView: View {
     var body: some View {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         List {
-            Section {
-                ScrollView(.horizontal) {
-                    HStack(spacing: 8) {
-                        ForEach(GlobalSearchType.allCases) { t in
-                            Button(t.label) { type = t }
-                                .buttonStyle(.bordered)
-                                .buttonBorderShape(.capsule)
-                                .controlSize(.small)
-                                .tint(type == t ? Color.brandPrimary : Color.secondary)
-                                .accessibilityAddTraits(type == t ? .isSelected : [])
-                                .accessibilityIdentifier("search.type.\(t.rawValue)")
+            Group {
+                Section {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 8) {
+                            ForEach(GlobalSearchType.allCases) { t in
+                                Button(t.label) { type = t }
+                                    .buttonStyle(.bordered)
+                                    .buttonBorderShape(.capsule)
+                                    .controlSize(.small)
+                                    .tint(type == t ? Color.brandPrimary : Color.secondary)
+                                    .accessibilityAddTraits(type == t ? .isSelected : [])
+                                    .accessibilityIdentifier("search.type.\(t.rawValue)")
+                            }
                         }
+                        .padding(.horizontal, OrvyaLayout.margin)
                     }
+                    .scrollIndicators(.hidden)
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
                 }
-                .scrollIndicators(.hidden)
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
-            if !GlobalSearchRules.canSearch(trimmed) {
-                if trimmed.isEmpty, !recents.isEmpty {
-                    Section {
-                        ForEach(recents, id: \.key) { r in
-                            resultLink(r)
-                                .swipeActions {
-                                    Button(role: .destructive) { forget(r) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
+                if !GlobalSearchRules.canSearch(trimmed) {
+                    if trimmed.isEmpty, !recents.isEmpty {
+                        Section {
+                            ForEach(recents, id: \.key) { r in
+                                resultLink(r)
+                                    .swipeActions {
+                                        Button(role: .destructive) { forget(r) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                            }
+                        } header: {
+                            Text("Recentes")
+                        } footer: {
+                            Text("Deslize para excluir um item recente.")
                         }
-                    } header: {
-                        Text("Recentes")
-                    } footer: {
-                        Text("Deslize para excluir um item recente.")
-                    }
-                } else {
-                    Section {
-                        EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
-                            .listRowBackground(Color.clear)
-                    }
-                }
-            } else {
-                switch state {
-                case .idle, .loading:
-                    Section { HStack { Spacer(); ProgressView(); Spacer() } }
-                case let .failed(error):
-                    Section { ErrorStateView(error: error) { await search() }.listRowBackground(Color.clear) }
-                case let .loaded(results):
-                    Section {
-                        if results.isEmpty {
-                            // O estado vazio do Orvya no lugar do `ContentUnavailableView.search`, com os mesmos textos.
-                            EmptyStateView(title: "Nenhum resultado para “\(trimmed)”", message: "Confira a ortografia ou tente outra pesquisa.", systemImage: "magnifyingglass")
+                    } else {
+                        Section {
+                            EmptyStateView(title: "Digite ao menos 2 caracteres", message: "Ou o número da ficha do processo.", systemImage: "magnifyingglass")
                                 .listRowBackground(Color.clear)
                         }
-                        ForEach(results, id: \.key) { r in resultLink(r) }
-                    } header: {
-                        if !results.isEmpty {
-                            Text("\(results.count) \(results.count == 1 ? "resultado" : "resultados") para “\(trimmed)”").textCase(nil)
+                    }
+                } else {
+                    switch state {
+                    case .idle, .loading:
+                        Section { HStack { Spacer(); ProgressView(); Spacer() } }
+                    case let .failed(error):
+                        Section { ErrorStateView(error: error) { await search() }.listRowBackground(Color.clear) }
+                    case let .loaded(results):
+                        Section {
+                            if results.isEmpty {
+                                // O estado vazio do Orvya no lugar do `ContentUnavailableView.search`, com os mesmos textos.
+                                EmptyStateView(title: "Nenhum resultado para “\(trimmed)”", message: "Confira a ortografia ou tente outra pesquisa.", systemImage: "magnifyingglass")
+                                    .listRowBackground(Color.clear)
+                            }
+                            ForEach(results, id: \.key) { r in resultLink(r) }
+                        } header: {
+                            if !results.isEmpty {
+                                Text("\(results.count) \(results.count == 1 ? "resultado" : "resultados") para “\(trimmed)”").textCase(nil)
+                            }
                         }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

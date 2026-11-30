@@ -48,33 +48,36 @@ struct OdsignEnvelopeDetailView: View {
     private func content(_ d: OdsignEnvelopeDetail) -> some View {
         let e = d.summary
         List {
-            Section {
-                Text(e.subject).font(.orvya(.headline)).lineLimit(3)
-                HStack {
-                    StatusBadge(text: e.label, tone: PlatformTone.envelope(e.status))
-                    if e.deletedAt != nil { StatusBadge(text: "Excluído do Orvya", tone: .neutral) }
+            Group {
+                Section {
+                    Text(e.subject).font(.orvya(.headline)).lineLimit(3)
+                    HStack {
+                        StatusBadge(text: e.label, tone: PlatformTone.envelope(e.status))
+                        if e.deletedAt != nil { StatusBadge(text: "Excluído do Orvya", tone: .neutral) }
+                    }
+                    InfoRow(label: "De", value: d.sender?.name ?? e.senderName ?? "—")
+                    PlatformCopyRow(label: "Identificador", value: e.odsignId, copiedMessage: "Identificador copiado.", identifier: "odsign.copiarId")
+                    if e.inProgress, let at = e.expiresAt { InfoRow(label: "Expira em", value: BR.date(at, timeZone: .saoPaulo)) }
+                    if e.inProgress, e.waitingFor != nil { Text("\(e.waitingText) · \(e.progress)% concluído").font(.orvya(.subheadline)).foregroundStyle(.secondary) }
                 }
-                InfoRow(label: "De", value: d.sender?.name ?? e.senderName ?? "—")
-                PlatformCopyRow(label: "Identificador", value: e.odsignId, copiedMessage: "Identificador copiado.", identifier: "odsign.copiarId")
-                if e.inProgress, let at = e.expiresAt { InfoRow(label: "Expira em", value: BR.date(at, timeZone: .saoPaulo)) }
-                if e.inProgress, e.waitingFor != nil { Text("\(e.waitingText) · \(e.progress)% concluído").font(.orvya(.subheadline)).foregroundStyle(.secondary) }
-            }
-            banners(d)
-            Section {
-                Picker("Seção", selection: $tab) {
-                    Text("Destinatários (\(d.recipients.count))").tag(0)
-                    Text("Detalhes").tag(1)
-                    Text("Histórico").tag(2)
+                banners(d)
+                Section {
+                    Picker("Seção", selection: $tab) {
+                        Text("Destinatários (\(d.recipients.count))").tag(0)
+                        Text("Detalhes").tag(1)
+                        Text("Histórico").tag(2)
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("odsign.abas")
                 }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("odsign.abas")
+                switch tab {
+                case 0: recipients(d)
+                case 1: details(d)
+                default: history(d)
+                }
+                documents(d)
             }
-            switch tab {
-            case 0: recipients(d)
-            case 1: details(d)
-            default: history(d)
-            }
-            documents(d)
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -179,18 +182,18 @@ struct OdsignEnvelopeDetailView: View {
                     if let msg = r.privateMessage { Text("Mensagem privada: \(msg)").font(.orvya(.caption)).foregroundStyle(.secondary) }
                     if !r.attachmentRequests.isEmpty { Text("Documentos pedidos: \(r.attachmentRequests.map(\.name).joined(separator: ", "))").font(.orvya(.caption)).foregroundStyle(.secondary) }
                     if let contact = r.contact {
-                        NavigationLink(value: AppRoute.contact(id: contact.id)) { Label(contact.name ?? "Contato", systemImage: "person") }.font(.orvya(.caption))
+                        RouteLink(AppRoute.contact(id: contact.id)) { Label(contact.name ?? "Contato", systemImage: "person") }.font(.orvya(.caption))
                     }
                     StatusBadge(text: st.0, tone: st.1)
                 }
             }
             if let matter = d.summary.matter {
-                NavigationLink(value: AppRoute.matter(id: matter.id)) { Label(matter.title, systemImage: "folder") }
+                RouteLink(AppRoute.matter(id: matter.id)) { Label(matter.title, systemImage: "folder") }
             } else if d.summary.matterRestricted {
                 Label("Processo restrito", systemImage: "folder").foregroundStyle(.secondary)
             }
             if let doc = d.signedDocument {
-                NavigationLink(value: AppRoute.document(id: doc.id)) { Label(doc.description, systemImage: "doc.text") }
+                RouteLink(AppRoute.document(id: doc.id)) { Label(doc.description, systemImage: "doc.text") }
             }
         }
     }
@@ -436,19 +439,22 @@ struct OdsignLinkSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    EntityPicker(title: "Contato", type: .contact, selection: $contact)
-                    EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: {
-                    if detail.summary.matterRestricted { Text("O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.") }
+                Group {
+                    Section {
+                        EntityPicker(title: "Contato", type: .contact, selection: $contact)
+                        EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
+                    } footer: {
+                        if detail.summary.matterRestricted { Text("O envelope está vinculado a um processo que você não pode ver; ele continua vinculado.") }
+                    }
+                    Section {
+                        Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: $autoArchive)
+                    }
+                    if let doc = detail.signedDocument {
+                        Section { BannerView(text: "Documento assinado já guardado: \(doc.description)", tone: .success, systemImage: "checkmark") }
+                    }
+                    if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
                 }
-                Section {
-                    Toggle("Ao concluir, guardar o documento assinado no contato ou no processo", isOn: $autoArchive)
-                }
-                if let doc = detail.signedDocument {
-                    Section { BannerView(text: "Documento assinado já guardado: \(doc.description)", tone: .success, systemImage: "checkmark") }
-                }
-                if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Vincular no Orvya")
@@ -498,65 +504,68 @@ struct OdsignSettingsView: View {
     var body: some View {
         PlatformLoadView(loader: loader) { c in
             List {
-                if !c.canManage {
-                    Section {
-                        BannerView(text: c.connected ? "A conta ODSign \(c.account?.name ?? "") está conectada. Só administradores do escritório configuram a integração." : "Peça a um administrador para conectar a conta ODSign do escritório.", tone: .info, systemImage: "info")
-                    }
-                } else {
-                    Section("Conta ODSign") {
-                        InfoRow(label: "Situação", value: c.statusLabel ?? "Não conectada")
-                        if c.status != nil {
-                            InfoRow(label: "Conta", value: c.account?.name ?? "—")
-                            InfoRow(label: "Conectada como", value: c.connectedAs.map { "\($0.name)\($0.roleLabel.map { " · \($0)" } ?? "")" } ?? "—")
-                            InfoRow(label: "Conectada por", value: c.connectedBy.map { "\($0.name ?? "")\(c.connectedAt.map { " em \(BR.dateTime($0, timeZone: .saoPaulo))" } ?? "")" } ?? "—")
-                            InfoRow(label: "Última conferência", value: c.lastCheckedAt.map { BR.dateTime($0, timeZone: .saoPaulo) } ?? "—")
-                        }
-                        if let stopped = c.status, stopped != "ACTIVE" {
-                            BannerView(text: c.reason ?? c.lastError ?? "Os envelopes e os vínculos continuam no Orvya.", tone: stopped == "ACCOUNT_INACTIVE" ? .warning : .danger, systemImage: "exclamationmark.triangle")
-                        }
-                        if c.connected {
-                            Button { Task { await refresh() } } label: { Label("Atualizar dados", systemImage: "arrow.clockwise") }.disabled(busy)
-                        }
-                        if let url = PlatformWeb.url("/app/odsign/settings") {
-                            Button { openURL(url) } label: {
-                                Label(c.status == nil ? "Conectar pelo navegador" : (c.connected ? "Trocar de conta pelo navegador" : "Reconectar pelo navegador"), systemImage: "safari")
-                            }
-                            .disabled(!c.oauthAvailable)
-                            .accessibilityIdentifier("odsign.conectarWeb")
-                        }
-                        if c.status != nil {
-                            Button("Desconectar", role: .destructive) { confirmDisconnect = true }.disabled(busy)
-                        }
-                    }
-                    if c.status != nil {
+                Group {
+                    if !c.canManage {
                         Section {
-                            Toggle("Guardar o PDF assinado nos documentos do contato ou do processo vinculado", isOn: Binding(get: { c.autoArchive }, set: { v in Task { await save(v) } }))
-                                .disabled(busy)
-                            InfoRow(label: "Última sincronização", value: c.lastSyncAt.map { "\(BR.dateTime($0, timeZone: .saoPaulo)) (\(BR.relative($0)))" } ?? "Importando os envelopes da conta…")
-                            Button { Task { await sync() } } label: { Label("Sincronizar agora", systemImage: "arrow.triangle.2.circlepath") }.disabled(!c.connected || busy)
-                        } header: {
-                            Text("Documentos assinados e sincronização")
-                        } footer: {
-                            Text("Cada envelope pode mudar essa escolha.")
+                            BannerView(text: c.connected ? "A conta ODSign \(c.account?.name ?? "") está conectada. Só administradores do escritório configuram a integração." : "Peça a um administrador para conectar a conta ODSign do escritório.", tone: .info, systemImage: "info")
                         }
-                    }
-                    if let plan = c.plan, c.status != nil {
-                        Section("Plano no ODSign") {
-                            InfoRow(label: "Plano", value: "\(plan.name ?? "—")\(plan.free ? " (gratuito)" : "")")
-                            InfoRow(label: "Situação", value: [plan.statusLabel, plan.until.map { "até \(BR.date($0))" }].compactMap { $0 }.joined(separator: " "))
-                            ForEach([("envelopes", "Envelopes"), ("whatsapp", "Envios por WhatsApp"), ("sms", "Envios por SMS")], id: \.0) { item in
-                                if let u = plan.usage(item.0) {
-                                    VStack(alignment: .leading) {
-                                        LabeledContent(item.1, value: u.text)
-                                        if let limit = u.limit, limit > 0 { ProgressView(value: Double(min(u.used, limit)), total: Double(limit)) }
+                    } else {
+                        Section("Conta ODSign") {
+                            InfoRow(label: "Situação", value: c.statusLabel ?? "Não conectada")
+                            if c.status != nil {
+                                InfoRow(label: "Conta", value: c.account?.name ?? "—")
+                                InfoRow(label: "Conectada como", value: c.connectedAs.map { "\($0.name)\($0.roleLabel.map { " · \($0)" } ?? "")" } ?? "—")
+                                InfoRow(label: "Conectada por", value: c.connectedBy.map { "\($0.name ?? "")\(c.connectedAt.map { " em \(BR.dateTime($0, timeZone: .saoPaulo))" } ?? "")" } ?? "—")
+                                InfoRow(label: "Última conferência", value: c.lastCheckedAt.map { BR.dateTime($0, timeZone: .saoPaulo) } ?? "—")
+                            }
+                            if let stopped = c.status, stopped != "ACTIVE" {
+                                BannerView(text: c.reason ?? c.lastError ?? "Os envelopes e os vínculos continuam no Orvya.", tone: stopped == "ACCOUNT_INACTIVE" ? .warning : .danger, systemImage: "exclamationmark.triangle")
+                            }
+                            if c.connected {
+                                Button { Task { await refresh() } } label: { Label("Atualizar dados", systemImage: "arrow.clockwise") }.disabled(busy)
+                            }
+                            if let url = PlatformWeb.url("/app/odsign/settings") {
+                                Button { openURL(url) } label: {
+                                    Label(c.status == nil ? "Conectar pelo navegador" : (c.connected ? "Trocar de conta pelo navegador" : "Reconectar pelo navegador"), systemImage: "safari")
+                                }
+                                .disabled(!c.oauthAvailable)
+                                .accessibilityIdentifier("odsign.conectarWeb")
+                            }
+                            if c.status != nil {
+                                Button("Desconectar", role: .destructive) { confirmDisconnect = true }.disabled(busy)
+                            }
+                        }
+                        if c.status != nil {
+                            Section {
+                                Toggle("Guardar o PDF assinado nos documentos do contato ou do processo vinculado", isOn: Binding(get: { c.autoArchive }, set: { v in Task { await save(v) } }))
+                                    .disabled(busy)
+                                InfoRow(label: "Última sincronização", value: c.lastSyncAt.map { "\(BR.dateTime($0, timeZone: .saoPaulo)) (\(BR.relative($0)))" } ?? "Importando os envelopes da conta…")
+                                Button { Task { await sync() } } label: { Label("Sincronizar agora", systemImage: "arrow.triangle.2.circlepath") }.disabled(!c.connected || busy)
+                            } header: {
+                                Text("Documentos assinados e sincronização")
+                            } footer: {
+                                Text("Cada envelope pode mudar essa escolha.")
+                            }
+                        }
+                        if let plan = c.plan, c.status != nil {
+                            Section("Plano no ODSign") {
+                                InfoRow(label: "Plano", value: "\(plan.name ?? "—")\(plan.free ? " (gratuito)" : "")")
+                                InfoRow(label: "Situação", value: [plan.statusLabel, plan.until.map { "até \(BR.date($0))" }].compactMap { $0 }.joined(separator: " "))
+                                ForEach([("envelopes", "Envelopes"), ("whatsapp", "Envios por WhatsApp"), ("sms", "Envios por SMS")], id: \.0) { item in
+                                    if let u = plan.usage(item.0) {
+                                        VStack(alignment: .leading) {
+                                            LabeledContent(item.1, value: u.text)
+                                            if let limit = u.limit, limit > 0 { ProgressView(value: Double(min(u.used, limit)), total: Double(limit)) }
+                                        }
                                     }
                                 }
+                                if !plan.unavailable.isEmpty { Text("Fora do plano: \(plan.unavailable.joined(separator: " · "))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                                if let url = plan.planLink { Button("Mudar de plano no ODSign") { openURL(url) } }
                             }
-                            if !plan.unavailable.isEmpty { Text("Fora do plano: \(plan.unavailable.joined(separator: " · "))").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                            if let url = plan.planLink { Button("Mudar de plano no ODSign") { openURL(url) } }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)

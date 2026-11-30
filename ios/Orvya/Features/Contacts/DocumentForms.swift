@@ -101,75 +101,78 @@ struct DocumentFormSheet: View {
 
     private var form: some View {
         Form {
-            if mode == .upload {
-                Section {
-                    PickedFilesList(files: $files)
-                    AttachmentPicker(files: $files, label: files.isEmpty ? "Escolher arquivos" : "Adicionar mais arquivos")
-                    FieldErrorText(message: err("files"))
-                } header: {
-                    Text("Arquivos")
-                } footer: {
-                    Text("Até \(MultipartForm.maxFiles) arquivos de até 25 MB cada (29 MB por envio).")
-                }
-            } else if editId != nil, !isLinkKind, !isStandardHTML {
-                Section {
-                    if let name = existing?.fileName { Label(name, systemImage: "doc") }
-                    PickedFilesList(files: $files)
-                    if files.isEmpty {
-                        AttachmentPicker(files: $files, maxFiles: 1, label: "Substituir arquivo")
+            Group {
+                if mode == .upload {
+                    Section {
+                        PickedFilesList(files: $files)
+                        AttachmentPicker(files: $files, label: files.isEmpty ? "Escolher arquivos" : "Adicionar mais arquivos")
+                        FieldErrorText(message: err("files"))
+                    } header: {
+                        Text("Arquivos")
+                    } footer: {
+                        Text("Até \(MultipartForm.maxFiles) arquivos de até 25 MB cada (29 MB por envio).")
                     }
-                } header: {
-                    Text("Arquivo")
+                } else if editId != nil, !isLinkKind, !isStandardHTML {
+                    Section {
+                        if let name = existing?.fileName { Label(name, systemImage: "doc") }
+                        PickedFilesList(files: $files)
+                        if files.isEmpty {
+                            AttachmentPicker(files: $files, maxFiles: 1, label: "Substituir arquivo")
+                        }
+                    } header: {
+                        Text("Arquivo")
+                    }
                 }
-            }
-            if isLinkKind {
-                Section {
-                    TextField("Link", text: $url, prompt: Text("https://"))
-                        .keyboardType(.URL)
-                        .textContentType(.URL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("documents.form.url")
-                    FieldErrorText(message: err("url"))
-                } header: {
-                    Text("Link")
+                if isLinkKind {
+                    Section {
+                        TextField("Link", text: $url, prompt: Text("https://"))
+                            .keyboardType(.URL)
+                            .textContentType(.URL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("documents.form.url")
+                        FieldErrorText(message: err("url"))
+                    } header: {
+                        Text("Link")
+                    }
                 }
-            }
-            Section {
-                TextField(isStandardHTML ? "Título" : "Descrição", text: $description, prompt: Text("Ex.: Contrato de honorários assinado"), axis: .vertical)
-                    .lineLimit(1...4)
-                    .accessibilityIdentifier("documents.form.description")
-                    .onChange(of: description) { _, v in if v.count > DocumentLabels.descriptionMax { description = String(v.prefix(DocumentLabels.descriptionMax)) } }
-                FieldErrorText(message: err("description") ?? err("title"))
-            } header: {
-                Text(isStandardHTML ? "Título" : "Descrição")
-            } footer: {
-                Text("\(description.count)/\(DocumentLabels.descriptionMax)")
-            }
-            Section("Vínculos") {
-                EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
-                FieldErrorText(message: err("matterId") ?? err("consultationId"))
-                EntityPicker(title: "Pessoa", type: .contact, selection: $person, placeholder: "Nenhuma")
-                FieldErrorText(message: err("contactId"))
-                ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
-                FieldErrorText(message: err("responsibleId"))
-            }
-            if editId == nil {
                 Section {
-                    Toggle("Compartilhar com o cliente", isOn: $shareWithClient)
+                    TextField(isStandardHTML ? "Título" : "Descrição", text: $description, prompt: Text("Ex.: Contrato de honorários assinado"), axis: .vertical)
+                        .lineLimit(1...4)
+                        .accessibilityIdentifier("documents.form.description")
+                        .onChange(of: description) { _, v in if v.count > DocumentLabels.descriptionMax { description = String(v.prefix(DocumentLabels.descriptionMax)) } }
+                    FieldErrorText(message: err("description") ?? err("title"))
+                } header: {
+                    Text(isStandardHTML ? "Título" : "Descrição")
                 } footer: {
-                    Text("Publica o documento no portal do cliente.")
+                    Text("\(description.count)/\(DocumentLabels.descriptionMax)")
+                }
+                Section("Vínculos") {
+                    EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
+                    FieldErrorText(message: err("matterId") ?? err("consultationId"))
+                    EntityPicker(title: "Pessoa", type: .contact, selection: $person, placeholder: "Nenhuma")
+                    FieldErrorText(message: err("contactId"))
+                    ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
+                    FieldErrorText(message: err("responsibleId"))
+                }
+                if editId == nil {
+                    Section {
+                        Toggle("Compartilhar com o cliente", isOn: $shareWithClient)
+                    } footer: {
+                        Text("Publica o documento no portal do cliente.")
+                    }
+                }
+                if isStandardHTML, let html = existing?.contentHtml, !html.isEmpty {
+                    Section {
+                        ContactsHTMLText(html: html)
+                    } header: {
+                        Text("Conteúdo")
+                    } footer: {
+                        Text("O texto é editado no Orvya para computador. Aqui você altera o título e os vínculos.")
+                    }
                 }
             }
-            if isStandardHTML, let html = existing?.contentHtml, !html.isEmpty {
-                Section {
-                    ContactsHTMLText(html: html)
-                } header: {
-                    Text("Conteúdo")
-                } footer: {
-                    Text("O texto é editado no Orvya para computador. Aqui você altera o título e os vínculos.")
-                }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -344,41 +347,44 @@ struct DocumentGenerateSheet: View {
 
     private func mainForm(_ list: [DocumentTemplate]) -> some View {
         Form {
-            Section {
-                Picker("Modelo", selection: $templateId) {
-                    Text("Escolha o modelo").tag("")
-                    ForEach(list) { t in Text(t.title).tag(t.id) }
+            Group {
+                Section {
+                    Picker("Modelo", selection: $templateId) {
+                        Text("Escolha o modelo").tag("")
+                        ForEach(list) { t in Text(t.title).tag(t.id) }
+                    }
+                    .accessibilityIdentifier("documents.gerar.modelo")
+                    .onChange(of: templateId) { _, _ in
+                        customTitle = nil
+                        previewTitle = nil
+                        customValues = [:]
+                        format = .docx
+                    }
+                    FieldErrorText(message: runner.message(for: "templateId"))
                 }
-                .accessibilityIdentifier("documents.gerar.modelo")
-                .onChange(of: templateId) { _, _ in
-                    customTitle = nil
-                    previewTitle = nil
-                    customValues = [:]
-                    format = .docx
+                Section("Vínculos") {
+                    EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
+                    EntityPicker(title: "Pessoa", type: .contact, selection: $person, placeholder: "Nenhuma")
+                    ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
+                    FieldErrorText(message: runner.message(for: "responsibleId"))
                 }
-                FieldErrorText(message: runner.message(for: "templateId"))
-            }
-            Section("Vínculos") {
-                EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $link, placeholder: "Nenhum")
-                EntityPicker(title: "Pessoa", type: .contact, selection: $person, placeholder: "Nenhuma")
-                ContactsMemberSelect(title: "Responsável", selection: $responsibleId, allowsNone: false)
-                FieldErrorText(message: runner.message(for: "responsibleId"))
-            }
-            Section {
-                TextField("Título", text: Binding(get: { effectiveTitle }, set: { customTitle = String($0.prefix(500)) }), axis: .vertical)
-                    .lineLimit(1...3)
-                    .accessibilityIdentifier("documents.gerar.titulo")
-                FieldErrorText(message: runner.message(for: "title"))
-                Picker("Formato", selection: $format) {
-                    Text("Word (.docx)").tag(DocumentGenerateInput.Format.docx)
-                    Text("PDF").tag(DocumentGenerateInput.Format.pdf)
+                Section {
+                    TextField("Título", text: Binding(get: { effectiveTitle }, set: { customTitle = String($0.prefix(500)) }), axis: .vertical)
+                        .lineLimit(1...3)
+                        .accessibilityIdentifier("documents.gerar.titulo")
+                    FieldErrorText(message: runner.message(for: "title"))
+                    Picker("Formato", selection: $format) {
+                        Text("Word (.docx)").tag(DocumentGenerateInput.Format.docx)
+                        Text("PDF").tag(DocumentGenerateInput.Format.pdf)
+                    }
+                    .pickerStyle(.segmented)
+                } header: {
+                    Text("Documento")
+                } footer: {
+                    if !pdfEnabled { Text("PDF indisponível no momento.") }
                 }
-                .pickerStyle(.segmented)
-            } header: {
-                Text("Documento")
-            } footer: {
-                if !pdfEnabled { Text("PDF indisponível no momento.") }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -391,14 +397,17 @@ struct DocumentGenerateSheet: View {
 
     private func variablesForm(_ template: DocumentTemplate) -> some View {
         Form {
-            Section {
-                ForEach(template.customVariables, id: \.name) { v in
-                    TextField(v.label, text: Binding(get: { customValues[v.name] ?? "" }, set: { customValues[v.name] = String($0.prefix(2000)) }), axis: .vertical)
-                        .lineLimit(1...4)
+            Group {
+                Section {
+                    ForEach(template.customVariables, id: \.name) { v in
+                        TextField(v.label, text: Binding(get: { customValues[v.name] ?? "" }, set: { customValues[v.name] = String($0.prefix(2000)) }), axis: .vertical)
+                            .lineLimit(1...4)
+                    }
+                } footer: {
+                    Text("Campos vazios ficam em branco no documento.")
                 }
-            } footer: {
-                Text("Campos vazios ficam em branco no documento.")
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

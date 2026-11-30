@@ -140,44 +140,47 @@ struct OdsignHomeView: View {
     private func list(_ c: OdsignConnection) -> some View {
         let writable = center.writable(connected: c.connected, readOnly: readOnly)
         List(selection: $selection) {
-            OdsignConnectionBanner(connection: c)
-            if c.connected && c.lastSyncAt == nil {
-                BannerView(text: "Importando os envelopes da conta ODSign", tone: .info, systemImage: "arrow.triangle.2.circlepath")
-                    .listRowSeparator(.hidden)
-            }
-            Section {
-                if let loader {
-                    if !loader.loadedOnce && loader.isLoading {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                    } else if let error = loader.error, loader.items.isEmpty {
-                        ErrorStateView(error: error) { await loader.reload() }
-                    } else if loader.items.isEmpty {
-                        EmptyStateView(title: filtered ? "Nenhum envelope encontrado" : "Nenhum envelope ainda",
-                                       message: filtered ? "Limpe a pesquisa para ver todos os envelopes." : nil, systemImage: "signature")
-                    }
-                    ForEach(loader.items) { e in
-                        Button { if editMode == .inactive { opened = e.id } } label: { OdsignEnvelopeRow(envelope: e) }
-                            .foregroundStyle(Color.orvyaInk)
-                            .tag(e.id)
-                            .task { await loader.loadMoreIfNeeded(current: e) }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if center.canDelete(e, connected: c.connected, readOnly: readOnly) {
-                                    Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                            .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                                if let p = center.primary(e, connected: c.connected, readOnly: readOnly) {
-                                    Button { Task { await runPrimary(p.key, e) } } label: { Label(p.label, systemImage: p.icon) }
-                                        .tint(Color.brandPrimary)
-                                }
-                            }
-                            .contextMenu { menu(e, c) }
-                            .accessibilityIdentifier("odsign.envelope.\(e.id)")
-                    }
-                    if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+            Group {
+                OdsignConnectionBanner(connection: c)
+                if c.connected && c.lastSyncAt == nil {
+                    BannerView(text: "Importando os envelopes da conta ODSign", tone: .info, systemImage: "arrow.triangle.2.circlepath")
+                        .listRowSeparator(.hidden)
                 }
+                Section {
+                    if let loader {
+                        if !loader.loadedOnce && loader.isLoading {
+                            HStack { Spacer(); ProgressView(); Spacer() }
+                        } else if let error = loader.error, loader.items.isEmpty {
+                            ErrorStateView(error: error) { await loader.reload() }
+                        } else if loader.items.isEmpty {
+                            EmptyStateView(title: filtered ? "Nenhum envelope encontrado" : "Nenhum envelope ainda",
+                                           message: filtered ? "Limpe a pesquisa para ver todos os envelopes." : nil, systemImage: "signature")
+                        }
+                        ForEach(loader.items) { e in
+                            Button { if editMode == .inactive { opened = e.id } } label: { OdsignEnvelopeRow(envelope: e) }
+                                .foregroundStyle(Color.orvyaInk)
+                                .tag(e.id)
+                                .task { await loader.loadMoreIfNeeded(current: e) }
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    if center.canDelete(e, connected: c.connected, readOnly: readOnly) {
+                                        Button(role: .destructive) { askDelete(e) } label: { Label(e.voidable ? "Anular e excluir" : "Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                                .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                                    if let p = center.primary(e, connected: c.connected, readOnly: readOnly) {
+                                        Button { Task { await runPrimary(p.key, e) } } label: { Label(p.label, systemImage: p.icon) }
+                                            .tint(Color.brandPrimary)
+                                    }
+                                }
+                                .contextMenu { menu(e, c) }
+                                .accessibilityIdentifier("odsign.envelope.\(e.id)")
+                        }
+                        if loader.isLoadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                    }
+                }
+                // Sem cabeçalho: a contagem de envelopes e o "Atualizado há…" saíram a pedido do dono do produto (30/11/2026).
             }
-            // Sem cabeçalho: a contagem de envelopes e o "Atualizado há…" saíram a pedido do dono do produto (30/11/2026).
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -509,12 +512,15 @@ struct OdsignBulkLinkSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    EntityPicker(title: "Contato", type: .contact, selection: $contact)
-                    EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
-                } footer: {
-                    Text("O campo em branco mantém o vínculo atual de cada envelope.")
+                Group {
+                    Section {
+                        EntityPicker(title: "Contato", type: .contact, selection: $contact)
+                        EntityPicker(title: "Processo ou caso", type: .matter, selection: $matter)
+                    } footer: {
+                        Text("O campo em branco mantém o vínculo atual de cada envelope.")
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(count == 1 ? "Vincular 1 envelope" : "Vincular \(count) envelopes")

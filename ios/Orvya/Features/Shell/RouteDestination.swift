@@ -73,6 +73,13 @@ struct RouteLink<Label: View>: View {
         switch presentation {
         case .push:
             NavigationLink(value: route, label: label)
+        case .pushView:
+            NavigationLink {
+                RouteDestination(route: route)
+                    .environment(\.routePresentation, .pushView)
+            } label: {
+                label()
+            }
         case .sheet:
             Button { router.present(route) } label: {
                 label()

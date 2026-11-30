@@ -134,6 +134,9 @@ struct RouteSheet: Identifiable, Hashable {
 /// dentro de uma folha, empilhada nela.
 enum RoutePresentation {
     case sheet, push
+    /// Tela empilhada por `NavigationLink` com destino (fora do caminho do roteador, ex.: o detalhe da publicação aberto
+    /// pela lista): ali o `NavigationLink(value:)` não empilha nada, então os links abrem a rota pelo destino.
+    case pushView
 }
 
 extension EnvironmentValues {

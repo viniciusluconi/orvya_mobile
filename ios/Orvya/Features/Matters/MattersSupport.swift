@@ -80,7 +80,7 @@ struct MatterCopyButton: View {
             UIPasteboard.general.string = text
             toasts.success(message)
         } label: {
-            Image(systemName: OrvyaIcon.copy)
+            Image(systemName: OrvyaIcon.copy).orvyaActionIcon()
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
@@ -107,7 +107,7 @@ struct MatterSectionHeader<Trailing: View>: View {
     }
 }
 
-/// Ícone de ação dos cabeçalhos de seção (+, lápis, …): alvo de toque de 44 pt de largura sem aumentar o ícone.
+/// Ícone de ação dos cabeçalhos de seção (+, lápis, …), no tamanho dos ícones das pílulas do cabeçalho, com 44 pt de toque.
 struct MatterHeaderIcon: View {
     let systemImage: String
 
@@ -116,8 +116,8 @@ struct MatterHeaderIcon: View {
     }
 
     var body: some View {
-        Image(systemName: systemImage)
-            .frame(minWidth: 44, minHeight: 30)
+        Image(systemName: systemImage).orvyaActionIcon()
+            .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
     }
 }
@@ -237,37 +237,40 @@ struct MatterSuggestList: View {
 
     var body: some View {
         List {
-            if creatable, !trimmed.isEmpty, !results.contains(where: { $0.label.caseInsensitiveCompare(trimmed) == .orderedSame }) {
-                // Campo cinza de adicionar, sem o texto azul de link. O rótulo de acessibilidade fica explícito: os testes
-                // de interface separam este botão dos resultados pelo começo "Adicionar".
-                Button {
-                    onSelect(SuggestOption(id: "new:\(trimmed)", label: trimmed, sublabel: "Novo"))
-                } label: {
-                    Label("Adicionar “\(trimmed)”", systemImage: "plus")
+            Group {
+                if creatable, !trimmed.isEmpty, !results.contains(where: { $0.label.caseInsensitiveCompare(trimmed) == .orderedSame }) {
+                    // Campo cinza de adicionar, sem o texto azul de link. O rótulo de acessibilidade fica explícito: os testes
+                    // de interface separam este botão dos resultados pelo começo "Adicionar".
+                    Button {
+                        onSelect(SuggestOption(id: "new:\(trimmed)", label: trimmed, sublabel: "Novo"))
+                    } label: {
+                        Label("Adicionar “\(trimmed)”", systemImage: "plus")
+                    }
+                    .orvyaAddField()
+                    .accessibilityLabel("Adicionar “\(trimmed)”")
+                    .accessibilityIdentifier("matters.suggest.create")
                 }
-                .orvyaAddField()
-                .accessibilityLabel("Adicionar “\(trimmed)”")
-                .accessibilityIdentifier("matters.suggest.create")
-            }
-            if let error {
-                ErrorStateView(error: error) { await search() }
-                    .listRowBackground(Color.clear)
-            } else if results.isEmpty && !loading && !(creatable && !trimmed.isEmpty) {
-                EmptyStateView(title: trimmed.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
-                    .listRowBackground(Color.clear)
-            }
-            ForEach(results.filter { !exclude.contains($0.id) }) { option in
-                Button {
-                    onSelect(option)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).foregroundStyle(Color.orvyaInk)
-                        if let sub = option.sublabel, !sub.isEmpty {
-                            Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                if let error {
+                    ErrorStateView(error: error) { await search() }
+                        .listRowBackground(Color.clear)
+                } else if results.isEmpty && !loading && !(creatable && !trimmed.isEmpty) {
+                    EmptyStateView(title: trimmed.isEmpty ? "Digite para buscar" : "Nenhum resultado", systemImage: "magnifyingglass")
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(results.filter { !exclude.contains($0.id) }) { option in
+                    Button {
+                        onSelect(option)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.label).foregroundStyle(Color.orvyaInk)
+                            if let sub = option.sublabel, !sub.isEmpty {
+                                Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                            }
                         }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay { if loading && results.isEmpty { ProgressView() } }

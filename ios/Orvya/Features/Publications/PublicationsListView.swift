@@ -187,52 +187,55 @@ struct PublicationsListView: View {
 
     private var list: some View {
         List(selection: selectable ? $selection : nil) {
-            Section {
-                Picker("Situação das publicações", selection: $status) {
-                    ForEach(PublicationStatus.allCases, id: \.self) { s in
-                        Text(tabTitle(s)).tag(s)
+            Group {
+                Section {
+                    Picker("Situação das publicações", selection: $status) {
+                        ForEach(PublicationStatus.allCases, id: \.self) { s in
+                            Text(tabTitle(s)).tag(s)
+                        }
                     }
-                }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
-                .accessibilityIdentifier("publications.abas")
-                if noPlan {
-                    BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info.circle")
-                        .listRowSeparator(.hidden)
-                }
-                if period != .all {
-                    HStack {
-                        Label(period.label, systemImage: "calendar")
-                            .font(.orvya(.footnote))
-                        Spacer()
-                        Button("Limpar") { period = .all }
-                            .font(.orvya(.footnote))
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Remover filtro de período")
-                    }
+                    .pickerStyle(.segmented)
                     .listRowSeparator(.hidden)
-                }
-                if editMode.isEditing, selectable, let total = loader?.total, total > 0 {
-                    HStack {
-                        Text(selection.isEmpty ? "Nenhuma selecionada" : PubText.count(selection.count, "selecionada", "selecionadas"))
-                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                        Spacer()
-                        if selectingAll {
-                            ProgressView()
-                        } else if selection.count < total {
-                            Button("Selecionar todas (\(total))") { Task { await selectAll() } }
+                    .accessibilityIdentifier("publications.abas")
+                    if noPlan {
+                        BannerView(text: "A captura automática é dos planos pagos. A importação continua disponível.", tone: .info, systemImage: "info.circle")
+                            .listRowSeparator(.hidden)
+                    }
+                    if period != .all {
+                        HStack {
+                            Label(period.label, systemImage: "calendar")
+                                .font(.orvya(.footnote))
+                            Spacer()
+                            Button("Limpar") { period = .all }
                                 .font(.orvya(.footnote))
                                 .buttonStyle(.borderless)
-                                .accessibilityIdentifier("publications.selecionarTodas")
-                        } else {
-                            Button("Limpar seleção") { selection = [] }
-                                .font(.orvya(.footnote))
-                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Remover filtro de período")
+                        }
+                        .listRowSeparator(.hidden)
+                    }
+                    if editMode.isEditing, selectable, let total = loader?.total, total > 0 {
+                        HStack {
+                            Text(selection.isEmpty ? "Nenhuma selecionada" : PubText.count(selection.count, "selecionada", "selecionadas"))
+                                .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                            Spacer()
+                            if selectingAll {
+                                ProgressView()
+                            } else if selection.count < total {
+                                Button("Selecionar todas (\(total))") { Task { await selectAll() } }
+                                    .font(.orvya(.footnote))
+                                    .buttonStyle(.borderless)
+                                    .accessibilityIdentifier("publications.selecionarTodas")
+                            } else {
+                                Button("Limpar seleção") { selection = [] }
+                                    .font(.orvya(.footnote))
+                                    .buttonStyle(.borderless)
+                            }
                         }
                     }
                 }
+                rows
             }
-            rows
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -263,7 +266,9 @@ struct PublicationsListView: View {
             } else {
                 ForEach(loader.items) { p in
                     NavigationLink {
+                        // Fora do caminho do roteador: os links do detalhe (processo, atividade) abrem pelo destino.
                         PublicationDetailView(id: p.id, context: context)
+                            .environment(\.routePresentation, .pushView)
                     } label: {
                         PublicationRow(publication: p, timeZone: session.me?.timeZone ?? .saoPaulo)
                     }

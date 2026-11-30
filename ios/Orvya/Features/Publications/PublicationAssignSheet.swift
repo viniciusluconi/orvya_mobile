@@ -63,19 +63,22 @@ struct PublicationAssignSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    DisclosureGroup("Conteúdo da publicação", isExpanded: $showContent) {
-                        Text(PubText.plain(publication.content)).font(.orvya(.footnote)).textSelection(.enabled)
+                Group {
+                    Section {
+                        DisclosureGroup("Conteúdo da publicação", isExpanded: $showContent) {
+                            Text(PubText.plain(publication.content)).font(.orvya(.footnote)).textSelection(.enabled)
+                        }
                     }
+                    Section {
+                        EntityPicker(title: "Processo", type: .matter, selection: $matter, allowsClear: false, placeholder: "Título ou número")
+                            .onChange(of: matter) { _, _ in matterError = nil }
+                        FieldErrorText(message: matterError)
+                    } header: {
+                        Text("Processo")
+                    }
+                    activitySections
                 }
-                Section {
-                    EntityPicker(title: "Processo", type: .matter, selection: $matter, allowsClear: false, placeholder: "Título ou número")
-                        .onChange(of: matter) { _, _ in matterError = nil }
-                    FieldErrorText(message: matterError)
-                } header: {
-                    Text("Processo")
-                }
-                activitySections
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

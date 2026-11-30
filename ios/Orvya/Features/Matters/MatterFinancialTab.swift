@@ -131,76 +131,79 @@ struct MatterValuesContent: View {
         let allCorrected = data.items.allSatisfy { $0.correctedValue != nil }
         let showMissing = missingAfterRecalc || data.items.contains { isIndexMissing($0) }
         return List(selection: $selection) {
-            if let registered {
+            Group {
+                if let registered {
+                    Section {
+                        LabeledContent("Valor da causa", value: registered.claimValue.map { BR.money($0) } ?? "Não informado")
+                        LabeledContent("Valor da condenação", value: registered.convictionValue.map { BR.money($0) } ?? "Não informado")
+                    } header: {
+                        MatterSectionHeader(title: "Valores cadastrais") {
+                            if let onEditRegistered { MatterEditButton(label: "Editar valores cadastrais", action: onEditRegistered) }
+                        }
+                    }
+                }
                 Section {
-                    LabeledContent("Valor da causa", value: registered.claimValue.map { BR.money($0) } ?? "Não informado")
-                    LabeledContent("Valor da condenação", value: registered.convictionValue.map { BR.money($0) } ?? "Não informado")
+                    if showMissing {
+                        BannerView(text: "Alguns índices não têm série histórica: os valores marcados não foram corrigidos.", tone: .warning)
+                            .listRowInsets(EdgeInsets(top: 8, leading: OrvyaLayout.margin, bottom: 8, trailing: OrvyaLayout.margin))
+                    }
+                    LabeledContent("Valor original total", value: BR.money(data.totals.original))
+                    LabeledContent("Valor corrigido total", value: allCorrected && !data.items.isEmpty ? BR.money(data.totals.corrected) : "Atualização pendente")
+                    LabeledContent("Provisão original", value: BR.money(data.totals.provision))
+                    LabeledContent("Provisão corrigida", value: BR.money(data.totals.correctedProvision))
+                    if editable {
+                        Button {
+                            Task { await recalc() }
+                        } label: {
+                            if recalculating { HStack { ProgressView(); Text("Atualizando valores…") } } else { Label("Atualizar valores", systemImage: "arrow.clockwise") }
+                        }
+                        .disabled(data.items.isEmpty || recalculating)
+                        .accessibilityIdentifier("matters.valores.atualizar")
+                    }
                 } header: {
-                    MatterSectionHeader(title: "Valores cadastrais") {
-                        if let onEditRegistered { MatterEditButton(label: "Editar valores cadastrais", action: onEditRegistered) }
+                    MatterSectionHeader(title: embedded ? "Valores do processo" : data.matter.title) {
+                        HStack(spacing: 0) {
+                            Menu {
+                                Button { exportXlsx() } label: { Label("Exportar planilha (XLSX)", systemImage: "tablecells") }
+                                if editable, !data.items.isEmpty {
+                                    Button { editMode = editMode == .active ? .inactive : .active; selection = [] } label: {
+                                        Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: OrvyaIcon.select)
+                                    }
+                                }
+                            } label: {
+                                MatterHeaderIcon("ellipsis")
+                            }
+                            .accessibilityLabel("Mais ações dos valores")
+                            if editable {
+                                Button { editing = MatterDemandEdit(demand: nil) } label: { MatterHeaderIcon("plus") }
+                                    .accessibilityLabel("Adicionar valor")
+                                    .accessibilityIdentifier("matters.valores.adicionar")
+                            }
+                        }
                     }
+                } footer: {
+                    if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
                 }
-            }
-            Section {
-                if showMissing {
-                    BannerView(text: "Alguns índices não têm série histórica: os valores marcados não foram corrigidos.", tone: .warning)
-                        .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                }
-                LabeledContent("Valor original total", value: BR.money(data.totals.original))
-                LabeledContent("Valor corrigido total", value: allCorrected && !data.items.isEmpty ? BR.money(data.totals.corrected) : "Atualização pendente")
-                LabeledContent("Provisão original", value: BR.money(data.totals.provision))
-                LabeledContent("Provisão corrigida", value: BR.money(data.totals.correctedProvision))
-                if editable {
-                    Button {
-                        Task { await recalc() }
-                    } label: {
-                        if recalculating { HStack { ProgressView(); Text("Atualizando valores…") } } else { Label("Atualizar valores", systemImage: "arrow.clockwise") }
-                    }
-                    .disabled(data.items.isEmpty || recalculating)
-                    .accessibilityIdentifier("matters.valores.atualizar")
-                }
-            } header: {
-                MatterSectionHeader(title: embedded ? "Valores do processo" : data.matter.title) {
-                    HStack(spacing: 0) {
-                        Menu {
-                            Button { exportXlsx() } label: { Label("Exportar planilha (XLSX)", systemImage: "tablecells") }
-                            if editable, !data.items.isEmpty {
-                                Button { editMode = editMode == .active ? .inactive : .active; selection = [] } label: {
-                                    Label(editMode == .active ? "Concluir seleção" : "Selecionar", systemImage: OrvyaIcon.select)
+                Section("Matérias") {
+                    if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(Color.graphite) }
+                    ForEach(data.items) { d in
+                        demandRow(d)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if editable {
+                                    Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(.brandPrimary)
                                 }
                             }
-                        } label: {
-                            MatterHeaderIcon("ellipsis")
-                        }
-                        .accessibilityLabel("Mais ações dos valores")
-                        if editable {
-                            Button { editing = MatterDemandEdit(demand: nil) } label: { MatterHeaderIcon("plus") }
-                                .accessibilityLabel("Adicionar valor")
-                                .accessibilityIdentifier("matters.valores.adicionar")
-                        }
+                            .contextMenu {
+                                if editable {
+                                    Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar valor", systemImage: OrvyaIcon.edit) }
+                                    Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir valor", systemImage: OrvyaIcon.delete) }
+                                }
+                            }
                     }
                 }
-            } footer: {
-                if let last = data.lastCorrectedAt { Text("Atualizado em \(BR.dateTime(last, timeZone: session.matterTimeZone)).") }
             }
-            Section("Matérias") {
-                if data.items.isEmpty { Text("Nenhuma matéria cadastrada").foregroundStyle(Color.graphite) }
-                ForEach(data.items) { d in
-                    demandRow(d)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if editable {
-                                Button(role: .destructive) { askDelete = [d] } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(.brandPrimary)
-                            }
-                        }
-                        .contextMenu {
-                            if editable {
-                                Button { editing = MatterDemandEdit(demand: d) } label: { Label("Editar valor", systemImage: OrvyaIcon.edit) }
-                                Button(role: .destructive) { askDelete = [d] } label: { DestructiveLabel("Excluir valor", systemImage: OrvyaIcon.delete) }
-                            }
-                        }
-                }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -382,42 +385,45 @@ struct MatterDemandFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    Section {
+                        TextField("Matéria (ex.: Danos morais)", text: $subject)
+                            .accessibilityIdentifier("matters.valor.materia")
+                        FieldErrorText(message: localErrors["subject"] ?? runner.message(for: "subject"))
+                        MatterMoneyField(title: "Valor original", text: $original, identifier: "matters.valor.original")
+                        FieldErrorText(message: localErrors["originalValue"] ?? runner.message(for: "originalValue"))
+                        DatePicker("Data base", selection: $baseDate, displayedComponents: .date)
+                    }
+                    Section {
+                        Picker("Índice de correção", selection: $indexCode) {
+                            Text("Sem correção").tag("")
+                            ForEach(types?.economicIndexes ?? []) { i in Text(i.display).tag(i.value) }
+                        }
+                        if !indexCode.isEmpty, types?.economicIndexes.first(where: { $0.value == indexCode })?.hasSeries == false {
+                            Text("Índice sem série histórica: o valor original será mantido.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        }
+                        FieldErrorText(message: runner.message(for: "indexCode"))
+                        percentField("Juros (% ao mês)", text: $interestPct, error: runner.message(for: "interestPct"))
+                        Picker("Juros incidem", selection: $interestType) {
+                            ForEach(chargeOptions, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                        percentField("Multa (%)", text: $penaltyPct, error: runner.message(for: "penaltyPct"))
+                        Picker("Multa incide", selection: $penaltyType) {
+                            ForEach(chargeOptions, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                    }
+                    Section {
+                        Picker("Risco", selection: $risk) {
+                            Text("Não informado").tag(Int?.none)
+                            ForEach(types?.riskTypes ?? []) { r in Text(r.label).tag(Int?.some(r.value)) }
+                        }
+                        percentField("Provisão (%)", text: $provisionPct, error: runner.message(for: "provisionPct"))
+                    }
                 }
-                Section {
-                    TextField("Matéria (ex.: Danos morais)", text: $subject)
-                        .accessibilityIdentifier("matters.valor.materia")
-                    FieldErrorText(message: localErrors["subject"] ?? runner.message(for: "subject"))
-                    MatterMoneyField(title: "Valor original", text: $original, identifier: "matters.valor.original")
-                    FieldErrorText(message: localErrors["originalValue"] ?? runner.message(for: "originalValue"))
-                    DatePicker("Data base", selection: $baseDate, displayedComponents: .date)
-                }
-                Section {
-                    Picker("Índice de correção", selection: $indexCode) {
-                        Text("Sem correção").tag("")
-                        ForEach(types?.economicIndexes ?? []) { i in Text(i.display).tag(i.value) }
-                    }
-                    if !indexCode.isEmpty, types?.economicIndexes.first(where: { $0.value == indexCode })?.hasSeries == false {
-                        Text("Índice sem série histórica: o valor original será mantido.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                    }
-                    FieldErrorText(message: runner.message(for: "indexCode"))
-                    percentField("Juros (% ao mês)", text: $interestPct, error: runner.message(for: "interestPct"))
-                    Picker("Juros incidem", selection: $interestType) {
-                        ForEach(chargeOptions, id: \.value) { Text($0.label).tag($0.value) }
-                    }
-                    percentField("Multa (%)", text: $penaltyPct, error: runner.message(for: "penaltyPct"))
-                    Picker("Multa incide", selection: $penaltyType) {
-                        ForEach(chargeOptions, id: \.value) { Text($0.label).tag($0.value) }
-                    }
-                }
-                Section {
-                    Picker("Risco", selection: $risk) {
-                        Text("Não informado").tag(Int?.none)
-                        ForEach(types?.riskTypes ?? []) { r in Text(r.label).tag(Int?.some(r.value)) }
-                    }
-                    percentField("Provisão (%)", text: $provisionPct, error: runner.message(for: "provisionPct"))
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(demand == nil ? "Adicionar valor" : "Editar valor")
@@ -489,62 +495,65 @@ struct MatterBillingRecords: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Tipo de lançamento", selection: $kind) {
-                    Text("Honorários").tag("honoraries")
-                    Text("Despesas").tag("expenses")
-                }
-                .pickerStyle(.segmented)
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets())
-                .accessibilityIdentifier("matters.lancamentos.tipo")
-            }
-            Section {
-                // Indicador também ao trocar de Honorários para Despesas (cada lista carrega na primeira vez que aparece).
-                if loading && (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                } else if let error, (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
-                    ErrorStateView(error: error) { await load() }
-                        .listRowBackground(Color.clear)
-                } else if kind == "honoraries" {
-                    if honoraries.isEmpty && !loading { Text("Nenhum honorário lançado").foregroundStyle(Color.graphite) }
-                    ForEach(honoraries) { h in
-                        let editable = canAdd && h.isEditable
-                        billingRow(title: h.description ?? "Honorário",
-                                   subtitle: [MatterBillingLabels.honoraryStatus(h.status), h.dueDate.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
-                                   value: h.kind == "SUCCESS_PERCENTAGE" ? (h.successPct.map { MatterPercent.format($0) + " no êxito" } ?? "—") : (h.value.map { BR.money($0) } ?? "—"),
-                                   editable: editable) { open(.honorary(h)) }
-                            .swipeActions {
-                                if editable {
-                                    Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
+            Group {
+                Section {
+                    Picker("Tipo de lançamento", selection: $kind) {
+                        Text("Honorários").tag("honoraries")
+                        Text("Despesas").tag("expenses")
                     }
-                } else {
-                    if expenses.isEmpty && !loading { Text("Nenhuma despesa lançada").foregroundStyle(Color.graphite) }
-                    ForEach(expenses) { e in
-                        let editable = canAdd && e.isEditable
-                        billingRow(title: e.description,
-                                   subtitle: [MatterBillingLabels.expenseStatus(e.status), e.date.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
-                                   value: BR.money(e.value), editable: editable) { open(.expense(e)) }
-                            .swipeActions {
-                                if editable {
-                                    Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                    .accessibilityIdentifier("matters.lancamentos.tipo")
                 }
-            } header: {
-                MatterSectionHeader(title: "Lançamentos do escritório") {
-                    if canAdd {
-                        Button { open(kind == "honoraries" ? .honorary(nil) : .expense(nil)) } label: {
-                            MatterHeaderIcon("plus")
+                Section {
+                    // Indicador também ao trocar de Honorários para Despesas (cada lista carrega na primeira vez que aparece).
+                    if loading && (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
+                        HStack { Spacer(); ProgressView(); Spacer() }
+                    } else if let error, (kind == "honoraries" ? honoraries.isEmpty : expenses.isEmpty) {
+                        ErrorStateView(error: error) { await load() }
+                            .listRowBackground(Color.clear)
+                    } else if kind == "honoraries" {
+                        if honoraries.isEmpty && !loading { Text("Nenhum honorário lançado").foregroundStyle(Color.graphite) }
+                        ForEach(honoraries) { h in
+                            let editable = canAdd && h.isEditable
+                            billingRow(title: h.description ?? "Honorário",
+                                       subtitle: [MatterBillingLabels.honoraryStatus(h.status), h.dueDate.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
+                                       value: h.kind == "SUCCESS_PERCENTAGE" ? (h.successPct.map { MatterPercent.format($0) + " no êxito" } ?? "—") : (h.value.map { BR.money($0) } ?? "—"),
+                                       editable: editable) { open(.honorary(h)) }
+                                .swipeActions {
+                                    if editable {
+                                        Button(role: .destructive) { askHonorary = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
                         }
-                        .accessibilityLabel(kind == "honoraries" ? "Adicionar honorário" : "Adicionar despesa")
-                        .accessibilityIdentifier("matters.lancamentos.adicionar")
+                    } else {
+                        if expenses.isEmpty && !loading { Text("Nenhuma despesa lançada").foregroundStyle(Color.graphite) }
+                        ForEach(expenses) { e in
+                            let editable = canAdd && e.isEditable
+                            billingRow(title: e.description,
+                                       subtitle: [MatterBillingLabels.expenseStatus(e.status), e.date.map { BR.date($0) }].compactMap { $0 }.joined(separator: " · "),
+                                       value: BR.money(e.value), editable: editable) { open(.expense(e)) }
+                                .swipeActions {
+                                    if editable {
+                                        Button(role: .destructive) { askExpense = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                        }
+                    }
+                } header: {
+                    MatterSectionHeader(title: "Lançamentos do escritório") {
+                        if canAdd {
+                            Button { open(kind == "honoraries" ? .honorary(nil) : .expense(nil)) } label: {
+                                MatterHeaderIcon("plus")
+                            }
+                            .accessibilityLabel(kind == "honoraries" ? "Adicionar honorário" : "Adicionar despesa")
+                            .accessibilityIdentifier("matters.lancamentos.adicionar")
+                        }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -656,44 +665,47 @@ struct MatterHonoraryFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                if honorary == nil {
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    if honorary == nil {
+                        Section {
+                            Picker("Tipo", selection: $kind) {
+                                Text("Honorário").tag("FIXED")
+                                Text("Honorário com % no êxito").tag("SUCCESS_PERCENTAGE")
+                            }
+                        }
+                    }
                     Section {
-                        Picker("Tipo", selection: $kind) {
-                            Text("Honorário").tag("FIXED")
-                            Text("Honorário com % no êxito").tag("SUCCESS_PERCENTAGE")
+                        if kind == "FIXED" {
+                            DatePicker("Vencimento", selection: $due, displayedComponents: .date)
+                            MatterMoneyField(title: "Valor", text: $value, identifier: "matters.honorario.valor")
+                            FieldErrorText(message: runner.message(for: "items[0].value") ?? runner.message(for: "value"))
+                            if honorary == nil { Toggle("Repetir mensalmente (12 meses)", isOn: $monthly) }
+                        } else {
+                            LabeledContent("Percentual no êxito") {
+                                TextField("0", text: $pct).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
+                            }
+                            FieldErrorText(message: runner.message(for: "successPct"))
+                            if honorary == nil { Toggle("Avisar o responsável ao encerrar o processo", isOn: $alertOnClose) }
+                        }
+                        TextField("Descrição", text: $description, axis: .vertical)
+                            .accessibilityIdentifier("matters.honorario.descricao")
+                        FieldErrorText(message: localError ?? runner.message(for: "items[0].description") ?? runner.message(for: "description"))
+                    }
+                    if honorary == nil {
+                        Section {
+                            Picker("Cliente", selection: $clientId) {
+                                ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
+                            }
+                            FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
+                            MatterMemberField(title: "Responsável", userId: $responsibleId)
+                            FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
                         }
                     }
                 }
-                Section {
-                    if kind == "FIXED" {
-                        DatePicker("Vencimento", selection: $due, displayedComponents: .date)
-                        MatterMoneyField(title: "Valor", text: $value, identifier: "matters.honorario.valor")
-                        FieldErrorText(message: runner.message(for: "items[0].value") ?? runner.message(for: "value"))
-                        if honorary == nil { Toggle("Repetir mensalmente (12 meses)", isOn: $monthly) }
-                    } else {
-                        LabeledContent("Percentual no êxito") {
-                            TextField("0", text: $pct).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                        }
-                        FieldErrorText(message: runner.message(for: "successPct"))
-                        if honorary == nil { Toggle("Avisar o responsável ao encerrar o processo", isOn: $alertOnClose) }
-                    }
-                    TextField("Descrição", text: $description, axis: .vertical)
-                        .accessibilityIdentifier("matters.honorario.descricao")
-                    FieldErrorText(message: localError ?? runner.message(for: "items[0].description") ?? runner.message(for: "description"))
-                }
-                if honorary == nil {
-                    Section {
-                        Picker("Cliente", selection: $clientId) {
-                            ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
-                        }
-                        FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
-                        MatterMemberField(title: "Responsável", userId: $responsibleId)
-                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(honorary == nil ? "Adicionar honorário" : "Editar honorário")
@@ -776,29 +788,32 @@ struct MatterExpenseFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                Section {
-                    Picker("Tipo", selection: $kind) {
-                        ForEach(MatterBillingLabels.expenseKinds, id: \.value) { Text($0.label).tag($0.value) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
                     }
-                    DatePicker("Data", selection: $date, displayedComponents: .date)
-                    MatterMoneyField(title: "Valor", text: $value, identifier: "matters.despesa.valor")
-                    FieldErrorText(message: runner.message(for: "items[0].value") ?? runner.message(for: "value"))
-                    TextField("Descrição", text: $description, axis: .vertical)
-                    FieldErrorText(message: localError ?? runner.message(for: "items[0].description") ?? runner.message(for: "description"))
-                }
-                if expense == nil {
                     Section {
-                        Picker("Cliente", selection: $clientId) {
-                            ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
+                        Picker("Tipo", selection: $kind) {
+                            ForEach(MatterBillingLabels.expenseKinds, id: \.value) { Text($0.label).tag($0.value) }
                         }
-                        FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
-                        MatterMemberField(title: "Responsável", userId: $responsibleId)
-                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
+                        DatePicker("Data", selection: $date, displayedComponents: .date)
+                        MatterMoneyField(title: "Valor", text: $value, identifier: "matters.despesa.valor")
+                        FieldErrorText(message: runner.message(for: "items[0].value") ?? runner.message(for: "value"))
+                        TextField("Descrição", text: $description, axis: .vertical)
+                        FieldErrorText(message: localError ?? runner.message(for: "items[0].description") ?? runner.message(for: "description"))
+                    }
+                    if expense == nil {
+                        Section {
+                            Picker("Cliente", selection: $clientId) {
+                                ForEach(matterClients(matter)) { p in Text(p.contactName).tag(p.contactId) }
+                            }
+                            FieldErrorText(message: localErrors["clientId"] ?? runner.message(for: "clientId"))
+                            MatterMemberField(title: "Responsável", userId: $responsibleId)
+                            FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(expense == nil ? "Adicionar despesa" : "Editar despesa")

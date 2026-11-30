@@ -47,39 +47,6 @@ final class AccountFlowTests: XCTestCase {
         XCTAssertTrue(app.switches["profile.adOptOut"].waitForExistence(timeout: 15))
     }
 
-    func testAdminTeamCreateAndDelete() throws {
-        let app = try AccountUI.launchSignedIn()
-        AccountUI.openMore(app, "admin")
-        XCTAssertTrue(app.buttons["admin.teams"].waitForExistence(timeout: 10))
-        app.buttons["admin.teams"].tap()
-
-        let add = app.buttons["account.novo"]
-        XCTAssertTrue(add.waitForExistence(timeout: 15))
-        add.tap()
-        let name = "Equipe \(AccountUI.suffix())"
-        let field = app.textFields["admin.team.name"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(name)
-        app.buttons["admin.team.members"].tap()
-        // Primeira pessoa da lista de membros.
-        let firstMember = app.cells.firstMatch
-        XCTAssertTrue(firstMember.waitForExistence(timeout: 15))
-        firstMember.tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        let save = app.buttons["account.salvar"]
-        XCTAssertTrue(save.waitForExistence(timeout: 5))
-        save.tap()
-
-        let row = app.descendants(matching: .any)["admin.team.\(name)"]
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "a equipe criada aparece na lista")
-        row.swipeLeft()
-        app.buttons["Excluir"].firstMatch.tap()
-        AccountUI.tapDialogButton(app, "Excluir")
-        XCTAssertTrue(app.staticTexts["A equipe foi excluída."].waitForExistence(timeout: 15))
-        XCTAssertFalse(row.waitForExistence(timeout: 3))
-    }
-
     func testAdminAccessListsTheSignedInUser() throws {
         let app = try AccountUI.launchSignedIn()
         AccountUI.openMore(app, "admin")

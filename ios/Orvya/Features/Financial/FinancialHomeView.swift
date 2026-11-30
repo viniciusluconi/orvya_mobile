@@ -99,7 +99,7 @@ struct FinancialHomeView: View {
                     .accessibilityIdentifier("financial.aba.\(s.rawValue)")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
             .padding(.vertical, 1)
         }
         .scrollIndicators(.hidden)

@@ -92,43 +92,46 @@ struct ContactDetailView: View {
 
     private func content(_ c: Contact) -> some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 8) {
-                        Text(c.name).font(.orvya(.title3, weight: .semibold))
-                        StatusBadge(text: c.profileLabel, tone: c.isClient ? .info : .neutral)
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Text(c.name).font(.orvya(.title3, weight: .semibold))
+                            StatusBadge(text: c.profileLabel, tone: c.isClient ? .info : .neutral)
+                        }
+                        Text(c.kindLabel).font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                        if let created = c.createdAt {
+                            Text("Criado em \(BR.date(created, timeZone: session.me?.timeZone ?? .saoPaulo))\(c.createdByName.map { " por \($0)" } ?? "")")
+                                .font(.orvya(.footnote))
+                                .foregroundStyle(.secondary)
+                        }
                     }
-                    Text(c.kindLabel).font(.orvya(.subheadline)).foregroundStyle(.secondary)
-                    if let created = c.createdAt {
-                        Text("Criado em \(BR.date(created, timeZone: session.me?.timeZone ?? .saoPaulo))\(c.createdByName.map { " por \($0)" } ?? "")")
-                            .font(.orvya(.footnote))
-                            .foregroundStyle(.secondary)
-                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("contacts.detail.header")
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("contacts.detail.header")
+                Section {
+                    tabsBar
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                switch tab {
+                case .data:
+                    ContactDataSections(contact: c)
+                case .documents:
+                    ContactDocumentsTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly, previewer: previewer) { addSheet = .document }
+                case .consultations:
+                    ContactConsultationsTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly) { addSheet = .consultation }
+                case .matters:
+                    ContactMattersTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly) { addSheet = .matter }
+                case .expenses:
+                    ContactExpensesTab(contactId: id, reloadKey: reloadKey, summary: summary?.expenses)
+                case .honoraries:
+                    ContactHonorariesTab(contactId: id, reloadKey: reloadKey, summary: summary?.honoraries)
+                case .notifications:
+                    ContactNotificationsTab(contact: c, reloadKey: reloadKey, readOnly: readOnly) { Task { await loadSummary() } }
+                }
             }
-            Section {
-                tabsBar
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            }
-            switch tab {
-            case .data:
-                ContactDataSections(contact: c)
-            case .documents:
-                ContactDocumentsTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly, previewer: previewer) { addSheet = .document }
-            case .consultations:
-                ContactConsultationsTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly) { addSheet = .consultation }
-            case .matters:
-                ContactMattersTab(contactId: id, reloadKey: reloadKey, readOnly: readOnly) { addSheet = .matter }
-            case .expenses:
-                ContactExpensesTab(contactId: id, reloadKey: reloadKey, summary: summary?.expenses)
-            case .honoraries:
-                ContactHonorariesTab(contactId: id, reloadKey: reloadKey, summary: summary?.honoraries)
-            case .notifications:
-                ContactNotificationsTab(contact: c, reloadKey: reloadKey, readOnly: readOnly) { Task { await loadSummary() } }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -184,7 +187,7 @@ struct ContactDetailView: View {
                     .accessibilityIdentifier("contacts.tab.\(t.rawValue)")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
         }
         .scrollIndicators(.hidden)
     }
@@ -535,7 +538,7 @@ private struct ContactDocumentsTab: View {
                     Text("Nenhum documento encontrado").foregroundStyle(.secondary)
                 }
                 ForEach(rows) { r in
-                    NavigationLink(value: AppRoute.document(id: r.id)) {
+                    RouteLink(AppRoute.document(id: r.id)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.description).font(.orvya(.body, weight: .semibold)).lineLimit(2)
                             Text([r.fileName ?? r.url, r.typeLabel].compactMap { $0 }.joined(separator: " · "))
@@ -584,7 +587,7 @@ private struct ContactConsultationsTab: View {
             ContactsAsyncRows(reloadKey: reloadKey, load: { try await ContactsService(client: session.client).relatedConsultations(contactId) }) { rows in
                 if rows.isEmpty { Text("Nenhum atendimento encontrado").foregroundStyle(.secondary) }
                 ForEach(rows) { r in
-                    NavigationLink(value: AppRoute.consultation(id: r.id)) {
+                    RouteLink(AppRoute.consultation(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(r.subject).font(.orvya(.body, weight: .semibold)).lineLimit(2)
@@ -615,7 +618,7 @@ private struct ContactMattersTab: View {
             ContactsAsyncRows(reloadKey: reloadKey, load: { try await ContactsService(client: session.client).relatedMatters(contactId) }) { rows in
                 if rows.isEmpty { Text("Nenhum processo encontrado").foregroundStyle(.secondary) }
                 ForEach(rows) { r in
-                    NavigationLink(value: AppRoute.matter(id: r.id)) {
+                    RouteLink(AppRoute.matter(id: r.id)) {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(alignment: .top) {
                                 Text(r.title).font(.orvya(.body, weight: .semibold)).lineLimit(2)
@@ -823,24 +826,27 @@ private struct ContactNotificationSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Tipo", selection: $type) {
-                    ForEach(ContactsOption.list(ContactLabels.notificationTypes)) { Text($0.label).tag($0.value) }
-                }
-                FieldErrorText(message: runner.message(for: "type"))
-                if contact.emails.count > 1 {
-                    Picker("E-mail", selection: $email) {
-                        ForEach(contact.emails.map(\.address), id: \.self) { Text($0).tag($0) }
+                Group {
+                    Picker("Tipo", selection: $type) {
+                        ForEach(ContactsOption.list(ContactLabels.notificationTypes)) { Text($0.label).tag($0.value) }
                     }
-                } else {
-                    TextField("E-mail", text: $email, prompt: Text("email@exemplo.com.br"))
-                        .keyboardType(.emailAddress)
-                        .textContentType(.emailAddress)
-                        .submitLabel(.done)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("contacts.notifications.email")
+                    FieldErrorText(message: runner.message(for: "type"))
+                    if contact.emails.count > 1 {
+                        Picker("E-mail", selection: $email) {
+                            ForEach(contact.emails.map(\.address), id: \.self) { Text($0).tag($0) }
+                        }
+                    } else {
+                        TextField("E-mail", text: $email, prompt: Text("email@exemplo.com.br"))
+                            .keyboardType(.emailAddress)
+                            .textContentType(.emailAddress)
+                            .submitLabel(.done)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .accessibilityIdentifier("contacts.notifications.email")
+                    }
+                    FieldErrorText(message: runner.message(for: "email"))
                 }
-                FieldErrorText(message: runner.message(for: "email"))
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

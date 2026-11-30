@@ -42,41 +42,44 @@ struct ActivityRecordFormView: View {
                     if let loadError { ErrorStateView(error: loadError) { await load() } } else { LoadingStateView() }
                 } else {
                     Form {
-                        if existing?.activity.matterId == nil && request.matter == nil {
-                            Section {
-                                EntityPicker(title: "Processo", type: .matter, selection: $matter)
-                                FieldErrorText(message: errors["matterId"] ?? runner.message(for: "matterId"))
-                            }
-                        }
-                        Section {
-                            TextField("Texto do registro", text: $text, axis: .vertical)
-                                .lineLimit(5...20)
-                                .accessibilityIdentifier("activities.registro.texto")
-                            FieldErrorText(message: errors["contentHtml"] ?? runner.message(for: "contentHtml"))
-                        } header: {
-                            Text("Registro")
-                        } footer: {
-                            if ActivityText.hasRichFormatting(existing?.activity.description) {
-                                Text("Este registro tem formatação feita no computador; ao salvar no iPhone, ela vira texto simples.")
-                            }
-                        }
-                        Section {
-                            Picker("Responsável", selection: $responsibleId) {
-                                ForEach(directory.members.filter { $0.status == nil || $0.status == "ACTIVE" || $0.userId == responsibleId }) { m in
-                                    Text(m.name).tag(m.userId)
+                        Group {
+                            if existing?.activity.matterId == nil && request.matter == nil {
+                                Section {
+                                    EntityPicker(title: "Processo", type: .matter, selection: $matter)
+                                    FieldErrorText(message: errors["matterId"] ?? runner.message(for: "matterId"))
                                 }
                             }
-                            DatePicker("Data", selection: $day, displayedComponents: [.date])
-                            Toggle("Informar hora", isOn: $hasTime)
-                            if hasTime { DatePicker("Hora", selection: $time, displayedComponents: [.hourAndMinute]) }
-                            FieldErrorText(message: errors["date"] ?? runner.message(for: "date") ?? runner.message(for: "time"))
-                        }
-                        if existing == nil {
-                            Section("Anexos") {
-                                PickedFilesList(files: $pendingFiles)
-                                AttachmentPicker(files: $pendingFiles)
+                            Section {
+                                TextField("Texto do registro", text: $text, axis: .vertical)
+                                    .lineLimit(5...20)
+                                    .accessibilityIdentifier("activities.registro.texto")
+                                FieldErrorText(message: errors["contentHtml"] ?? runner.message(for: "contentHtml"))
+                            } header: {
+                                Text("Registro")
+                            } footer: {
+                                if ActivityText.hasRichFormatting(existing?.activity.description) {
+                                    Text("Este registro tem formatação feita no computador; ao salvar no iPhone, ela vira texto simples.")
+                                }
+                            }
+                            Section {
+                                Picker("Responsável", selection: $responsibleId) {
+                                    ForEach(directory.members.filter { $0.status == nil || $0.status == "ACTIVE" || $0.userId == responsibleId }) { m in
+                                        Text(m.name).tag(m.userId)
+                                    }
+                                }
+                                DatePicker("Data", selection: $day, displayedComponents: [.date])
+                                Toggle("Informar hora", isOn: $hasTime)
+                                if hasTime { DatePicker("Hora", selection: $time, displayedComponents: [.hourAndMinute]) }
+                                FieldErrorText(message: errors["date"] ?? runner.message(for: "date") ?? runner.message(for: "time"))
+                            }
+                            if existing == nil {
+                                Section("Anexos") {
+                                    PickedFilesList(files: $pendingFiles)
+                                    AttachmentPicker(files: $pendingFiles)
+                                }
                             }
                         }
+                        .orvyaRowDividers()
                     }
                     .orvyaCanvas()
                     .environment(\.timeZone, tz)

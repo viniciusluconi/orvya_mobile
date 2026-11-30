@@ -9,20 +9,23 @@ struct FinSettingsSection: View {
     var body: some View {
         let access = session.finAccess
         List {
-            Section {
-                NavigationLink { FinAccountsView(lookups: lookups) } label: { Label("Contas", systemImage: "banknote") }
-                    .accessibilityIdentifier("financial.config.contas")
-                NavigationLink { FinCategoriesView(lookups: lookups) } label: { Label("Categorias", systemImage: "tag") }
-                    .accessibilityIdentifier("financial.config.categorias")
-                NavigationLink { FinCostCentersView(lookups: lookups) } label: { Label("Centros de custo", systemImage: "square.stack.3d.up") }
-                    .accessibilityIdentifier("financial.config.centros")
-                if access.admin {
-                    NavigationLink { FinBillingSettingsView() } label: { Label("Faturamento", systemImage: "doc.text") }
-                        .accessibilityIdentifier("financial.config.faturamento")
+            Group {
+                Section {
+                    NavigationLink { FinAccountsView(lookups: lookups) } label: { Label("Contas", systemImage: "banknote") }
+                        .accessibilityIdentifier("financial.config.contas")
+                    NavigationLink { FinCategoriesView(lookups: lookups) } label: { Label("Categorias", systemImage: "tag") }
+                        .accessibilityIdentifier("financial.config.categorias")
+                    NavigationLink { FinCostCentersView(lookups: lookups) } label: { Label("Centros de custo", systemImage: "square.stack.3d.up") }
+                        .accessibilityIdentifier("financial.config.centros")
+                    if access.admin {
+                        NavigationLink { FinBillingSettingsView() } label: { Label("Faturamento", systemImage: "doc.text") }
+                            .accessibilityIdentifier("financial.config.faturamento")
+                    }
+                } footer: {
+                    if !access.planFinancial { Text("Criar e alterar contas, categorias e centros de custo não está incluído no plano do escritório.") }
                 }
-            } footer: {
-                if !access.planFinancial { Text("Criar e alterar contas, categorias e centros de custo não está incluído no plano do escritório.") }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -44,45 +47,48 @@ struct FinAccountsView: View {
 
     var body: some View {
         List {
-            if let error = lookups.error, lookups.accounts.isEmpty {
-                ErrorStateView(error: error) { await lookups.load(session, force: true) }
-                    .listRowBackground(Color.clear)
-            } else if lookups.accounts.isEmpty && lookups.loaded {
-                EmptyStateView(title: "Nenhuma conta cadastrada", systemImage: "banknote")
-                    .listRowBackground(Color.clear)
-            }
-            ForEach(lookups.accounts) { a in
-                FinEditableRow(canEdit: canWrite, action: { editing = a }) { FinAccountRow(account: a) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if canWrite && !a.isDefault {
-                            Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        }
-                    }
-                    .contextMenu {
-                        Button { credentialing = a.id } label: {
-                            Label(a.isChargeEnabled ? "Ver credenciamento" : (a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar"), systemImage: "creditcard")
-                        }
-                        if canWrite {
-                            Button { editing = a } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                            if !a.isDefault { Button(role: .destructive) { deleting = a } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) } }
-                        }
-                    }
-            }
-            Section {
+            Group {
+                if let error = lookups.error, lookups.accounts.isEmpty {
+                    ErrorStateView(error: error) { await lookups.load(session, force: true) }
+                        .listRowBackground(Color.clear)
+                } else if lookups.accounts.isEmpty && lookups.loaded {
+                    EmptyStateView(title: "Nenhuma conta cadastrada", systemImage: "banknote")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(lookups.accounts) { a in
-                    NavigationLink { FinChargeProviderView(accountId: a.id) } label: {
-                        HStack {
-                            Text(a.name)
-                            Spacer()
-                            if a.isChargeEnabled {
-                                StatusBadge(text: "Credenciada · \(FinChargeLabels.provider(a.chargeProvider))", tone: .success)
-                            } else {
-                                Text(a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar").font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary)
+                    FinEditableRow(canEdit: canWrite, action: { editing = a }) { FinAccountRow(account: a) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if canWrite && !a.isDefault {
+                                Button(role: .destructive) { deleting = a } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            }
+                        }
+                        .contextMenu {
+                            Button { credentialing = a.id } label: {
+                                Label(a.isChargeEnabled ? "Ver credenciamento" : (a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar"), systemImage: "creditcard")
+                            }
+                            if canWrite {
+                                Button { editing = a } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                if !a.isDefault { Button(role: .destructive) { deleting = a } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) } }
+                            }
+                        }
+                }
+                Section {
+                    ForEach(lookups.accounts) { a in
+                        NavigationLink { FinChargeProviderView(accountId: a.id) } label: {
+                            HStack {
+                                Text(a.name)
+                                Spacer()
+                                if a.isChargeEnabled {
+                                    StatusBadge(text: "Credenciada · \(FinChargeLabels.provider(a.chargeProvider))", tone: .success)
+                                } else {
+                                    Text(a.chargeStatus == "WEBHOOK_PENDING" ? "Concluir credenciamento" : "Credenciar").font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary)
+                                }
                             }
                         }
                     }
-                }
-            } header: { Text("Cobranças (Asaas ou Efí)") }
+                } header: { Text("Cobranças (Asaas ou Efí)") }
+            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -192,51 +198,54 @@ struct FinAccountForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    Picker("Tipo de conta", selection: $kind) {
-                        Text("Conta corrente").tag("CHECKING")
-                        Text("Outros").tag("OTHER")
-                    }
-                    .pickerStyle(.segmented)
-                    TextField("Nome", text: $name, prompt: Text("Ex.: Banco do Brasil — Conta corrente"))
-                        .accessibilityIdentifier("financial.nome")
-                    FieldErrorText(message: runner.message(for: "name"))
-                }
-                Section {
-                    Toggle("Informar início", isOn: $hasStart)
-                    if hasStart { DatePicker("Início", selection: $startDate.finDate, displayedComponents: .date) }
-                    FinMoneyField(title: "Saldo inicial", text: $opening, error: runner.message(for: "openingBalance"), allowsNegative: true)
-                } footer: {
-                    Text("Para saldo negativo, digite “-” antes do valor.")
-                }
-                if kind == "CHECKING" {
+                Group {
+                    FinFormError(runner: runner)
                     Section {
-                        TextField("Banco", text: $bankCode, prompt: Text("Ex.: 001 - Banco do Brasil"))
-                        // Números com o dígito (1234-5); o teclado ainda troca para letras no dígito "X".
-                        TextField("Agência", text: $agency)
-                            .keyboardType(.numbersAndPunctuation)
-                            .autocorrectionDisabled()
-                        TextField("Conta", text: $accountNumber)
-                            .keyboardType(.numbersAndPunctuation)
-                            .autocorrectionDisabled()
-                        EntityPicker(title: "Gerente", type: .contact, selection: $manager, placeholder: "Contato do gerente da conta")
-                        FieldErrorText(message: runner.message(for: "managerContactId"))
+                        Picker("Tipo de conta", selection: $kind) {
+                            Text("Conta corrente").tag("CHECKING")
+                            Text("Outros").tag("OTHER")
+                        }
+                        .pickerStyle(.segmented)
+                        TextField("Nome", text: $name, prompt: Text("Ex.: Banco do Brasil — Conta corrente"))
+                            .accessibilityIdentifier("financial.nome")
+                        FieldErrorText(message: runner.message(for: "name"))
                     }
-                }
-                Section {
-                    Toggle("Conta padrão", isOn: $isDefault)
-                        .disabled(account?.isDefault == true)
-                        .onChange(of: isDefault) { _, v in if v { isActive = true } }
-                    Toggle("Ativa", isOn: $isActive).disabled(isDefault)
-                } footer: {
-                    if account?.isChargeEnabled == true { Text("Credenciada para cobranças.") }
-                }
-                if account?.isChargeEnabled != true {
                     Section {
-                        Button("Salvar e credenciar") { Task { await save(credential: true) } }.disabled(runner.isRunning)
+                        Toggle("Informar início", isOn: $hasStart)
+                        if hasStart { DatePicker("Início", selection: $startDate.finDate, displayedComponents: .date) }
+                        FinMoneyField(title: "Saldo inicial", text: $opening, error: runner.message(for: "openingBalance"), allowsNegative: true)
+                    } footer: {
+                        Text("Para saldo negativo, digite “-” antes do valor.")
+                    }
+                    if kind == "CHECKING" {
+                        Section {
+                            TextField("Banco", text: $bankCode, prompt: Text("Ex.: 001 - Banco do Brasil"))
+                            // Números com o dígito (1234-5); o teclado ainda troca para letras no dígito "X".
+                            TextField("Agência", text: $agency)
+                                .keyboardType(.numbersAndPunctuation)
+                                .autocorrectionDisabled()
+                            TextField("Conta", text: $accountNumber)
+                                .keyboardType(.numbersAndPunctuation)
+                                .autocorrectionDisabled()
+                            EntityPicker(title: "Gerente", type: .contact, selection: $manager, placeholder: "Contato do gerente da conta")
+                            FieldErrorText(message: runner.message(for: "managerContactId"))
+                        }
+                    }
+                    Section {
+                        Toggle("Conta padrão", isOn: $isDefault)
+                            .disabled(account?.isDefault == true)
+                            .onChange(of: isDefault) { _, v in if v { isActive = true } }
+                        Toggle("Ativa", isOn: $isActive).disabled(isDefault)
+                    } footer: {
+                        if account?.isChargeEnabled == true { Text("Credenciada para cobranças.") }
+                    }
+                    if account?.isChargeEnabled != true {
+                        Section {
+                            Button("Salvar e credenciar") { Task { await save(credential: true) } }.disabled(runner.isRunning)
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -299,16 +308,19 @@ struct FinCategoriesView: View {
 
     var body: some View {
         List {
-            if let error = lookups.error, lookups.categories == nil {
-                ErrorStateView(error: error) { await lookups.load(session, force: true) }
-                    .listRowBackground(Color.clear)
-            }
-            ForEach(lookups.categories?.items ?? []) { c in
-                Section {
-                    row(c, child: false)
-                    ForEach(c.children ?? []) { k in row(k, child: true) }
+            Group {
+                if let error = lookups.error, lookups.categories == nil {
+                    ErrorStateView(error: error) { await lookups.load(session, force: true) }
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(lookups.categories?.items ?? []) { c in
+                    Section {
+                        row(c, child: false)
+                        ForEach(c.children ?? []) { k in row(k, child: true) }
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -382,29 +394,32 @@ struct FinCategoryForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    TextField("Nome", text: $name).accessibilityIdentifier("financial.nome")
-                    FieldErrorText(message: runner.message(for: "name"))
-                    ColorPicker("Cor", selection: $color, supportsOpacity: false)
-                    FieldErrorText(message: runner.message(for: "color"))
-                    Picker("Categoria pai", selection: $parentId) {
-                        Text("Nenhuma (categoria principal)").tag("")
-                        ForEach(roots) { Text($0.name).tag($0.id) }
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        TextField("Nome", text: $name).accessibilityIdentifier("financial.nome")
+                        FieldErrorText(message: runner.message(for: "name"))
+                        ColorPicker("Cor", selection: $color, supportsOpacity: false)
+                        FieldErrorText(message: runner.message(for: "color"))
+                        Picker("Categoria pai", selection: $parentId) {
+                            Text("Nenhuma (categoria principal)").tag("")
+                            ForEach(roots) { Text($0.name).tag($0.id) }
+                        }
+                        .disabled(hasChildren || category?.isSystem == true)
+                        FieldErrorText(message: runner.message(for: "parentId"))
+                    } footer: {
+                        if hasChildren { Text("Categorias com subcategorias não podem ter categoria pai.") }
                     }
-                    .disabled(hasChildren || category?.isSystem == true)
-                    FieldErrorText(message: runner.message(for: "parentId"))
-                } footer: {
-                    if hasChildren { Text("Categorias com subcategorias não podem ter categoria pai.") }
-                }
-                Section {
-                    Toggle("Permite lançamento", isOn: $allowsEntries).disabled(category?.defaultFor != nil)
-                    Toggle("Ativa", isOn: $active).disabled(category?.defaultFor != nil)
-                } footer: {
-                    if category?.isSystem == true {
-                        Text("Categoria do sistema: não pode ser excluída\(category?.defaultFor != nil ? " nem desativada, por ser padrão" : "").")
+                    Section {
+                        Toggle("Permite lançamento", isOn: $allowsEntries).disabled(category?.defaultFor != nil)
+                        Toggle("Ativa", isOn: $active).disabled(category?.defaultFor != nil)
+                    } footer: {
+                        if category?.isSystem == true {
+                            Text("Categoria do sistema: não pode ser excluída\(category?.defaultFor != nil ? " nem desativada, por ser padrão" : "").")
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -457,22 +472,25 @@ struct FinCostCentersView: View {
 
     var body: some View {
         List {
-            if lookups.costCenters.isEmpty && lookups.loaded {
-                EmptyStateView(title: "Nenhum centro de custo cadastrado", systemImage: "square.stack.3d.up")
-                    .listRowBackground(Color.clear)
-            }
-            ForEach(lookups.costCenters) { c in
-                FinEditableRow(canEdit: canWrite, action: { editing = c }) {
-                    HStack {
-                        Text(c.name)
-                        Spacer()
-                        StatusBadge(text: c.isActive ? "Ativo" : "Inativo", tone: c.isActive ? .success : .neutral)
+            Group {
+                if lookups.costCenters.isEmpty && lookups.loaded {
+                    EmptyStateView(title: "Nenhum centro de custo cadastrado", systemImage: "square.stack.3d.up")
+                        .listRowBackground(Color.clear)
+                }
+                ForEach(lookups.costCenters) { c in
+                    FinEditableRow(canEdit: canWrite, action: { editing = c }) {
+                        HStack {
+                            Text(c.name)
+                            Spacer()
+                            StatusBadge(text: c.isActive ? "Ativo" : "Inativo", tone: c.isActive ? .success : .neutral)
+                        }
+                    }
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if canWrite { Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
                     }
                 }
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if canWrite { Button(role: .destructive) { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
-                }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -521,12 +539,15 @@ struct FinCostCenterForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    TextField("Nome", text: $name).accessibilityIdentifier("financial.nome")
-                    FieldErrorText(message: runner.message(for: "name"))
-                    Toggle("Ativo", isOn: $active)
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        TextField("Nome", text: $name).accessibilityIdentifier("financial.nome")
+                        FieldErrorText(message: runner.message(for: "name"))
+                        Toggle("Ativo", isOn: $active)
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -568,21 +589,24 @@ struct FinBillingSettingsView: View {
 
     var body: some View {
         List {
-            if let b = state.value {
-                Section("Dados do faturamento") {
-                    InfoRow(label: "Próxima fatura", value: String(b.nextInvoiceNumber))
-                    ForEach(b.taxes, id: \.name) { t in
-                        InfoRow(label: t.name, value: "\(t.pct.raw.replacingOccurrences(of: ".", with: ","))% do valor bruto, mínimo de \(BR.money(t.minRetention.raw))")
+            Group {
+                if let b = state.value {
+                    Section("Dados do faturamento") {
+                        InfoRow(label: "Próxima fatura", value: String(b.nextInvoiceNumber))
+                        ForEach(b.taxes, id: \.name) { t in
+                            InfoRow(label: t.name, value: "\(t.pct.raw.replacingOccurrences(of: ".", with: ","))% do valor bruto, mínimo de \(BR.money(t.minRetention.raw))")
+                        }
+                        InfoRow(label: "Simples Nacional", value: b.simplesNacional ? "Sim, sem retenções" : "Não")
                     }
-                    InfoRow(label: "Simples Nacional", value: b.simplesNacional ? "Sim, sem retenções" : "Não")
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-            } else if let error = state.error {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -630,37 +654,40 @@ struct FinBillingSettingsForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    // Com o rótulo ao lado: preenchido, o campo mostrava só o número, sem dizer o que era.
-                    LabeledContent("Próxima fatura") {
-                        TextField("Próxima fatura", text: $next)
-                            .keyboardType(.numberPad)
-                            .multilineTextAlignment(.trailing)
-                    }
-                    FieldErrorText(message: runner.message(for: "nextInvoiceNumber"))
-                }
-                Section {
-                    ForEach($taxes) { $t in
-                        VStack(alignment: .leading, spacing: 8) {
-                            TextField("Nome (ex.: IRRF)", text: $t.name)
-                            FinPercentField(title: "Percentual", text: $t.pct)
-                            FinMoneyField(title: "Retenção mínima", text: $t.min, identifier: "financial.retencao")
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        // Com o rótulo ao lado: preenchido, o campo mostrava só o número, sem dizer o que era.
+                        LabeledContent("Próxima fatura") {
+                            TextField("Próxima fatura", text: $next)
+                                .keyboardType(.numberPad)
+                                .multilineTextAlignment(.trailing)
                         }
+                        FieldErrorText(message: runner.message(for: "nextInvoiceNumber"))
                     }
-                    .onDelete { taxes.remove(atOffsets: $0) }
-                    if taxes.count < 10 {
-                        Button { taxes.append(TaxRow(name: "", pct: "", min: "")) } label: { Label("Adicionar retenção", systemImage: "plus") }
-                            .orvyaAddField()
+                    Section {
+                        ForEach($taxes) { $t in
+                            VStack(alignment: .leading, spacing: 8) {
+                                TextField("Nome (ex.: IRRF)", text: $t.name)
+                                FinPercentField(title: "Percentual", text: $t.pct)
+                                FinMoneyField(title: "Retenção mínima", text: $t.min, identifier: "financial.retencao")
+                            }
+                        }
+                        .onDelete { taxes.remove(atOffsets: $0) }
+                        if taxes.count < 10 {
+                            Button { taxes.append(TaxRow(name: "", pct: "", min: "")) } label: { Label("Adicionar retenção", systemImage: "plus") }
+                                .orvyaAddField()
+                        }
+                    } header: {
+                        Text("Retenções")
+                    } footer: {
+                        Text("Até 10 retenções. Arraste para a esquerda para remover.")
                     }
-                } header: {
-                    Text("Retenções")
-                } footer: {
-                    Text("Até 10 retenções. Arraste para a esquerda para remover.")
+                    Section {
+                        Toggle("Simples Nacional (sem retenções)", isOn: $simples)
+                    }
                 }
-                Section {
-                    Toggle("Simples Nacional (sem retenções)", isOn: $simples)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

@@ -44,36 +44,39 @@ struct AdminTeamsView: View {
                 }
             } else {
                 List(selection: $selection) {
-                    ForEach(teams) { t in
-                        let row = VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(t.name).font(.orvya(.body, weight: .semibold)).lineLimit(1)
-                                Spacer()
-                                Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.orvya(.caption)).foregroundStyle(.secondary)
+                    Group {
+                        ForEach(teams) { t in
+                            let row = VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(t.name).font(.orvya(.body, weight: .semibold)).lineLimit(1)
+                                    Spacer()
+                                    Text(t.members.count == 1 ? "1 pessoa" : "\(t.members.count) pessoas").font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
+                                Text(t.members.map(\.name).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
                             }
-                            Text(t.members.map(\.name).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                        // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
-                        Group {
-                            if editMode.isEditing || readOnly {
-                                row
-                            } else {
-                                Button { form = .edit(t) } label: { row }.foregroundStyle(Color.orvyaInk)
+                            // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                            Group {
+                                if editMode.isEditing || readOnly {
+                                    row
+                                } else {
+                                    Button { form = .edit(t) } label: { row }.foregroundStyle(Color.orvyaInk)
+                                }
                             }
-                        }
-                        .tag(t.id)
-                        .swipeActions {
-                            if !readOnly { Button(role: .destructive) { confirmDelete = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
-                        }
-                        .contextMenu {
-                            if !readOnly {
-                                Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: OrvyaIcon.edit) }
-                                Button(role: .destructive) { confirmDelete = t } label: { DestructiveLabel("Excluir equipe", systemImage: OrvyaIcon.delete) }
+                            .tag(t.id)
+                            .swipeActions {
+                                if !readOnly { Button(role: .destructive) { confirmDelete = t } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
                             }
+                            .contextMenu {
+                                if !readOnly {
+                                    Button { form = .edit(t) } label: { Label("Editar equipe", systemImage: OrvyaIcon.edit) }
+                                    Button(role: .destructive) { confirmDelete = t } label: { DestructiveLabel("Excluir equipe", systemImage: OrvyaIcon.delete) }
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("admin.team.\(t.name)")
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("admin.team.\(t.name)")
                     }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .environment(\.editMode, $editMode)
@@ -160,25 +163,28 @@ struct AdminTeamFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Ex.: Equipe Trabalhista", text: $name)
-                        .accessibilityIdentifier("admin.team.name")
-                    FieldErrorText(message: runner.message(for: "name"))
-                } header: {
-                    Text("Nome")
-                }
-                Section {
-                    NavigationLink {
-                        MemberPicker(title: "Envolvidos", selection: $memberIds)
-                    } label: {
-                        LabeledContent("Envolvidos") {
-                            Text(memberIds.isEmpty ? "Adicionar pessoa" : memberIds.compactMap { names[$0] }.sorted().joined(separator: ", "))
-                                .lineLimit(2)
-                        }
+                Group {
+                    Section {
+                        TextField("Ex.: Equipe Trabalhista", text: $name)
+                            .accessibilityIdentifier("admin.team.name")
+                        FieldErrorText(message: runner.message(for: "name"))
+                    } header: {
+                        Text("Nome")
                     }
-                    .accessibilityIdentifier("admin.team.members")
-                    FieldErrorText(message: runner.message(for: "memberIds"))
+                    Section {
+                        NavigationLink {
+                            MemberPicker(title: "Envolvidos", selection: $memberIds)
+                        } label: {
+                            LabeledContent("Envolvidos") {
+                                Text(memberIds.isEmpty ? "Adicionar pessoa" : memberIds.compactMap { names[$0] }.sorted().joined(separator: ", "))
+                                    .lineLimit(2)
+                            }
+                        }
+                        .accessibilityIdentifier("admin.team.members")
+                        FieldErrorText(message: runner.message(for: "memberIds"))
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -274,38 +280,41 @@ struct AdminTitleItemsList: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { items in
             List(selection: $selection) {
-                if items.isEmpty {
-                    EmptyStateView(title: "Nenhum item cadastrado", message: "Cadastre os títulos que poderão ser selecionados em \(lower).", systemImage: "list.bullet.rectangle")
-                        .listRowBackground(Color.clear)
-                        .listRowSeparator(.hidden)
+                Group {
+                    if items.isEmpty {
+                        EmptyStateView(title: "Nenhum item cadastrado", message: "Cadastre os títulos que poderão ser selecionados em \(lower).", systemImage: "list.bullet.rectangle")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
+                    ForEach(items) { item in
+                        let row = VStack(alignment: .leading, spacing: 2) {
+                            Text(item.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
+                            if let d = item.defaultDescription?.nilIfBlank {
+                                Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
+                        Group {
+                            if editMode.isEditing || readOnly {
+                                row
+                            } else {
+                                Button { form = .edit(item) } label: { row }.foregroundStyle(Color.orvyaInk)
+                            }
+                        }
+                        .tag(item.id)
+                        .swipeActions {
+                            if !readOnly { Button(role: .destructive) { confirmDelete = item } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
+                        }
+                        .contextMenu {
+                            if !readOnly {
+                                Button { form = .edit(item) } label: { Label("Editar item", systemImage: OrvyaIcon.edit) }
+                                Button(role: .destructive) { confirmDelete = item } label: { DestructiveLabel("Excluir item", systemImage: OrvyaIcon.delete) }
+                            }
+                        }
+                    }
                 }
-                ForEach(items) { item in
-                    let row = VStack(alignment: .leading, spacing: 2) {
-                        Text(item.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
-                        if let d = item.defaultDescription?.nilIfBlank {
-                            Text(d).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    // Botão em vez de onTapGesture: o gesto de toque bloqueava a seleção da linha no modo de edição.
-                    Group {
-                        if editMode.isEditing || readOnly {
-                            row
-                        } else {
-                            Button { form = .edit(item) } label: { row }.foregroundStyle(Color.orvyaInk)
-                        }
-                    }
-                    .tag(item.id)
-                    .swipeActions {
-                        if !readOnly { Button(role: .destructive) { confirmDelete = item } label: { Label("Excluir", systemImage: OrvyaIcon.delete) } }
-                    }
-                    .contextMenu {
-                        if !readOnly {
-                            Button { form = .edit(item) } label: { Label("Editar item", systemImage: OrvyaIcon.edit) }
-                            Button(role: .destructive) { confirmDelete = item } label: { DestructiveLabel("Excluir item", systemImage: OrvyaIcon.delete) }
-                        }
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.editMode, $editMode)
@@ -387,24 +396,27 @@ struct AdminTitleItemSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Título", text: $name)
-                        .accessibilityIdentifier("admin.titleItem.name")
-                    FieldErrorText(message: runner.message(for: "name"))
-                } header: {
-                    Text("Título")
-                } footer: {
-                    if item != nil { Text("As atividades já salvas mantêm o título atual.") }
+                Group {
+                    Section {
+                        TextField("Título", text: $name)
+                            .accessibilityIdentifier("admin.titleItem.name")
+                        FieldErrorText(message: runner.message(for: "name"))
+                    } header: {
+                        Text("Título")
+                    } footer: {
+                        if item != nil { Text("As atividades já salvas mantêm o título atual.") }
+                    }
+                    Section {
+                        TextField("Observação padrão", text: $description, axis: .vertical)
+                            .lineLimit(3...10)
+                        FieldErrorText(message: runner.message(for: "defaultDescription"))
+                    } header: {
+                        Text("Observação padrão")
+                    } footer: {
+                        Text("Preenchida nas novas atividades deste título.")
+                    }
                 }
-                Section {
-                    TextField("Observação padrão", text: $description, axis: .vertical)
-                        .lineLimit(3...10)
-                    FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: {
-                    Text("Observação padrão")
-                } footer: {
-                    Text("Preenchida nas novas atividades deste título.")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -462,43 +474,46 @@ struct AdminHolidaysView: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Ano", selection: $year) {
-                    ForEach([thisYear - 1, thisYear, thisYear + 1, thisYear + 2], id: \.self) { Text(String($0)).tag($0) }
+            Group {
+                Section {
+                    Picker("Ano", selection: $year) {
+                        ForEach([thisYear - 1, thisYear, thisYear + 1, thisYear + 2], id: \.self) { Text(String($0)).tag($0) }
+                    }
+                    .accessibilityIdentifier("admin.holidays.year")
                 }
-                .accessibilityIdentifier("admin.holidays.year")
-            }
-            Section {
-                switch state {
-                case .idle, .loading:
-                    ProgressView()
-                case let .failed(error):
-                    ErrorStateView(error: error) { await load() }
-                case let .loaded(list):
-                    if list.isEmpty { Text("Nenhum feriado neste ano.").foregroundStyle(.secondary) }
-                    ForEach(list) { h in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(h.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
-                                Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                Section {
+                    switch state {
+                    case .idle, .loading:
+                        ProgressView()
+                    case let .failed(error):
+                        ErrorStateView(error: error) { await load() }
+                    case let .loaded(list):
+                        if list.isEmpty { Text("Nenhum feriado neste ano.").foregroundStyle(.secondary) }
+                        ForEach(list) { h in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(h.name).font(.orvya(.body, weight: .semibold)).lineLimit(2)
+                                    Text([BR.date(h.date), h.place.nilIfBlank].compactMap { $0 }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                StatusBadge(text: h.scopeLabel, tone: h.national ? .neutral : .info)
                             }
-                            Spacer()
-                            StatusBadge(text: h.scopeLabel, tone: h.national ? .neutral : .info)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .swipeActions {
-                            if !h.national, !readOnly { Button(role: .destructive) { confirmDelete = h } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
-                        }
-                        .contextMenu {
-                            if !h.national, !readOnly {
-                                Button(role: .destructive) { confirmDelete = h } label: { DestructiveLabel("Remover \(h.name)", systemImage: OrvyaIcon.delete) }
+                            .accessibilityElement(children: .combine)
+                            .swipeActions {
+                                if !h.national, !readOnly { Button(role: .destructive) { confirmDelete = h } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
+                            }
+                            .contextMenu {
+                                if !h.national, !readOnly {
+                                    Button(role: .destructive) { confirmDelete = h } label: { DestructiveLabel("Remover \(h.name)", systemImage: OrvyaIcon.delete) }
+                                }
                             }
                         }
                     }
+                } footer: {
+                    Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
                 }
-            } footer: {
-                Text("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Feriados")
@@ -554,23 +569,26 @@ struct AdminHolidaySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Ex.: Aniversário da cidade", text: $name)
-                        .accessibilityIdentifier("admin.holiday.name")
-                    FieldErrorText(message: runner.message(for: "name"))
-                    DatePicker("Data", selection: $date, displayedComponents: .date)
-                    FieldErrorText(message: runner.message(for: "date"))
-                }
-                Section {
-                    Picker("Abrangência", selection: $scope) {
-                        ForEach(OfficeHoliday.scopes, id: \.value) { Text($0.label).tag($0.value) }
+                Group {
+                    Section {
+                        TextField("Ex.: Aniversário da cidade", text: $name)
+                            .accessibilityIdentifier("admin.holiday.name")
+                        FieldErrorText(message: runner.message(for: "name"))
+                        DatePicker("Data", selection: $date, displayedComponents: .date)
+                        FieldErrorText(message: runner.message(for: "date"))
                     }
-                    Picker("Estado", selection: $uf) {
-                        Text("UF").tag("")
-                        ForEach(AccountUF.all, id: \.self) { Text($0).tag($0) }
+                    Section {
+                        Picker("Abrangência", selection: $scope) {
+                            ForEach(OfficeHoliday.scopes, id: \.value) { Text($0.label).tag($0.value) }
+                        }
+                        Picker("Estado", selection: $uf) {
+                            Text("UF").tag("")
+                            ForEach(AccountUF.all, id: \.self) { Text($0).tag($0) }
+                        }
+                        TextField("Cidade", text: $city)
                     }
-                    TextField("Cidade", text: $city)
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

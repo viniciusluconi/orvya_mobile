@@ -36,64 +36,67 @@ struct MatterInstanceFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                Section {
-                    Picker("Modo", selection: $mode) {
-                        Text("Buscar no tribunal").tag("AUTO")
-                        Text("Adicionar manualmente").tag("MANUAL")
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("matters.instancia.modo")
-                } footer: {
-                    Text("Fica vinculado ao processo principal.")
-                }
-                Section {
-                    if kind == "INCIDENT" {
-                        Picker("Desdobramento de", selection: $parentId) {
-                            Text(MatterLabels.instance(rootInstance).nilIfBlank ?? "1º Grau").tag("ROOT")
-                            ForEach(origins) { o in
-                                Text("\(MatterLabels.instanceKind(o.kind)) — \(MatterLabels.instance(o.instance))\(o.court.map { " (\($0.code))" } ?? "")").tag(o.id)
+                    Section {
+                        Picker("Modo", selection: $mode) {
+                            Text("Buscar no tribunal").tag("AUTO")
+                            Text("Adicionar manualmente").tag("MANUAL")
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("matters.instancia.modo")
+                    } footer: {
+                        Text("Fica vinculado ao processo principal.")
+                    }
+                    Section {
+                        if kind == "INCIDENT" {
+                            Picker("Desdobramento de", selection: $parentId) {
+                                Text(MatterLabels.instance(rootInstance).nilIfBlank ?? "1º Grau").tag("ROOT")
+                                ForEach(origins) { o in
+                                    Text("\(MatterLabels.instanceKind(o.kind)) — \(MatterLabels.instance(o.instance))\(o.court.map { " (\($0.code))" } ?? "")").tag(o.id)
+                                }
                             }
                         }
-                    }
-                    Picker("Instância", selection: $instance) {
-                        ForEach(instanceOptions, id: \.value) { Text($0.label).tag($0.value) }
-                    }
-                    FieldErrorText(message: runner.message(for: "instance"))
-                    MatterSuggestField(title: "Tribunal", type: .court, selection: $court, placeholder: "Selecione o tribunal", identifier: "matters.instancia.tribunal")
-                    FieldErrorText(message: localErrors["courtId"] ?? runner.message(for: "courtId"))
-                }
-                Section {
-                    if mode == "AUTO" {
-                        Picker("Tipo de pesquisa", selection: $searchType) {
-                            Text("Selecione o tipo de pesquisa").tag("")
-                            ForEach(MatterLabels.courtSearchTypes, id: \.value) { Text($0.label).tag($0.value) }
+                        Picker("Instância", selection: $instance) {
+                            ForEach(instanceOptions, id: \.value) { Text($0.label).tag($0.value) }
                         }
-                        FieldErrorText(message: localErrors["searchType"] ?? runner.message(for: "searchType"))
-                        if searchType == "CNJ" {
+                        FieldErrorText(message: runner.message(for: "instance"))
+                        MatterSuggestField(title: "Tribunal", type: .court, selection: $court, placeholder: "Selecione o tribunal", identifier: "matters.instancia.tribunal")
+                        FieldErrorText(message: localErrors["courtId"] ?? runner.message(for: "courtId"))
+                    }
+                    Section {
+                        if mode == "AUTO" {
+                            Picker("Tipo de pesquisa", selection: $searchType) {
+                                Text("Selecione o tipo de pesquisa").tag("")
+                                ForEach(MatterLabels.courtSearchTypes, id: \.value) { Text($0.label).tag($0.value) }
+                            }
+                            FieldErrorText(message: localErrors["searchType"] ?? runner.message(for: "searchType"))
+                            if searchType == "CNJ" {
+                                TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
+                                    .keyboardType(.numberPad)
+                                    .monospacedDigit()
+                                FieldErrorText(message: localErrors["cnjNumber"] ?? runner.message(for: "cnjNumber"))
+                            }
+                        } else {
                             TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
                                 .keyboardType(.numberPad)
                                 .monospacedDigit()
-                            FieldErrorText(message: localErrors["cnjNumber"] ?? runner.message(for: "cnjNumber"))
+                            FieldErrorText(message: runner.message(for: "cnjNumber"))
                         }
-                    } else {
-                        TextField("Número do processo (CNJ)", text: Binding(get: { cnj }, set: { cnj = MatterCNJ.mask($0) }))
-                            .keyboardType(.numberPad)
-                            .monospacedDigit()
-                        FieldErrorText(message: runner.message(for: "cnjNumber"))
-                    }
-                    Picker("Monitoramento", selection: $monitor) {
-                        Text("Somente cadastrar").tag(false)
-                        Text("Monitorar após cadastrar").tag(true)
-                    }
-                } footer: {
-                    if mode == "AUTO" {
-                        Text(noSlots ? "Não há vagas para novos monitoramentos. Você ainda pode consultar e cadastrar."
-                                     : "A consulta não consome vagas. Monitorar um CNJ ainda não monitorado usa uma vaga.")
+                        Picker("Monitoramento", selection: $monitor) {
+                            Text("Somente cadastrar").tag(false)
+                            Text("Monitorar após cadastrar").tag(true)
+                        }
+                    } footer: {
+                        if mode == "AUTO" {
+                            Text(noSlots ? "Não há vagas para novos monitoramentos. Você ainda pode consultar e cadastrar."
+                                         : "A consulta não consome vagas. Monitorar um CNJ ainda não monitorado usa uma vaga.")
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(title)
@@ -168,37 +171,40 @@ struct MatterConsultationFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
-                }
-                Section("Clientes") {
-                    ForEach(matter.parties.filter(\.isClient)) { p in
-                        Toggle(p.contactName, isOn: Binding(get: { clientIds.contains(p.contactId) }, set: { on in
-                            if on { clientIds.insert(p.contactId) } else { clientIds.remove(p.contactId) }
-                        }))
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
                     }
-                    ForEach(extra) { o in
-                        Toggle(o.label, isOn: Binding(get: { clientIds.contains(o.id) }, set: { on in
-                            if on { clientIds.insert(o.id) } else { clientIds.remove(o.id) }
-                        }))
+                    Section("Clientes") {
+                        ForEach(matter.parties.filter(\.isClient)) { p in
+                            Toggle(p.contactName, isOn: Binding(get: { clientIds.contains(p.contactId) }, set: { on in
+                                if on { clientIds.insert(p.contactId) } else { clientIds.remove(p.contactId) }
+                            }))
+                        }
+                        ForEach(extra) { o in
+                            Toggle(o.label, isOn: Binding(get: { clientIds.contains(o.id) }, set: { on in
+                                if on { clientIds.insert(o.id) } else { clientIds.remove(o.id) }
+                            }))
+                        }
+                        // Campo cinza de adicionar, como o "Adicionar cliente" do atendimento criado pelo contato.
+                        MatterSuggestField(title: "Adicionar cliente", type: .contact, selection: $adding, addField: true)
+                        FieldErrorText(message: localErrors["clientIds"] ?? runner.message(for: "clientIds"))
                     }
-                    // Campo cinza de adicionar, como o "Adicionar cliente" do atendimento criado pelo contato.
-                    MatterSuggestField(title: "Adicionar cliente", type: .contact, selection: $adding, addField: true)
-                    FieldErrorText(message: localErrors["clientIds"] ?? runner.message(for: "clientIds"))
+                    Section {
+                        TextField("Assunto", text: $subject)
+                            .submitLabel(.next)
+                            .accessibilityIdentifier("matters.atendimento.assunto")
+                        FieldErrorText(message: localErrors["subject"] ?? runner.message(for: "subject"))
+                        LabeledContent("Processo", value: matter.title)
+                        MatterMemberField(title: "Responsável", userId: $responsibleId)
+                    }
+                    Section("Primeiro registro") {
+                        TextField("Registro do atendimento", text: $note, axis: .vertical)
+                            .lineLimit(4...12)
+                        FieldErrorText(message: localErrors["noteHtml"] ?? runner.message(for: "noteHtml"))
+                    }
                 }
-                Section {
-                    TextField("Assunto", text: $subject)
-                        .submitLabel(.next)
-                        .accessibilityIdentifier("matters.atendimento.assunto")
-                    FieldErrorText(message: localErrors["subject"] ?? runner.message(for: "subject"))
-                    LabeledContent("Processo", value: matter.title)
-                    MatterMemberField(title: "Responsável", userId: $responsibleId)
-                }
-                Section("Primeiro registro") {
-                    TextField("Registro do atendimento", text: $note, axis: .vertical)
-                        .lineLimit(4...12)
-                    FieldErrorText(message: localErrors["noteHtml"] ?? runner.message(for: "noteHtml"))
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Adicionar atendimento")
@@ -256,15 +262,18 @@ struct MatterAttachSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error {
-                    Section { FieldErrorText(message: error.fieldMessages["childId"] ?? error.fieldMessages["parentId"] ?? error.userMessage) }
+                Group {
+                    if let error = runner.error {
+                        Section { FieldErrorText(message: error.fieldMessages["childId"] ?? error.fieldMessages["parentId"] ?? error.userMessage) }
+                    }
+                    Section {
+                        MatterSuggestField(title: mode == .child ? "Processo apensado" : "Processo principal", type: .matter, selection: $target,
+                                           placeholder: "Selecionar", exclude: [matter.id], identifier: "matters.apenso.processo")
+                    } footer: {
+                        Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
+                    }
                 }
-                Section {
-                    MatterSuggestField(title: mode == .child ? "Processo apensado" : "Processo principal", type: .matter, selection: $target,
-                                       placeholder: "Selecionar", exclude: [matter.id], identifier: "matters.apenso.processo")
-                } footer: {
-                    Text(mode == .child ? "O processo escolhido fica apensado a “\(matter.title)”." : "“\(matter.title)” fica apensado ao processo escolhido.")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(mode == .child ? "Apensar processo" : "Apensar a outro processo")
@@ -321,11 +330,14 @@ struct MatterCurrentInstanceSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
-                Picker("Instância", selection: $instance) {
-                    ForEach(MatterLabels.instances, id: \.value) { Text($0.label).tag($0.value) }
+                Group {
+                    if let error = runner.error { Section { FieldErrorText(message: error.userMessage) } }
+                    Picker("Instância", selection: $instance) {
+                        ForEach(MatterLabels.instances, id: \.value) { Text($0.label).tag($0.value) }
+                    }
+                    .pickerStyle(.inline)
                 }
-                .pickerStyle(.inline)
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Alterar instância atual")

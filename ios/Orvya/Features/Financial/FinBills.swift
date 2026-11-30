@@ -36,47 +36,50 @@ struct FinToBillListView: View {
 
     var body: some View {
         List {
-            if let data = state.value {
-                let rows = data.items.filter { q.isEmpty || $0.clientName.localizedCaseInsensitiveContains(q) }
-                Section {
-                    FinKpiGrid {
-                        FinKpi(label: "Honorários", value: BR.money(data.totals.honoraries))
-                        FinKpi(label: "Despesas", value: BR.money(data.totals.expenses))
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-                }
-                if rows.isEmpty {
-                    // Com a busca, o vazio é "nenhum cliente encontrado", e não "nada a faturar".
-                    EmptyStateView(title: q.isEmpty ? "Nenhum item a faturar" : "Nenhum cliente encontrado",
-                                   message: q.isEmpty ? "Honorários e despesas ficam aqui até entrarem numa fatura." : "Ajuste a busca.", systemImage: "doc.text")
+            Group {
+                if let data = state.value {
+                    let rows = data.items.filter { q.isEmpty || $0.clientName.localizedCaseInsensitiveContains(q) }
+                    Section {
+                        FinKpiGrid {
+                            FinKpi(label: "Honorários", value: BR.money(data.totals.honoraries))
+                            FinKpi(label: "Despesas", value: BR.money(data.totals.expenses))
+                        }
                         .listRowBackground(Color.clear)
-                } else {
-                    Section("Clientes") {
-                        ForEach(rows) { r in
-                            NavigationLink {
-                                FinToBillClientView(clientId: r.clientId, clientName: r.clientName, lookups: lookups) { Task { await load() } }
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(r.clientName).font(.orvya(.body, weight: .medium))
-                                        Text("\(r.itemsCount) \(r.itemsCount == 1 ? "item" : "itens") · honorários \(BR.money(r.honoraries)) · despesas \(BR.money(r.expenses))")
-                                            .font(.orvya(.caption)).foregroundStyle(.secondary)
+                        .listRowInsets(EdgeInsets(top: 8, leading: OrvyaLayout.margin, bottom: 8, trailing: OrvyaLayout.margin))
+                    }
+                    if rows.isEmpty {
+                        // Com a busca, o vazio é "nenhum cliente encontrado", e não "nada a faturar".
+                        EmptyStateView(title: q.isEmpty ? "Nenhum item a faturar" : "Nenhum cliente encontrado",
+                                       message: q.isEmpty ? "Honorários e despesas ficam aqui até entrarem numa fatura." : "Ajuste a busca.", systemImage: "doc.text")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section("Clientes") {
+                            ForEach(rows) { r in
+                                NavigationLink {
+                                    FinToBillClientView(clientId: r.clientId, clientName: r.clientName, lookups: lookups) { Task { await load() } }
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(r.clientName).font(.orvya(.body, weight: .medium))
+                                            Text("\(r.itemsCount) \(r.itemsCount == 1 ? "item" : "itens") · honorários \(BR.money(r.honoraries)) · despesas \(BR.money(r.expenses))")
+                                                .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Text(BR.money(r.total)).font(.orvya(.body).monospacedDigit().weight(.semibold))
                                     }
-                                    Spacer()
-                                    Text(BR.money(r.total)).font(.orvya(.body).monospacedDigit().weight(.semibold))
                                 }
                             }
                         }
                     }
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
-            } else if let error = state.error {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -135,44 +138,47 @@ struct FinToBillClientView: View {
         let count = honoraries.count + expenses.count
         let canWrite = session.finAccess.canWrite
         return List {
-            if d.honoraries.isEmpty && d.expenses.isEmpty {
-                EmptyStateView(title: "Nenhum item a faturar para este cliente", systemImage: "doc.text")
-                    .listRowBackground(Color.clear)
-            }
-            if !d.honoraries.isEmpty {
-                Section {
-                    ForEach(d.honoraries) { h in
-                        selectableRow(selected: honoraries.contains(h.id), title: h.description, sub: [BR.date(h.dueDate), h.matter?.label ?? h.consultation?.label ?? ""],
-                                      value: h.value) { honoraries = toggled(honoraries, h.id) }
-                    }
-                } header: {
-                    HStack {
-                        Text("Honorários")
-                        Spacer()
-                        Button(honoraries.count == d.honoraries.count ? "Limpar" : "Todos") {
-                            honoraries = honoraries.count == d.honoraries.count ? [] : Set(d.honoraries.map(\.id))
+            Group {
+                if d.honoraries.isEmpty && d.expenses.isEmpty {
+                    EmptyStateView(title: "Nenhum item a faturar para este cliente", systemImage: "doc.text")
+                        .listRowBackground(Color.clear)
+                }
+                if !d.honoraries.isEmpty {
+                    Section {
+                        ForEach(d.honoraries) { h in
+                            selectableRow(selected: honoraries.contains(h.id), title: h.description, sub: [BR.date(h.dueDate), h.matter?.label ?? h.consultation?.label ?? ""],
+                                          value: h.value) { honoraries = toggled(honoraries, h.id) }
                         }
-                        .font(.orvya(.caption))
+                    } header: {
+                        HStack {
+                            Text("Honorários")
+                            Spacer()
+                            Button(honoraries.count == d.honoraries.count ? "Limpar" : "Todos") {
+                                honoraries = honoraries.count == d.honoraries.count ? [] : Set(d.honoraries.map(\.id))
+                            }
+                            .font(.orvya(.caption))
+                        }
+                    }
+                }
+                if !d.expenses.isEmpty {
+                    Section {
+                        ForEach(d.expenses) { e in
+                            selectableRow(selected: expenses.contains(e.id), title: e.description, sub: [BR.date(e.date), e.matter?.label ?? e.consultation?.label ?? ""],
+                                          value: e.value) { expenses = toggled(expenses, e.id) }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Despesas (reembolso)")
+                            Spacer()
+                            Button(expenses.count == d.expenses.count ? "Limpar" : "Todas") {
+                                expenses = expenses.count == d.expenses.count ? [] : Set(d.expenses.map(\.id))
+                            }
+                            .font(.orvya(.caption))
+                        }
                     }
                 }
             }
-            if !d.expenses.isEmpty {
-                Section {
-                    ForEach(d.expenses) { e in
-                        selectableRow(selected: expenses.contains(e.id), title: e.description, sub: [BR.date(e.date), e.matter?.label ?? e.consultation?.label ?? ""],
-                                      value: e.value) { expenses = toggled(expenses, e.id) }
-                    }
-                } header: {
-                    HStack {
-                        Text("Despesas (reembolso)")
-                        Spacer()
-                        Button(expenses.count == d.expenses.count ? "Limpar" : "Todas") {
-                            expenses = expenses.count == d.expenses.count ? [] : Set(d.expenses.map(\.id))
-                        }
-                        .font(.orvya(.caption))
-                    }
-                }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -244,35 +250,38 @@ struct FinGenerateBillSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                Section {
-                    DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
-                    TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
-                        .lineLimit(2...5)
-                } header: {
-                    Text("Cliente: \(clientName)")
-                }
-                Section {
-                    if let p = preview.value {
-                        FinTotalRow(label: "Honorários", value: p.honoraries)
-                        FinTotalRow(label: "Despesas (sem retenção)", value: p.expenses)
-                        FinTotalRow(label: "Valor bruto", value: p.gross, bold: true)
-                        ForEach(p.taxes.items ?? [], id: \.name) { t in
-                            FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)\(t.applied ? "" : " — não aplicada")",
-                                        value: t.applied ? t.value.raw : "0", negative: t.applied)
-                        }
-                        if p.taxes.simplesNacional == true { Text("Isento de retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                        FinTotalRow(label: "Valor líquido", value: p.net, bold: true)
-                    } else if let error = preview.error {
-                        ErrorStateView(error: error) { await loadPreview() }
-                    } else {
-                        HStack { Spacer(); ProgressView(); Spacer() }
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
+                        TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
+                            .lineLimit(2...5)
+                    } header: {
+                        Text("Cliente: \(clientName)")
                     }
-                } header: {
-                    Text("Resumo da fatura")
-                } footer: {
-                    Text("Gera um lançamento \"A receber\" na conta padrão.")
+                    Section {
+                        if let p = preview.value {
+                            FinTotalRow(label: "Honorários", value: p.honoraries)
+                            FinTotalRow(label: "Despesas (sem retenção)", value: p.expenses)
+                            FinTotalRow(label: "Valor bruto", value: p.gross, bold: true)
+                            ForEach(p.taxes.items ?? [], id: \.name) { t in
+                                FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)\(t.applied ? "" : " — não aplicada")",
+                                            value: t.applied ? t.value.raw : "0", negative: t.applied)
+                            }
+                            if p.taxes.simplesNacional == true { Text("Isento de retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                            FinTotalRow(label: "Valor líquido", value: p.net, bold: true)
+                        } else if let error = preview.error {
+                            ErrorStateView(error: error) { await loadPreview() }
+                        } else {
+                            HStack { Spacer(); ProgressView(); Spacer() }
+                        }
+                    } header: {
+                        Text("Resumo da fatura")
+                    } footer: {
+                        Text("Gera um lançamento \"A receber\" na conta padrão.")
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -356,47 +365,50 @@ struct FinIssuedBills: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                FinMonthNav(year: $year, month: $month)
-                if let t = state.value {
-                    Text("\(t.count) \(t.count == 1 ? "fatura" : "faturas") · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
-                        .font(.orvya(.footnote)).foregroundStyle(.secondary)
+            Group {
+                Section {
+                    FinMonthNav(year: $year, month: $month)
+                    if let t = state.value {
+                        Text("\(t.count) \(t.count == 1 ? "fatura" : "faturas") · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    }
                 }
-            }
-            .selectionDisabled()
-            if state.value != nil {
-                let rows = visibleBills
-                if rows.isEmpty {
-                    // Com a busca ou a situação, o vazio é "nenhuma encontrada", e não "nenhuma emitida no mês".
-                    let filtered = !q.isEmpty || !status.isEmpty
-                    EmptyStateView(title: filtered ? "Nenhuma fatura encontrada" : "Nenhuma fatura emitida neste mês",
-                                   message: filtered ? "Ajuste a busca ou a situação." : "Gere faturas a partir da aba A faturar.", systemImage: "doc.text")
+                .selectionDisabled()
+                if state.value != nil {
+                    let rows = visibleBills
+                    if rows.isEmpty {
+                        // Com a busca ou a situação, o vazio é "nenhuma encontrada", e não "nenhuma emitida no mês".
+                        let filtered = !q.isEmpty || !status.isEmpty
+                        EmptyStateView(title: filtered ? "Nenhuma fatura encontrada" : "Nenhuma fatura emitida neste mês",
+                                       message: filtered ? "Ajuste a busca ou a situação." : "Gere faturas a partir da aba A faturar.", systemImage: "doc.text")
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                    ForEach(rows) { b in
+                        NavigationLink {
+                            FinBillDetailView(billId: b.id, lookups: lookups) { Task { await load() } }
+                        } label: {
+                            FinBillRow(bill: b)
+                        }
+                        .tag(b.id)
+                        .contextMenu { rowMenu(b) }
+                        .swipeActions {
+                            if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
+                                Button { paying = b } label: { Label("Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
+                            }
+                        }
+                    }
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowBackground(Color.clear)
                         .selectionDisabled()
                 }
-                ForEach(rows) { b in
-                    NavigationLink {
-                        FinBillDetailView(billId: b.id, lookups: lookups) { Task { await load() } }
-                    } label: {
-                        FinBillRow(bill: b)
-                    }
-                    .tag(b.id)
-                    .contextMenu { rowMenu(b) }
-                    .swipeActions {
-                        if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
-                            Button { paying = b } label: { Label("Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
-                        }
-                    }
-                }
-            } else if let error = state.error {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -412,14 +424,7 @@ struct FinIssuedBills: View {
                     }
                     .accessibilityIdentifier("financial.faturas.selecaoFim")
                 } else {
-                    Menu {
-                        Picker("Situação", selection: $status) {
-                            Text("Todas as situações").tag("")
-                            ForEach(["OPEN", "OVERDUE", "PAID", "CANCELED"], id: \.self) { Text(FinBill.statusLabels[$0] ?? $0).tag($0) }
-                        }
-                    } label: {
-                        Label(status.isEmpty ? "Situação" : "Situação: \(FinBill.statusLabels[status] ?? status)", systemImage: OrvyaIcon.filter)
-                    }
+                    // Sem o filtro de situação (saiu do Financeiro em 30/11/2026, decisão do dono do produto).
                     if !visibleBills.isEmpty {
                         Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
                             .accessibilityIdentifier("financial.faturas.selecionar")
@@ -670,65 +675,68 @@ struct FinBillDetailView: View {
     private func content(_ b: FinBill) -> some View {
         let canWrite = session.finAccess.canWrite
         return List {
-            Section {
-                LabeledContent("Situação") { StatusBadge(text: b.label, tone: .finBill(b.status)) }
-                InfoRow(label: "Cliente", value: b.client?.name)
-                InfoRow(label: "Emissão", value: BR.date(b.issueDate))
-                InfoRow(label: "Vencimento", value: BR.date(b.dueDate))
-                InfoRow(label: "Pagamento", value: b.paidAt.map { BR.date($0) } ?? "—")
-                InfoRow(label: "Conta", value: b.entry?.account?.name ?? lookups.account(b.entry?.accountId)?.name ?? "—")
-            }
-            Section("Itens da fatura") {
-                let items = FinBillItemRow.rows(b)
-                if items.isEmpty {
-                    Text("Os itens desta fatura foram devolvidos para A faturar").foregroundStyle(.secondary)
-                }
-                ForEach(items) { it in
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(it.description)
-                            Text([it.type, it.date, it.matter].filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
-                        }
-                        Spacer()
-                        Text(BR.money(it.value)).font(.orvya(.body).monospacedDigit())
-                    }
-                }
-            }
-            Section("Totais") {
-                FinTotalRow(label: "Valor bruto", value: b.grossValue, bold: true)
-                ForEach((b.taxes?.items ?? []).filter(\.applied), id: \.name) { t in
-                    FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)", value: t.value.raw, negative: true)
-                }
-                if b.taxes?.simplesNacional == true { Text("Sem retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                FinTotalRow(label: "Valor líquido", value: b.netValue, bold: true)
-            }
-            if let notes = b.notes, !notes.isEmpty {
-                Section("Observações") { Text(notes) }
-            }
-            if let c = b.charge { FinChargeInfoSection(charge: c) }
-            if b.isOpen && b.charge == nil, let acc = b.entry?.account, acc.chargeEnabled != true {
-                Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-            }
-            if canWrite {
+            Group {
                 Section {
-                    if b.isOpen {
-                        Button { paying = true } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
-                            .accessibilityIdentifier("financial.fatura.pagar")
-                        if b.charge == nil {
-                            Button { Task { await emit() } } label: { Label("Emitir boleto/Pix", systemImage: "qrcode") }
-                                .disabled(running)
-                                .accessibilityIdentifier("financial.fatura.boleto")
+                    LabeledContent("Situação") { StatusBadge(text: b.label, tone: .finBill(b.status)) }
+                    InfoRow(label: "Cliente", value: b.client?.name)
+                    InfoRow(label: "Emissão", value: BR.date(b.issueDate))
+                    InfoRow(label: "Vencimento", value: BR.date(b.dueDate))
+                    InfoRow(label: "Pagamento", value: b.paidAt.map { BR.date($0) } ?? "—")
+                    InfoRow(label: "Conta", value: b.entry?.account?.name ?? lookups.account(b.entry?.accountId)?.name ?? "—")
+                }
+                Section("Itens da fatura") {
+                    let items = FinBillItemRow.rows(b)
+                    if items.isEmpty {
+                        Text("Os itens desta fatura foram devolvidos para A faturar").foregroundStyle(.secondary)
+                    }
+                    ForEach(items) { it in
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(it.description)
+                                Text([it.type, it.date, it.matter].filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(BR.money(it.value)).font(.orvya(.body).monospacedDigit())
                         }
                     }
-                    if b.status == "PAID" {
-                        Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: OrvyaIcon.reopen) }
+                }
+                Section("Totais") {
+                    FinTotalRow(label: "Valor bruto", value: b.grossValue, bold: true)
+                    ForEach((b.taxes?.items ?? []).filter(\.applied), id: \.name) { t in
+                        FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)", value: t.value.raw, negative: true)
                     }
-                    if b.isOpen {
-                        Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark") }
-                            .accessibilityIdentifier("financial.fatura.cancelar")
+                    if b.taxes?.simplesNacional == true { Text("Sem retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                    FinTotalRow(label: "Valor líquido", value: b.netValue, bold: true)
+                }
+                if let notes = b.notes, !notes.isEmpty {
+                    Section("Observações") { Text(notes) }
+                }
+                if let c = b.charge { FinChargeInfoSection(charge: c) }
+                if b.isOpen && b.charge == nil, let acc = b.entry?.account, acc.chargeEnabled != true {
+                    Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                }
+                if canWrite {
+                    Section {
+                        if b.isOpen {
+                            Button { paying = true } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
+                                .accessibilityIdentifier("financial.fatura.pagar")
+                            if b.charge == nil {
+                                Button { Task { await emit() } } label: { Label("Emitir boleto/Pix", systemImage: "qrcode") }
+                                    .disabled(running)
+                                    .accessibilityIdentifier("financial.fatura.boleto")
+                            }
+                        }
+                        if b.status == "PAID" {
+                            Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: OrvyaIcon.reopen) }
+                        }
+                        if b.isOpen {
+                            Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark") }
+                                .accessibilityIdentifier("financial.fatura.cancelar")
+                        }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

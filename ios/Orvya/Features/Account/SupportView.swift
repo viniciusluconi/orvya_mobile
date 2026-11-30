@@ -22,76 +22,79 @@ struct SupportView: View {
         let me = session.me
         let firstName = SupportChatRules.callName(name: me?.user.name ?? "", nickname: me?.user.nickname)
         List {
-            Section {
-                Text("Olá, \(firstName)! Como podemos ajudar?")
-                    .font(.orvya(.headline))
-                    .accessibilityAddTraits(.isHeader)
-            }
-            if me?.flag("supportChat") == true {
+            Group {
                 Section {
-                    NavigationLink { SupportChatView() } label: {
-                        Label("Conversar com o suporte", systemImage: "bubble.left.and.bubble.right")
-                    }
-                    .accessibilityIdentifier("support.chat")
-                } footer: {
-                    Text("Atendimento pela equipe do Orvya, com o assistente virtual identificado como IA.")
+                    Text("Olá, \(firstName)! Como podemos ajudar?")
+                        .font(.orvya(.headline))
+                        .accessibilityAddTraits(.isHeader)
                 }
-            }
-            Section {
-                Button {
-                    if let url = URL(string: "https://orvya.net/ajuda") { page = AccountWebPage(url: url) }
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("Central de ajuda", systemImage: "book")
-                        Text("Guias passo a passo e soluções para problemas comuns.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                if me?.flag("supportChat") == true {
+                    Section {
+                        NavigationLink { SupportChatView() } label: {
+                            Label("Conversar com o suporte", systemImage: "bubble.left.and.bubble.right")
+                        }
+                        .accessibilityIdentifier("support.chat")
+                    } footer: {
+                        Text("Atendimento pela equipe do Orvya, com o assistente virtual identificado como IA.")
                     }
                 }
-                .accessibilityIdentifier("support.helpCenter")
-                Button {
-                    if let url = URL(string: "mailto:\(SupportChatRules.supportEmail)") { openURL(url) }
-                } label: {
-                    Label("E-mail: \(SupportChatRules.supportEmail)", systemImage: "envelope")
-                }
-            }
-            Section("Comece por aqui") {
-                ForEach(Self.guides, id: \.module) { g in
-                    NavigationLink(value: AppRoute.module(g.module)) {
+                Section {
+                    Button {
+                        if let url = URL(string: "https://orvya.net/ajuda") { page = AccountWebPage(url: url) }
+                    } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label(g.title, systemImage: g.icon)
-                            Text(g.tip).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            Label("Central de ajuda", systemImage: "book")
+                            Text("Guias passo a passo e soluções para problemas comuns.").font(.orvya(.caption)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("support.helpCenter")
+                    Button {
+                        if let url = URL(string: "mailto:\(SupportChatRules.supportEmail)") { openURL(url) }
+                    } label: {
+                        Label("E-mail: \(SupportChatRules.supportEmail)", systemImage: "envelope")
+                    }
+                }
+                Section("Comece por aqui") {
+                    ForEach(Self.guides, id: \.module) { g in
+                        NavigationLink(value: AppRoute.module(g.module)) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(g.title, systemImage: g.icon)
+                                Text(g.tip).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
-            }
-            Section("Aprenda mais sobre o Orvya") {
-                switch settings {
-                case .idle, .loading:
-                    ProgressView()
-                case let .failed(error):
-                    ErrorStateView(error: error) { await load() }
-                case let .loaded(s):
-                    if s.videos.isEmpty {
-                        Text("Nenhum vídeo publicado ainda.").foregroundStyle(.secondary)
-                    }
-                    ForEach(s.videos, id: \.url) { v in
-                        Button {
-                            if let url = URL(string: v.url) { page = AccountWebPage(url: url) }
-                        } label: {
-                            HStack(spacing: 12) {
-                                AsyncImage(url: v.thumbnail.flatMap(URL.init(string:))) { image in
-                                    image.resizable().scaledToFill()
-                                } placeholder: {
-                                    Image(systemName: "play.rectangle.fill").font(.orvya(.title2)).foregroundStyle(Color.brandPrimary)
+                Section("Aprenda mais sobre o Orvya") {
+                    switch settings {
+                    case .idle, .loading:
+                        ProgressView()
+                    case let .failed(error):
+                        ErrorStateView(error: error) { await load() }
+                    case let .loaded(s):
+                        if s.videos.isEmpty {
+                            Text("Nenhum vídeo publicado ainda.").foregroundStyle(.secondary)
+                        }
+                        ForEach(s.videos, id: \.url) { v in
+                            Button {
+                                if let url = URL(string: v.url) { page = AccountWebPage(url: url) }
+                            } label: {
+                                HStack(spacing: 12) {
+                                    AsyncImage(url: v.thumbnail.flatMap(URL.init(string:))) { image in
+                                        image.resizable().scaledToFill()
+                                    } placeholder: {
+                                        Image(systemName: "play.rectangle.fill").font(.orvya(.title2)).foregroundStyle(Color.brandPrimary)
+                                    }
+                                    .frame(width: 80, height: 45)
+                                    .clipShape(RoundedRectangle(cornerRadius: 6))
+                                    .accessibilityHidden(true)
+                                    Text(v.title).foregroundStyle(Color.orvyaInk).lineLimit(2)
                                 }
-                                .frame(width: 80, height: 45)
-                                .clipShape(RoundedRectangle(cornerRadius: 6))
-                                .accessibilityHidden(true)
-                                Text(v.title).foregroundStyle(Color.orvyaInk).lineLimit(2)
                             }
                         }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .navigationTitle("Suporte")
@@ -382,7 +385,7 @@ struct SupportChatView: View {
                 .onAppear { proxy.scrollTo("bottom", anchor: .bottom) }
             }
             .task(id: model.phase == .talk) { if model.phase == .talk { await model.poll() } }
-            Divider()
+            OrvyaDivider()
             if let error {
                 Text(error).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger).padding(.horizontal).padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -424,7 +427,7 @@ struct SupportChatView: View {
                 Button {
                     Task { await submit(model, guided: guided) }
                 } label: {
-                    Image(systemName: "paperplane.fill").frame(width: 44, height: 44)
+                    Image(systemName: "paperplane.fill").orvyaActionIcon().frame(width: 44, height: 44)
                 }
                 .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.status?.preview == true)
                 .accessibilityLabel("Enviar mensagem")

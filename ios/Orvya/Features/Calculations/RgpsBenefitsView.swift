@@ -68,24 +68,27 @@ struct RgpsBenefitsView: View {
 
     private var form: some View {
         Form {
-            RgpsNoticesSection(model: model)
-            RgpsLinksSection(model: model, calcType: .calcTempo, calcKeys: Self.inputKeys, editable: editable)
-            seguradoSection
-            beneficioSection
-            periodsSection
-            if tipo == "PCD" { pcdSection }
-            Section {
-                TextField("Nome do cálculo", text: model.text("processo.nomeCalculo", max: 200))
-                TextField("Número do processo", text: model.text("processo.numero", max: 30))
-                TextField("Parte autora", text: model.text("processo.autor", max: 200))
-            } header: {
-                Text("Identificação no demonstrativo")
-            } footer: {
-                Text("Aparece só no PDF da Fábrica. Envie apenas o necessário.")
+            Group {
+                RgpsNoticesSection(model: model)
+                RgpsLinksSection(model: model, calcType: .calcTempo, calcKeys: Self.inputKeys, editable: editable)
+                seguradoSection
+                beneficioSection
+                periodsSection
+                if tipo == "PCD" { pcdSection }
+                Section {
+                    TextField("Nome do cálculo", text: model.text("processo.nomeCalculo", max: 200))
+                    TextField("Número do processo", text: model.text("processo.numero", max: 30))
+                    TextField("Parte autora", text: model.text("processo.autor", max: 200))
+                } header: {
+                    Text("Identificação no demonstrativo")
+                } footer: {
+                    Text("Aparece só no PDF da Fábrica. Envie apenas o necessário.")
+                }
+                .disabled(!editable)
+                RgpsBenefitsResultSections(detail: model.detail)
+                RgpsOutputsSection(model: model, previewer: previewer)
             }
-            .disabled(!editable)
-            RgpsBenefitsResultSections(detail: model.detail)
-            RgpsOutputsSection(model: model, previewer: previewer)
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -317,39 +320,42 @@ struct RgpsPeriodEditor: View {
 
     var body: some View {
         Form {
-            Section {
-                CalcDateField(title: "Início", date: model.requiredDate(p("dataInicial")), allowsClear: false, identifier: "calculations.rgps.periodo.inicio")
-                CalcDateField(title: "Término", date: model.requiredDate(p("dataFinal")), allowsClear: false, identifier: "calculations.rgps.periodo.fim")
-                TextField("Descrição", text: model.text(p("descricao")))
-                Picker("Contagem", selection: model.choice(p("formaContagem"), default: "COMUM")) {
-                    ForEach(RgpsLabels.formaContagem) { o in Text(o.label).tag(o.value) }
-                }
-                CalcOptionalPicker(title: "Vínculo", options: RgpsLabels.naturezaVinculo, selection: model.optionalText(p("naturezaVinculo")), noneLabel: "—")
-                Toggle("Contar carência", isOn: model.bool(p("contarCarencia")))
-                Toggle("Prioritário", isOn: model.bool(p("prioritario")))
-            }
-            Section("Motivo da contagem e observações") {
-                Picker("Motivo da contagem", selection: model.choice(p("motivoContagem"), default: "NAO_DEFINIDO")) {
-                    ForEach(RgpsLabels.motivoContagem) { o in Text(o.label).tag(o.value) }
-                }
-                CalcDateField(title: "Computável desde", date: model.date(p("computavelDesde")))
-                TextField("Observação", text: model.text(p("observacao")), axis: .vertical)
-            }
-            Section {
-                Button {
-                    salariesText = RgpsSalaries.text(model.array(p("salarios")))
-                    salaryErrors = []
-                    editingSalaries = true
-                } label: {
-                    LabeledContent("Salários de contribuição") {
-                        let n = model.array(p("salarios")).count
-                        Text(n == 0 ? "Incluir" : "\(n) salários")
+            Group {
+                Section {
+                    CalcDateField(title: "Início", date: model.requiredDate(p("dataInicial")), allowsClear: false, identifier: "calculations.rgps.periodo.inicio")
+                    CalcDateField(title: "Término", date: model.requiredDate(p("dataFinal")), allowsClear: false, identifier: "calculations.rgps.periodo.fim")
+                    TextField("Descrição", text: model.text(p("descricao")))
+                    Picker("Contagem", selection: model.choice(p("formaContagem"), default: "COMUM")) {
+                        ForEach(RgpsLabels.formaContagem) { o in Text(o.label).tag(o.value) }
                     }
+                    CalcOptionalPicker(title: "Vínculo", options: RgpsLabels.naturezaVinculo, selection: model.optionalText(p("naturezaVinculo")), noneLabel: "—")
+                    Toggle("Contar carência", isOn: model.bool(p("contarCarencia")))
+                    Toggle("Prioritário", isOn: model.bool(p("prioritario")))
                 }
-                // Linha de valor, como as demais do formulário: o rótulo em cinza escuro, sem o azul de botão.
-                .foregroundStyle(Color.orvyaInk)
-                .accessibilityIdentifier("calculations.rgps.periodo.salarios")
+                Section("Motivo da contagem e observações") {
+                    Picker("Motivo da contagem", selection: model.choice(p("motivoContagem"), default: "NAO_DEFINIDO")) {
+                        ForEach(RgpsLabels.motivoContagem) { o in Text(o.label).tag(o.value) }
+                    }
+                    CalcDateField(title: "Computável desde", date: model.date(p("computavelDesde")))
+                    TextField("Observação", text: model.text(p("observacao")), axis: .vertical)
+                }
+                Section {
+                    Button {
+                        salariesText = RgpsSalaries.text(model.array(p("salarios")))
+                        salaryErrors = []
+                        editingSalaries = true
+                    } label: {
+                        LabeledContent("Salários de contribuição") {
+                            let n = model.array(p("salarios")).count
+                            Text(n == 0 ? "Incluir" : "\(n) salários")
+                        }
+                    }
+                    // Linha de valor, como as demais do formulário: o rótulo em cinza escuro, sem o azul de botão.
+                    .foregroundStyle(Color.orvyaInk)
+                    .accessibilityIdentifier("calculations.rgps.periodo.salarios")
+                }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .disabled(!editable)
@@ -359,19 +365,22 @@ struct RgpsPeriodEditor: View {
         .sheet(isPresented: $editingSalaries) {
             NavigationStack {
                 Form {
-                    Section {
-                        TextField("01/2020 2.500,00", text: $salariesText, axis: .vertical)
-                            .lineLimit(8...20)
-                            .font(.orvya(.body).monospacedDigit())
-                            .keyboardType(.numbersAndPunctuation)
-                    } header: {
-                        Text("Uma competência por linha")
-                    } footer: {
-                        Text("Ex.: 01/2020 2.500,00. Cole a coluna de remunerações do CNIS ou de uma planilha.")
+                    Group {
+                        Section {
+                            TextField("01/2020 2.500,00", text: $salariesText, axis: .vertical)
+                                .lineLimit(8...20)
+                                .font(.orvya(.body).monospacedDigit())
+                                .keyboardType(.numbersAndPunctuation)
+                        } header: {
+                            Text("Uma competência por linha")
+                        } footer: {
+                            Text("Ex.: 01/2020 2.500,00. Cole a coluna de remunerações do CNIS ou de uma planilha.")
+                        }
+                        if !salaryErrors.isEmpty {
+                            Section { ForEach(salaryErrors.prefix(8), id: \.self) { Text($0).foregroundStyle(Color.statusDanger) } }
+                        }
                     }
-                    if !salaryErrors.isEmpty {
-                        Section { ForEach(salaryErrors.prefix(8), id: \.self) { Text($0).foregroundStyle(Color.statusDanger) } }
-                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .scrollDismissesKeyboard(.interactively)

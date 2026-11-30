@@ -111,28 +111,31 @@ struct DebtCalculationEditorView: View {
 
     private var form: some View {
         Form {
-            if remoteChanged {
-                Section { BannerView(text: "O cálculo mudou em outra sessão. Reabra antes de salvar.", tone: .warning) }
-            }
-            if runner.error != nil {
-                Section { CalcErrorsBanner(error: runner.error) }
-            }
-            if detail?.status == "STALE" {
-                Section { BannerView(text: "Os índices foram revisados. Recalcule para usar as séries atuais.", tone: .warning) }
-            }
-            if let detail, !detail.canManage {
-                Section { BannerView(text: "Só quem criou o cálculo ou um coordenador pode alterá-lo.", tone: .info, systemImage: "lock") }
-            }
-            dataSection
-            interestSection
-            adjustmentsSection
-            itemsSection
-            if currentId != nil, detail?.lastResult != nil {
-                Section {
-                    Button { showMemory = true } label: { Label("Ver memória de cálculo", systemImage: "doc.text.magnifyingglass") }
-                        .accessibilityIdentifier("calculations.memoria")
+            Group {
+                if remoteChanged {
+                    Section { BannerView(text: "O cálculo mudou em outra sessão. Reabra antes de salvar.", tone: .warning) }
+                }
+                if runner.error != nil {
+                    Section { CalcErrorsBanner(error: runner.error) }
+                }
+                if detail?.status == "STALE" {
+                    Section { BannerView(text: "Os índices foram revisados. Recalcule para usar as séries atuais.", tone: .warning) }
+                }
+                if let detail, !detail.canManage {
+                    Section { BannerView(text: "Só quem criou o cálculo ou um coordenador pode alterá-lo.", tone: .info, systemImage: "lock") }
+                }
+                dataSection
+                interestSection
+                adjustmentsSection
+                itemsSection
+                if currentId != nil, detail?.lastResult != nil {
+                    Section {
+                        Button { showMemory = true } label: { Label("Ver memória de cálculo", systemImage: "doc.text.magnifyingglass") }
+                            .accessibilityIdentifier("calculations.memoria")
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -492,18 +495,21 @@ struct CalcItemEditorSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    CalcDateField(title: "Data", date: $item.date, identifier: "calculations.parcela.data")
-                    CalcDecimalField("Valor", value: $item.value, allowNegative: true, identifier: "calculations.parcela.valor")
-                    CalcDateField(title: "Juros a partir de", date: $item.interestFrom)
-                    TextField("Descrição", text: Binding(get: { item.description }, set: { item.description = String($0.prefix(50)) }))
-                        .accessibilityIdentifier("calculations.parcela.descricao")
-                    Picker("Tipo", selection: $item.kind) {
-                        ForEach(CalcCatalog.itemKinds, id: \.value) { k in Text(k.label).tag(k.value) }
+                Group {
+                    Section {
+                        CalcDateField(title: "Data", date: $item.date, identifier: "calculations.parcela.data")
+                        CalcDecimalField("Valor", value: $item.value, allowNegative: true, identifier: "calculations.parcela.valor")
+                        CalcDateField(title: "Juros a partir de", date: $item.interestFrom)
+                        TextField("Descrição", text: Binding(get: { item.description }, set: { item.description = String($0.prefix(50)) }))
+                            .accessibilityIdentifier("calculations.parcela.descricao")
+                        Picker("Tipo", selection: $item.kind) {
+                            ForEach(CalcCatalog.itemKinds, id: \.value) { k in Text(k.label).tag(k.value) }
+                        }
+                    } footer: {
+                        Text("Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa. Preencha “Juros a partir de” só se os juros começarem em data diferente da parcela. Custas recebem só correção monetária.")
                     }
-                } footer: {
-                    Text("Valor negativo = pagamento ou abatimento: recebe correção e juros, mas não multa. Preencha “Juros a partir de” só se os juros começarem em data diferente da parcela. Custas recebem só correção monetária.")
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .disabled(!editable)

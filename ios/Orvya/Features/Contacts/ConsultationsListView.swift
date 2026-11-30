@@ -99,51 +99,54 @@ struct ConsultationsListView: View {
             .background(Color.orvyaCanvas)
         } else {
             List(selection: $selection) {
-                Section {
-                    HStack {
-                        Text(editMode.isEditing && !selection.isEmpty
-                             ? "\(ContactsPlural.consultations(selection.count)) \(selection.count == 1 ? "selecionado" : "selecionados")"
-                             : "\(loader.total ?? loader.items.count) de \(model.grandTotal ?? 0) atendimentos")
-                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
-                        Spacer()
-                        if model.filters.isFiltering {
-                            Button("Limpar filtros") {
-                                model.filters = ConsultationFilters()
-                                model.clientFilter = nil
-                            }
-                            .font(.orvya(.footnote))
-                            .buttonStyle(.borderless)
-                        }
-                    }
-                }
-                if loader.items.isEmpty {
-                    EmptyStateView(title: "Nenhum atendimento encontrado", systemImage: "magnifyingglass").listRowSeparator(.hidden)
-                }
-                ForEach(loader.items) { c in
-                    NavigationLink(value: AppRoute.consultation(id: c.id)) {
-                        ConsultationRow(consultation: c, timeZone: session.me?.timeZone ?? .saoPaulo)
-                    }
-                    .tag(c.id)
-                    .task { await loader.loadMoreIfNeeded(current: c) }
-                    .swipeActions(edge: .trailing) {
-                        if !readOnly, c.permissions.canEdit {
-                            Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
-                            }
-                            .tint(c.isActive ? Color.graphite : Color.brandPrimary)
-                        }
-                    }
-                    .contextMenu {
-                        if !readOnly, c.permissions.canEdit {
-                            Button { Task { await toggle(c) } } label: {
-                                Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
+                Group {
+                    Section {
+                        HStack {
+                            Text(editMode.isEditing && !selection.isEmpty
+                                 ? "\(ContactsPlural.consultations(selection.count)) \(selection.count == 1 ? "selecionado" : "selecionados")"
+                                 : "\(loader.total ?? loader.items.count) de \(model.grandTotal ?? 0) atendimentos")
+                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            Spacer()
+                            if model.filters.isFiltering {
+                                Button("Limpar filtros") {
+                                    model.filters = ConsultationFilters()
+                                    model.clientFilter = nil
+                                }
+                                .font(.orvya(.footnote))
+                                .buttonStyle(.borderless)
                             }
                         }
                     }
+                    if loader.items.isEmpty {
+                        EmptyStateView(title: "Nenhum atendimento encontrado", systemImage: "magnifyingglass").listRowSeparator(.hidden)
+                    }
+                    ForEach(loader.items) { c in
+                        NavigationLink(value: AppRoute.consultation(id: c.id)) {
+                            ConsultationRow(consultation: c, timeZone: session.me?.timeZone ?? .saoPaulo)
+                        }
+                        .tag(c.id)
+                        .task { await loader.loadMoreIfNeeded(current: c) }
+                        .swipeActions(edge: .trailing) {
+                            if !readOnly, c.permissions.canEdit {
+                                Button { Task { await toggle(c) } } label: {
+                                    Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
+                                }
+                                .tint(c.isActive ? Color.graphite : Color.brandPrimary)
+                            }
+                        }
+                        .contextMenu {
+                            if !readOnly, c.permissions.canEdit {
+                                Button { Task { await toggle(c) } } label: {
+                                    Label(c.isActive ? "Encerrar" : "Reabrir", systemImage: c.isActive ? OrvyaIcon.complete : OrvyaIcon.reopen)
+                                }
+                            }
+                        }
+                    }
+                    if loader.isLoadingMore {
+                        HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                    }
                 }
-                if loader.isLoadingMore {
-                    HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.plain)
@@ -293,25 +296,28 @@ private struct ConsultationsFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Situação", selection: $draft.status) {
-                    Text("Ativos").tag(ConsultationFilters.Status.active)
-                    Text("Encerrados").tag(ConsultationFilters.Status.closed)
-                    Text("Todos").tag(ConsultationFilters.Status.all)
-                }
-                .pickerStyle(.segmented)
-                Section {
-                    ContactsOptionalDateField(title: "De", date: $draft.from)
-                    ContactsOptionalDateField(title: "Até", date: $draft.to)
-                } header: {
-                    Text("Criados")
-                } footer: {
-                    if invalidRange {
-                        Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                Group {
+                    Picker("Situação", selection: $draft.status) {
+                        Text("Ativos").tag(ConsultationFilters.Status.active)
+                        Text("Encerrados").tag(ConsultationFilters.Status.closed)
+                        Text("Todos").tag(ConsultationFilters.Status.all)
+                    }
+                    .pickerStyle(.segmented)
+                    Section {
+                        ContactsOptionalDateField(title: "De", date: $draft.from)
+                        ContactsOptionalDateField(title: "Até", date: $draft.to)
+                    } header: {
+                        Text("Criados")
+                    } footer: {
+                        if invalidRange {
+                            Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                        }
+                    }
+                    Section("Cliente") {
+                        EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
                     }
                 }
-                Section("Cliente") {
-                    EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros dos atendimentos")

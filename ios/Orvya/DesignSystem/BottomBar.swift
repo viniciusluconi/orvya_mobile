@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Barra fixa embaixo da tela ou da folha, no padrão do Astrea: a divisória fina e os botões em largura total (o principal
+/// Barra fixa embaixo da tela ou da folha: a divisória de 2 pt e os botões em pílula, em largura total (o principal
 /// em azul, `.orvyaPrimary`; o secundário em cinza, `.orvyaSecondary`). Fica sempre à mão: sobe junto com o teclado e a
 /// lista rola por trás dela até o fim. Os textos longos encolhem um pouco em vez de quebrar.
 struct BottomActionBar<Content: View>: View {
@@ -14,7 +14,7 @@ struct BottomActionBar<Content: View>: View {
             }
             .lineLimit(1)
             .minimumScaleFactor(0.75)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
             .padding(.top, 10)
             .padding(.bottom, 8)
         }

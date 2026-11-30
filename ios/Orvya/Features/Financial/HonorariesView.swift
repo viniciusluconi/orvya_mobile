@@ -111,58 +111,61 @@ struct FinHonorariesList: View {
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                FinKpiGrid {
-                    FinKpi(label: "Total lançado (bruto)", value: BR.money(summary?.honoraries.gross))
-                    FinKpi(label: "Faturado / recebido (líquido)", value: BR.money(summary?.honoraries.billedReceivedNet), tone: .success)
-                    FinKpi(label: "A faturar (líquido)", value: BR.money(summary?.honoraries.toBillNet))
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
-            }
-            .selectionDisabled()
-            if !list.loadedOnce && list.loading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if let error = list.error, list.items.isEmpty {
-                ErrorStateView(error: error) { await list.reload() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if list.items.isEmpty {
-                EmptyStateView(title: "Nenhum honorário encontrado", systemImage: "briefcase")
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else {
-                Section("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "honorário" : "honorários")") {
-                    ForEach(list.items) { h in
-                        // Na seleção em lote, a linha sem o botão (como em Configurações › Acesso): o toque marca a
-                        // linha em vez de abrir a edição.
-                        Group {
-                            if editMode.isEditing {
-                                FinHonoraryRow(honorary: h, responsible: name(h.responsibleId))
-                            } else {
-                                Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
-                                    .foregroundStyle(Color.orvyaInk)
-                            }
-                        }
-                            .tag(h.id)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if session.finAccess.canWrite && h.isEditable {
-                                    Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                            .contextMenu {
-                                Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: h.isEditable ? OrvyaIcon.edit : "eye") }
-                                if session.finAccess.canWrite && h.isEditable {
-                                    Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                            .task { await list.loadMore(after: h) }
+            Group {
+                Section {
+                    FinKpiGrid {
+                        FinKpi(label: "Total lançado (bruto)", value: BR.money(summary?.honoraries.gross))
+                        FinKpi(label: "Faturado / recebido (líquido)", value: BR.money(summary?.honoraries.billedReceivedNet), tone: .success)
+                        FinKpi(label: "A faturar (líquido)", value: BR.money(summary?.honoraries.toBillNet))
                     }
-                    if list.loadingMore { ProgressView() }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 8, leading: OrvyaLayout.margin, bottom: 8, trailing: OrvyaLayout.margin))
+                }
+                .selectionDisabled()
+                if !list.loadedOnce && list.loading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if let error = list.error, list.items.isEmpty {
+                    ErrorStateView(error: error) { await list.reload() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if list.items.isEmpty {
+                    EmptyStateView(title: "Nenhum honorário encontrado", systemImage: "briefcase")
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else {
+                    Section("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "honorário" : "honorários")") {
+                        ForEach(list.items) { h in
+                            // Na seleção em lote, a linha sem o botão (como em Configurações › Acesso): o toque marca a
+                            // linha em vez de abrir a edição.
+                            Group {
+                                if editMode.isEditing {
+                                    FinHonoraryRow(honorary: h, responsible: name(h.responsibleId))
+                                } else {
+                                    Button { editing = h } label: { FinHonoraryRow(honorary: h, responsible: name(h.responsibleId)) }
+                                        .foregroundStyle(Color.orvyaInk)
+                                }
+                            }
+                                .tag(h.id)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    if session.finAccess.canWrite && h.isEditable {
+                                        Button(role: .destructive) { deleting = h } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                                .contextMenu {
+                                    Button { editing = h } label: { Label(h.isEditable ? "Editar" : "Ver", systemImage: h.isEditable ? OrvyaIcon.edit : "eye") }
+                                    if session.finAccess.canWrite && h.isEditable {
+                                        Button(role: .destructive) { deleting = h } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                                .task { await list.loadMore(after: h) }
+                        }
+                        if list.loadingMore { ProgressView() }
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -179,16 +182,10 @@ struct FinHonorariesList: View {
                     }
                     .accessibilityIdentifier("financial.honorarios.selecaoFim")
                 } else {
-                    Menu {
-                        Picker("Status", selection: $status) {
-                            Text("Todos os status").tag("")
-                            ForEach(["TO_BILL", "BILLED", "RECEIVED", "PENDING_SUCCESS"], id: \.self) { Text(FinHonorary.statusLabels[$0] ?? $0).tag($0) }
-                        }
-                        if session.finAccess.canWrite && !list.items.isEmpty {
-                            Divider()
-                            Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
-                        }
-                    } label: { Label(status.isEmpty ? "Filtros" : "Filtros (1)", systemImage: OrvyaIcon.filter) }
+                    // Sem os filtros de status (saíram do Financeiro em 30/11/2026, decisão do dono do produto).
+                    if session.finAccess.canWrite && !list.items.isEmpty {
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                    }
                 }
             }.orvyaHeaderTint() }
         }
@@ -314,74 +311,67 @@ struct FinExpensesList: View {
 
     var body: some View {
         List {
-            Section {
-                Picker("Despesas ou adiantamentos", selection: $kind) {
-                    Text("Despesas").tag("CLIENT_EXPENSE")
-                    Text("Adiantamentos").tag("ADVANCE")
+            Group {
+                Section {
+                    Picker("Despesas ou adiantamentos", selection: $kind) {
+                        Text("Despesas").tag("CLIENT_EXPENSE")
+                        Text("Adiantamentos").tag("ADVANCE")
+                    }
+                    .pickerStyle(.segmented)
+                    .onChange(of: kind) { _, _ in status = "" }
                 }
-                .pickerStyle(.segmented)
-                .onChange(of: kind) { _, _ in status = "" }
-            }
-            // Indicadores em seção própria, como em Lançamentos e Cobranças: a cápsula do seletor fecha embaixo.
-            Section {
-                FinKpiGrid {
-                    if advance {
-                        FinKpi(label: "Total adiantado", value: BR.money(summary?.advances.advanced))
-                        FinKpi(label: "Total utilizado", value: BR.money(summary?.advances.used))
-                        FinKpi(label: "Saldo", value: BR.money(summary?.advances.balance), tone: FinFormat.isNegative(summary?.advances.balance) ? .danger : .success)
-                    } else {
-                        FinKpi(label: "Total reembolsado", value: BR.money(summary?.expenses.reimbursed), tone: .success)
-                        FinKpi(label: "Total a reembolsar", value: BR.money(summary?.expenses.toReimburse))
+                // Indicadores em seção própria, como em Lançamentos e Cobranças: a cápsula do seletor fecha embaixo.
+                Section {
+                    FinKpiGrid {
+                        if advance {
+                            FinKpi(label: "Total adiantado", value: BR.money(summary?.advances.advanced))
+                            FinKpi(label: "Total utilizado", value: BR.money(summary?.advances.used))
+                            FinKpi(label: "Saldo", value: BR.money(summary?.advances.balance), tone: FinFormat.isNegative(summary?.advances.balance) ? .danger : .success)
+                        } else {
+                            FinKpi(label: "Total reembolsado", value: BR.money(summary?.expenses.reimbursed), tone: .success)
+                            FinKpi(label: "Total a reembolsar", value: BR.money(summary?.expenses.toReimburse))
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                }
+                if !list.loadedOnce && list.loading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                } else if let error = list.error, list.items.isEmpty {
+                    ErrorStateView(error: error) { await list.reload() }
+                        .listRowBackground(Color.clear)
+                } else if list.items.isEmpty {
+                    EmptyStateView(title: advance ? "Nenhum adiantamento encontrado" : "Nenhuma despesa encontrada", systemImage: "creditcard")
+                        .listRowBackground(Color.clear)
+                } else {
+                    Section("\(list.total ?? list.items.count) \(advance ? ((list.total ?? list.items.count) == 1 ? "adiantamento" : "adiantamentos") : ((list.total ?? list.items.count) == 1 ? "despesa" : "despesas"))") {
+                        ForEach(list.items) { e in
+                            Button { editing = e } label: { FinExpenseRow(expense: e, responsible: members.first { $0.userId == e.responsibleId }?.name ?? "") }
+                                .foregroundStyle(Color.orvyaInk)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    if session.finAccess.canWrite && e.isEditable {
+                                        Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                                .contextMenu {
+                                    Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: e.isEditable ? OrvyaIcon.edit : "eye") }
+                                    if session.finAccess.canWrite && e.isEditable {
+                                        Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
+                                    }
+                                }
+                                .task { await list.loadMore(after: e) }
+                        }
+                        if list.loadingMore { ProgressView() }
                     }
                 }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
             }
-            if !list.loadedOnce && list.loading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-            } else if let error = list.error, list.items.isEmpty {
-                ErrorStateView(error: error) { await list.reload() }
-                    .listRowBackground(Color.clear)
-            } else if list.items.isEmpty {
-                EmptyStateView(title: advance ? "Nenhum adiantamento encontrado" : "Nenhuma despesa encontrada", systemImage: "creditcard")
-                    .listRowBackground(Color.clear)
-            } else {
-                Section("\(list.total ?? list.items.count) \(advance ? ((list.total ?? list.items.count) == 1 ? "adiantamento" : "adiantamentos") : ((list.total ?? list.items.count) == 1 ? "despesa" : "despesas"))") {
-                    ForEach(list.items) { e in
-                        Button { editing = e } label: { FinExpenseRow(expense: e, responsible: members.first { $0.userId == e.responsibleId }?.name ?? "") }
-                            .foregroundStyle(Color.orvyaInk)
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if session.finAccess.canWrite && e.isEditable {
-                                    Button(role: .destructive) { deleting = e } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                            .contextMenu {
-                                Button { editing = e } label: { Label(e.isEditable ? "Editar" : "Ver", systemImage: e.isEditable ? OrvyaIcon.edit : "eye") }
-                                if session.finAccess.canWrite && e.isEditable {
-                                    Button(role: .destructive) { deleting = e } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
-                                }
-                            }
-                            .task { await list.loadMore(after: e) }
-                    }
-                    if list.loadingMore { ProgressView() }
-                }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .accessibilityIdentifier("financial.despesas.lista")
         .orvyaSearch(text: $q, prompt: advance ? "Buscar adiantamentos" : "Buscar despesas")
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Group {
-                Menu {
-                    Picker("Status", selection: $status) {
-                        Text("Todos os status").tag("")
-                        ForEach(advance ? ["ADVANCED"] : ["TO_REIMBURSE", "BILLED", "REIMBURSED"], id: \.self) { Text(FinExpense.statusLabels[$0] ?? $0).tag($0) }
-                    }
-                } label: { Label(status.isEmpty ? "Filtros" : "Filtros (1)", systemImage: OrvyaIcon.filter) }
-            }.orvyaHeaderTint() }
-        }
         .task(id: key) {
             if !q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
             guard !Task.isCancelled else { return }
@@ -518,50 +508,53 @@ struct FinHonoraryFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if locked {
-                    Section { BannerView(text: "Honorário já faturado não pode ser alterado. Cancele a fatura antes.", tone: .warning, systemImage: "lock") }
-                }
-                FinFormError(runner: runner)
-                FinBillingLinkFields(link: $link, client: $client, responsibleId: $responsibleId, members: members, runner: runner, linkRequired: true)
-                if success {
-                    Section {
-                        FinPercentField(title: "% de honorário", text: $pct, error: runner.message(for: "successPct"))
-                        Toggle("Alertar ao encerrar o processo", isOn: $alertOnClose)
-                        TextField("Descrição", text: $successDescription, prompt: Text("Ex.: 20% do proveito econômico obtido"), axis: .vertical)
-                            .lineLimit(2...5)
-                            .accessibilityIdentifier("financial.descricao")
-                        FieldErrorText(message: runner.message(for: "description"))
+                Group {
+                    if locked {
+                        Section { BannerView(text: "Honorário já faturado não pode ser alterado. Cancele a fatura antes.", tone: .warning, systemImage: "lock") }
                     }
-                } else {
-                    ForEach($rows) { $row in
-                        let i = rows.firstIndex { $0.id == row.id } ?? 0
+                    FinFormError(runner: runner)
+                    FinBillingLinkFields(link: $link, client: $client, responsibleId: $responsibleId, members: members, runner: runner, linkRequired: true)
+                    if success {
                         Section {
-                            DatePicker("Vencimento", selection: $row.dueDate.finDate, displayedComponents: .date)
-                            FieldErrorText(message: err(i, "dueDate"))
-                            FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
-                            TextField("Descrição", text: $row.description, prompt: Text("Ex.: Honorários iniciais"))
+                            FinPercentField(title: "% de honorário", text: $pct, error: runner.message(for: "successPct"))
+                            Toggle("Alertar ao encerrar o processo", isOn: $alertOnClose)
+                            TextField("Descrição", text: $successDescription, prompt: Text("Ex.: 20% do proveito econômico obtido"), axis: .vertical)
+                                .lineLimit(2...5)
                                 .accessibilityIdentifier("financial.descricao")
-                            FieldErrorText(message: err(i, "description"))
-                            if editing == nil { Toggle("Repetir mensalmente", isOn: $row.recurring) }
-                            if rows.count > 1 {
-                                Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
-                            }
-                        } header: {
-                            if rows.count > 1 { Text("Linha \(i + 1)") }
+                            FieldErrorText(message: runner.message(for: "description"))
                         }
-                    }
-                    if editing == nil {
-                        Section {
-                            Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
-                            Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
-                                .orvyaAddField()
-                                .disabled(rows.count >= 60)
-                            FieldErrorText(message: runner.message(for: "items"))
-                        } footer: {
-                            if rows.contains(where: \.recurring) { Text("Linhas com \"Repetir mensalmente\" geram 12 parcelas mensais.") }
+                    } else {
+                        ForEach($rows) { $row in
+                            let i = rows.firstIndex { $0.id == row.id } ?? 0
+                            Section {
+                                DatePicker("Vencimento", selection: $row.dueDate.finDate, displayedComponents: .date)
+                                FieldErrorText(message: err(i, "dueDate"))
+                                FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
+                                TextField("Descrição", text: $row.description, prompt: Text("Ex.: Honorários iniciais"))
+                                    .accessibilityIdentifier("financial.descricao")
+                                FieldErrorText(message: err(i, "description"))
+                                if editing == nil { Toggle("Repetir mensalmente", isOn: $row.recurring) }
+                                if rows.count > 1 {
+                                    Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
+                                }
+                            } header: {
+                                if rows.count > 1 { Text("Linha \(i + 1)") }
+                            }
+                        }
+                        if editing == nil {
+                            Section {
+                                Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
+                                Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
+                                    .orvyaAddField()
+                                    .disabled(rows.count >= 60)
+                                FieldErrorText(message: runner.message(for: "items"))
+                            } footer: {
+                                if rows.contains(where: \.recurring) { Text("Linhas com \"Repetir mensalmente\" geram 12 parcelas mensais.") }
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -685,60 +678,63 @@ struct FinExpenseFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if locked {
-                    Section { BannerView(text: "Despesa já faturada não pode ser alterada. Cancele a fatura antes.", tone: .warning, systemImage: "lock") }
-                }
-                if attachmentPending {
-                    Section { BannerView(text: "Os dados da despesa foram salvos, mas o envio dos anexos falhou. Salvar tenta enviar os anexos de novo.") }
-                }
-                FinFormError(runner: runner)
-                Section {
-                    Picker("Tipo de despesa", selection: $kind) {
-                        Text("Despesa").tag("CLIENT_EXPENSE")
-                        Text("Adiantamento").tag("ADVANCE")
+                Group {
+                    if locked {
+                        Section { BannerView(text: "Despesa já faturada não pode ser alterada. Cancele a fatura antes.", tone: .warning, systemImage: "lock") }
                     }
-                    .pickerStyle(.segmented)
-                }
-                FinBillingLinkFields(link: $link, client: $client, responsibleId: $responsibleId, members: members, runner: runner, linkRequired: false)
-                ForEach($rows) { $row in
-                    let i = rows.firstIndex { $0.id == row.id } ?? 0
+                    if attachmentPending {
+                        Section { BannerView(text: "Os dados da despesa foram salvos, mas o envio dos anexos falhou. Salvar tenta enviar os anexos de novo.") }
+                    }
+                    FinFormError(runner: runner)
                     Section {
-                        DatePicker("Data", selection: $row.date.finDate, displayedComponents: .date)
-                        FieldErrorText(message: err(i, "date"))
-                        FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
-                        TextField("Descrição", text: $row.description, prompt: Text(kind == "ADVANCE" ? "Ex.: Adiantamento para custas" : "Ex.: Custas iniciais"))
-                            .accessibilityIdentifier("financial.descricao")
-                        FieldErrorText(message: err(i, "description"))
-                        if i == 0 && !existing.isEmpty {
-                            ForEach(existing, id: \.index) { a in
-                                Button {
-                                    if let id = editing?.id {
-                                        Task { await previewer.open({ try await session.finBilling.downloadExpenseAttachment(id, index: a.index, name: a.name) }, toasts: toasts) }
-                                    }
-                                } label: { Label(a.name, systemImage: "paperclip") }
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        if !locked { Button(role: .destructive) { removing = a } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
-                                    }
+                        Picker("Tipo de despesa", selection: $kind) {
+                            Text("Despesa").tag("CLIENT_EXPENSE")
+                            Text("Adiantamento").tag("ADVANCE")
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    FinBillingLinkFields(link: $link, client: $client, responsibleId: $responsibleId, members: members, runner: runner, linkRequired: false)
+                    ForEach($rows) { $row in
+                        let i = rows.firstIndex { $0.id == row.id } ?? 0
+                        Section {
+                            DatePicker("Data", selection: $row.date.finDate, displayedComponents: .date)
+                            FieldErrorText(message: err(i, "date"))
+                            FinMoneyField(title: "Valor", text: $row.value, error: err(i, "value"))
+                            TextField("Descrição", text: $row.description, prompt: Text(kind == "ADVANCE" ? "Ex.: Adiantamento para custas" : "Ex.: Custas iniciais"))
+                                .accessibilityIdentifier("financial.descricao")
+                            FieldErrorText(message: err(i, "description"))
+                            if i == 0 && !existing.isEmpty {
+                                ForEach(existing, id: \.index) { a in
+                                    Button {
+                                        if let id = editing?.id {
+                                            Task { await previewer.open({ try await session.finBilling.downloadExpenseAttachment(id, index: a.index, name: a.name) }, toasts: toasts) }
+                                        }
+                                    } label: { Label(a.name, systemImage: "paperclip") }
+                                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                            if !locked { Button(role: .destructive) { removing = a } label: { Label("Remover", systemImage: OrvyaIcon.delete) } }
+                                        }
+                                }
                             }
+                            PickedFilesList(files: $row.files)
+                            if !locked { AttachmentPicker(files: $row.files, label: "Carregar documento (comprovante)") }
+                            if rows.count > 1 {
+                                Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
+                            }
+                        } header: {
+                            if rows.count > 1 { Text("Linha \(i + 1)") }
                         }
-                        PickedFilesList(files: $row.files)
-                        if !locked { AttachmentPicker(files: $row.files, label: "Carregar documento (comprovante)") }
-                        if rows.count > 1 {
-                            Button("Remover linha", role: .destructive) { rows.removeAll { $0.id == row.id } }
+                    }
+                    if editing == nil {
+                        Section {
+                            Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
+                            Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
+                                .orvyaAddField()
+                                .disabled(rows.count >= 60)
+                            FieldErrorText(message: runner.message(for: "items"))
                         }
-                    } header: {
-                        if rows.count > 1 { Text("Linha \(i + 1)") }
                     }
                 }
-                if editing == nil {
-                    Section {
-                        Stepper("\(addCount) \(addCount == 1 ? "linha" : "linhas")", value: $addCount, in: 1...20)
-                        Button { addRows() } label: { Label("Adicionar linhas", systemImage: "plus") }
-                            .orvyaAddField()
-                            .disabled(rows.count >= 60)
-                        FieldErrorText(message: runner.message(for: "items"))
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

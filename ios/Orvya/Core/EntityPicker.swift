@@ -55,17 +55,20 @@ struct SuggestSearchList: View {
 
     var body: some View {
         List {
-            ForEach(results) { option in
-                Button {
-                    onSelect(option)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(option.label).foregroundStyle(Color.orvyaInk).lineLimit(2)
-                        if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+            Group {
+                ForEach(results) { option in
+                    Button {
+                        onSelect(option)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(option.label).foregroundStyle(Color.orvyaInk).lineLimit(2)
+                            if let sub = option.sublabel, !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+                        }
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay {
@@ -130,30 +133,33 @@ struct MemberPicker: View {
 
     var body: some View {
         List {
-            ForEach(shown) { m in
-                Button {
-                    if single {
-                        selection = [m.userId]
-                        dismiss()
-                    } else if selection.contains(m.userId) {
-                        selection.remove(m.userId)
-                    } else {
-                        selection.insert(m.userId)
-                    }
-                } label: {
-                    HStack {
-                        AvatarView(name: m.name, size: 28)
-                        VStack(alignment: .leading) {
-                            Text(m.name).foregroundStyle(Color.orvyaInk).lineLimit(1)
-                            if let e = m.email { Text(e).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+            Group {
+                ForEach(shown) { m in
+                    Button {
+                        if single {
+                            selection = [m.userId]
+                            dismiss()
+                        } else if selection.contains(m.userId) {
+                            selection.remove(m.userId)
+                        } else {
+                            selection.insert(m.userId)
                         }
-                        Spacer()
-                        if selection.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityHidden(true) }
+                    } label: {
+                        HStack {
+                            AvatarView(name: m.name, size: 28)
+                            VStack(alignment: .leading) {
+                                Text(m.name).foregroundStyle(Color.orvyaInk).lineLimit(1)
+                                if let e = m.email { Text(e).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                            Spacer()
+                            if selection.contains(m.userId) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary).accessibilityHidden(true) }
+                        }
                     }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(selection.contains(m.userId) ? .isSelected : [])
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(selection.contains(m.userId) ? .isSelected : [])
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay {

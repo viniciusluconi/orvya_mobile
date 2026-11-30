@@ -56,112 +56,115 @@ struct FinChargeFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let reviewLabel {
+                Group {
+                    if let reviewLabel {
+                        Section {
+                            Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
+                        }
+                    }
+                    FinFormError(runner: runner)
                     Section {
-                        Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                        if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
-                    }
-                }
-                FinFormError(runner: runner)
-                Section {
-                    if let e = editing {
-                        InfoRow(label: "Cliente", value: e.customerName + (e.installmentNumber.map { " · parcela \($0.raw)" } ?? ""))
-                    } else {
-                        EntityPicker(title: "Cliente", type: .contact, selection: $client, allowsClear: false, placeholder: "Selecione o cliente")
-                        FieldErrorText(message: runner.message(for: "contactId"))
-                        if client != nil && missingDocument {
-                            Text("O CPF/CNPJ do cliente é obrigatório no \(providerName). Complete o cadastro do contato.").font(.orvya(.footnote)).foregroundStyle(Color.statusWarning)
-                            if let id = client?.id {
-                                NavigationLink(value: AppRoute.contact(id: id)) { Text("Abrir o contato") }
+                        if let e = editing {
+                            InfoRow(label: "Cliente", value: e.customerName + (e.installmentNumber.map { " · parcela \($0.raw)" } ?? ""))
+                        } else {
+                            EntityPicker(title: "Cliente", type: .contact, selection: $client, allowsClear: false, placeholder: "Selecione o cliente")
+                            FieldErrorText(message: runner.message(for: "contactId"))
+                            if client != nil && missingDocument {
+                                Text("O CPF/CNPJ do cliente é obrigatório no \(providerName). Complete o cadastro do contato.").font(.orvya(.footnote)).foregroundStyle(Color.statusWarning)
+                                if let id = client?.id {
+                                    NavigationLink(value: AppRoute.contact(id: id)) { Text("Abrir o contato") }
+                                }
                             }
                         }
-                    }
-                    if locked { Text("Depois de emitida, só o vencimento pode ser alterado.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                    Picker("Forma de pagamento", selection: $billingType) {
-                        Text("Selecione").tag("")
-                        ForEach(FinChargeLabels.billingTypeOrder.filter { caps.types.contains($0) || $0 == billingType }, id: \.self) { t in
-                            Text(FinChargeLabels.billingTypes[t] ?? t).tag(t)
-                        }
-                    }
-                    .disabled(locked)
-                    FieldErrorText(message: runner.message(for: "billingType"))
-                    FinMoneyField(title: installments > 1 ? "Valor total" : "Valor", text: $value, error: runner.message(for: "value"))
-                        .disabled(locked)
-                    if !isEditing && parcelable {
-                        Picker("Parcelas", selection: $installments) {
-                            ForEach(1...12, id: \.self) { n in
-                                let each = amount / Decimal(n)
-                                Text(n == 1 && !carnet ? "À vista (\(BR.money(amount)))" : "\(n)x de \(BR.money(each))").tag(n)
+                        if locked { Text("Depois de emitida, só o vencimento pode ser alterado.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                        Picker("Forma de pagamento", selection: $billingType) {
+                            Text("Selecione").tag("")
+                            ForEach(FinChargeLabels.billingTypeOrder.filter { caps.types.contains($0) || $0 == billingType }, id: \.self) { t in
+                                Text(FinChargeLabels.billingTypes[t] ?? t).tag(t)
                             }
                         }
-                        .disabled(amount <= 0)
-                        FieldErrorText(message: runner.message(for: "installmentCount"))
-                    }
-                    DatePicker(installments > 1 ? "Vencimento da 1ª parcela" : "Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
-                    FieldErrorText(message: runner.message(for: "dueDate") ?? (dueDate < session.finAccess.today && (!isEditing || dueDate != editing?.due) ? "A data de vencimento deve ser hoje ou futura." : nil))
-                } header: { Text("Dados da cobrança") }
+                        .disabled(locked)
+                        FieldErrorText(message: runner.message(for: "billingType"))
+                        FinMoneyField(title: installments > 1 ? "Valor total" : "Valor", text: $value, error: runner.message(for: "value"))
+                            .disabled(locked)
+                        if !isEditing && parcelable {
+                            Picker("Parcelas", selection: $installments) {
+                                ForEach(1...12, id: \.self) { n in
+                                    let each = amount / Decimal(n)
+                                    Text(n == 1 && !carnet ? "À vista (\(BR.money(amount)))" : "\(n)x de \(BR.money(each))").tag(n)
+                                }
+                            }
+                            .disabled(amount <= 0)
+                            FieldErrorText(message: runner.message(for: "installmentCount"))
+                        }
+                        DatePicker(installments > 1 ? "Vencimento da 1ª parcela" : "Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
+                        FieldErrorText(message: runner.message(for: "dueDate") ?? (dueDate < session.finAccess.today && (!isEditing || dueDate != editing?.due) ? "A data de vencimento deve ser hoje ou futura." : nil))
+                    } header: { Text("Dados da cobrança") }
 
-                Section("Juros e multa") {
-                    FinPercentField(title: "Juros ao mês", text: $interest, error: runner.message(for: "interestPct")).disabled(locked)
-                    Picker("Multa por atraso", selection: $fineType) {
-                        Text("Percentual").tag("PERCENTAGE")
-                        if caps.allowsFixedFine { Text("Valor fixo").tag("FIXED") }
-                    }
-                    .disabled(locked)
-                    if fineType == "FIXED" {
-                        FinMoneyField(title: "Valor da multa", text: $fine, error: runner.message(for: "fine.value"), identifier: "financial.multa").disabled(locked)
-                    } else {
-                        FinPercentField(title: "Valor da multa", text: $fine, error: runner.message(for: "fine.value")).disabled(locked)
-                    }
-                }
-
-                Section {
-                    Picker("Desconto", selection: $discountType) {
-                        Text("Percentual").tag("PERCENTAGE")
-                        Text("Valor fixo").tag("FIXED")
-                    }
-                    .disabled(locked || carnet)
-                    if discountType == "FIXED" {
-                        FinMoneyField(title: "Valor do desconto", text: $discount, error: runner.message(for: "discount.value"), identifier: "financial.desconto").disabled(locked || carnet)
-                    } else {
-                        FinPercentField(title: "Valor do desconto", text: $discount, error: runner.message(for: "discount.value")).disabled(locked || carnet)
-                    }
-                    Picker("Prazo do desconto", selection: $discountDays) {
-                        ForEach(Self.discountDayOptions, id: \.self) { d in
-                            Text(d == 0 ? "Até o dia do vencimento" : "Até \(d) dia\(d > 1 ? "s" : "") antes do vencimento").tag(d)
+                    Section("Juros e multa") {
+                        FinPercentField(title: "Juros ao mês", text: $interest, error: runner.message(for: "interestPct")).disabled(locked)
+                        Picker("Multa por atraso", selection: $fineType) {
+                            Text("Percentual").tag("PERCENTAGE")
+                            if caps.allowsFixedFine { Text("Valor fixo").tag("FIXED") }
+                        }
+                        .disabled(locked)
+                        if fineType == "FIXED" {
+                            FinMoneyField(title: "Valor da multa", text: $fine, error: runner.message(for: "fine.value"), identifier: "financial.multa").disabled(locked)
+                        } else {
+                            FinPercentField(title: "Valor da multa", text: $fine, error: runner.message(for: "fine.value")).disabled(locked)
                         }
                     }
-                    .disabled(locked || carnet || FinFormat.number(discount) == 0)
-                } header: {
-                    Text("Desconto")
-                } footer: {
-                    if carnet { Text("O carnê não aceita desconto para pagamento antecipado.") }
-                }
 
-                Section {
-                    TextField("Descrição", text: $descriptionText, axis: .vertical)
-                        .lineLimit(2...5)
-                        .disabled(locked)
-                        .onChange(of: descriptionText) { _, v in if v.count > 500 { descriptionText = String(v.prefix(500)) } }
-                        .accessibilityIdentifier("financial.descricao")
-                    FieldErrorText(message: runner.message(for: "description"))
-                    if !isEditing {
-                        Toggle(printable || billingType.isEmpty ? "Imprimir depois de emitir" : "Imprimir depois de emitir (só boleto e carnê)", isOn: $printAfter)
-                            .disabled(!printable)
+                    Section {
+                        Picker("Desconto", selection: $discountType) {
+                            Text("Percentual").tag("PERCENTAGE")
+                            Text("Valor fixo").tag("FIXED")
+                        }
+                        .disabled(locked || carnet)
+                        if discountType == "FIXED" {
+                            FinMoneyField(title: "Valor do desconto", text: $discount, error: runner.message(for: "discount.value"), identifier: "financial.desconto").disabled(locked || carnet)
+                        } else {
+                            FinPercentField(title: "Valor do desconto", text: $discount, error: runner.message(for: "discount.value")).disabled(locked || carnet)
+                        }
+                        Picker("Prazo do desconto", selection: $discountDays) {
+                            ForEach(Self.discountDayOptions, id: \.self) { d in
+                                Text(d == 0 ? "Até o dia do vencimento" : "Até \(d) dia\(d > 1 ? "s" : "") antes do vencimento").tag(d)
+                            }
+                        }
+                        .disabled(locked || carnet || FinFormat.number(discount) == 0)
+                    } header: {
+                        Text("Desconto")
+                    } footer: {
+                        if carnet { Text("O carnê não aceita desconto para pagamento antecipado.") }
                     }
-                    if caps.allowsPostalService {
-                        Toggle("Enviar via Correios", isOn: $postal)
+
+                    Section {
+                        TextField("Descrição", text: $descriptionText, axis: .vertical)
+                            .lineLimit(2...5)
+                            .disabled(locked)
+                            .onChange(of: descriptionText) { _, v in if v.count > 500 { descriptionText = String(v.prefix(500)) } }
+                            .accessibilityIdentifier("financial.descricao")
+                        FieldErrorText(message: runner.message(for: "description"))
+                        if !isEditing {
+                            Toggle(printable || billingType.isEmpty ? "Imprimir depois de emitir" : "Imprimir depois de emitir (só boleto e carnê)", isOn: $printAfter)
+                                .disabled(!printable)
+                        }
+                        if caps.allowsPostalService {
+                            Toggle("Enviar via Correios", isOn: $postal)
+                        }
+                    } footer: {
+                        if caps.allowsPostalService {
+                            Text("Descrição impressa no boleto (até 500 caracteres). Pelos Correios, o \(providerName) imprime e envia o boleto ao endereço do cliente, mediante tarifa.")
+                        } else {
+                            Text("Descrição impressa no boleto (até 500 caracteres).")
+                        }
                     }
-                } footer: {
-                    if caps.allowsPostalService {
-                        Text("Descrição impressa no boleto (até 500 caracteres). Pelos Correios, o \(providerName) imprime e envia o boleto ao endereço do cliente, mediante tarifa.")
-                    } else {
-                        Text("Descrição impressa no boleto (até 500 caracteres).")
+                    if isEditing {
+                        Section { Text("O cliente recebe a cobrança atualizada.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
                     }
                 }
-                if isEditing {
-                    Section { Text("O cliente recebe a cobrança atualizada.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -289,19 +292,22 @@ struct FinChargeInvoiceSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let reviewLabel {
-                    Section {
-                        Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                        if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
+                Group {
+                    if let reviewLabel {
+                        Section {
+                            Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
+                        }
+                    }
+                    if let v = view.value {
+                        if v.canIssue { form } else { existing(v) }
+                    } else if let error = view.error {
+                        ErrorStateView(error: error) { await load() }
+                    } else {
+                        HStack { Spacer(); ProgressView(); Spacer() }
                     }
                 }
-                if let v = view.value {
-                    if v.canIssue { form } else { existing(v) }
-                } else if let error = view.error {
-                    ErrorStateView(error: error) { await load() }
-                } else {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -436,17 +442,20 @@ struct FinMunicipalServicePicker: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(results) { s in
-                    Button {
-                        onSelect(s)
-                        dismiss()
-                    } label: {
-                        VStack(alignment: .leading) {
-                            Text(s.description).foregroundStyle(Color.orvyaInk)
-                            if let iss = s.issTax { Text("ISS \(FinFormat.numberInput(iss))%").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                Group {
+                    ForEach(results) { s in
+                        Button {
+                            onSelect(s)
+                            dismiss()
+                        } label: {
+                            VStack(alignment: .leading) {
+                                Text(s.description).foregroundStyle(Color.orvyaInk)
+                                if let iss = s.issTax { Text("ISS \(FinFormat.numberInput(iss))%").font(.orvya(.caption)).foregroundStyle(.secondary) }
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .overlay {
@@ -507,46 +516,49 @@ struct FinLinkEntrySheet: View {
     var body: some View {
         NavigationStack {
             List {
-                if let reviewLabel {
+                Group {
+                    if let reviewLabel {
+                        Section {
+                            Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
+                        }
+                    }
                     Section {
-                        Text(reviewLabel).font(.orvya(.footnote)).foregroundStyle(.secondary)
-                        if let onStopReview { Button("Encerrar revisão", role: .destructive) { onStopReview(); dismiss() } }
-                    }
-                }
-                Section {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(charge.customerName)
-                        Text("\(BR.money(charge.value)) · vencimento \(BR.date(charge.due)) · Nº \(charge.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
-                    }
-                } footer: {
-                    Text("O lançamento vinculado recebe a baixa quando o pagamento for confirmado.")
-                }
-                if let error = runner.error { Section { Text(error.userMessage).foregroundStyle(Color.statusDanger) } }
-                Section("Lançamentos em aberto") {
-                    if let list = entries.value {
-                        let options = list.filter(compatible)
-                        if options.isEmpty {
-                            Text("Nenhum lançamento compatível. Crie uma entrada em aberto nesta conta, de \(BR.money(charge.value)).").foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(charge.customerName)
+                            Text("\(BR.money(charge.value)) · vencimento \(BR.date(charge.due)) · Nº \(charge.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
                         }
-                        ForEach(options) { e in
-                            Button { entryId = e.id } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(e.description).foregroundStyle(Color.orvyaInk)
-                                        Text("\(e.counterpart?.name ?? "Sem cliente") · vence \(BR.date(e.dueDate)) · \(BR.money(e.value))").font(.orvya(.caption)).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if entryId == e.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
-                                }
+                    } footer: {
+                        Text("O lançamento vinculado recebe a baixa quando o pagamento for confirmado.")
+                    }
+                    if let error = runner.error { Section { Text(error.userMessage).foregroundStyle(Color.statusDanger) } }
+                    Section("Lançamentos em aberto") {
+                        if let list = entries.value {
+                            let options = list.filter(compatible)
+                            if options.isEmpty {
+                                Text("Nenhum lançamento compatível. Crie uma entrada em aberto nesta conta, de \(BR.money(charge.value)).").foregroundStyle(.secondary)
                             }
-                            .accessibilityAddTraits(entryId == e.id ? .isSelected : [])
+                            ForEach(options) { e in
+                                Button { entryId = e.id } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(e.description).foregroundStyle(Color.orvyaInk)
+                                            Text("\(e.counterpart?.name ?? "Sem cliente") · vence \(BR.date(e.dueDate)) · \(BR.money(e.value))").font(.orvya(.caption)).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        if entryId == e.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                                    }
+                                }
+                                .accessibilityAddTraits(entryId == e.id ? .isSelected : [])
+                            }
+                        } else if let error = entries.error {
+                            ErrorStateView(error: error) { await load() }
+                        } else {
+                            ProgressView()
                         }
-                    } else if let error = entries.error {
-                        ErrorStateView(error: error) { await load() }
-                    } else {
-                        ProgressView()
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .searchable(text: $q, prompt: "Buscar lançamento")
@@ -613,14 +625,17 @@ struct FinLinkContactSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                FinFormError(runner: runner)
-                if let d = state.value {
-                    content(d)
-                } else if let error = state.error {
-                    ErrorStateView(error: error) { await load() }
-                } else {
-                    HStack { ProgressView(); Text("Procurando contatos com o mesmo CPF/CNPJ…").foregroundStyle(.secondary) }
+                Group {
+                    FinFormError(runner: runner)
+                    if let d = state.value {
+                        content(d)
+                    } else if let error = state.error {
+                        ErrorStateView(error: error) { await load() }
+                    } else {
+                        HStack { ProgressView(); Text("Procurando contatos com o mesmo CPF/CNPJ…").foregroundStyle(.secondary) }
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Vincular contato")
@@ -765,26 +780,29 @@ struct FinChargeActionSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text(rows.count == 1 ? rows[0].customerName + " — " + BR.money(rows[0].value) : "\(rows.count) cobrança(s) selecionada(s).") }
-                switch action {
-                case .dueDate:
-                    Section {
-                        DatePicker("Novo vencimento", selection: $dueDate.finDate, displayedComponents: .date)
-                        if rows.count == 1, let d = rows[0].due { Text("Vencimento atual: \(BR.date(d)).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                    } footer: { Text("Posterior a hoje. Carnês são alterados por parcela.") }
-                case .email:
-                    Section {
-                        TextField("E-mail de destino", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    } footer: { if rows.count > 1 { Text("Em branco, usa o e-mail do cliente de cada cobrança.") } }
-                case .note:
-                    Section {
-                        TextField("Anotação", text: $note, axis: .vertical).lineLimit(2...5)
-                            .onChange(of: note) { _, v in if v.count > 255 { note = String(v.prefix(255)) } }
-                    } footer: { Text("Fica registrada no histórico da cobrança na Efí.") }
-                case .settle:
-                    Section { Text("A baixa manual fica registrada na Efí, sem movimentar valores na conta. Carnês recebem a baixa por parcela.").font(.orvya(.footnote)) }
+                Group {
+                    Section { Text(rows.count == 1 ? rows[0].customerName + " — " + BR.money(rows[0].value) : "\(rows.count) cobrança(s) selecionada(s).") }
+                    switch action {
+                    case .dueDate:
+                        Section {
+                            DatePicker("Novo vencimento", selection: $dueDate.finDate, displayedComponents: .date)
+                            if rows.count == 1, let d = rows[0].due { Text("Vencimento atual: \(BR.date(d)).").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                        } footer: { Text("Posterior a hoje. Carnês são alterados por parcela.") }
+                    case .email:
+                        Section {
+                            TextField("E-mail de destino", text: $email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        } footer: { if rows.count > 1 { Text("Em branco, usa o e-mail do cliente de cada cobrança.") } }
+                    case .note:
+                        Section {
+                            TextField("Anotação", text: $note, axis: .vertical).lineLimit(2...5)
+                                .onChange(of: note) { _, v in if v.count > 255 { note = String(v.prefix(255)) } }
+                        } footer: { Text("Fica registrada no histórico da cobrança na Efí.") }
+                    case .settle:
+                        Section { Text("A baixa manual fica registrada na Efí, sem movimentar valores na conta. Carnês recebem a baixa por parcela.").font(.orvya(.footnote)) }
+                    }
+                    if running && !progress.isEmpty { Section { HStack { ProgressView(); Text(progress) } } }
                 }
-                if running && !progress.isEmpty { Section { HStack { ProgressView(); Text(progress) } } }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

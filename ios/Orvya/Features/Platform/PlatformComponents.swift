@@ -105,27 +105,30 @@ struct PlatformReasonSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let message { Section { Text(message).font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
-                if !presets.isEmpty {
-                    Section("Motivo") {
-                        Picker("Motivo", selection: $choice) {
-                            ForEach(presets, id: \.self) { Text($0).tag($0) }
-                            Text("Outro motivo").tag("__other")
+                Group {
+                    if let message { Section { Text(message).font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
+                    if !presets.isEmpty {
+                        Section("Motivo") {
+                            Picker("Motivo", selection: $choice) {
+                                ForEach(presets, id: \.self) { Text($0).tag($0) }
+                                Text("Outro motivo").tag("__other")
+                            }
+                            .pickerStyle(.inline)
+                            .labelsHidden()
                         }
-                        .pickerStyle(.inline)
-                        .labelsHidden()
                     }
-                }
-                if presets.isEmpty || choice == "__other" {
-                    Section {
-                        TextField("Descreva o motivo", text: $other, axis: .vertical)
-                            .lineLimit(3...6)
-                            .accessibilityIdentifier("platform.reason")
-                    } footer: {
-                        Text("\(other.count)/\(maxLength)")
+                    if presets.isEmpty || choice == "__other" {
+                        Section {
+                            TextField("Descreva o motivo", text: $other, axis: .vertical)
+                                .lineLimit(3...6)
+                                .accessibilityIdentifier("platform.reason")
+                        } footer: {
+                            Text("\(other.count)/\(maxLength)")
+                        }
                     }
+                    if let error { Section { FieldErrorText(message: error) } }
                 }
-                if let error { Section { FieldErrorText(message: error) } }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

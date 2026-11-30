@@ -125,8 +125,7 @@ struct OrvyaSearchBar: View {
             .accessibilityLabel("Fechar a pesquisa")
             .accessibilityIdentifier("search.cancel")
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
+        .padding(.horizontal, OrvyaLayout.margin)
         .padding(.vertical, 8)
         .background(Color.orvyaCanvas)
     }

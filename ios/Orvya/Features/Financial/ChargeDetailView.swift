@@ -165,40 +165,43 @@ struct ChargeDetailView: View {
         let link = links.view ?? links.pdf ?? r.paymentLink
         let customer = detail?.customer
         return List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(r.customerName).font(.orvya(.headline))
-                    Text(BR.money(r.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
-                    StatusBadge(text: r.stateLabel, tone: .finChargeGroup(r.group))
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(r.customerName).font(.orvya(.headline))
+                        Text(BR.money(r.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
+                        StatusBadge(text: r.stateLabel, tone: .finChargeGroup(r.group))
+                    }
+                    .accessibilityElement(children: .combine)
+                    InfoRow(label: "Nº", value: r.id)
+                    if let p = detail?.carnet { InfoRow(label: "Parcela", value: parcelLabel(p)) }
+                    InfoRow(label: "Vencimento", value: BR.date(r.due))
+                    InfoRow(label: "Emissão", value: r.created.map { BR.date($0) })
+                    if let paid = r.paid { InfoRow(label: "Pagamento", value: BR.date(paid)) }
+                    InfoRow(label: "Forma de pagamento", value: r.typeLabel)
+                    InfoRow(label: "Descrição", value: r.description)
+                    if let net = r.netValue { InfoRow(label: "Valor líquido", value: BR.money(net)) }
+                    if let fine = r.fine?.value, fine.double > 0 { InfoRow(label: "Multa", value: r.fine?.type == "FIXED" ? BR.money(fine.raw) : "\(FinFormat.numberInput(fine.double))%") }
+                    if let i = r.interestPct, i > 0 { InfoRow(label: "Juros ao mês", value: "\(FinFormat.numberInput(i))%") }
+                    if let d = r.discount?.value, d.double > 0 { InfoRow(label: "Desconto", value: r.discount?.type == "FIXED" ? BR.money(d.raw) : "\(FinFormat.numberInput(d.double))%") }
+                    if let o = r.origin { InfoRow(label: "Origem", value: o == "bill" ? "Gerada por fatura" : "Gerada por lançamento") }
+                    else if r.source == "PROVIDER" { InfoRow(label: "Origem", value: "Emitida fora do Orvya") }
+                    if let inv = r.invoice { InfoRow(label: "Nota fiscal", value: (FinChargeLabels.invoiceStatuses[inv.status] ?? inv.status) + (inv.number.map { " · nº \($0.raw)" } ?? "")) }
+                    if let contactId = r.contactId {
+                        RouteLink(AppRoute.contact(id: contactId)) { Label("Abrir o contato", systemImage: "person") }
+                    } else if provider?.contactLinks == true {
+                        Text("Sem contato vinculado").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    }
                 }
-                .accessibilityElement(children: .combine)
-                InfoRow(label: "Nº", value: r.id)
-                if let p = detail?.carnet { InfoRow(label: "Parcela", value: parcelLabel(p)) }
-                InfoRow(label: "Vencimento", value: BR.date(r.due))
-                InfoRow(label: "Emissão", value: r.created.map { BR.date($0) })
-                if let paid = r.paid { InfoRow(label: "Pagamento", value: BR.date(paid)) }
-                InfoRow(label: "Forma de pagamento", value: r.typeLabel)
-                InfoRow(label: "Descrição", value: r.description)
-                if let net = r.netValue { InfoRow(label: "Valor líquido", value: BR.money(net)) }
-                if let fine = r.fine?.value, fine.double > 0 { InfoRow(label: "Multa", value: r.fine?.type == "FIXED" ? BR.money(fine.raw) : "\(FinFormat.numberInput(fine.double))%") }
-                if let i = r.interestPct, i > 0 { InfoRow(label: "Juros ao mês", value: "\(FinFormat.numberInput(i))%") }
-                if let d = r.discount?.value, d.double > 0 { InfoRow(label: "Desconto", value: r.discount?.type == "FIXED" ? BR.money(d.raw) : "\(FinFormat.numberInput(d.double))%") }
-                if let o = r.origin { InfoRow(label: "Origem", value: o == "bill" ? "Gerada por fatura" : "Gerada por lançamento") }
-                else if r.source == "PROVIDER" { InfoRow(label: "Origem", value: "Emitida fora do Orvya") }
-                if let inv = r.invoice { InfoRow(label: "Nota fiscal", value: (FinChargeLabels.invoiceStatuses[inv.status] ?? inv.status) + (inv.number.map { " · nº \($0.raw)" } ?? "")) }
-                if let contactId = r.contactId {
-                    NavigationLink(value: AppRoute.contact(id: contactId)) { Label("Abrir o contato", systemImage: "person") }
-                } else if provider?.contactLinks == true {
-                    Text("Sem contato vinculado").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                if let link {
+                    paymentSection(link: link, r: r, pdf: links.pdf)
                 }
+                if let c = customer { customerSection(c, type: title, createdAt: detail?.createdAt) }
+                actionsSection(r)
+                if let h = detail?.history { historySection(h) }
+                if let items = detail?.items, !items.isEmpty { itemsSection(items, total: r.value) }
             }
-            if let link {
-                paymentSection(link: link, r: r, pdf: links.pdf)
-            }
-            if let c = customer { customerSection(c, type: title, createdAt: detail?.createdAt) }
-            actionsSection(r)
-            if let h = detail?.history { historySection(h) }
-            if let items = detail?.items, !items.isEmpty { itemsSection(items, total: r.value) }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -309,60 +312,63 @@ struct ChargeDetailView: View {
         let hasOpen = c.parcels.contains { $0.canceled != true && $0.isOpen }
         let link = c.links?.view ?? c.links?.pdf
         return List {
-            Section {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(c.customer?.name ?? row?.customerName ?? "").font(.orvya(.headline))
-                    Text(BR.money(c.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
-                    StatusBadge(text: c.statusLabel, tone: .finCarnet(c.status))
-                }
-                .accessibilityElement(children: .combine)
-                InfoRow(label: "Carnê", value: "Nº \(c.id.raw)")
-                InfoRow(label: "Parcelas", value: "\(c.paid) de \(c.parcelsCount) pagas")
-                InfoRow(label: "Próximo vencimento", value: c.nextDueDate.flatMap { LocalDate(iso: $0) }.map { BR.date($0) } ?? "—")
-            }
-            if let link, let r = row {
-                paymentSection(link: link, r: r, pdf: c.links?.pdf)
-            } else if let link, let url = URL(string: link) {
-                Section("Pagamento") {
-                    FinCopyRow(label: "Link do carnê", value: link, copiedMessage: "Link copiado.", identifier: "financial.carne.link")
-                    Link(destination: url) { Label("Visualizar carnê", systemImage: "safari") }
-                }
-            }
-            if access.canWrite {
-                Section("Ações do carnê") {
-                    Button {
-                        replicating = FinChargeTemplate(billingType: "CARNET", value: c.value, installmentCount: c.parcelsCount, description: c.items?.first?.name)
-                    } label: { Label("Replicar carnê", systemImage: OrvyaIcon.duplicate) }
-                    if hasOpen {
-                        if row != nil { Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") } }
-                        Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark") }
+            Group {
+                Section {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(c.customer?.name ?? row?.customerName ?? "").font(.orvya(.headline))
+                        Text(BR.money(c.value)).font(.orvya(.title2).monospacedDigit().weight(.semibold))
+                        StatusBadge(text: c.statusLabel, tone: .finCarnet(c.status))
                     }
-                    if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) } }
-                    if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") } }
+                    .accessibilityElement(children: .combine)
+                    InfoRow(label: "Carnê", value: "Nº \(c.id.raw)")
+                    InfoRow(label: "Parcelas", value: "\(c.paid) de \(c.parcelsCount) pagas")
+                    InfoRow(label: "Próximo vencimento", value: c.nextDueDate.flatMap { LocalDate(iso: $0) }.map { BR.date($0) } ?? "—")
                 }
-            }
-            if let cu = c.customer { customerSection(cu, type: "Carnê", createdAt: c.createdAt) }
-            Section("Parcelas") {
-                ForEach(c.parcels) { p in
-                    NavigationLink {
-                        if let accountId { ChargeDetailView(accountId: accountId, row: p, provider: provider) { Task { await load(); onChange() } } }
-                    } label: {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Parcela \(p.installmentNumber?.raw ?? "—")")
-                                Text("Vencimento \(BR.date(p.due)) · Nº \(p.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            VStack(alignment: .trailing, spacing: 2) {
-                                Text(BR.money(p.value)).font(.orvya(.body).monospacedDigit())
-                                StatusBadge(text: p.stateLabel, tone: p.canceled == true ? .neutral : .finChargeGroup(p.group))
+                if let link, let r = row {
+                    paymentSection(link: link, r: r, pdf: c.links?.pdf)
+                } else if let link, let url = URL(string: link) {
+                    Section("Pagamento") {
+                        FinCopyRow(label: "Link do carnê", value: link, copiedMessage: "Link copiado.", identifier: "financial.carne.link")
+                        Link(destination: url) { Label("Visualizar carnê", systemImage: "safari") }
+                    }
+                }
+                if access.canWrite {
+                    Section("Ações do carnê") {
+                        Button {
+                            replicating = FinChargeTemplate(billingType: "CARNET", value: c.value, installmentCount: c.parcelsCount, description: c.items?.first?.name)
+                        } label: { Label("Replicar carnê", systemImage: OrvyaIcon.duplicate) }
+                        if hasOpen {
+                            if row != nil { Button { action = .email } label: { Label("Enviar por e-mail", systemImage: "envelope") } }
+                            Button(role: .destructive) { confirmCancelCarnet = true } label: { DestructiveLabel("Cancelar carnê", systemImage: "xmark") }
+                        }
+                        if row != nil { Button { noting = true } label: { Label("Adicionar anotação", systemImage: OrvyaIcon.addNote) } }
+                        if let id = carnetId { Button { Task { await printBoleto(["carnet:\(id)"]) } } label: { Label("Baixar PDF", systemImage: "arrow.down.doc") } }
+                    }
+                }
+                if let cu = c.customer { customerSection(cu, type: "Carnê", createdAt: c.createdAt) }
+                Section("Parcelas") {
+                    ForEach(c.parcels) { p in
+                        NavigationLink {
+                            if let accountId { ChargeDetailView(accountId: accountId, row: p, provider: provider) { Task { await load(); onChange() } } }
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Parcela \(p.installmentNumber?.raw ?? "—")")
+                                    Text("Vencimento \(BR.date(p.due)) · Nº \(p.id)").font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing, spacing: 2) {
+                                    Text(BR.money(p.value)).font(.orvya(.body).monospacedDigit())
+                                    StatusBadge(text: p.stateLabel, tone: p.canceled == true ? .neutral : .finChargeGroup(p.group))
+                                }
                             }
                         }
                     }
                 }
+                if let h = c.history { historySection(h) }
+                if let items = c.items, !items.isEmpty { itemsSection(items, total: c.value) }
             }
-            if let h = c.history { historySection(h) }
-            if let items = c.items, !items.isEmpty { itemsSection(items, total: c.value) }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)

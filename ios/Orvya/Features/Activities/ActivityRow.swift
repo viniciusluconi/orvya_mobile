@@ -3,14 +3,16 @@ import SwiftUI
 
 /// Linha de atividade das listas (agenda e outras listas de atividades), no padrão do Astrea: a legenda do tipo na cor dele, o
 /// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora da agenda, o responsável,
-/// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone: fundo no tom
-/// do tipo, a barra do tipo à esquerda e o horário (início e fim) à direita.
+/// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone, sem fundo e sem
+/// cantos arredondados: a barra na cor do tipo à esquerda, "[Tipo] Título" numa linha, as partes (ou o assunto do
+/// atendimento) na linha de baixo, as duas com "..." quando não cabem, e o horário (início e fim) à direita (pedido do
+/// dono do produto em 30/11/2026).
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
     let center: ActivityActionCenter
     var showsDate = true
-    /// Bloco no tom do tipo (lista por dia da agenda) no lugar da linha entre divisórias.
+    /// Bloco com a barra do tipo (lista por dia da agenda) no lugar da linha entre divisórias.
     var bordered = false
     /// Responsável na linha da data (a agenda não mostra, por decisão do dono do produto em 29/11/2026).
     var showsResponsible = true
@@ -36,21 +38,20 @@ struct ActivityRow: View {
 
     @ViewBuilder private var label: some View {
         if bordered {
-            // Como os eventos do Calendário do iPhone: o fundo no tom claro do tipo, a barra do tipo à esquerda (o recorte
-            // arredondado do cartão acompanha) e o horário à direita.
+            // Como os eventos do Calendário do iPhone: sem fundo e sem recorte (que cortava a barra), a barra na cor do
+            // tipo à esquerda, na altura do texto, e o horário à direita.
             HStack(alignment: .top, spacing: 12) {
-                details
+                blockDetails
                 timeColumn
             }
-            .padding(.vertical, 12)
-            .padding(.leading, 16)
-            .padding(.trailing, 14)
+            .padding(.vertical, 8)
+            .padding(.leading, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(activity.type.tint.opacity(0.12))
             .overlay(alignment: .leading) {
-                Rectangle()
+                Capsule()
                     .fill(activity.type.tint)
                     .frame(width: 4)
+                    .padding(.vertical, 8)
                     .accessibilityHidden(true)
             }
         } else {
@@ -84,6 +85,31 @@ struct ActivityRow: View {
                 .lineLimit(1)
                 .fixedSize()
         }
+    }
+
+    /// Texto do bloco da agenda: "[Tipo] Título" e, embaixo, as partes do processo (ou o assunto do atendimento), cada um
+    /// numa linha só, com "..." no fim quando não cabe. Situação (concluída, cancelada, atrasada) vai na leitura de tela.
+    private var blockDetails: some View {
+        let a = activity
+        return VStack(alignment: .leading, spacing: 2) {
+            Text("[\(a.type.label)] \(a.title)")
+                .font(.orvya(.body, weight: .semibold))
+                .strikethrough(!a.isOpen)
+                .foregroundStyle(a.isOpen ? Color.orvyaInk : Color.graphite)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            if let parties = a.matter?.title ?? a.consultation?.subject {
+                Text(parties)
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue([a.isDone ? "Concluída" : nil, a.isCanceled ? "Cancelada" : nil, a.isLate ? "Atrasada" : nil,
+                             a.isRecurring ? "Recorrente" : nil].compactMap { $0 }.joined(separator: ", "))
     }
 
     private var details: some View {
@@ -165,11 +191,10 @@ struct ActivityRow: View {
 }
 
 private extension View {
-    /// Recorte e prévia do menu de contexto no formato do cartão: o realce do toque fica dentro da borda.
+    /// Prévia do menu de contexto do bloco da agenda em retângulo reto, sem recorte arredondado (que cortava a barra do tipo).
     @ViewBuilder func cardShape(_ enabled: Bool) -> some View {
         if enabled {
-            clipShape(RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
+            contentShape(.contextMenuPreview, Rectangle())
         } else {
             self
         }

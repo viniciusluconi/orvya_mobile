@@ -85,7 +85,7 @@ struct LoginView: View {
                         .onSubmit { Task { await submit() } }
                         .accessibilityIdentifier("login.password")
                         Button { showPassword.toggle() } label: {
-                            Image(systemName: showPassword ? "eye.slash" : "eye")
+                            Image(systemName: showPassword ? "eye.slash" : "eye").orvyaActionIcon()
                                 .foregroundStyle(Color.orvyaIcon)
                                 .frame(width: 44, height: 44)
                                 .contentShape(Rectangle())
@@ -171,7 +171,8 @@ struct LoginView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.top, 12)
             }
-            .padding(24)
+            .padding(.horizontal, OrvyaLayout.margin)
+            .padding(.vertical, 24)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }

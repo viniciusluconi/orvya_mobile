@@ -21,7 +21,7 @@ struct CalcDateField: View {
                         date = nil
                     } label: {
                         // Área de toque de 44 pt (o ícone sozinho tinha uns 22).
-                        Image(systemName: "xmark.circle.fill")
+                        Image(systemName: "xmark.circle.fill").orvyaActionIcon()
                             .foregroundStyle(.secondary)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
@@ -175,18 +175,21 @@ struct CalcMultiSelect: View {
     var body: some View {
         NavigationLink {
             List {
-                ForEach(options) { o in
-                    Button {
-                        if let i = selection.firstIndex(of: o.value) { selection.remove(at: i) } else { selection.append(o.value) }
-                    } label: {
-                        HStack {
-                            Text(o.label).foregroundStyle(Color.orvyaInk)
-                            Spacer()
-                            if selection.contains(o.value) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                Group {
+                    ForEach(options) { o in
+                        Button {
+                            if let i = selection.firstIndex(of: o.value) { selection.remove(at: i) } else { selection.append(o.value) }
+                        } label: {
+                            HStack {
+                                Text(o.label).foregroundStyle(Color.orvyaInk)
+                                Spacer()
+                                if selection.contains(o.value) { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                            }
                         }
+                        .accessibilityAddTraits(selection.contains(o.value) ? .isSelected : [])
                     }
-                    .accessibilityAddTraits(selection.contains(o.value) ? .isSelected : [])
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(title)

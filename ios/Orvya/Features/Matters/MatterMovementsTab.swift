@@ -29,50 +29,53 @@ struct MatterMovementsTab: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                if !matter.instances.isEmpty {
-                    Section {
-                        Picker("Instância", selection: $instanceId) {
-                            Text("Todas as instâncias").tag("")
-                            Text("Processo principal").tag("ROOT")
-                            ForEach(matter.instances) { i in Text(i.label).tag(i.id) }
-                        }
-                        .accessibilityIdentifier("matters.andamentos.instancia")
-                    }
-                }
-                Section {
-                    if loading && items.isEmpty {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                    } else if let error, items.isEmpty {
-                        ErrorStateView(error: error) { await reload() }
-                            .listRowBackground(Color.clear)
-                    } else if items.isEmpty {
-                        EmptyStateView(title: "Nenhum andamento", systemImage: "clock.arrow.circlepath")
-                            .listRowBackground(Color.clear)
-                    }
-                    ForEach(items) { mv in
-                        MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
-                                          showActions: true, open: open, onChanged: { await changed() })
-                            .id(mv.id)
-                            .listRowBackground(highlighted == mv.id ? Color.orvyaBlue100 : nil)
-                            .task { await loadMoreIfNeeded(mv) }
-                    }
-                    if loadingMore {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                    }
-                } header: {
-                    // Mesmo padrão das abas Atividades e Documentos: total no título e "+" à direita.
-                    MatterSectionHeader(title: headerTitle) {
-                        if !session.matterReadOnly {
-                            Button {
-                                open(.movement(nil))
-                            } label: {
-                                MatterHeaderIcon("plus")
+                Group {
+                    if !matter.instances.isEmpty {
+                        Section {
+                            Picker("Instância", selection: $instanceId) {
+                                Text("Todas as instâncias").tag("")
+                                Text("Processo principal").tag("ROOT")
+                                ForEach(matter.instances) { i in Text(i.label).tag(i.id) }
                             }
-                            .accessibilityLabel("Adicionar andamento")
-                            .accessibilityIdentifier("matters.andamentos.adicionar")
+                            .accessibilityIdentifier("matters.andamentos.instancia")
+                        }
+                    }
+                    Section {
+                        if loading && items.isEmpty {
+                            HStack { Spacer(); ProgressView(); Spacer() }
+                        } else if let error, items.isEmpty {
+                            ErrorStateView(error: error) { await reload() }
+                                .listRowBackground(Color.clear)
+                        } else if items.isEmpty {
+                            EmptyStateView(title: "Nenhum andamento", systemImage: "clock.arrow.circlepath")
+                                .listRowBackground(Color.clear)
+                        }
+                        ForEach(items) { mv in
+                            MatterMovementRow(movement: mv, matter: matter, instanceLabel: label(mv),
+                                              showActions: true, open: open, onChanged: { await changed() })
+                                .id(mv.id)
+                                .listRowBackground(highlighted == mv.id ? Color.orvyaBlue100 : nil)
+                                .task { await loadMoreIfNeeded(mv) }
+                        }
+                        if loadingMore {
+                            HStack { Spacer(); ProgressView(); Spacer() }
+                        }
+                    } header: {
+                        // Mesmo padrão das abas Atividades e Documentos: total no título e "+" à direita.
+                        MatterSectionHeader(title: headerTitle) {
+                            if !session.matterReadOnly {
+                                Button {
+                                    open(.movement(nil))
+                                } label: {
+                                    MatterHeaderIcon("plus")
+                                }
+                                .accessibilityLabel("Adicionar andamento")
+                                .accessibilityIdentifier("matters.andamentos.adicionar")
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)

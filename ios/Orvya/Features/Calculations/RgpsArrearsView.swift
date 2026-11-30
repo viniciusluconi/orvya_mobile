@@ -74,34 +74,37 @@ struct RgpsArrearsView: View {
 
     private var form: some View {
         Form {
-            RgpsNoticesSection(model: model)
-            if model.id == nil {
-                Section {
-                    Picker("Objetivo do cálculo", selection: $model.kind) {
-                        Text("Liquidação dos atrasados").tag("ATRASADOS")
-                        Text("Valor da causa (alçada)").tag("VALOR_CAUSA")
+            Group {
+                RgpsNoticesSection(model: model)
+                if model.id == nil {
+                    Section {
+                        Picker("Objetivo do cálculo", selection: $model.kind) {
+                            Text("Liquidação dos atrasados").tag("ATRASADOS")
+                            Text("Valor da causa (alçada)").tag("VALOR_CAUSA")
+                        }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("calculations.rgps.objetivo")
                     }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("calculations.rgps.objetivo")
                 }
-            }
-            RgpsLinksSection(model: model, calcType: .calcAtrasados, calcKeys: Self.inputKeys, editable: editable)
-            processSection
-            correctionSection
-            RgpsBenefitListSection(model: model, path: "beneficiosDevidos", title: "Benefícios devidos", paid: false, editable: editable)
-            RgpsBenefitListSection(model: model, path: "beneficiosPagos", title: "Benefícios pagos (a descontar)", paid: true, editable: editable)
-            if liquidation {
-                feesSection
-                debtsSection
-            }
-            let extras = (model.array("descontos").count, model.array("acrescimos").count, model.array("periodosBeneficioVantajoso").count)
-            if extras.0 + extras.1 + extras.2 > 0 {
-                Section {
-                    BannerView(text: "O arquivo da Fábrica trouxe \(extras.0) desconto(s), \(extras.1) acréscimo(s) e \(extras.2) período(s) de benefício mais vantajoso. Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.", tone: .info, systemImage: "info")
+                RgpsLinksSection(model: model, calcType: .calcAtrasados, calcKeys: Self.inputKeys, editable: editable)
+                processSection
+                correctionSection
+                RgpsBenefitListSection(model: model, path: "beneficiosDevidos", title: "Benefícios devidos", paid: false, editable: editable)
+                RgpsBenefitListSection(model: model, path: "beneficiosPagos", title: "Benefícios pagos (a descontar)", paid: true, editable: editable)
+                if liquidation {
+                    feesSection
+                    debtsSection
                 }
+                let extras = (model.array("descontos").count, model.array("acrescimos").count, model.array("periodosBeneficioVantajoso").count)
+                if extras.0 + extras.1 + extras.2 > 0 {
+                    Section {
+                        BannerView(text: "O arquivo da Fábrica trouxe \(extras.0) desconto(s), \(extras.1) acréscimo(s) e \(extras.2) período(s) de benefício mais vantajoso. Eles seguem no cálculo; para revisá-los, reabra-o na Fábrica.", tone: .info, systemImage: "info")
+                    }
+                }
+                if liquidation { RgpsArrearsResultSection(detail: model.detail) } else { RgpsCauseResultSection(detail: model.detail) }
+                RgpsOutputsSection(model: model, previewer: previewer)
             }
-            if liquidation { RgpsArrearsResultSection(detail: model.detail) } else { RgpsCauseResultSection(detail: model.detail) }
-            RgpsOutputsSection(model: model, previewer: previewer)
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -360,40 +363,43 @@ struct RgpsBenefitEditor: View {
     var body: some View {
         let dib = model.value(k("dib"))?.stringValue ?? ""
         Form {
-            Section {
-                Picker("Espécie", selection: Binding(get: { model.value(k("especie"))?.intValue ?? 0 }, set: { model.set(k("especie"), $0 == 0 ? .null : .number(Double($0))) })) {
-                    Text("Escolha").tag(0)
-                    ForEach(RgpsLabels.especies, id: \.code) { e in Text("\(e.code) — \(e.label)").tag(e.code) }
+            Group {
+                Section {
+                    Picker("Espécie", selection: Binding(get: { model.value(k("especie"))?.intValue ?? 0 }, set: { model.set(k("especie"), $0 == 0 ? .null : .number(Double($0))) })) {
+                        Text("Escolha").tag(0)
+                        ForEach(RgpsLabels.especies, id: \.code) { e in Text("\(e.code) — \(e.label)").tag(e.code) }
+                    }
+                    TextField("NB", text: model.text(k("nb"), max: 20)).keyboardType(.numbersAndPunctuation)
+                    CalcDateField(title: "DIB", date: model.requiredDate(k("dib")), allowsClear: false)
+                    CalcDateField(title: "DCB", date: model.date(k("dcb")))
+                    CalcDecimalField("RMI", value: model.money(k("dadosRmi.valor")))
+                    Picker("Base de reajuste", selection: model.choice(k("dadosRmi.baseReajuste"), default: "BENEFICIO_INDEPENDENTE")) {
+                        ForEach(RgpsLabels.baseReajuste) { o in Text(o.label).tag(o.value) }
+                    }
+                    CalcDecimalField("Índice de reposição do teto (IRT)", value: model.money(k("dadosRmi.irt")), money: false)
+                    CalcDateField(title: "Computar a partir de", date: model.date(k("dadosReajuste.computarAPartirDe")))
+                    if model.value(k("dadosRmi.baseReajuste"))?.stringValue == "SB_ORIGINARIO" {
+                        CalcDecimalField("Salário de benefício", value: model.money(k("dadosRmi.sb")))
+                        CalcDecimalField("Coeficiente (%)", value: model.percent(k("dadosRmi.coeficiente")), money: false)
+                    }
                 }
-                TextField("NB", text: model.text(k("nb"), max: 20)).keyboardType(.numbersAndPunctuation)
-                CalcDateField(title: "DIB", date: model.requiredDate(k("dib")), allowsClear: false)
-                CalcDateField(title: "DCB", date: model.date(k("dcb")))
-                CalcDecimalField("RMI", value: model.money(k("dadosRmi.valor")))
-                Picker("Base de reajuste", selection: model.choice(k("dadosRmi.baseReajuste"), default: "BENEFICIO_INDEPENDENTE")) {
-                    ForEach(RgpsLabels.baseReajuste) { o in Text(o.label).tag(o.value) }
-                }
-                CalcDecimalField("Índice de reposição do teto (IRT)", value: model.money(k("dadosRmi.irt")), money: false)
-                CalcDateField(title: "Computar a partir de", date: model.date(k("dadosReajuste.computarAPartirDe")))
-                if model.value(k("dadosRmi.baseReajuste"))?.stringValue == "SB_ORIGINARIO" {
-                    CalcDecimalField("Salário de benefício", value: model.money(k("dadosRmi.sb")))
-                    CalcDecimalField("Coeficiente (%)", value: model.percent(k("dadosRmi.coeficiente")), money: false)
+                Section("Reajuste, abono e acumulação") {
+                    CalcDateField(title: "Início do adicional de 25%", date: model.date(k("dadosReajuste.inicioAdicional25PorCento")))
+                    CalcDateField(title: "Referência do 1º reajuste", date: model.date(k("dadosReajuste.referenciaPrimeiroReajuste")))
+                    CalcDecimalField("Piso (% do mínimo)", value: model.percent(k("dadosReajuste.percentualPiso")), money: false)
+                    CalcOptionalPicker(title: "Abono nas extremidades", options: RgpsLabels.criterioAbono, selection: model.optionalText(k("dadosReajuste.criterioApuracaoAbono")))
+                    Toggle("Limitar a base de reajuste ao teto", isOn: model.bool(k("dadosReajuste.limitarBaseReajuste")))
+                    Toggle("Apurar a antecipação do abono", isOn: model.bool(k("dadosReajuste.anteciparAbono")))
+                    Toggle("Acumulação (EC 103, art. 24, § 2º)", isOn: model.bool(k("dadosReajuste.acumulacaoEc103")))
+                    if paid {
+                        Toggle("Limitar os descontos ao benefício devido", isOn: model.bool(k("dadosReajuste.limitarDescontos")))
+                        Toggle("Reconstituir o desconto administrativo por acumulação", isOn: model.bool(k("dadosReajuste.reconstituirDescontoAdmAcumulacao")))
+                    }
+                    if !dib.isEmpty && dib < "1992-07-01" { Toggle("Reajustes da OS 121 do INSS", isOn: model.bool(k("dadosReajuste.aplicarOs121"))) }
+                    if !dib.isEmpty && dib < "1991-09-01" { Toggle("Reajuste de 147,06% em set/91", isOn: model.bool(k("dadosReajuste.aplicarReajuste147EmSet91"))) }
                 }
             }
-            Section("Reajuste, abono e acumulação") {
-                CalcDateField(title: "Início do adicional de 25%", date: model.date(k("dadosReajuste.inicioAdicional25PorCento")))
-                CalcDateField(title: "Referência do 1º reajuste", date: model.date(k("dadosReajuste.referenciaPrimeiroReajuste")))
-                CalcDecimalField("Piso (% do mínimo)", value: model.percent(k("dadosReajuste.percentualPiso")), money: false)
-                CalcOptionalPicker(title: "Abono nas extremidades", options: RgpsLabels.criterioAbono, selection: model.optionalText(k("dadosReajuste.criterioApuracaoAbono")))
-                Toggle("Limitar a base de reajuste ao teto", isOn: model.bool(k("dadosReajuste.limitarBaseReajuste")))
-                Toggle("Apurar a antecipação do abono", isOn: model.bool(k("dadosReajuste.anteciparAbono")))
-                Toggle("Acumulação (EC 103, art. 24, § 2º)", isOn: model.bool(k("dadosReajuste.acumulacaoEc103")))
-                if paid {
-                    Toggle("Limitar os descontos ao benefício devido", isOn: model.bool(k("dadosReajuste.limitarDescontos")))
-                    Toggle("Reconstituir o desconto administrativo por acumulação", isOn: model.bool(k("dadosReajuste.reconstituirDescontoAdmAcumulacao")))
-                }
-                if !dib.isEmpty && dib < "1992-07-01" { Toggle("Reajustes da OS 121 do INSS", isOn: model.bool(k("dadosReajuste.aplicarOs121"))) }
-                if !dib.isEmpty && dib < "1991-09-01" { Toggle("Reajuste de 147,06% em set/91", isOn: model.bool(k("dadosReajuste.aplicarReajuste147EmSet91"))) }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .disabled(!editable)

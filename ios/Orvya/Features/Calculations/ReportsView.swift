@@ -19,21 +19,24 @@ struct ReportsView: View {
                 CalcPlanUnavailable()
             } else {
                 List {
-                    ForEach(ReportGroup.allCases) { group in
-                        let types = group.types.filter { available.contains($0) }
-                        if !types.isEmpty {
-                            Section(group.label) {
-                                ForEach(types) { type in
-                                    NavigationLink {
-                                        ReportDetailView(type: type)
-                                    } label: {
-                                        Label(type.label, systemImage: type.systemImage)
+                    Group {
+                        ForEach(ReportGroup.allCases) { group in
+                            let types = group.types.filter { available.contains($0) }
+                            if !types.isEmpty {
+                                Section(group.label) {
+                                    ForEach(types) { type in
+                                        NavigationLink {
+                                            ReportDetailView(type: type)
+                                        } label: {
+                                            Label(type.label, systemImage: type.systemImage)
+                                        }
+                                        .accessibilityIdentifier("reports.\(type.rawValue)")
                                     }
-                                    .accessibilityIdentifier("reports.\(type.rawValue)")
                                 }
                             }
                         }
                     }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .accessibilityIdentifier("reports.lista")
@@ -83,25 +86,28 @@ struct ReportDetailView: View {
 
     var body: some View {
         Form {
-            filters
-            if badRange {
-                Section { FieldErrorText(message: "A data inicial deve ser anterior ou igual à data final.") }
-            }
-            Section {
-                Button {
-                    applied = draft
-                } label: {
-                    Label("Aplicar filtros", systemImage: OrvyaIcon.filter)
+            Group {
+                filters
+                if badRange {
+                    Section { FieldErrorText(message: "A data inicial deve ser anterior ou igual à data final.") }
                 }
-                .disabled(busy || badRange || draftSelection != nil || !dirty)
-                .accessibilityIdentifier("reports.aplicar")
-                Button("Restaurar padrão") {
-                    draft = .defaults(type)
-                    applied = draft
+                Section {
+                    Button {
+                        applied = draft
+                    } label: {
+                        Label("Aplicar filtros", systemImage: OrvyaIcon.filter)
+                    }
+                    .disabled(busy || badRange || draftSelection != nil || !dirty)
+                    .accessibilityIdentifier("reports.aplicar")
+                    Button("Restaurar padrão") {
+                        draft = .defaults(type)
+                        applied = draft
+                    }
+                    .disabled(busy || (!dirty && draft == .defaults(type)))
                 }
-                .disabled(busy || (!dirty && draft == .defaults(type)))
+                resultSection
             }
-            resultSection
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)

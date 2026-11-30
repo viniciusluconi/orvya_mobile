@@ -72,6 +72,12 @@ enum OrvyaRadius {
     static let sheet: CGFloat = 28
 }
 
+/// Margem lateral única do app: o conteúdo de toda tela, folha e lista começa a 16 pt das bordas, como as linhas das
+/// listas simples (Processos) e os botões do cabeçalho. Vale para páginas, folhas, telas cheias e listas agrupadas.
+enum OrvyaLayout {
+    static let margin: CGFloat = 16
+}
+
 /// Tons de status das listas (em dia, atenção, atrasado) e neutros.
 enum StatusTone {
     case success, warning, danger, info, neutral, ai
@@ -90,8 +96,12 @@ enum StatusTone {
 
 extension View {
     /// Fundo das listas e formulários: tira o fundo agrupado do sistema e põe o branco do Orvya (preto no escuro).
+    /// Também zera o recuo lateral das seções das listas agrupadas (`.insetGrouped` e `Form`), que somava uns 16 pt ao
+    /// recuo da linha: o conteúdo fica na margem única (`OrvyaLayout.margin`), igual ao das listas simples. Linha com
+    /// recuo próprio (`listRowInsets`) usa `OrvyaLayout.margin` nas laterais para ficar na mesma margem.
     func orvyaCanvas() -> some View {
         scrollContentBackground(.hidden)
+            .contentMargins(.horizontal, 0, for: .scrollContent)
             .background(Color.orvyaCanvas)
     }
 
@@ -157,19 +167,24 @@ enum OrvyaChrome {
         toolbar.compactScrollEdgeAppearance = tools
 
         if #unavailable(iOS 26.0) {
-            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a linha fina do web por cima.
+            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a divisória de 2 pt do app por cima (imagem
+            // modelo de 2 pt tingida pela cor da divisória, que acompanha o tema).
             let tabs = UITabBarAppearance()
             tabs.configureWithOpaqueBackground()
             tabs.backgroundColor = .orvyaCanvas
-            tabs.shadowColor = .orvyaLine
+            tabs.shadowImage = UIGraphicsImageRenderer(size: CGSize(width: 1, height: OrvyaDivider.thickness)).image { context in
+                UIColor.black.setFill()
+                context.fill(CGRect(x: 0, y: 0, width: 1, height: OrvyaDivider.thickness))
+            }.withRenderingMode(.alwaysTemplate)
+            tabs.shadowColor = .orvyaDivider
             UITabBar.appearance().standardAppearance = tabs
             UITabBar.appearance().scrollEdgeAppearance = tabs
         }
     }
 }
 
-/// Botão principal do Astrea: retângulo de cantos suaves em largura total, Azul Profundo e texto branco em seminegrito
-/// nos dois temas (5,0:1).
+/// Botão principal: pílula do iOS (como o "Novo" do sistema, decisão do dono do produto em 30/11/2026) em largura total,
+/// Azul Profundo e texto branco em seminegrito nos dois temas (5,0:1).
 struct PrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
@@ -180,8 +195,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(isEnabled ? Color.buttonPrimary.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
-                        in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+                        in: Capsule())
+            .contentShape(Capsule())
     }
 
     private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })
@@ -195,8 +210,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Color.brandPrimary)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(Color.orvyaSoft.opacity(configuration.isPressed ? 0.6 : 1),
-                        in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+                        in: Capsule())
+            .contentShape(Capsule())
     }
 }
 
@@ -211,8 +226,8 @@ struct DangerButtonStyle: ButtonStyle {
             .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
             .frame(maxWidth: .infinity, minHeight: 52)
             .background(isEnabled ? Color.statusDanger.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
-                        in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+                        in: Capsule())
+            .contentShape(Capsule())
     }
 
     private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })

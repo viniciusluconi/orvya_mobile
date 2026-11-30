@@ -36,56 +36,59 @@ struct PublicationImportSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text("CSV com as colunas data; diário; conteúdo; número CNJ ou JSON com a lista de publicações.")
-                        .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                    Picker("Forma de importação", selection: $mode) {
-                        ForEach(Mode.allCases) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("publications.importar.forma")
-                }
-                if mode == .file {
+                Group {
                     Section {
-                        Button {
-                            showImporter = true
-                        } label: {
-                            Label(fileName ?? "Escolher arquivo .csv ou .json", systemImage: "doc")
+                        Text("CSV com as colunas data; diário; conteúdo; número CNJ ou JSON com a lista de publicações.")
+                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                        Picker("Forma de importação", selection: $mode) {
+                            ForEach(Mode.allCases) { Text($0.label).tag($0) }
                         }
-                        // Campo cinza, como o "Anexar" (sem o texto azul de link); escolhido, mostra o nome do arquivo.
-                        .orvyaAddField()
-                        .accessibilityIdentifier("publications.importar.arquivo")
-                        if fileName != nil {
-                            Button("Remover arquivo", role: .destructive) { fileName = nil; fileText = nil }
+                        .pickerStyle(.segmented)
+                        .accessibilityIdentifier("publications.importar.forma")
+                    }
+                    if mode == .file {
+                        Section {
+                            Button {
+                                showImporter = true
+                            } label: {
+                                Label(fileName ?? "Escolher arquivo .csv ou .json", systemImage: "doc")
+                            }
+                            // Campo cinza, como o "Anexar" (sem o texto azul de link); escolhido, mostra o nome do arquivo.
+                            .orvyaAddField()
+                            .accessibilityIdentifier("publications.importar.arquivo")
+                            if fileName != nil {
+                                Button("Remover arquivo", role: .destructive) { fileName = nil; fileText = nil }
+                            }
+                        }
+                    } else {
+                        Section("Conteúdo (CSV ou JSON)") {
+                            TextField(Self.example, text: $text, axis: .vertical)
+                                .lineLimit(6...16)
+                                .font(.orvya(.callout).monospaced())
+                                .autocorrectionDisabled()
+                                .textInputAutocapitalization(.never)
+                                .accessibilityIdentifier("publications.importar.texto")
                         }
                     }
-                } else {
-                    Section("Conteúdo (CSV ou JSON)") {
-                        TextField(Self.example, text: $text, axis: .vertical)
-                            .lineLimit(6...16)
-                            .font(.orvya(.callout).monospaced())
-                            .autocorrectionDisabled()
-                            .textInputAutocapitalization(.never)
-                            .accessibilityIdentifier("publications.importar.texto")
-                    }
-                }
-                Section {
-                    DisclosureGroup("Ver exemplo de CSV", isExpanded: $showExample) {
-                        Text(Self.example).font(.orvya(.caption).monospaced()).textSelection(.enabled)
-                    }
-                }
-                if !errors.isEmpty {
                     Section {
-                        Text(saved ? "As demais já foram salvas. Corrija o conteúdo acima e reimporte." : "Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.")
-                            .font(.orvya(.footnote))
-                        ForEach(errors, id: \.line) { e in
-                            Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
+                        DisclosureGroup("Ver exemplo de CSV", isExpanded: $showExample) {
+                            Text(Self.example).font(.orvya(.caption).monospaced()).textSelection(.enabled)
                         }
-                    } header: {
-                        Text("Linhas não importadas")
                     }
-                    .accessibilityIdentifier("publications.importar.erros")
+                    if !errors.isEmpty {
+                        Section {
+                            Text(saved ? "As demais já foram salvas. Corrija o conteúdo acima e reimporte." : "Nenhuma publicação foi importada. Corrija as linhas indicadas e importe de novo.")
+                                .font(.orvya(.footnote))
+                            ForEach(errors, id: \.line) { e in
+                                Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
+                            }
+                        } header: {
+                            Text("Linhas não importadas")
+                        }
+                        .accessibilityIdentifier("publications.importar.erros")
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

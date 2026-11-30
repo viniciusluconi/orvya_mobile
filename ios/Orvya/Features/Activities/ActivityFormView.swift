@@ -119,7 +119,7 @@ private struct ActivityFormContent: View {
                 notesField
                 if existing == nil { attachmentsField }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
             .padding(.top, 12)
             .padding(.bottom, 24)
         }
@@ -879,8 +879,7 @@ private struct FormMatterField: View {
                 Button {
                     selection = nil
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.orvya(.body))
+                    Image(systemName: "xmark.circle.fill").orvyaActionIcon()
                         .foregroundStyle(Color.orvyaIcon)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -950,26 +949,29 @@ struct ActivityTitlePicker: View {
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         let shown = items.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         List {
-            if let legacyTitle {
-                Section { Text("\(legacyTitle) (título atual)").foregroundStyle(Color.graphite) }
-            }
-            ForEach(shown) { item in
-                Button {
-                    selection = item
-                    onSelect(item)
-                    dismiss()
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading) {
-                            Text(item.name).foregroundStyle(Color.orvyaInk)
-                            if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(2) }
-                        }
-                        Spacer()
-                        if selection?.id == item.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
-                    }
+            Group {
+                if let legacyTitle {
+                    Section { Text("\(legacyTitle) (título atual)").foregroundStyle(Color.graphite) }
                 }
-                .accessibilityIdentifier("activities.tituloItem")
+                ForEach(shown) { item in
+                    Button {
+                        selection = item
+                        onSelect(item)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(item.name).foregroundStyle(Color.orvyaInk)
+                                if let d = item.defaultDescription?.nilIfBlank { Text(d).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(2) }
+                            }
+                            Spacer()
+                            if selection?.id == item.id { Image(systemName: "checkmark").foregroundStyle(Color.brandPrimary) }
+                        }
+                    }
+                    .accessibilityIdentifier("activities.tituloItem")
+                }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay {
@@ -1041,16 +1043,19 @@ struct TitleItemFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Título", text: $name)
-                        .submitLabel(.done)
-                        .accessibilityIdentifier("activities.tituloNovo.nome")
-                    FieldErrorText(message: nameError ?? runner.message(for: "name"))
-                } header: { Text("Título") }
-                Section {
-                    TextField("Observação padrão", text: $defaultDescription, axis: .vertical).lineLimit(3...8)
-                    FieldErrorText(message: runner.message(for: "defaultDescription"))
-                } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
+                Group {
+                    Section {
+                        TextField("Título", text: $name)
+                            .submitLabel(.done)
+                            .accessibilityIdentifier("activities.tituloNovo.nome")
+                        FieldErrorText(message: nameError ?? runner.message(for: "name"))
+                    } header: { Text("Título") }
+                    Section {
+                        TextField("Observação padrão", text: $defaultDescription, axis: .vertical).lineLimit(3...8)
+                        FieldErrorText(message: runner.message(for: "defaultDescription"))
+                    } header: { Text("Observação padrão") } footer: { Text("Preenchida nas novas atividades deste título.") }
+                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -1103,14 +1108,17 @@ struct RecurrenceSheet: View {
         let tz = session.activityTimeZone
         NavigationStack {
             Form {
-                Picker("Repete", selection: $selected) {
-                    ForEach(ActivityRecurrence.all, id: \.self) { Text("Repetir \(ActivityRecurrence.label($0).lowercased())").tag($0) }
+                Group {
+                    Picker("Repete", selection: $selected) {
+                        ForEach(ActivityRecurrence.all, id: \.self) { Text("Repetir \(ActivityRecurrence.label($0).lowercased())").tag($0) }
+                    }
+                    Section {
+                        Toggle("Termina em uma data", isOn: $hasEnd)
+                        if hasEnd { DatePicker("Termina", selection: $endDate, displayedComponents: [.date]) }
+                        FieldErrorText(message: error)
+                    } footer: { Text("Sem data, a repetição não tem fim.") }
                 }
-                Section {
-                    Toggle("Termina em uma data", isOn: $hasEnd)
-                    if hasEnd { DatePicker("Termina", selection: $endDate, displayedComponents: [.date]) }
-                    FieldErrorText(message: error)
-                } footer: { Text("Sem data, a repetição não tem fim.") }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.timeZone, tz)

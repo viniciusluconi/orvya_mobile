@@ -48,7 +48,6 @@ struct ChargesListView: View {
     @State private var fresh = false
     @State private var sync: FinChargeSync?
     @State private var syncing = false
-    @State private var showFilters = false
     @State private var creating = false
     @State private var template: FinChargeTemplate?
     @State private var editMode: EditMode = .inactive
@@ -108,7 +107,6 @@ struct ChargesListView: View {
         .task(id: "\(accountId)|\(summaryPeriod.rawValue)") { await loadSummary() }
         .filePreview(previewer)
         .sheet(item: $files) { $0 }
-        .sheet(isPresented: $showFilters) { FinChargeFiltersSheet(filters: $filters, billingTypes: billingTypes, sources: efi) }
         .sheet(isPresented: $creating, onDismiss: { template = nil }) {
             FinChargeFormView(accountId: accountId, provider: provider, template: template) { row, print in
                 Task {
@@ -142,76 +140,79 @@ struct ChargesListView: View {
 
     private var content: some View {
         List(selection: $selection) {
-            Section {
-                if credentialed.count > 1 {
-                    Picker("Conta de cobrança", selection: $accountId) {
-                        ForEach(credentialed) { a in Text("\(a.name) · \(FinChargeLabels.provider(a.chargeProvider))").tag(a.id) }
-                    }
-                }
-                if let env = account?.chargeEnvironment, env != "PRODUCTION" {
-                    StatusBadge(text: "\(FinChargeLabels.environment(provider: account?.chargeProvider, env)) — cobranças sem valor real", tone: .warning)
-                }
-                Picker("Período da situação", selection: $summaryPeriod) {
-                    ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-            }
-            .selectionDisabled()
-            // Os indicadores, de fundo transparente, ficam numa seção própria: na mesma seção do período, a última linha
-            // transparente deixava a cápsula sem os cantos de baixo.
-            Section {
-                summaryGrid
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
-            }
-            .selectionDisabled()
-
-            if !loadedOnce && loading {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if let error = listError, rows.isEmpty {
-                ErrorStateView(error: error) { await reloadList() }
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            } else if rows.isEmpty {
-                Group {
-                    if existing == 0 && q.isEmpty && filters.status.isEmpty && filters.billingType.isEmpty && filters.source.isEmpty {
-                        OrvyaUnavailableView {
-                            Label("Nenhuma cobrança emitida", systemImage: "qrcode")
-                        } actions: {
-                            if access.canWrite { Button("Adicionar cobrança") { creating = true }.buttonStyle(.borderedProminent) }
-                        }
-                    } else {
-                        EmptyStateView(title: "Nenhuma cobrança encontrada", systemImage: "line.3.horizontal.decrease")
-                    }
-                }
-                .listRowBackground(Color.clear)
-                .selectionDisabled()
-            } else {
+            Group {
                 Section {
-                    ForEach(rows) { r in
-                        NavigationLink {
-                            ChargeDetailView(accountId: accountId, row: r, provider: provider) { Task { await reloadAll() } }
-                        } label: {
-                            FinChargeRowView(row: r, efi: efi, contactLinks: contactLinks)
+                    if credentialed.count > 1 {
+                        Picker("Conta de cobrança", selection: $accountId) {
+                            ForEach(credentialed) { a in Text("\(a.name) · \(FinChargeLabels.provider(a.chargeProvider))").tag(a.id) }
                         }
-                        .tag(r.id)
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            if access.canWrite && r.isRemovable {
-                                Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar" : "Remover", systemImage: OrvyaIcon.delete) }
-                            }
-                            if r.isPrintable {
-                                Button { Task { await boletos([r]) } } label: { Label("Boleto", systemImage: "printer") }.tint(Color.brandPrimary)
-                            }
-                        }
-                        .contextMenu { rowMenu(r) }
-                        .task { if r.id == rows.last?.id { await loadMore() } }
                     }
-                    if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: {
-                    Text("\(total) \(total == 1 ? "cobrança" : "cobranças") · \(BR.money(totalValue))")
+                    if let env = account?.chargeEnvironment, env != "PRODUCTION" {
+                        StatusBadge(text: "\(FinChargeLabels.environment(provider: account?.chargeProvider, env)) — cobranças sem valor real", tone: .warning)
+                    }
+                    Picker("Período da situação", selection: $summaryPeriod) {
+                        ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                .selectionDisabled()
+                // Os indicadores, de fundo transparente, ficam numa seção própria: na mesma seção do período, a última linha
+                // transparente deixava a cápsula sem os cantos de baixo.
+                Section {
+                    summaryGrid
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                }
+                .selectionDisabled()
+
+                if !loadedOnce && loading {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if let error = listError, rows.isEmpty {
+                    ErrorStateView(error: error) { await reloadList() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else if rows.isEmpty {
+                    Group {
+                        if existing == 0 && q.isEmpty && filters.status.isEmpty && filters.billingType.isEmpty && filters.source.isEmpty {
+                            OrvyaUnavailableView {
+                                Label("Nenhuma cobrança emitida", systemImage: "qrcode")
+                            } actions: {
+                                if access.canWrite { Button("Adicionar cobrança") { creating = true }.buttonStyle(.borderedProminent) }
+                            }
+                        } else {
+                            EmptyStateView(title: "Nenhuma cobrança encontrada", systemImage: "line.3.horizontal.decrease")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
+                } else {
+                    Section {
+                        ForEach(rows) { r in
+                            NavigationLink {
+                                ChargeDetailView(accountId: accountId, row: r, provider: provider) { Task { await reloadAll() } }
+                            } label: {
+                                FinChargeRowView(row: r, efi: efi, contactLinks: contactLinks)
+                            }
+                            .tag(r.id)
+                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                if access.canWrite && r.isRemovable {
+                                    Button(role: .destructive) { removing = [r] } label: { Label(r.isCarnet ? "Cancelar" : "Remover", systemImage: OrvyaIcon.delete) }
+                                }
+                                if r.isPrintable {
+                                    Button { Task { await boletos([r]) } } label: { Label("Boleto", systemImage: "printer") }.tint(Color.brandPrimary)
+                                }
+                            }
+                            .contextMenu { rowMenu(r) }
+                            .task { if r.id == rows.last?.id { await loadMore() } }
+                        }
+                        if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
+                    } header: {
+                        Text("\(total) \(total == 1 ? "cobrança" : "cobranças") · \(BR.money(totalValue))")
+                    }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -289,12 +290,9 @@ struct ChargesListView: View {
         }.orvyaHeaderTint() }
     }
 
-    /// Filtros, ordenação, sincronização, exportação e a seleção em lote.
+    /// Ordenação, sincronização, exportação e a seleção em lote (os filtros saíram em 30/11/2026, decisão do dono do produto).
     private var moreMenu: some View {
         Menu {
-            Button { showFilters = true } label: {
-                Label(filters.activeCount > 0 ? "Filtros (\(filters.activeCount))" : "Filtros", systemImage: OrvyaIcon.filter)
-            }
             Picker("Ordenar por", selection: $sort) {
                 Text("Emissão").tag("created")
                 Text("Vencimento").tag("dueDate")
@@ -321,7 +319,7 @@ struct ChargesListView: View {
                     .accessibilityIdentifier("financial.cobrancas.selecionar")
             }
         } label: {
-            Label("Mais", systemImage: filters.activeCount > 0 ? OrvyaIcon.filter : "ellipsis")
+            Label("Mais", systemImage: "ellipsis")
         }
         .accessibilityIdentifier("financial.cobrancas.mais")
     }
@@ -661,28 +659,31 @@ struct FinChargeFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Picker("Situação", selection: $draft.status) {
-                    Text("Todas as situações").tag("")
-                    ForEach(FinChargeLabels.groups, id: \.self) { Text(FinChargeLabels.groupLabels[$0] ?? $0).tag($0) }
-                    Text("Estornadas e outras").tag("OTHER")
-                }
-                Picker("Forma de pagamento", selection: $draft.billingType) {
-                    Text("Todas as formas").tag("")
-                    ForEach(billingTypes, id: \.self) { Text(FinChargeLabels.billingTypes[$0] ?? $0).tag($0) }
-                }
-                Picker("Vencimento", selection: $draft.period) {
-                    ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) }
-                }
-                if sources {
-                    Picker("Origem", selection: $draft.source) {
-                        Text("Todas as origens").tag("")
-                        Text("Emitida pelo Orvya").tag("ORVYA")
-                        Text("Emitida fora do Orvya").tag("PROVIDER")
+                Group {
+                    Picker("Situação", selection: $draft.status) {
+                        Text("Todas as situações").tag("")
+                        ForEach(FinChargeLabels.groups, id: \.self) { Text(FinChargeLabels.groupLabels[$0] ?? $0).tag($0) }
+                        Text("Estornadas e outras").tag("OTHER")
+                    }
+                    Picker("Forma de pagamento", selection: $draft.billingType) {
+                        Text("Todas as formas").tag("")
+                        ForEach(billingTypes, id: \.self) { Text(FinChargeLabels.billingTypes[$0] ?? $0).tag($0) }
+                    }
+                    Picker("Vencimento", selection: $draft.period) {
+                        ForEach(FinChargePeriod.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                    if sources {
+                        Picker("Origem", selection: $draft.source) {
+                            Text("Todas as origens").tag("")
+                            Text("Emitida pelo Orvya").tag("ORVYA")
+                            Text("Emitida fora do Orvya").tag("PROVIDER")
+                        }
+                    }
+                    if draft.activeCount > 0 {
+                        Button("Limpar filtros", role: .destructive) { draft = FinChargeListFilters() }
                     }
                 }
-                if draft.activeCount > 0 {
-                    Button("Limpar filtros", role: .destructive) { draft = FinChargeListFilters() }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros")

@@ -93,17 +93,20 @@ struct MatterFormView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { FieldErrorText(message: error.userMessage) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { FieldErrorText(message: error.userMessage) }
+                    }
+                    if !localErrors.isEmpty || !(runner.error?.fieldMessages.isEmpty ?? true) {
+                        Section { Text(APIError.validationMessage).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
+                    }
+                    if shows(.process) { processSection }
+                    if group == .values && !isCase { valuesSection }
+                    if shows(.parties) { partiesSections }
+                    if shows(.notes) { notesSection }
+                    if shows(.access) { accessSection }
                 }
-                if !localErrors.isEmpty || !(runner.error?.fieldMessages.isEmpty ?? true) {
-                    Section { Text(APIError.validationMessage).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger) }
-                }
-                if shows(.process) { processSection }
-                if group == .values && !isCase { valuesSection }
-                if shows(.parties) { partiesSections }
-                if shows(.notes) { notesSection }
-                if shows(.access) { accessSection }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(title)
@@ -561,7 +564,7 @@ private struct MatterPartyEditor: View {
                         Button(role: .destructive, action: onRemove) { DestructiveLabel("Remover parte", systemImage: OrvyaIcon.delete) }
                     }
                 } label: {
-                    Image(systemName: OrvyaIcon.more)
+                    Image(systemName: OrvyaIcon.more).orvyaActionIcon()
                         .foregroundStyle(Color.brandPrimary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())

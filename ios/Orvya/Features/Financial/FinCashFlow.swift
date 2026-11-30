@@ -26,34 +26,37 @@ struct FinCashFlowSection: View {
 
     var body: some View {
         List {
-            Section {
-                HStack {
-                    Button { year -= 1 } label: { Image(systemName: "chevron.left").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Ano anterior")
-                    Spacer()
-                    Text(String(year)).font(.orvya(.headline))
-                    Spacer()
-                    Button { year += 1 } label: { Image(systemName: "chevron.right").frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Próximo ano")
+            Group {
+                Section {
+                    HStack {
+                        Button { year -= 1 } label: { Image(systemName: "chevron.left").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Ano anterior")
+                        Spacer()
+                        Text(String(year)).font(.orvya(.headline))
+                        Spacer()
+                        Button { year += 1 } label: { Image(systemName: "chevron.right").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Próximo ano")
+                    }
+                    .buttonStyle(.borderless)
+                    Picker("Conta", selection: $accountId) {
+                        Text("Todas as contas").tag("")
+                        ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Centro de custo", selection: $costCenterId) {
+                        Text("Todos os centros de custo").tag("")
+                        ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
+                    }
                 }
-                .buttonStyle(.borderless)
-                Picker("Conta", selection: $accountId) {
-                    Text("Todas as contas").tag("")
-                    ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
-                }
-                Picker("Centro de custo", selection: $costCenterId) {
-                    Text("Todos os centros de custo").tag("")
-                    ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
+                if let cf = state.value {
+                    monthPicker(cf)
+                    monthContent(cf, index: min(max(monthIndex, 0), 11))
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
                 }
             }
-            if let cf = state.value {
-                monthPicker(cf)
-                monthContent(cf, index: min(max(monthIndex, 0), 11))
-            } else if let error = state.error {
-                ErrorStateView(error: error) { await load() }
-                    .listRowBackground(Color.clear)
-            } else {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowBackground(Color.clear)
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -91,13 +94,14 @@ struct FinCashFlowSection: View {
                             .accessibilityAddTraits(monthIndex == m.index ? .isSelected : [])
                         }
                     }
+                    .padding(.horizontal, OrvyaLayout.margin)
                     .padding(.vertical, 4)
                 }
                 .onAppear { proxy.scrollTo(monthIndex, anchor: .center) }
             }
         }
         .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
+        .listRowInsets(EdgeInsets())
     }
 
     private func kindLabel(_ kind: String) -> String {

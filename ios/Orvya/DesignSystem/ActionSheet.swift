@@ -70,9 +70,9 @@ private struct OrvyaActionSheetView: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, OrvyaLayout.margin)
             .frame(height: headerHeight)
-            OrvyaDivider(thickness: 2)
+            OrvyaDivider()
             // A altura da folha segue as ações; quando elas passam da tela (texto grande, iPhone deitado), rolam em vez
             // de ficarem cortadas embaixo, fora do alcance. O quadro flexível (no lugar do espaçador) entrega toda a
             // altura restante para a escolha entre a lista e a rolagem.
@@ -105,7 +105,7 @@ private struct OrvyaActionSheetView: View {
                         Spacer(minLength: 0)
                     }
                     .foregroundStyle(action.role == .destructive ? Color.statusDanger : Color.orvyaInk)
-                    .padding(.horizontal, 24)
+                    .padding(.horizontal, OrvyaLayout.margin)
                     .frame(height: rowHeight)
                 }
                 .buttonStyle(RowPressStyle())

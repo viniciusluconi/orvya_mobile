@@ -145,7 +145,7 @@ struct ContactFormView: View {
                             .id(FormSection.ai)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.bottom, 16)
             }
             .orvyaCanvas()
@@ -160,9 +160,9 @@ struct ContactFormView: View {
         }
     }
 
-    /// Divisória grossa entre as seções.
+    /// Divisória entre as seções (a de 2 pt do app).
     private var sectionDivider: some View {
-        OrvyaDivider(thickness: 6)
+        OrvyaDivider()
     }
 
     /// O nome em destaque e, lado a lado, Tipo (pessoa física ou jurídica) e Perfil (contato ou cliente).
@@ -548,8 +548,7 @@ struct ContactFormView: View {
 
     private func removeButton(_ label: String, action: @escaping () -> Void) -> some View {
         Button(role: .destructive, action: action) {
-            Image(systemName: "minus.circle.fill")
-                .font(.orvya(.title3))
+            Image(systemName: "minus.circle.fill").orvyaActionIcon()
                 .foregroundStyle(Color.statusDanger)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -879,7 +878,7 @@ private struct ContactDateField: View {
                     Button {
                         date = nil
                     } label: {
-                        Image(systemName: "xmark.circle.fill")
+                        Image(systemName: "xmark.circle.fill").orvyaActionIcon()
                             .foregroundStyle(Color.orvyaIcon)
                             .frame(width: 44, height: 44)
                             .contentShape(Rectangle())

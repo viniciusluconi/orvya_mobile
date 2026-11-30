@@ -260,8 +260,7 @@ struct AgendaScreen: View {
 
     private func periodButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.orvya(.body, weight: .semibold))
+            Image(systemName: systemImage).orvyaActionIcon()
                 .foregroundStyle(Color.orvyaInk)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -346,10 +345,13 @@ struct AgendaScreen: View {
         } else {
             ScrollViewReader { proxy in
                 List(selection: $selection) {
-                    switch mode {
-                    case .list: listRows
-                    case .month: monthRows
+                    Group {
+                        switch mode {
+                        case .list: listRows
+                        case .month: monthRows
+                        }
                     }
+                    .orvyaRowDividers()
                 }
                 .listStyle(.plain)
                 .orvyaCanvas()
@@ -636,11 +638,11 @@ struct AgendaScreen: View {
 }
 
 private extension View {
-    /// Linha da agenda sem separador nem fundo próprio (os cartões têm a borda deles), com as margens informadas.
+    /// Linha da agenda com a divisória de 2 pt do app embaixo (no lugar do separador do sistema), com as margens informadas.
     func agendaRow(_ insets: EdgeInsets) -> some View {
         listRowInsets(insets)
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            .listRowBackground(OrvyaRowDividerBackground())
     }
 }
 
@@ -870,37 +872,40 @@ struct AgendaFiltersSheet: View {
         let me = session.me?.user.id ?? ""
         NavigationStack {
             Form {
-                Section("Pessoas") {
-                    personRow("Todas as pessoas", selected: draft.people.isEmpty) { draft.people = [] }
-                    personRow("Somente eu", selected: draft.people == [me]) { draft.people = [me] }
-                    ForEach(directory.activeMembers) { m in
-                        personRow(m.userId == me ? "\(m.name) (eu)" : m.name, selected: draft.people.contains(m.userId)) {
-                            if draft.people.contains(m.userId) { draft.people.removeAll { $0 == m.userId } } else { draft.people.append(m.userId) }
+                Group {
+                    Section("Pessoas") {
+                        personRow("Todas as pessoas", selected: draft.people.isEmpty) { draft.people = [] }
+                        personRow("Somente eu", selected: draft.people == [me]) { draft.people = [me] }
+                        ForEach(directory.activeMembers) { m in
+                            personRow(m.userId == me ? "\(m.name) (eu)" : m.name, selected: draft.people.contains(m.userId)) {
+                                if draft.people.contains(m.userId) { draft.people.removeAll { $0 == m.userId } } else { draft.people.append(m.userId) }
+                            }
                         }
                     }
-                }
-                Section {
-                    roleToggle("Responsáveis", "RESPONSIBLE")
-                    roleToggle("Envolvidos", "PARTICIPANT")
-                    roleToggle("Quem criou", "CREATOR")
-                } header: {
-                    Text("Atribuição")
-                } footer: {
-                    Text("Vale para as pessoas escolhidas acima.")
-                }
-                .disabled(draft.people.isEmpty)
-                Section("Exibir") {
-                    ForEach(ActivityType.scheduled, id: \.self) { t in
-                        Toggle(t.plural, isOn: Binding(get: { draft.types.contains(t) }, set: { on in if on { draft.types.insert(t) } else { draft.types.remove(t) } }))
+                    Section {
+                        roleToggle("Responsáveis", "RESPONSIBLE")
+                        roleToggle("Envolvidos", "PARTICIPANT")
+                        roleToggle("Quem criou", "CREATOR")
+                    } header: {
+                        Text("Atribuição")
+                    } footer: {
+                        Text("Vale para as pessoas escolhidas acima.")
+                    }
+                    .disabled(draft.people.isEmpty)
+                    Section("Exibir") {
+                        ForEach(ActivityType.scheduled, id: \.self) { t in
+                            Toggle(t.plural, isOn: Binding(get: { draft.types.contains(t) }, set: { on in if on { draft.types.insert(t) } else { draft.types.remove(t) } }))
+                        }
+                    }
+                    Section("Situação") {
+                        Picker("Situação", selection: $draft.status) {
+                            ForEach(["OPEN", "DONE", "CANCELED", "ALL"], id: \.self) { Text(AgendaFilters.statusLabel($0)).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                        .labelsHidden()
                     }
                 }
-                Section("Situação") {
-                    Picker("Situação", selection: $draft.status) {
-                        ForEach(["OPEN", "DONE", "CANCELED", "ALL"], id: \.self) { Text(AgendaFilters.statusLabel($0)).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros da agenda")
@@ -963,32 +968,35 @@ struct AgendaIcalSheet: View {
                     ErrorStateView(error: error) { await load() }
                 } else if let feed {
                     Form {
-                        Section {
-                            Text(feed.url).font(.orvya(.footnote)).textSelection(.enabled)
-                            Button {
-                                UIPasteboard.general.string = feed.url
-                                toasts.success("Link copiado.")
-                            } label: { Label("Copiar link", systemImage: OrvyaIcon.copy) }
-                            if let outlook = outlookURL(feed.url) {
-                                Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
+                        Group {
+                            Section {
+                                Text(feed.url).font(.orvya(.footnote)).textSelection(.enabled)
+                                Button {
+                                    UIPasteboard.general.string = feed.url
+                                    toasts.success("Link copiado.")
+                                } label: { Label("Copiar link", systemImage: OrvyaIcon.copy) }
+                                if let outlook = outlookURL(feed.url) {
+                                    Button { openURL(outlook) } label: { Label("Abrir no Outlook", systemImage: "envelope") }
+                                }
+                            } header: {
+                                Text("Link da sua agenda")
+                            } footer: {
+                                Text("Eventos, audiências e prazos em que você é responsável ou envolvido. Somente leitura; os calendários atualizam periodicamente.")
                             }
-                        } header: {
-                            Text("Link da sua agenda")
-                        } footer: {
-                            Text("Eventos, audiências e prazos em que você é responsável ou envolvido. Somente leitura; os calendários atualizam periodicamente.")
-                        }
-                        Section("Google Calendar") {
-                            Text("1. Copie o link acima.\n2. No computador, abra calendar.google.com.\n3. Ao lado de Outras agendas, clique em + e escolha Do URL.\n4. Cole o link e escolha Adicionar agenda.")
-                                .font(.orvya(.footnote))
-                        }
-                        Section {
-                            Button(role: .destructive) { confirmRotate = true } label: {
-                                if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
+                            Section("Google Calendar") {
+                                Text("1. Copie o link acima.\n2. No computador, abra calendar.google.com.\n3. Ao lado de Outras agendas, clique em + e escolha Do URL.\n4. Cole o link e escolha Adicionar agenda.")
+                                    .font(.orvya(.footnote))
                             }
-                            .disabled(rotating)
-                        } footer: {
-                            Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
+                            Section {
+                                Button(role: .destructive) { confirmRotate = true } label: {
+                                    if rotating { ProgressView() } else { DestructiveLabel("Gerar novo link", systemImage: "arrow.triangle.2.circlepath") }
+                                }
+                                .disabled(rotating)
+                            } footer: {
+                                Text("O link atual deixará de funcionar e será necessário assinar novamente nos seus calendários.")
+                            }
                         }
+                        .orvyaRowDividers()
                     }
                     .orvyaCanvas()
                     // A ação principal da folha fixa embaixo; copiar, compartilhar e o Outlook continuam na lista.

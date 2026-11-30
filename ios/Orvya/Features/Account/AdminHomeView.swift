@@ -2,9 +2,9 @@ import OrvyaKit
 import PhotosUI
 import SwiftUI
 
-/// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Equipe, Acesso e o atalho para as
-/// Publicações, nas mesmas linhas do Menu. Tabelas, Feriados, Segurança e Modelos de documento saíram do app em
-/// 30/11/2026 (decisão do dono do produto); as telas continuam no código.
+/// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Acesso e o atalho para as
+/// Publicações, nas mesmas linhas do Menu. Equipe, Tabelas, Feriados, Segurança e Modelos de documento saíram do app
+/// em 30/11/2026 (decisão do dono do produto); as telas continuam no código.
 struct AdminHomeView: View {
     @Environment(SessionStore.self) private var session
 
@@ -27,13 +27,10 @@ struct AdminHomeView: View {
                     NavigationLink { AdminOfficeView() } label: { MenuRowLabel(title: "Escritório", icon: .symbol("building.2")) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.office")
-                    NavigationLink { AdminTeamsView() } label: { MenuRowLabel(title: "Equipe", icon: .symbol("person.3")) }
-                        .buttonStyle(RowPressStyle())
-                        .accessibilityIdentifier("admin.teams")
                     NavigationLink { AdminAccessView() } label: { MenuRowLabel(title: "Acesso", icon: .symbol("person.badge.key")) }
                         .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.access")
-                    // Tabelas, Feriados, Segurança e Modelos de documento saíram a pedido do dono do produto (30/11/2026).
+                    // Equipe, Tabelas, Feriados, Segurança e Modelos de documento saíram a pedido do dono do produto (30/11/2026).
                     if me?.feature("publications") == true {
                         MenuSectionTitle(title: "Outras configurações")
                         NavigationLink(value: AppRoute.module("publications")) { MenuRowLabel(title: "Publicações", icon: .symbol("newspaper")) }
@@ -41,7 +38,7 @@ struct AdminHomeView: View {
                             .accessibilityIdentifier("admin.publications")
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.bottom, 24)
             }
             .background(Color.orvyaCanvas)
@@ -75,42 +72,45 @@ struct AdminOfficeView: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { o in
             List {
-                Section {
-                    InfoRow(label: "Nome", value: o.name)
-                    InfoRow(label: "E-mail", value: o.email)
-                    InfoRow(label: "Telefone", value: o.phone.map { BR.phone($0) })
-                    InfoRow(label: "Endereço", value: o.address?.summary)
-                    InfoRow(label: "Site", value: o.website)
-                    InfoRow(label: "CPF/CNPJ", value: o.document.map { BR.document($0) })
-                    InfoRow(label: "CCM", value: o.ccm)
-                    InfoRow(label: "OAB", value: o.oabNumber)
-                    InfoRow(label: "Área de atuação", value: (o.practiceAreas ?? []).joined(separator: ", "))
-                    if let s = o.deadlineRecessSuspension {
-                        InfoRow(label: "Prazos no fim do ano", value: s ? "Suspensos de 20/12 a 20/01" : "Correm normalmente")
-                    }
-                } header: {
-                    Text("Dados do escritório")
-                }
-                if let hasLogo = o.hasLogo {
-                    logoSection(hasLogo: hasLogo)
-                }
-                if session.me?.flag("aiAnalysisSetup") == true, let ai {
-                    Section("Análise com IA") {
-                        Text("Incluída no plano. Ao pedir uma análise, os dados são enviados para \(ai.providerText). Confira o resultado antes de usá-lo.")
-                            .font(.orvya(.footnote))
-                    }
-                }
-                if session.me?.flag("aiCredits") == true {
+                Group {
                     Section {
-                        NavigationLink { AdminAiCreditsView() } label: { Label("Créditos de IA", systemImage: "sparkles") }
+                        InfoRow(label: "Nome", value: o.name)
+                        InfoRow(label: "E-mail", value: o.email)
+                        InfoRow(label: "Telefone", value: o.phone.map { BR.phone($0) })
+                        InfoRow(label: "Endereço", value: o.address?.summary)
+                        InfoRow(label: "Site", value: o.website)
+                        InfoRow(label: "CPF/CNPJ", value: o.document.map { BR.document($0) })
+                        InfoRow(label: "CCM", value: o.ccm)
+                        InfoRow(label: "OAB", value: o.oabNumber)
+                        InfoRow(label: "Área de atuação", value: (o.practiceAreas ?? []).joined(separator: ", "))
+                        if let s = o.deadlineRecessSuspension {
+                            InfoRow(label: "Prazos no fim do ano", value: s ? "Suspensos de 20/12 a 20/01" : "Correm normalmente")
+                        }
+                    } header: {
+                        Text("Dados do escritório")
+                    }
+                    if let hasLogo = o.hasLogo {
+                        logoSection(hasLogo: hasLogo)
+                    }
+                    if session.me?.flag("aiAnalysisSetup") == true, let ai {
+                        Section("Análise com IA") {
+                            Text("Incluída no plano. Ao pedir uma análise, os dados são enviados para \(ai.providerText). Confira o resultado antes de usá-lo.")
+                                .font(.orvya(.footnote))
+                        }
+                    }
+                    if session.me?.flag("aiCredits") == true {
+                        Section {
+                            NavigationLink { AdminAiCreditsView() } label: { Label("Créditos de IA", systemImage: "sparkles") }
+                        }
+                    }
+                    Section {
+                        dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
+                        dangerRow(detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
+                    } header: {
+                        Text("Zona de perigo")
                     }
                 }
-                Section {
-                    dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
-                    dangerRow(detail: "Exclui processos, contatos, atividades, documentos e financeiro. Usuários e configurações ficam.", button: "Limpar toda a conta") { danger = .account }
-                } header: {
-                    Text("Zona de perigo")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .refreshable { await load() }
@@ -247,37 +247,40 @@ struct AdminOfficeFormSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    field("Nome", $name, key: "name").accessibilityIdentifier("admin.office.name")
-                    field("CPF/CNPJ", $document, key: "document").keyboardType(.numberPad)
-                    field("OAB", $oab, key: "oabNumber")
-                    field("CCM", $ccm, key: "ccm")
-                    field("Telefone", $phone, key: "phone").keyboardType(.phonePad).textContentType(.telephoneNumber)
-                    field("E-mail", $email, key: "email").keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    field("Site", $website, key: "website").keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    TextField("Área de atuação (separadas por vírgula)", text: $areas)
-                    if office.deadlineRecessSuspension != nil {
-                        Toggle("Suspender prazos de 20/12 a 20/01 (CPC, art. 220)", isOn: $suspension)
+                Group {
+                    Section {
+                        field("Nome", $name, key: "name").accessibilityIdentifier("admin.office.name")
+                        field("CPF/CNPJ", $document, key: "document").keyboardType(.numberPad)
+                        field("OAB", $oab, key: "oabNumber")
+                        field("CCM", $ccm, key: "ccm")
+                        field("Telefone", $phone, key: "phone").keyboardType(.phonePad).textContentType(.telephoneNumber)
+                        field("E-mail", $email, key: "email").keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        field("Site", $website, key: "website").keyboardType(.URL).textContentType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled()
+                        TextField("Área de atuação (separadas por vírgula)", text: $areas)
+                        if office.deadlineRecessSuspension != nil {
+                            Toggle("Suspender prazos de 20/12 a 20/01 (CPC, art. 220)", isOn: $suspension)
+                        }
+                    }
+                    Section("Endereço") {
+                        TextField("CEP", text: Binding(get: { address.zipCode ?? "" }, set: { address.zipCode = $0 }))
+                            .keyboardType(.numberPad)
+                            .textContentType(.postalCode)
+                            .onChange(of: address.zipCode ?? "") { _, cep in Task { await fillCep(cep) } }
+                        FieldErrorText(message: runner.message(for: "address.zipCode"))
+                        addressField("Rua", \.street, key: "street")
+                        addressField("Número", \.number, key: "number")
+                        addressField("Bairro", \.district, key: "district")
+                        addressField("Complemento", \.complement, key: "complement")
+                        addressField("Cidade", \.city, key: "city")
+                        Picker("Estado", selection: Binding(get: { address.state ?? "" }, set: { address.state = $0 })) {
+                            Text("UF").tag("")
+                            ForEach(AccountUF.all, id: \.self) { Text($0).tag($0) }
+                        }
+                        FieldErrorText(message: runner.message(for: "address.state"))
+                        addressField("País", \.country, key: "country")
                     }
                 }
-                Section("Endereço") {
-                    TextField("CEP", text: Binding(get: { address.zipCode ?? "" }, set: { address.zipCode = $0 }))
-                        .keyboardType(.numberPad)
-                        .textContentType(.postalCode)
-                        .onChange(of: address.zipCode ?? "") { _, cep in Task { await fillCep(cep) } }
-                    FieldErrorText(message: runner.message(for: "address.zipCode"))
-                    addressField("Rua", \.street, key: "street")
-                    addressField("Número", \.number, key: "number")
-                    addressField("Bairro", \.district, key: "district")
-                    addressField("Complemento", \.complement, key: "complement")
-                    addressField("Cidade", \.city, key: "city")
-                    Picker("Estado", selection: Binding(get: { address.state ?? "" }, set: { address.state = $0 })) {
-                        Text("UF").tag("")
-                        ForEach(AccountUF.all, id: \.self) { Text($0).tag($0) }
-                    }
-                    FieldErrorText(message: runner.message(for: "address.state"))
-                    addressField("País", \.country, key: "country")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -364,64 +367,67 @@ struct AdminAiCreditsView: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { s in
             List {
-                if !s.active {
-                    EmptyStateView(title: "Créditos de IA desligados", message: "A análise com IA do escritório não usa créditos.", systemImage: "sparkles")
-                        .listRowBackground(Color.clear)
-                } else {
-                    let tz = session.me?.timeZone ?? .saoPaulo
-                    Section {
-                        LabeledContent("Saldo", value: OfficeAiCredits.credits(s.balance ?? 0))
-                        LabeledContent("Franquia do plano", value: s.monthly.map { "\(OfficeAiCredits.credits($0)) por mês\(s.planName.map { " (\($0))" } ?? ""), renova em \(BR.date(s.renewsAt, timeZone: tz))" } ?? "Sem franquia mensal")
-                        LabeledContent("Usados neste mês", value: OfficeAiCredits.credits(s.usedThisMonth ?? 0))
-                    } footer: {
-                        if (s.balance ?? 0) == 0 {
-                            Text("O escritório está sem créditos. A franquia do plano renova na data indicada.")
-                        }
-                    }
-                    if let buckets = s.buckets, !buckets.isEmpty {
+                Group {
+                    if !s.active {
+                        EmptyStateView(title: "Créditos de IA desligados", message: "A análise com IA do escritório não usa créditos.", systemImage: "sparkles")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        let tz = session.me?.timeZone ?? .saoPaulo
                         Section {
-                            ForEach(buckets) { b in
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(b.sourceLabel + ((b.note?.nilIfBlank != nil && b.source != "PLAN") ? " · \(b.note!)" : ""))
-                                    Text("\(BR.integer(b.remaining)) de \(OfficeAiCredits.credits(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: tz))" } ?? "")")
-                                        .font(.orvya(.caption)).foregroundStyle(Color.graphite)
-                                }
+                            LabeledContent("Saldo", value: OfficeAiCredits.credits(s.balance ?? 0))
+                            LabeledContent("Franquia do plano", value: s.monthly.map { "\(OfficeAiCredits.credits($0)) por mês\(s.planName.map { " (\($0))" } ?? ""), renova em \(BR.date(s.renewsAt, timeZone: tz))" } ?? "Sem franquia mensal")
+                            LabeledContent("Usados neste mês", value: OfficeAiCredits.credits(s.usedThisMonth ?? 0))
+                        } footer: {
+                            if (s.balance ?? 0) == 0 {
+                                Text("O escritório está sem créditos. A franquia do plano renova na data indicada.")
                             }
-                        } header: {
-                            Text("De onde vêm os créditos")
-                        } footer: {
-                            Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
                         }
-                    }
-                    if let costs = s.costs, !costs.isEmpty {
-                        Section {
-                            ForEach(costs) { c in LabeledContent(c.label, value: c.text) }
-                        } header: {
-                            Text("Quanto cada tarefa usa")
-                        } footer: {
-                            Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                        }
-                    }
-                    if let movements = s.movements, !movements.isEmpty {
-                        Section("Extrato") {
-                            ForEach(movements) { m in
-                                HStack(alignment: .top) {
+                        if let buckets = s.buckets, !buckets.isEmpty {
+                            Section {
+                                ForEach(buckets) { b in
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.orvya(.subheadline, weight: .semibold))
-                                        let sub = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
-                                        if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
-                                        Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                                        Text(b.sourceLabel + ((b.note?.nilIfBlank != nil && b.source != "PLAN") ? " · \(b.note!)" : ""))
+                                        Text("\(BR.integer(b.remaining)) de \(OfficeAiCredits.credits(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: tz))" } ?? "")")
+                                            .font(.orvya(.caption)).foregroundStyle(Color.graphite)
                                     }
-                                    Spacer()
-                                    Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)")
-                                        .monospacedDigit()
-                                        .foregroundStyle(m.amount < 0 ? Color.statusDanger : Color.statusSuccess)
                                 }
-                                .accessibilityElement(children: .combine)
+                            } header: {
+                                Text("De onde vêm os créditos")
+                            } footer: {
+                                Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
+                            }
+                        }
+                        if let costs = s.costs, !costs.isEmpty {
+                            Section {
+                                ForEach(costs) { c in LabeledContent(c.label, value: c.text) }
+                            } header: {
+                                Text("Quanto cada tarefa usa")
+                            } footer: {
+                                Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
+                            }
+                        }
+                        if let movements = s.movements, !movements.isEmpty {
+                            Section("Extrato") {
+                                ForEach(movements) { m in
+                                    HStack(alignment: .top) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.orvya(.subheadline, weight: .semibold))
+                                            let sub = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
+                                            if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
+                                            Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                                        }
+                                        Spacer()
+                                        Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)")
+                                            .monospacedDigit()
+                                            .foregroundStyle(m.amount < 0 ? Color.statusDanger : Color.statusSuccess)
+                                    }
+                                    .accessibilityElement(children: .combine)
+                                }
                             }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .refreshable { await load() }
@@ -449,31 +455,34 @@ struct AdminSecurityView: View {
     var body: some View {
         AccountLoadView(state: state, retry: load) { sessions in
             List {
-                Section {
-                    Button(role: .destructive) { confirm = true } label: {
-                        DestructiveLabel("Encerrar as sessões de todos", systemImage: "rectangle.portrait.and.arrow.right")
-                    }
-                    .disabled(runner.isRunning)
-                    .accessibilityIdentifier("admin.logoutAll")
-                } footer: {
-                    Text("Encerra as sessões de todos os usuários do escritório, menos a sua. Cada pessoa precisa entrar de novo.")
-                }
-                Section("Sessões ativas (\(sessions.count))") {
-                    if sessions.isEmpty {
-                        Text("Nenhuma sessão ativa.").foregroundStyle(Color.graphite)
-                    }
-                    ForEach(sessions) { s in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack {
-                                Text(s.userName ?? s.email ?? "—").font(.orvya(.subheadline, weight: .semibold)).lineLimit(1)
-                                if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
-                            }
-                            Text(ProfileRules.describeUserAgent(s.userAgent)).font(.orvya(.caption))
-                            Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                Group {
+                    Section {
+                        Button(role: .destructive) { confirm = true } label: {
+                            DestructiveLabel("Encerrar as sessões de todos", systemImage: "rectangle.portrait.and.arrow.right")
                         }
-                        .accessibilityElement(children: .combine)
+                        .disabled(runner.isRunning)
+                        .accessibilityIdentifier("admin.logoutAll")
+                    } footer: {
+                        Text("Encerra as sessões de todos os usuários do escritório, menos a sua. Cada pessoa precisa entrar de novo.")
+                    }
+                    Section("Sessões ativas (\(sessions.count))") {
+                        if sessions.isEmpty {
+                            Text("Nenhuma sessão ativa.").foregroundStyle(Color.graphite)
+                        }
+                        ForEach(sessions) { s in
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Text(s.userName ?? s.email ?? "—").font(.orvya(.subheadline, weight: .semibold)).lineLimit(1)
+                                    if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
+                                }
+                                Text(ProfileRules.describeUserAgent(s.userAgent)).font(.orvya(.caption))
+                                Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .refreshable { await load() }

@@ -38,59 +38,62 @@ struct AIAnalysisListView: View {
                 .accessibilityIdentifier("ai.indisponivel")
             } else {
                 List {
-                    Section {
-                        Picker("Analisar", selection: $subjectKind) {
-                            ForEach(kinds) { k in Text(k.label).tag(k) }
-                        }
-                        .accessibilityIdentifier("ai.tipo")
-                        switch subjectKind {
-                        case .matter:
-                            EntityPicker(title: "Processo", type: .matter, selection: Binding(get: { matter }, set: { option in
-                                matter = option
-                                subject = option.map { AISubjectRef(kind: .matter, id: $0.id, title: $0.label) }
-                            }), placeholder: "Escolher processo")
-                        case .movement:
-                            EntityPicker(title: "Processo", type: .matter, selection: Binding(get: { matter }, set: { option in
-                                matter = option
-                                subject = nil
-                            }), placeholder: "Escolher processo")
-                            if matter != nil {
+                    Group {
+                        Section {
+                            Picker("Analisar", selection: $subjectKind) {
+                                ForEach(kinds) { k in Text(k.label).tag(k) }
+                            }
+                            .accessibilityIdentifier("ai.tipo")
+                            switch subjectKind {
+                            case .matter:
+                                EntityPicker(title: "Processo", type: .matter, selection: Binding(get: { matter }, set: { option in
+                                    matter = option
+                                    subject = option.map { AISubjectRef(kind: .matter, id: $0.id, title: $0.label) }
+                                }), placeholder: "Escolher processo")
+                            case .movement:
+                                EntityPicker(title: "Processo", type: .matter, selection: Binding(get: { matter }, set: { option in
+                                    matter = option
+                                    subject = nil
+                                }), placeholder: "Escolher processo")
+                                if matter != nil {
+                                    Button { pickingSubject = true } label: {
+                                        LabeledContent("Andamento") { Text(subject?.title ?? "Escolher andamento").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk) }
+                                    }
+                                    .foregroundStyle(Color.orvyaInk)
+                                }
+                            case .document, .publication:
                                 Button { pickingSubject = true } label: {
-                                    LabeledContent("Andamento") { Text(subject?.title ?? "Escolher andamento").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk) }
+                                    LabeledContent(subjectKind.label) { Text(subject?.title ?? "Escolher").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk).lineLimit(1) }
                                 }
                                 .foregroundStyle(Color.orvyaInk)
+                                .accessibilityIdentifier("ai.item")
                             }
-                        case .document, .publication:
-                            Button { pickingSubject = true } label: {
-                                LabeledContent(subjectKind.label) { Text(subject?.title ?? "Escolher").foregroundStyle(subject == nil ? Color.secondary : Color.orvyaInk).lineLimit(1) }
+                        } footer: {
+                            if let settings, settings.offered {
+                                Text("Ao pedir uma análise, os dados são enviados para \(settings.providerText). Confira o resultado antes de usá-lo.")
                             }
-                            .foregroundStyle(Color.orvyaInk)
-                            .accessibilityIdentifier("ai.item")
                         }
-                    } footer: {
-                        if let settings, settings.offered {
-                            Text("Ao pedir uma análise, os dados são enviados para \(settings.providerText). Confira o resultado antes de usá-lo.")
-                        }
-                    }
-                    if let subject {
-                        Section("Tarefas") {
-                            ForEach(subject.kind.kinds) { kind in
-                                NavigationLink {
-                                    AITaskView(kind: kind, subject: subject)
-                                } label: {
-                                    AITaskRow(kind: kind, subject: subject)
+                        if let subject {
+                            Section("Tarefas") {
+                                ForEach(subject.kind.kinds) { kind in
+                                    NavigationLink {
+                                        AITaskView(kind: kind, subject: subject)
+                                    } label: {
+                                        AITaskRow(kind: kind, subject: subject)
+                                    }
+                                    .accessibilityIdentifier("ai.tarefa.\(kind.rawValue)")
                                 }
-                                .accessibilityIdentifier("ai.tarefa.\(kind.rawValue)")
+                            }
+                            .id(subject)
+                        }
+                        if session.me?.flag("aiCredits") == true {
+                            Section {
+                                NavigationLink { AICreditsView() } label: { Label("Créditos de IA", systemImage: "creditcard") }
+                                    .accessibilityIdentifier("ai.creditos")
                             }
                         }
-                        .id(subject)
                     }
-                    if session.me?.flag("aiCredits") == true {
-                        Section {
-                            NavigationLink { AICreditsView() } label: { Label("Créditos de IA", systemImage: "creditcard") }
-                                .accessibilityIdentifier("ai.creditos")
-                        }
-                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .accessibilityIdentifier("ai.lista")
@@ -195,18 +198,21 @@ struct AISubjectSearchView: View {
 
     var body: some View {
         List {
-            ForEach(items) { item in
-                Button {
-                    onSelect(item)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(item.title).foregroundStyle(item.readable ? Color.orvyaInk : Color.secondary)
-                        if let s = item.subtitle { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
-                        if !item.readable { Text("A IA lê PDF, Word, texto e documentos do Orvya.").font(.orvya(.caption2)).foregroundStyle(.secondary) }
+            Group {
+                ForEach(items) { item in
+                    Button {
+                        onSelect(item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).foregroundStyle(item.readable ? Color.orvyaInk : Color.secondary)
+                            if let s = item.subtitle { Text(s).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2) }
+                            if !item.readable { Text("A IA lê PDF, Word, texto e documentos do Orvya.").font(.orvya(.caption2)).foregroundStyle(.secondary) }
+                        }
                     }
+                    .disabled(!item.readable)
                 }
-                .disabled(!item.readable)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .overlay {
@@ -293,19 +299,22 @@ struct AITaskView: View {
 
     var body: some View {
         List {
-            Section { Text(subject.title).font(.orvya(.headline)) } header: { Text(subject.kind.label) }
-            if let loadError, latest == nil {
-                ErrorStateView(error: loadError) { await load() }
-            } else if latest == nil {
-                HStack { Spacer(); ProgressView(); Spacer() }
-            } else if let reason = latest?.blockedReason, analysis == nil {
-                Section { Label(reason, systemImage: "nosign").foregroundStyle(.secondary) }
-            } else if let a = analysis, !showForm {
-                AIAnalysisContent(analysis: a, blockedReason: latest?.blockedReason, onChange: { latest = AILatest(analysis: $0, blockedReason: latest?.blockedReason) },
-                                  onRefresh: refreshAction, onNew: newAction)
-            } else {
-                startSection
+            Group {
+                Section { Text(subject.title).font(.orvya(.headline)) } header: { Text(subject.kind.label) }
+                if let loadError, latest == nil {
+                    ErrorStateView(error: loadError) { await load() }
+                } else if latest == nil {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if let reason = latest?.blockedReason, analysis == nil {
+                    Section { Label(reason, systemImage: "nosign").foregroundStyle(.secondary) }
+                } else if let a = analysis, !showForm {
+                    AIAnalysisContent(analysis: a, blockedReason: latest?.blockedReason, onChange: { latest = AILatest(analysis: $0, blockedReason: latest?.blockedReason) },
+                                      onRefresh: refreshAction, onNew: newAction)
+                } else {
+                    startSection
+                }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
@@ -440,7 +449,10 @@ struct AIAnalysisDetailView: View {
                 EmptyStateView(title: "Análise com IA indisponível", message: "A análise com IA ainda não está disponível para este escritório.", systemImage: "sparkles")
             } else if let analysis {
                 List {
-                    AIAnalysisContent(analysis: analysis, blockedReason: nil, onChange: { self.analysis = $0 }, onRefresh: nil, onNew: nil)
+                    Group {
+                        AIAnalysisContent(analysis: analysis, blockedReason: nil, onChange: { self.analysis = $0 }, onRefresh: nil, onNew: nil)
+                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .refreshable { await load() }
@@ -583,7 +595,7 @@ struct AIAnalysisContent: View {
         return Button {
             Task { await sendFeedback(on ? nil : value) }
         } label: {
-            Image(systemName: on ? icon + ".fill" : icon)
+            Image(systemName: on ? icon + ".fill" : icon).orvyaActionIcon()
                 .foregroundStyle(on ? Color.aiViolet : .secondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
@@ -768,7 +780,7 @@ struct AIAnalysisContent: View {
             Section {
                 Label("Minuta salva nos documentos do processo. Edite e exporte em Word ou PDF pelo documento.", systemImage: "checkmark.seal").foregroundStyle(Color.statusSuccess)
                 if let docId = savedDocumentId ?? r.savedDocumentId {
-                    NavigationLink(value: AppRoute.document(id: docId)) { Label("Abrir documento", systemImage: "doc") }
+                    RouteLink(AppRoute.document(id: docId)) { Label("Abrir documento", systemImage: "doc") }
                 }
             }
         }
@@ -1042,59 +1054,62 @@ struct AICreditsView: View {
 
     private func content(_ s: AICreditsSummary) -> some View {
         List {
-            Section {
-                LabeledContent("Saldo", value: AICredits.text(s.balance))
-                    .font(.orvya(.headline))
-                    .accessibilityIdentifier("ai.creditos.saldo")
-                LabeledContent("Franquia do plano", value: s.monthly > 0 ? "\(AICredits.text(s.monthly)) por mês\(s.planName.map { " (\($0))" } ?? "")\(s.renewsAt.map { ", renova em \(BR.date($0, timeZone: .saoPaulo))" } ?? "")" : "Sem franquia mensal")
-                LabeledContent("Usados neste mês", value: AICredits.text(s.usedThisMonth))
-                if s.balance == 0 {
-                    Label("O escritório está sem créditos.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusWarning)
-                }
-            }
-            if !s.buckets.isEmpty {
+            Group {
                 Section {
-                    ForEach(s.buckets) { b in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(b.sourceLabel)\(b.note.flatMap { b.source != "PLAN" ? " · \($0)" : nil } ?? "")")
-                            Text("\(BR.integer(b.remaining)) de \(AICredits.text(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: .saoPaulo))" } ?? "")")
-                                .font(.orvya(.caption)).foregroundStyle(.secondary)
-                        }
+                    LabeledContent("Saldo", value: AICredits.text(s.balance))
+                        .font(.orvya(.headline))
+                        .accessibilityIdentifier("ai.creditos.saldo")
+                    LabeledContent("Franquia do plano", value: s.monthly > 0 ? "\(AICredits.text(s.monthly)) por mês\(s.planName.map { " (\($0))" } ?? "")\(s.renewsAt.map { ", renova em \(BR.date($0, timeZone: .saoPaulo))" } ?? "")" : "Sem franquia mensal")
+                    LabeledContent("Usados neste mês", value: AICredits.text(s.usedThisMonth))
+                    if s.balance == 0 {
+                        Label("O escritório está sem créditos.", systemImage: "exclamationmark.triangle").foregroundStyle(Color.statusWarning)
                     }
-                } header: {
-                    Text("De onde vêm os créditos")
-                } footer: {
-                    Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
                 }
-            }
-            if !s.costs.isEmpty {
-                Section {
-                    ForEach(s.costs, id: \.kind) { c in LabeledContent(c.label, value: c.text) }
-                } header: {
-                    Text("Quanto cada tarefa usa")
-                } footer: {
-                    Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                }
-            }
-            if !s.movements.isEmpty {
-                Section("Extrato") {
-                    ForEach(s.movements) { m in
-                        HStack(alignment: .firstTextBaseline) {
+                if !s.buckets.isEmpty {
+                    Section {
+                        ForEach(s.buckets) { b in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(m.kindLabel)\(m.taskLabel.map { " · \($0)" } ?? "")").font(.orvya(.subheadline, weight: .semibold))
-                                let extra = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0 }
-                                if !extra.isEmpty { Text(extra.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary) }
-                                if let at = m.createdAt { Text(BR.dateTime(at, timeZone: .saoPaulo)).font(.orvya(.caption2)).foregroundStyle(.secondary) }
+                                Text("\(b.sourceLabel)\(b.note.flatMap { b.source != "PLAN" ? " · \($0)" : nil } ?? "")")
+                                Text("\(BR.integer(b.remaining)) de \(AICredits.text(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: .saoPaulo))" } ?? "")")
+                                    .font(.orvya(.caption)).foregroundStyle(.secondary)
                             }
-                            Spacer()
-                            VStack(alignment: .trailing) {
-                                Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)").monospacedDigit().foregroundStyle(m.amount > 0 ? Color.statusSuccess : Color.orvyaInk)
-                                Text("saldo \(BR.integer(m.balanceAfter))").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("De onde vêm os créditos")
+                    } footer: {
+                        Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
+                    }
+                }
+                if !s.costs.isEmpty {
+                    Section {
+                        ForEach(s.costs, id: \.kind) { c in LabeledContent(c.label, value: c.text) }
+                    } header: {
+                        Text("Quanto cada tarefa usa")
+                    } footer: {
+                        Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
+                    }
+                }
+                if !s.movements.isEmpty {
+                    Section("Extrato") {
+                        ForEach(s.movements) { m in
+                            HStack(alignment: .firstTextBaseline) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("\(m.kindLabel)\(m.taskLabel.map { " · \($0)" } ?? "")").font(.orvya(.subheadline, weight: .semibold))
+                                    let extra = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0 }
+                                    if !extra.isEmpty { Text(extra.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                                    if let at = m.createdAt { Text(BR.dateTime(at, timeZone: .saoPaulo)).font(.orvya(.caption2)).foregroundStyle(.secondary) }
+                                }
+                                Spacer()
+                                VStack(alignment: .trailing) {
+                                    Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)").monospacedDigit().foregroundStyle(m.amount > 0 ? Color.statusSuccess : Color.orvyaInk)
+                                    Text("saldo \(BR.integer(m.balanceAfter))").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .accessibilityIdentifier("ai.creditos.lista")

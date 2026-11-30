@@ -123,12 +123,15 @@ struct PublicationDetailView: View {
 
     private func detail(_ p: Publication) -> some View {
         List {
-            headerSection(p)
-            if let treated { treatedSection(treated) }
-            matterSection(p)
-            activitiesSection(p)
-            textSection(p)
-            actionsSection(p)
+            Group {
+                headerSection(p)
+                if let treated { treatedSection(treated) }
+                matterSection(p)
+                activitiesSection(p)
+                textSection(p)
+                actionsSection(p)
+            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -158,7 +161,7 @@ struct PublicationDetailView: View {
     @ViewBuilder private func treatedSection(_ action: PublicationBulkAction) -> some View {
         Section {
             BannerView(text: treatedText(action), tone: .success, systemImage: "checkmark")
-                .listRowInsets(EdgeInsets())
+                .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
                 .listRowBackground(Color.clear)
             if let next = neighbors?.nextId {
                 Button("Ir para a próxima") { go(next) }
@@ -187,14 +190,14 @@ struct PublicationDetailView: View {
         let choosing = canLink && (changingMatter || (p.matter == nil && suggestion == nil))
         Section {
             if let m = p.matter, !changingMatter {
-                NavigationLink(value: AppRoute.matter(id: m.id)) {
+                RouteLink(AppRoute.matter(id: m.id)) {
                     Text(m.fullTitle(processNumber: p.processNumber)).foregroundStyle(Color.brandPrimary)
                 }
                 .accessibilityIdentifier("publications.detalhe.processo")
                 if p.statusValue == .received {
                     Text("Ao concluir, a publicação entra nos andamentos deste processo.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 } else if p.statusValue == .assigned {
-                    NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) {
+                    RouteLink(AppRoute.matter(id: m.id, tab: "events")) {
                         Text("A publicação está nos andamentos do processo. Ver andamentos").font(.orvya(.footnote))
                     }
                 }
@@ -287,7 +290,7 @@ struct PublicationDetailView: View {
                 }
             }
             ForEach(visible) { a in
-                NavigationLink(value: AppRoute.activity(id: a.id)) {
+                RouteLink(AppRoute.activity(id: a.id)) {
                     HStack(alignment: .top, spacing: 10) {
                         PubActivityTypeIcon(type: a.activityType)
                         VStack(alignment: .leading, spacing: 2) {
@@ -383,14 +386,14 @@ struct PublicationDetailView: View {
                         .accessibilityIdentifier("publications.naoEDoEscritorio")
                 case .assigned:
                     if let m = p.matter {
-                        NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") }
+                        RouteLink(AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") }
                     } else {
                         Text("Concluída sem processo vinculado.").foregroundStyle(Color.graphite)
                     }
                 }
             }
         } else if p.statusValue == .assigned, let m = p.matter {
-            Section { NavigationLink(value: AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") } }
+            Section { RouteLink(AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") } }
         }
     }
 

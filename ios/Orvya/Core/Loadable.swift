@@ -132,14 +132,17 @@ struct PagedList<Item: Decodable & Sendable & Identifiable, Row: View>: View {
                 EmptyStateView(title: emptyTitle, message: emptyMessage, systemImage: emptyImage)
             } else {
                 List {
-                    ForEach(loader.items) { item in
-                        row(item)
-                            .task { await loader.loadMoreIfNeeded(current: item) }
+                    Group {
+                        ForEach(loader.items) { item in
+                            row(item)
+                                .task { await loader.loadMoreIfNeeded(current: item) }
+                        }
+                        if loader.isLoadingMore {
+                            HStack { Spacer(); ProgressView(); Spacer() }
+                                .listRowSeparator(.hidden)
+                        }
                     }
-                    if loader.isLoadingMore {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                            .listRowSeparator(.hidden)
-                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .listStyle(.plain)

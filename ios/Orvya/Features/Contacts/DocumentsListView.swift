@@ -143,52 +143,55 @@ struct DocumentsListView: View {
             .background(Color.orvyaCanvas)
         } else {
             List(selection: $selection) {
-                if model.filters.isFiltering || editMode.isEditing {
-                    Section {
-                        HStack {
-                            Text(countText)
-                                .font(.orvya(.footnote)).foregroundStyle(.secondary)
-                            Spacer()
-                            if model.filters.isFiltering {
-                                Button("Limpar filtros") {
-                                    let sort = model.filters.sort
-                                    model.filters = DocumentFilters()
-                                    model.filters.sort = sort
-                                    model.clientFilter = nil
-                                    model.linkFilter = nil
+                Group {
+                    if model.filters.isFiltering || editMode.isEditing {
+                        Section {
+                            HStack {
+                                Text(countText)
+                                    .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                                Spacer()
+                                if model.filters.isFiltering {
+                                    Button("Limpar filtros") {
+                                        let sort = model.filters.sort
+                                        model.filters = DocumentFilters()
+                                        model.filters.sort = sort
+                                        model.clientFilter = nil
+                                        model.linkFilter = nil
+                                    }
+                                    .font(.orvya(.footnote))
+                                    .buttonStyle(.borderless)
                                 }
-                                .font(.orvya(.footnote))
-                                .buttonStyle(.borderless)
                             }
                         }
                     }
-                }
-                if loader.items.isEmpty {
-                    EmptyStateView(title: "Nenhum documento encontrado", systemImage: "magnifyingglass").listRowSeparator(.hidden)
-                }
-                ForEach(loader.items) { d in
-                    NavigationLink(value: AppRoute.document(id: d.id)) {
-                        DocumentRow(document: d, responsible: memberName(d.responsibleId), timeZone: session.me?.timeZone ?? .saoPaulo)
+                    if loader.items.isEmpty {
+                        EmptyStateView(title: "Nenhum documento encontrado", systemImage: "magnifyingglass").listRowSeparator(.hidden)
                     }
-                    .tag(d.id)
-                    .accessibilityIdentifier("documents.row.\(d.id)")
-                    .task { await loader.loadMoreIfNeeded(current: d) }
-                    .swipeActions(edge: .leading) {
-                        Button { Task { await open(d) } } label: { Label(d.isLink ? "Abrir link" : "Abrir", systemImage: d.isLink ? "safari" : "eye") }
-                            .tint(Color.brandPrimary)
-                    }
-                    .swipeActions(edge: .trailing) {
-                        if !readOnly, d.canEdit {
-                            Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                            Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                    ForEach(loader.items) { d in
+                        NavigationLink(value: AppRoute.document(id: d.id)) {
+                            DocumentRow(document: d, responsible: memberName(d.responsibleId), timeZone: session.me?.timeZone ?? .saoPaulo)
+                        }
+                        .tag(d.id)
+                        .accessibilityIdentifier("documents.row.\(d.id)")
+                        .task { await loader.loadMoreIfNeeded(current: d) }
+                        .swipeActions(edge: .leading) {
+                            Button { Task { await open(d) } } label: { Label(d.isLink ? "Abrir link" : "Abrir", systemImage: d.isLink ? "safari" : "eye") }
                                 .tint(Color.brandPrimary)
                         }
+                        .swipeActions(edge: .trailing) {
+                            if !readOnly, d.canEdit {
+                                Button(role: .destructive) { deleting = d } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                                Button { formMode = DocumentsFormRequest(mode: .edit(id: d.id)) } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                    .tint(Color.brandPrimary)
+                            }
+                        }
+                        .contextMenu { rowMenu(d) }
                     }
-                    .contextMenu { rowMenu(d) }
+                    if loader.isLoadingMore {
+                        HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                    }
                 }
-                if loader.isLoadingMore {
-                    HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.plain)
@@ -401,16 +404,19 @@ private struct DocumentsShareSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    ShareLink(items: files.urls) {
-                        Label("Compartilhar ou salvar \(files.urls.count == 1 ? "o arquivo" : "os \(files.urls.count) arquivos")", systemImage: "square.and.arrow.up")
+                Group {
+                    Section {
+                        ShareLink(items: files.urls) {
+                            Label("Compartilhar ou salvar \(files.urls.count == 1 ? "o arquivo" : "os \(files.urls.count) arquivos")", systemImage: "square.and.arrow.up")
+                        }
+                    }
+                    Section("Arquivos") {
+                        ForEach(files.urls, id: \.self) { url in
+                            Label(url.lastPathComponent, systemImage: "doc")
+                        }
                     }
                 }
-                Section("Arquivos") {
-                    ForEach(files.urls, id: \.self) { url in
-                        Label(url.lastPathComponent, systemImage: "doc")
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Arquivos baixados")
@@ -431,11 +437,14 @@ private struct DocumentsResponsibleSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    ContactsMemberSelect(title: "Novo responsável", selection: $responsibleId, noneLabel: "Escolha o responsável")
-                } footer: {
-                    Text("\(ContactsPlural.documents(count)) \(count == 1 ? "selecionado" : "selecionados").")
+                Group {
+                    Section {
+                        ContactsMemberSelect(title: "Novo responsável", selection: $responsibleId, noneLabel: "Escolha o responsável")
+                    } footer: {
+                        Text("\(ContactsPlural.documents(count)) \(count == 1 ? "selecionado" : "selecionados").")
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Alterar responsável")
@@ -516,32 +525,35 @@ private struct DocumentsFiltersSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Picker("Tipo de período", selection: $draft.period) {
-                        Text("Criados entre").tag(DocumentFilters.Period.created)
-                        Text("Atualizados entre").tag(DocumentFilters.Period.updated)
+                Group {
+                    Section {
+                        Picker("Tipo de período", selection: $draft.period) {
+                            Text("Criados entre").tag(DocumentFilters.Period.created)
+                            Text("Atualizados entre").tag(DocumentFilters.Period.updated)
+                        }
+                        ContactsOptionalDateField(title: "De", date: $draft.from)
+                        ContactsOptionalDateField(title: "Até", date: $draft.to)
+                    } header: {
+                        Text("Período")
+                    } footer: {
+                        if invalidRange {
+                            Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                        }
                     }
-                    ContactsOptionalDateField(title: "De", date: $draft.from)
-                    ContactsOptionalDateField(title: "Até", date: $draft.to)
-                } header: {
-                    Text("Período")
-                } footer: {
-                    if invalidRange {
-                        Text("A data inicial precisa ser anterior à final.").foregroundStyle(Color.statusDanger)
+                    Section {
+                        Picker("Responsável", selection: $draft.responsibleId) {
+                            Text("Todos os responsáveis").tag("")
+                            ForEach(members) { m in Text(m.name).tag(m.userId) }
+                        }
+                        EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
+                        EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $draftLink, placeholder: "Todos")
+                        Picker("Origem", selection: $draft.kind) {
+                            Text("Todas as origens").tag("")
+                            ForEach(ContactsOption.list(DocumentLabels.kinds)) { Text($0.label).tag($0.value) }
+                        }
                     }
                 }
-                Section {
-                    Picker("Responsável", selection: $draft.responsibleId) {
-                        Text("Todos os responsáveis").tag("")
-                        ForEach(members) { m in Text(m.name).tag(m.userId) }
-                    }
-                    EntityPicker(title: "Cliente", type: .contact, selection: $draftClient, placeholder: "Todos os clientes")
-                    EntityPicker(title: "Processo ou atendimento", type: .matterOrConsultation, selection: $draftLink, placeholder: "Todos")
-                    Picker("Origem", selection: $draft.kind) {
-                        Text("Todas as origens").tag("")
-                        ForEach(ContactsOption.list(DocumentLabels.kinds)) { Text($0.label).tag($0.value) }
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Filtros dos documentos")

@@ -44,7 +44,8 @@ struct ForgotPasswordView: View {
                     resendButton
                 }
             }
-            .padding(24)
+            .padding(.horizontal, OrvyaLayout.margin)
+            .padding(.vertical, 24)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
         }

@@ -144,24 +144,27 @@ struct LawsuitSearchView: View {
 
     private var list: some View {
         List(selection: readOnly ? nil : $selection) {
-            Section {
-                Picker("Seções do Monitor de buscas", selection: $group) {
-                    ForEach(LawsuitSearchGroup.allCases, id: \.self) { Text(short($0)).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .listRowSeparator(.hidden)
-                .accessibilityIdentifier("lawsuit.abas")
-                if group != .links {
-                    Picker("Situação", selection: $status) {
-                        Text("Todas as situações").tag(LawsuitSearchStatusFilter?.none)
-                        ForEach(LawsuitSearchStatusFilter.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+            Group {
+                Section {
+                    Picker("Seções do Monitor de buscas", selection: $group) {
+                        ForEach(LawsuitSearchGroup.allCases, id: \.self) { Text(short($0)).tag($0) }
                     }
-                    .accessibilityIdentifier("lawsuit.situacao")
-                } else if let total = loader?.total {
-                    Text("\(PubText.count(total, "processo", "processos")) em monitoramento").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    .pickerStyle(.segmented)
+                    .listRowSeparator(.hidden)
+                    .accessibilityIdentifier("lawsuit.abas")
+                    if group != .links {
+                        Picker("Situação", selection: $status) {
+                            Text("Todas as situações").tag(LawsuitSearchStatusFilter?.none)
+                            ForEach(LawsuitSearchStatusFilter.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                        }
+                        .accessibilityIdentifier("lawsuit.situacao")
+                    } else if let total = loader?.total {
+                        Text("\(PubText.count(total, "processo", "processos")) em monitoramento").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    }
                 }
+                rows
             }
-            rows
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -190,6 +193,7 @@ struct LawsuitSearchView: View {
                 ForEach(loader.items) { s in
                     NavigationLink {
                         LawsuitSearchDetailView(id: s.id, canCreate: canCreate)
+                            .environment(\.routePresentation, .pushView)
                     } label: {
                         LawsuitSearchRow(search: s, timeZone: session.me?.timeZone ?? .saoPaulo)
                     }

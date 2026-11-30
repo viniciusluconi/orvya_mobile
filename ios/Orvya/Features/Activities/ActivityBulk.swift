@@ -256,35 +256,38 @@ private struct ActivityBulkSheet: View {
         let onlyTimed = !rows.isEmpty && rows.allSatisfy(\.hasScheduledTime)
         NavigationStack {
             Form {
-                Section {
-                    Text("\(ActivityText.plural(rows.count)) \(rows.count == 1 ? "será alterada" : "serão alteradas").\(pending.skip.note { $0 == 1 ? "ficará como está" : "ficarão como estão" })")
-                }
-                switch pending.action {
-                case .priority:
-                    Picker("Prioridade", selection: $priority) {
-                        ForEach(ActivityPriority.levels, id: \.self) { Text(ActivityPriority.text($0)).tag($0) }
-                    }
-                    .pickerStyle(.inline)
-                case .responsible:
-                    Section("Responsável") {
-                        Picker("Responsável", selection: $responsible) {
-                            Text("Selecione").tag(ResponsibleChoice?.none)
-                            ForEach(directory.activeMembers) { m in Text(m.name).tag(ResponsibleChoice?.some(.user(m.userId))) }
-                            ForEach(directory.assignableTeams) { t in Text(t.name).tag(ResponsibleChoice?.some(.team(t.id))) }
-                        }
-                    }
-                case .reschedule:
+                Group {
                     Section {
-                        DatePicker("Nova data", selection: $date, displayedComponents: [.date]).disabled(clearDate)
-                        if onlyTimed {
-                            Toggle("Definir hora de início", isOn: $useTime)
-                            if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
+                        Text("\(ActivityText.plural(rows.count)) \(rows.count == 1 ? "será alterada" : "serão alteradas").\(pending.skip.note { $0 == 1 ? "ficará como está" : "ficarão como estão" })")
+                    }
+                    switch pending.action {
+                    case .priority:
+                        Picker("Prioridade", selection: $priority) {
+                            ForEach(ActivityPriority.levels, id: \.self) { Text(ActivityPriority.text($0)).tag($0) }
                         }
-                        if onlyTasks { Toggle("Remover a data", isOn: $clearDate) }
-                    } footer: {
-                        Text(onlyTimed ? "Sem hora, cada atividade mantém o horário atual." : "Eventos e audiências mantêm o horário e a duração.")
+                        .pickerStyle(.inline)
+                    case .responsible:
+                        Section("Responsável") {
+                            Picker("Responsável", selection: $responsible) {
+                                Text("Selecione").tag(ResponsibleChoice?.none)
+                                ForEach(directory.activeMembers) { m in Text(m.name).tag(ResponsibleChoice?.some(.user(m.userId))) }
+                                ForEach(directory.assignableTeams) { t in Text(t.name).tag(ResponsibleChoice?.some(.team(t.id))) }
+                            }
+                        }
+                    case .reschedule:
+                        Section {
+                            DatePicker("Nova data", selection: $date, displayedComponents: [.date]).disabled(clearDate)
+                            if onlyTimed {
+                                Toggle("Definir hora de início", isOn: $useTime)
+                                if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
+                            }
+                            if onlyTasks { Toggle("Remover a data", isOn: $clearDate) }
+                        } footer: {
+                            Text(onlyTimed ? "Sem hora, cada atividade mantém o horário atual." : "Eventos e audiências mantêm o horário e a duração.")
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.timeZone, tz)

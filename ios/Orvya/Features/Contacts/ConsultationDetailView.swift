@@ -72,91 +72,94 @@ struct ConsultationDetailView: View {
 
     private func content(_ c: Consultation) -> some View {
         List {
-            Section {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(c.subject).font(.orvya(.title3, weight: .semibold))
-                    Spacer(minLength: 8)
-                    StatusBadge(text: c.statusLabel, tone: c.isActive ? .success : .neutral)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("consultations.detail.header")
-                ForEach(c.clients) { client in
-                    NavigationLink(value: AppRoute.contact(id: client.id)) {
-                        LabeledContent("Cliente", value: client.name)
-                    }
-                }
-                if let m = c.matter {
-                    NavigationLink(value: AppRoute.matter(id: m.id)) {
-                        LabeledContent("Processo", value: m.title)
-                    }
-                }
-                InfoRow(label: "Responsável", value: c.responsibleName ?? "—")
-                InfoRow(label: "Criado por", value: c.createdByName)
-                InfoRow(label: "Criado em", value: c.createdAt.map { BR.date($0, timeZone: timeZone) })
-                if !c.isActive { InfoRow(label: "Encerrado em", value: c.closedAt.map { BR.date($0, timeZone: timeZone) }) }
-            }
-            if !readOnly {
+            Group {
                 Section {
-                    TextField("Novo registro", text: $newNote, prompt: Text("Registre a conversa ou reunião com o cliente"), axis: .vertical)
-                        .lineLimit(3...10)
-                        .accessibilityIdentifier("consultations.note.text")
-                        .onChange(of: newNote) { _, _ in noteError = nil }
-                    FieldErrorText(message: noteError)
-                    // Campo cinza de adicionar (sem o texto azul de link), com o indicador à direita enquanto envia.
-                    Button {
-                        Task { await addNote() }
-                    } label: {
-                        Label {
-                            HStack {
-                                Text("Adicionar registro")
-                                if busy { Spacer(); ProgressView() }
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(c.subject).font(.orvya(.title3, weight: .semibold))
+                        Spacer(minLength: 8)
+                        StatusBadge(text: c.statusLabel, tone: c.isActive ? .success : .neutral)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("consultations.detail.header")
+                    ForEach(c.clients) { client in
+                        RouteLink(AppRoute.contact(id: client.id)) {
+                            LabeledContent("Cliente", value: client.name)
+                        }
+                    }
+                    if let m = c.matter {
+                        RouteLink(AppRoute.matter(id: m.id)) {
+                            LabeledContent("Processo", value: m.title)
+                        }
+                    }
+                    InfoRow(label: "Responsável", value: c.responsibleName ?? "—")
+                    InfoRow(label: "Criado por", value: c.createdByName)
+                    InfoRow(label: "Criado em", value: c.createdAt.map { BR.date($0, timeZone: timeZone) })
+                    if !c.isActive { InfoRow(label: "Encerrado em", value: c.closedAt.map { BR.date($0, timeZone: timeZone) }) }
+                }
+                if !readOnly {
+                    Section {
+                        TextField("Novo registro", text: $newNote, prompt: Text("Registre a conversa ou reunião com o cliente"), axis: .vertical)
+                            .lineLimit(3...10)
+                            .accessibilityIdentifier("consultations.note.text")
+                            .onChange(of: newNote) { _, _ in noteError = nil }
+                        FieldErrorText(message: noteError)
+                        // Campo cinza de adicionar (sem o texto azul de link), com o indicador à direita enquanto envia.
+                        Button {
+                            Task { await addNote() }
+                        } label: {
+                            Label {
+                                HStack {
+                                    Text("Adicionar registro")
+                                    if busy { Spacer(); ProgressView() }
+                                }
+                            } icon: {
+                                Image(systemName: "plus")
                             }
-                        } icon: {
-                            Image(systemName: "plus")
+                        }
+                        .orvyaAddField()
+                        .disabled(busy)
+                        .accessibilityIdentifier("consultations.note.add")
+                    } header: {
+                        Text("Novo registro")
+                    }
+                }
+                Section {
+                    ForEach(c.notes) { n in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(n.occurredAt.map { BR.dateTime($0, timeZone: timeZone) } ?? "").font(.orvya(.subheadline, weight: .semibold))
+                                Spacer()
+                                if let author = n.authorName { Text("Por \(author)").font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                            ContactsHTMLText(html: n.contentHtml)
+                        }
+                        .accessibilityIdentifier("consultations.note.\(n.id)")
+                        .swipeActions(edge: .trailing) {
+                            if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
+                                Button(role: .destructive) { deletingNote = n } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
+                            }
+                            if !readOnly, n.permissions.canEdit {
+                                Button { editingNote = n } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
+                                    .tint(Color.brandPrimary)
+                            }
+                        }
+                        .contextMenu {
+                            if !readOnly, n.permissions.canEdit {
+                                Button { editingNote = n } label: { Label("Editar registro", systemImage: OrvyaIcon.edit) }
+                            }
+                            Button { UIPasteboard.general.string = n.plainText } label: { Label("Copiar texto", systemImage: OrvyaIcon.copy) }
+                            if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
+                                Button(role: .destructive) { deletingNote = n } label: { DestructiveLabel("Excluir registro", systemImage: OrvyaIcon.delete) }
+                            }
                         }
                     }
-                    .orvyaAddField()
-                    .disabled(busy)
-                    .accessibilityIdentifier("consultations.note.add")
                 } header: {
-                    Text("Novo registro")
+                    Text("Registros do atendimento")
+                } footer: {
+                    if c.notes.count <= 1 { Text("O atendimento precisa manter ao menos um registro.") }
                 }
             }
-            Section {
-                ForEach(c.notes) { n in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(n.occurredAt.map { BR.dateTime($0, timeZone: timeZone) } ?? "").font(.orvya(.subheadline, weight: .semibold))
-                            Spacer()
-                            if let author = n.authorName { Text("Por \(author)").font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(1) }
-                        }
-                        ContactsHTMLText(html: n.contentHtml)
-                    }
-                    .accessibilityIdentifier("consultations.note.\(n.id)")
-                    .swipeActions(edge: .trailing) {
-                        if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
-                            Button(role: .destructive) { deletingNote = n } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                        }
-                        if !readOnly, n.permissions.canEdit {
-                            Button { editingNote = n } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-                                .tint(Color.brandPrimary)
-                        }
-                    }
-                    .contextMenu {
-                        if !readOnly, n.permissions.canEdit {
-                            Button { editingNote = n } label: { Label("Editar registro", systemImage: OrvyaIcon.edit) }
-                        }
-                        Button { UIPasteboard.general.string = n.plainText } label: { Label("Copiar texto", systemImage: OrvyaIcon.copy) }
-                        if !readOnly, n.permissions.canDelete, c.notes.count > 1 {
-                            Button(role: .destructive) { deletingNote = n } label: { DestructiveLabel("Excluir registro", systemImage: OrvyaIcon.delete) }
-                        }
-                    }
-                }
-            } header: {
-                Text("Registros do atendimento")
-            } footer: {
-                if c.notes.count <= 1 { Text("O atendimento precisa manter ao menos um registro.") }
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -304,14 +307,17 @@ private struct ConsultationNoteEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    TextField("Registro", text: $text, axis: .vertical)
-                        .lineLimit(6...20)
-                        .accessibilityIdentifier("consultations.note.edit")
-                    FieldErrorText(message: runner.message(for: "contentHtml"))
-                } footer: {
-                    if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
+                Group {
+                    Section {
+                        TextField("Registro", text: $text, axis: .vertical)
+                            .lineLimit(6...20)
+                            .accessibilityIdentifier("consultations.note.edit")
+                        FieldErrorText(message: runner.message(for: "contentHtml"))
+                    } footer: {
+                        if rich { Text("A formatação deste registro (negrito, listas, links) será substituída por texto simples ao salvar.") }
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -362,10 +368,13 @@ private struct ConsultationNotesBatchDelete: View {
     var body: some View {
         NavigationStack {
             List(deletable, selection: $selected) { n in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(n.occurredAt.map { BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo) } ?? "").font(.orvya(.subheadline, weight: .semibold))
-                    Text(n.plainText).font(.orvya(.footnote)).lineLimit(3)
+                Group {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(n.occurredAt.map { BR.dateTime($0, timeZone: session.me?.timeZone ?? .saoPaulo) } ?? "").font(.orvya(.subheadline, weight: .semibold))
+                        Text(n.plainText).font(.orvya(.footnote)).lineLimit(3)
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.editMode, .constant(.active))

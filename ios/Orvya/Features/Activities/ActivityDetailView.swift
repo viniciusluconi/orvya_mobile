@@ -90,23 +90,26 @@ struct ActivityDetailView: View {
         let p = perms(d)
         let tz = session.activityTimeZone
         List {
-            header(d, p: p)
-            if a.isRecord {
-                Section("Registro") {
-                    Text(ActivityText.plainText(fromHTML: a.description)).textSelection(.enabled)
-                }
-                attachmentsSection(d, canEdit: p.canEdit)
-            } else {
-                notesSection(d, canEdit: p.canEdit)
-                if !a.isOpen, let result = a.completionResult?.nilIfBlank {
-                    Section(a.isCanceled ? "Motivo do cancelamento" : "Resultado") {
-                        Text(result).textSelection(.enabled)
-                        let sig = ActivityText.signature(a, directory, tz)
-                        if !sig.isEmpty { Text(sig).font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
+            Group {
+                header(d, p: p)
+                if a.isRecord {
+                    Section("Registro") {
+                        Text(ActivityText.plainText(fromHTML: a.description)).textSelection(.enabled)
                     }
+                    attachmentsSection(d, canEdit: p.canEdit)
+                } else {
+                    notesSection(d, canEdit: p.canEdit)
+                    if !a.isOpen, let result = a.completionResult?.nilIfBlank {
+                        Section(a.isCanceled ? "Motivo do cancelamento" : "Resultado") {
+                            Text(result).textSelection(.enabled)
+                            let sig = ActivityText.signature(a, directory, tz)
+                            if !sig.isEmpty { Text(sig).font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
+                        }
+                    }
+                    attachmentsSection(d, canEdit: p.canEdit)
                 }
-                attachmentsSection(d, canEdit: p.canEdit)
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -525,16 +528,16 @@ struct ActivityDetailView: View {
     }
 }
 
-/// Linha sem cartão nem separador (cabeçalho e observações), na margem do conteúdo.
+/// Linha sem cartão (cabeçalho e observações), na margem do conteúdo, com a divisória de 2 pt do app embaixo.
 private struct DetailPlainRow: ViewModifier {
     var top: CGFloat = 8
     var bottom: CGFloat = 8
 
     func body(content: Content) -> some View {
         content
-            .listRowInsets(EdgeInsets(top: top, leading: 0, bottom: bottom, trailing: 0))
+            .listRowInsets(EdgeInsets(top: top, leading: OrvyaLayout.margin, bottom: bottom, trailing: OrvyaLayout.margin))
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
+            .listRowBackground(OrvyaRowDividerBackground())
     }
 }
 

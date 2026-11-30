@@ -312,15 +312,39 @@ struct DateChip: View {
     }
 }
 
-/// Divisória entre blocos (fina nas listas, grossa entre seções do menu e dos formulários).
+/// Divisória única do app (decisão do dono do produto em 30/11/2026): 2 pt em cinza claro (`orvyaDivider`), entre as
+/// linhas das listas, os itens do Menu, as seções e acima das barras fixas. `vertical` para separar lado a lado.
 struct OrvyaDivider: View {
-    var thickness: CGFloat = 1
+    static let thickness: CGFloat = 2
+    var vertical = false
 
     var body: some View {
         Rectangle()
-            .fill(thickness > 1 ? Color.orvyaDivider : Color.orvyaLine)
-            .frame(height: thickness)
+            .fill(Color.orvyaDivider)
+            .frame(width: vertical ? Self.thickness : nil, height: vertical ? nil : Self.thickness)
             .accessibilityHidden(true)
+    }
+}
+
+/// Fundo da linha de lista com a divisória de 2 pt embaixo, entre as margens do app (`OrvyaLayout.margin`). O fundo
+/// cobre a célula inteira, então a divisória fica no limite da linha, com o recuo que a linha tiver.
+struct OrvyaRowDividerBackground: View {
+    var body: some View {
+        Color.orvyaCanvas
+            .overlay(alignment: .bottom) {
+                OrvyaDivider().padding(.horizontal, OrvyaLayout.margin)
+            }
+    }
+}
+
+extension View {
+    /// Troca o separador fino do sistema pela divisória de 2 pt do app em todas as linhas de uma `List`/`Form`. Vai no
+    /// `Group` que envolve o conteúdo de cada lista; linha com fundo próprio (`listRowBackground`, ex.: avisos e
+    /// indicadores de fundo transparente) fica sem divisória.
+    func orvyaRowDividers() -> some View {
+        listRowSeparator(.hidden)
+            .listSectionSeparator(.hidden)
+            .listRowBackground(OrvyaRowDividerBackground())
     }
 }
 
@@ -339,6 +363,16 @@ struct RowPressStyle: ButtonStyle {
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .background(configuration.isPressed ? Color.orvyaSoft : Color.clear)
+    }
+}
+
+extension Image {
+    /// Ícone dos botões de ação dentro das páginas (+, editar, "…", copiar, setas, remover, limpar...) no mesmo tamanho
+    /// dos ícones das pílulas do cabeçalho: corpo de texto em escala grande, como os itens da barra do iOS (decisão do
+    /// dono do produto em 30/11/2026). Acompanha o Dynamic Type.
+    func orvyaActionIcon() -> some View {
+        font(.orvya(.body))
+            .imageScale(.large)
     }
 }
 

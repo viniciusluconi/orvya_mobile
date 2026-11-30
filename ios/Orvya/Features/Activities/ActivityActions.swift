@@ -261,35 +261,38 @@ struct ActivityCloseSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(activity.title).font(.orvya(.headline))
-                }
-                if let error = runner.error {
+                Group {
                     Section {
-                        BannerView(text: "\(error.userMessage) \(canceling ? "O motivo" : "O resultado") e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.",
-                                   tone: .danger, systemImage: "exclamationmark.triangle")
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                        Text(activity.title).font(.orvya(.headline))
+                    }
+                    if let error = runner.error {
+                        Section {
+                            BannerView(text: "\(error.userMessage) \(canceling ? "O motivo" : "O resultado") e os documentos foram mantidos. Se a conexão caiu, confira a atividade antes de tentar de novo.",
+                                       tone: .danger, systemImage: "exclamationmark.triangle")
+                                .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                                .listRowBackground(Color.clear)
+                        }
+                    }
+                    Section {
+                        TextField(canceling ? "Descreva o motivo do cancelamento" : "Descreva o resultado da atividade", text: $result, axis: .vertical)
+                            .lineLimit(4...10)
+                            .accessibilityIdentifier("activities.conclusao.resultado")
+                    } header: {
+                        Text(canceling ? "Motivo" : "Resultado")
+                    } footer: {
+                        HStack {
+                            Text("Opcional.")
+                            Spacer()
+                            Text("\(result.count) / \(Self.maxResult)")
+                                .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : Color.graphite)
+                        }
+                    }
+                    Section("Documentos") {
+                        PickedFilesList(files: $files)
+                        AttachmentPicker(files: $files, label: "Adicionar documentos")
                     }
                 }
-                Section {
-                    TextField(canceling ? "Descreva o motivo do cancelamento" : "Descreva o resultado da atividade", text: $result, axis: .vertical)
-                        .lineLimit(4...10)
-                        .accessibilityIdentifier("activities.conclusao.resultado")
-                } header: {
-                    Text(canceling ? "Motivo" : "Resultado")
-                } footer: {
-                    HStack {
-                        Text("Opcional.")
-                        Spacer()
-                        Text("\(result.count) / \(Self.maxResult)")
-                            .foregroundStyle(result.count > Self.maxResult ? Color.statusDanger : Color.graphite)
-                    }
-                }
-                Section("Documentos") {
-                    PickedFilesList(files: $files)
-                    AttachmentPicker(files: $files, label: "Adicionar documentos")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)
@@ -354,23 +357,26 @@ struct ActivityRescheduleSheet: View {
         let tz = session.activityTimeZone
         NavigationStack {
             Form {
-                Section {
-                    Text(activity.title).font(.orvya(.headline))
-                    Text(ActivityText.when(activity, tz).nilIfBlank ?? "Sem data").foregroundStyle(Color.graphite)
-                }
-                Section("Atalhos") {
-                    Button("Amanhã") { apply(.tomorrow) }
-                    Button("Próxima segunda") { apply(.nextMonday) }
-                    if activity.type == .task, activity.dueDate != nil {
-                        Button("Remover a data", role: .destructive) { apply(.none) }
+                Group {
+                    Section {
+                        Text(activity.title).font(.orvya(.headline))
+                        Text(ActivityText.when(activity, tz).nilIfBlank ?? "Sem data").foregroundStyle(Color.graphite)
+                    }
+                    Section("Atalhos") {
+                        Button("Amanhã") { apply(.tomorrow) }
+                        Button("Próxima segunda") { apply(.nextMonday) }
+                        if activity.type == .task, activity.dueDate != nil {
+                            Button("Remover a data", role: .destructive) { apply(.none) }
+                        }
+                    }
+                    Section(activity.hasScheduledTime ? "Nova data e hora" : "Nova data") {
+                        DatePicker("Data", selection: $day, displayedComponents: [.date])
+                        if activity.hasScheduledTime {
+                            DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute])
+                        }
                     }
                 }
-                Section(activity.hasScheduledTime ? "Nova data e hora" : "Nova data") {
-                    DatePicker("Data", selection: $day, displayedComponents: [.date])
-                    if activity.hasScheduledTime {
-                        DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute])
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .environment(\.timeZone, tz)
@@ -445,26 +451,29 @@ struct ResponsibleList: View {
         let users = directory.activeMembers.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         let teams = directory.assignableTeams.filter { q.isEmpty || $0.name.lowercased().contains(q) }
         List {
-            if directory.failed && directory.members.isEmpty {
-                ErrorStateView(error: APIError.network(message: "")) { await directory.ensure(session, force: true) }
-            } else if directory.members.isEmpty {
-                // Primeira carga dos membros e equipes: sem isto, a seção ficava vazia, como se não houvesse ninguém.
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .listRowBackground(Color.clear)
-            }
-            Section("Usuários") {
-                ForEach(users) { m in
-                    row(m.userId == me ? "\(m.name) (eu)" : m.name, subtitle: m.email, selected: current == .user(m.userId)) { pick(.user(m.userId)) }
+            Group {
+                if directory.failed && directory.members.isEmpty {
+                    ErrorStateView(error: APIError.network(message: "")) { await directory.ensure(session, force: true) }
+                } else if directory.members.isEmpty {
+                    // Primeira carga dos membros e equipes: sem isto, a seção ficava vazia, como se não houvesse ninguém.
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                        .listRowBackground(Color.clear)
                 }
-            }
-            if !teams.isEmpty {
-                Section("Equipes") {
-                    ForEach(teams) { t in
-                        row(t.name, subtitle: t.memberIds.count == 1 ? "1 membro" : "\(t.memberIds.count) membros", selected: current == .team(t.id)) { pick(.team(t.id)) }
+                Section("Usuários") {
+                    ForEach(users) { m in
+                        row(m.userId == me ? "\(m.name) (eu)" : m.name, subtitle: m.email, selected: current == .user(m.userId)) { pick(.user(m.userId)) }
+                    }
+                }
+                if !teams.isEmpty {
+                    Section("Equipes") {
+                        ForEach(teams) { t in
+                            row(t.name, subtitle: t.memberIds.count == 1 ? "1 membro" : "\(t.memberIds.count) membros", selected: current == .team(t.id)) { pick(.team(t.id)) }
+                        }
                     }
                 }
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .searchable(text: $query, prompt: "Buscar pessoa ou equipe")

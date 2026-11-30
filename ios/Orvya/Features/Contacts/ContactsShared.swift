@@ -153,7 +153,7 @@ struct ContactsOptionalDateField: View {
                 Button {
                     date = nil
                 } label: {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                    Image(systemName: "xmark.circle.fill").orvyaActionIcon().foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Limpar \(title.lowercased())")
@@ -219,7 +219,7 @@ struct ContactsMultiContactPicker: View {
                 Button(role: .destructive) {
                     selection.removeAll { $0.id == option.id }
                 } label: {
-                    Image(systemName: "minus.circle.fill")
+                    Image(systemName: "minus.circle.fill").orvyaActionIcon()
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Remover \(option.label)")

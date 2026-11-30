@@ -74,31 +74,34 @@ struct LawsuitSearchDetailView: View {
 
     private func content(_ s: LawsuitSearch) -> some View {
         List {
-            Section {
-                HStack {
-                    StatusBadge(text: s.situation.label, tone: s.situation.tone.statusTone)
-                    Spacer()
-                    if s.isPending { ProgressView() }
-                }
-                Text([s.kindLabel, s.sourceLabel].compactMap { $0 }.joined(separator: " · "))
-                    .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                if let at = s.createdAt {
-                    Text("\(s.isLink ? "Monitorado desde" : "Solicitada em") \(BR.dateTime(at, timeZone: tz))")
+            Group {
+                Section {
+                    HStack {
+                        StatusBadge(text: s.situation.label, tone: s.situation.tone.statusTone)
+                        Spacer()
+                        if s.isPending { ProgressView() }
+                    }
+                    Text([s.kindLabel, s.sourceLabel].compactMap { $0 }.joined(separator: " · "))
                         .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    if let at = s.createdAt {
+                        Text("\(s.isLink ? "Monitorado desde" : "Solicitada em") \(BR.dateTime(at, timeZone: tz))")
+                            .font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+                    }
+                    if s.oabRerunFailed {
+                        LawsuitNotice(text: s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
+                    }
                 }
-                if s.oabRerunFailed {
-                    LawsuitNotice(text: s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
+                if s.isLink {
+                    linkSections(s)
+                } else if s.isPaused {
+                    pausedSections(s)
+                } else if s.autoImport == true {
+                    autoImportSections(s)
+                } else {
+                    searchSections(s)
                 }
             }
-            if s.isLink {
-                linkSections(s)
-            } else if s.isPaused {
-                pausedSections(s)
-            } else if s.autoImport == true {
-                autoImportSections(s)
-            } else {
-                searchSections(s)
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
@@ -126,7 +129,7 @@ struct LawsuitSearchDetailView: View {
         Section("Processos vinculados") {
             ForEach(results) { r in
                 if let mid = r.importedMatterId {
-                    NavigationLink(value: AppRoute.matter(id: mid)) {
+                    RouteLink(AppRoute.matter(id: mid)) {
                         resultLabel(r, fallbackTitle: s.matterTitle)
                     }
                 } else {

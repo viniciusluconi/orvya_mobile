@@ -202,40 +202,43 @@ private struct MattersListContent: View {
 
     private var list: some View {
         List(selection: $selection) {
-            if !chips.isEmpty || model.effectiveFilters.isFiltering {
-                Section {
-                    // Linhas fixas (etiquetas, contagem, estados) não entram na seleção em lote.
-                    if !chips.isEmpty {
-                        chipsBar
-                            .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                            .listRowSeparator(.hidden)
-                            .selectionDisabled()
-                    }
-                    if model.effectiveFilters.isFiltering, let total = loader.total {
-                        Text("\(BR.integer(total)) de \(BR.integer(model.grandTotal ?? total)) processos")
-                            .font(.orvya(.footnote))
-                            .foregroundStyle(Color.graphite)
-                            .listRowSeparator(.hidden)
-                            .selectionDisabled()
-                            .accessibilityIdentifier("matters.count")
+            Group {
+                if !chips.isEmpty || model.effectiveFilters.isFiltering {
+                    Section {
+                        // Linhas fixas (etiquetas, contagem, estados) não entram na seleção em lote.
+                        if !chips.isEmpty {
+                            chipsBar
+                                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
+                                .listRowSeparator(.hidden)
+                                .selectionDisabled()
+                        }
+                        if model.effectiveFilters.isFiltering, let total = loader.total {
+                            Text("\(BR.integer(total)) de \(BR.integer(model.grandTotal ?? total)) processos")
+                                .font(.orvya(.footnote))
+                                .foregroundStyle(Color.graphite)
+                                .listRowSeparator(.hidden)
+                                .selectionDisabled()
+                                .accessibilityIdentifier("matters.count")
+                        }
                     }
                 }
+                if loader.items.isEmpty {
+                    EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass")
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                }
+                ForEach(loader.items) { item in
+                    row(item)
+                        .task { await loader.loadMoreIfNeeded(current: item) }
+                }
+                if loader.isLoadingMore {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowSeparator(.hidden)
+                        .selectionDisabled()
+                }
             }
-            if loader.items.isEmpty {
-                EmptyStateView(title: "Nenhum processo encontrado", systemImage: "magnifyingglass")
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-                    .selectionDisabled()
-            }
-            ForEach(loader.items) { item in
-                row(item)
-                    .task { await loader.loadMoreIfNeeded(current: item) }
-            }
-            if loader.isLoadingMore {
-                HStack { Spacer(); ProgressView(); Spacer() }
-                    .listRowSeparator(.hidden)
-                    .selectionDisabled()
-            }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .listStyle(.plain)
@@ -273,7 +276,7 @@ private struct MattersListContent: View {
                     .accessibilityLabel("Remover filtro \(chip.label)")
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
         }
         .scrollIndicators(.hidden)
     }
@@ -340,29 +343,12 @@ private struct MattersListContent: View {
 
     // MARK: - Barra de ferramentas
 
-    /// Topo no padrão do Astrea: a seleção em círculo à esquerda (vira "OK" durante a seleção) e, à direita, a cápsula
-    /// com os filtros e o +. O "…" (ordenar, andamentos e exportar planilha, lista, fichas e resumo) saiu a pedido do dono
+    /// Topo no padrão do Astrea: à direita, a cápsula com os filtros e o +; o canto esquerdo fica vazio (o Selecionar saiu
+    /// a pedido do dono do produto em 30/11/2026). O "…" (ordenar, andamentos e exportar planilha, lista, fichas e resumo) saiu a pedido do dono
     /// do produto (30/11/2026).
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento); "OK" fica até sair da seleção.
-        if isSelecting || (!readOnly && !loader.items.isEmpty) {
-            ToolbarItem(placement: .topBarLeading) { Group {
-                if isSelecting {
-                    Button("OK") {
-                        editMode = .inactive
-                        selection = []
-                    }
-                    .accessibilityIdentifier("matters.selecionar.ok")
-                } else {
-                    Button { editMode = .active } label: {
-                        Image(systemName: OrvyaIcon.select)
-                    }
-                    .accessibilityLabel("Selecionar")
-                    .accessibilityIdentifier("matters.selecionar")
-                }
-            }.orvyaHeaderTint() }
-        }
+        // O Selecionar do canto esquerdo saiu a pedido do dono do produto (30/11/2026); sem ele a seleção em lote não abre.
         if !isSelecting {
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button {
@@ -673,14 +659,17 @@ struct MattersBulkParamsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    Text(count == 1 ? "1 processo selecionado" : "\(count) processos selecionados").foregroundStyle(Color.graphite)
-                    if kind == .client {
-                        MatterSuggestField(title: "Novo cliente", type: .contact, selection: $client, placeholder: "Digite o nome do cliente")
-                    } else {
-                        MatterMemberField(title: "Responsável", userId: $responsible)
+                Group {
+                    Section {
+                        Text(count == 1 ? "1 processo selecionado" : "\(count) processos selecionados").foregroundStyle(Color.graphite)
+                        if kind == .client {
+                            MatterSuggestField(title: "Novo cliente", type: .contact, selection: $client, placeholder: "Digite o nome do cliente")
+                        } else {
+                            MatterMemberField(title: "Responsável", userId: $responsible)
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle(kind == .client ? "Alterar clientes" : "Alterar responsáveis")

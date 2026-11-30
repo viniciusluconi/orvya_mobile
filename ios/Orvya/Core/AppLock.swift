@@ -75,7 +75,7 @@ struct AppLockOverlay: View {
                 Text("O Orvya está bloqueado").font(.orvya(.title3, weight: .semibold)).foregroundStyle(Color.orvyaInk)
                 Button("Desbloquear com \(lock.biometryName)") { Task { await lock.unlock() } }
                     .buttonStyle(.orvyaPrimary)
-                    .padding(.horizontal, 40)
+                    .padding(.horizontal, OrvyaLayout.margin)
                     .accessibilityIdentifier("applock.unlock")
                 Button("Sair da conta") {
                     lock.reset()

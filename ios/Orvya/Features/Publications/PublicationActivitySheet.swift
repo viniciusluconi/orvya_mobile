@@ -36,55 +36,58 @@ struct PublicationActivitySheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
-                    // O escritório usa títulos tabelados por tipo (como o formulário do web): escolha ou cadastre um item.
-                    NavigationLink {
-                        ActivityTitlePicker(type: type, selection: $titleItem, legacyTitle: nil) { _ in }
-                    } label: {
-                        LabeledContent("Título") {
-                            Text(titleItem?.name ?? "Selecione um título")
-                                .foregroundStyle(titleItem == nil ? Color.graphite : Color.orvyaInk)
-                                .lineLimit(2)
+                Group {
+                    Section {
+                        // O escritório usa títulos tabelados por tipo (como o formulário do web): escolha ou cadastre um item.
+                        NavigationLink {
+                            ActivityTitlePicker(type: type, selection: $titleItem, legacyTitle: nil) { _ in }
+                        } label: {
+                            LabeledContent("Título") {
+                                Text(titleItem?.name ?? "Selecione um título")
+                                    .foregroundStyle(titleItem == nil ? Color.graphite : Color.orvyaInk)
+                                    .lineLimit(2)
+                            }
                         }
-                    }
-                    .accessibilityIdentifier("publications.atividade.titulo")
-                    FieldErrorText(message: runner.message(for: "titleItemId") ?? runner.message(for: "title"))
-                    if type == .task {
-                        Toggle("Com vencimento", isOn: $hasDueDate)
-                    }
-                    if timed {
-                        DatePicker("Início", selection: $date, displayedComponents: [.date, .hourAndMinute])
-                            .environment(\.timeZone, tz)
-                        FieldErrorText(message: runner.message(for: "startAt"))
-                        if type == .event {
-                            DatePicker("Término", selection: $endDate, in: date..., displayedComponents: [.date, .hourAndMinute])
+                        .accessibilityIdentifier("publications.atividade.titulo")
+                        FieldErrorText(message: runner.message(for: "titleItemId") ?? runner.message(for: "title"))
+                        if type == .task {
+                            Toggle("Com vencimento", isOn: $hasDueDate)
+                        }
+                        if timed {
+                            DatePicker("Início", selection: $date, displayedComponents: [.date, .hourAndMinute])
                                 .environment(\.timeZone, tz)
-                            FieldErrorText(message: runner.message(for: "endAt"))
+                            FieldErrorText(message: runner.message(for: "startAt"))
+                            if type == .event {
+                                DatePicker("Término", selection: $endDate, in: date..., displayedComponents: [.date, .hourAndMinute])
+                                    .environment(\.timeZone, tz)
+                                FieldErrorText(message: runner.message(for: "endAt"))
+                            }
+                        } else if type != .task || hasDueDate {
+                            DatePicker(type == .deadline ? "Data fatal" : "Vencimento", selection: $date, displayedComponents: [.date])
+                                .environment(\.timeZone, tz)
+                            FieldErrorText(message: runner.message(for: "dueDate"))
                         }
-                    } else if type != .task || hasDueDate {
-                        DatePicker(type == .deadline ? "Data fatal" : "Vencimento", selection: $date, displayedComponents: [.date])
-                            .environment(\.timeZone, tz)
-                        FieldErrorText(message: runner.message(for: "dueDate"))
+                        Picker("Responsável", selection: $responsibleId) {
+                            ForEach(members.filter { $0.status == nil || $0.status == "ACTIVE" }) { m in Text(m.name).tag(m.userId) }
+                        }
+                        FieldErrorText(message: runner.message(for: "responsibleId"))
                     }
-                    Picker("Responsável", selection: $responsibleId) {
-                        ForEach(members.filter { $0.status == nil || $0.status == "ACTIVE" }) { m in Text(m.name).tag(m.userId) }
+                    Section {
+                        EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: type == .hearing ? "Obrigatório" : "Opcional")
+                        FieldErrorText(message: runner.message(for: "matterId"))
+                    } footer: {
+                        if type == .hearing { Text("A audiência precisa de um processo.") }
                     }
-                    FieldErrorText(message: runner.message(for: "responsibleId"))
+                    Section {
+                        TextField("Descrição", text: $descriptionText, axis: .vertical)
+                            .lineLimit(2...6)
+                    } header: {
+                        Text("Descrição")
+                    } footer: {
+                        Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
+                    }
                 }
-                Section {
-                    EntityPicker(title: "Processo", type: .matter, selection: $matter, placeholder: type == .hearing ? "Obrigatório" : "Opcional")
-                    FieldErrorText(message: runner.message(for: "matterId"))
-                } footer: {
-                    if type == .hearing { Text("A audiência precisa de um processo.") }
-                }
-                Section {
-                    TextField("Descrição", text: $descriptionText, axis: .vertical)
-                        .lineLimit(2...6)
-                } header: {
-                    Text("Descrição")
-                } footer: {
-                    Text("A atividade fica ligada à publicação, que continua em Recebidas até ser concluída.")
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

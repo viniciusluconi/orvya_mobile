@@ -179,7 +179,7 @@ struct PickedFilesList: View {
                 Spacer()
                 Button(role: .destructive) { files.removeAll { $0.id == f.id } } label: {
                     // Área de toque de 44 pt (o ícone sozinho tinha uns 22).
-                    Image(systemName: "xmark.circle.fill")
+                    Image(systemName: "xmark.circle.fill").orvyaActionIcon()
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }

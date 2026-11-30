@@ -56,39 +56,42 @@ struct ContactMergeView: View {
 
     private func form(_ list: [Contact]) -> some View {
         Form {
-            Section {
-                ForEach(list) { c in
-                    choiceRow(selected: keepId == c.id, title: c.name, subtitle: c.kindLabel) { keepId = c.id }
-                }
-            } header: {
-                Text("Contato mantido")
-            } footer: {
-                Text("Processos, atendimentos, documentos, honorários e despesas passam para o contato mantido; os demais são excluídos.")
-            }
-            ForEach(ContactsOption.list(ContactLabels.mergeFields).filter { f in list.contains { !$0.mergeDisplay(f.value).isEmpty } }) { field in
-                Section(field.label) {
+            Group {
+                Section {
                     ForEach(list) { c in
-                        let value = c.mergeDisplay(field.value)
-                        choiceRow(selected: (choices[field.value] ?? keepId) == c.id, title: value.isEmpty ? "—" : value, subtitle: c.name) {
-                            choices[field.value] = c.id
+                        choiceRow(selected: keepId == c.id, title: c.name, subtitle: c.kindLabel) { keepId = c.id }
+                    }
+                } header: {
+                    Text("Contato mantido")
+                } footer: {
+                    Text("Processos, atendimentos, documentos, honorários e despesas passam para o contato mantido; os demais são excluídos.")
+                }
+                ForEach(ContactsOption.list(ContactLabels.mergeFields).filter { f in list.contains { !$0.mergeDisplay(f.value).isEmpty } }) { field in
+                    Section(field.label) {
+                        ForEach(list) { c in
+                            let value = c.mergeDisplay(field.value)
+                            choiceRow(selected: (choices[field.value] ?? keepId) == c.id, title: value.isEmpty ? "—" : value, subtitle: c.name) {
+                                choices[field.value] = c.id
+                            }
                         }
                     }
                 }
-            }
-            Section {
-                ForEach(list) { c in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(c.name).font(.orvya(.subheadline, weight: .semibold))
-                        Text(c.phones.map(\.number).joined(separator: ", ").nilIfBlank ?? "—").font(.orvya(.caption))
-                        Text(c.emails.map(\.address).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                Section {
+                    ForEach(list) { c in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.name).font(.orvya(.subheadline, weight: .semibold))
+                            Text(c.phones.map(\.number).joined(separator: ", ").nilIfBlank ?? "—").font(.orvya(.caption))
+                            Text(c.emails.map(\.address).joined(separator: ", ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
-                    .accessibilityElement(children: .combine)
+                } header: {
+                    Text("Telefones e e-mails")
+                } footer: {
+                    Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
                 }
-            } header: {
-                Text("Telefones e e-mails")
-            } footer: {
-                Text("Telefones, e-mails, sites e endereços de todos se somam no contato mantido.")
             }
+            .orvyaRowDividers()
         }
         .orvyaCanvas()
         .disabled(runner.isRunning)
@@ -181,56 +184,59 @@ struct ContactImportView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let result {
-                    Section {
-                        Text("\(Self.contacts(createdTotal)).").accessibilityIdentifier("contacts.import.created")
-                    }
-                    if !result.errors.isEmpty {
-                        Section("\(Self.lines(result.errors.count))") {
-                            ForEach(result.errors, id: \.line) { e in
-                                Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
-                            }
-                        }
+                Group {
+                    if let result {
                         Section {
-                            TextField("Linhas rejeitadas", text: $rejected, axis: .vertical)
-                                .font(.orvya(.footnote).monospaced())
-                                .lineLimit(4...14)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            if let rejectedURL {
-                                ShareLink(item: rejectedURL) { Label("Baixar linhas rejeitadas", systemImage: "square.and.arrow.down") }
+                            Text("\(Self.contacts(createdTotal)).").accessibilityIdentifier("contacts.import.created")
+                        }
+                        if !result.errors.isEmpty {
+                            Section("\(Self.lines(result.errors.count))") {
+                                ForEach(result.errors, id: \.line) { e in
+                                    Text("Linha \(e.line): \(e.message)").font(.orvya(.footnote)).foregroundStyle(Color.statusDanger)
+                                }
                             }
-                        } header: {
-                            Text("Corrigir linhas rejeitadas (CSV)")
-                        } footer: {
-                            Text("Só estas linhas são reenviadas.")
-                        }
-                    }
-                } else {
-                    Section {
-                        Text("Arquivo .csv no formato da planilha modelo, com até 5.000 contatos (nome, tipo, cliente, cpf_cnpj, email, telefone).")
-                            .font(.orvya(.footnote))
-                        if let templateURL {
-                            ShareLink(item: templateURL) { Label("Baixar planilha modelo", systemImage: "tablecells") }
-                                .accessibilityIdentifier("contacts.import.modelo")
-                        }
-                    }
-                    Section("Planilha") {
-                        if let file {
-                            HStack {
-                                Label(file.name, systemImage: "doc.text")
-                                Spacer()
-                                Text(BR.fileSize(file.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            Section {
+                                TextField("Linhas rejeitadas", text: $rejected, axis: .vertical)
+                                    .font(.orvya(.footnote).monospaced())
+                                    .lineLimit(4...14)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                if let rejectedURL {
+                                    ShareLink(item: rejectedURL) { Label("Baixar linhas rejeitadas", systemImage: "square.and.arrow.down") }
+                                }
+                            } header: {
+                                Text("Corrigir linhas rejeitadas (CSV)")
+                            } footer: {
+                                Text("Só estas linhas são reenviadas.")
                             }
                         }
-                        // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
-                        Button { showImporter = true } label: {
-                            Label(file == nil ? "Escolher planilha" : "Trocar planilha", systemImage: "folder")
+                    } else {
+                        Section {
+                            Text("Arquivo .csv no formato da planilha modelo, com até 5.000 contatos (nome, tipo, cliente, cpf_cnpj, email, telefone).")
+                                .font(.orvya(.footnote))
+                            if let templateURL {
+                                ShareLink(item: templateURL) { Label("Baixar planilha modelo", systemImage: "tablecells") }
+                                    .accessibilityIdentifier("contacts.import.modelo")
+                            }
                         }
-                        .orvyaAddField()
-                        .accessibilityIdentifier("contacts.import.escolher")
+                        Section("Planilha") {
+                            if let file {
+                                HStack {
+                                    Label(file.name, systemImage: "doc.text")
+                                    Spacer()
+                                    Text(BR.fileSize(file.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                            // Campo cinza de adicionar, como o "Escolher arquivos" dos documentos.
+                            Button { showImporter = true } label: {
+                                Label(file == nil ? "Escolher planilha" : "Trocar planilha", systemImage: "folder")
+                            }
+                            .orvyaAddField()
+                            .accessibilityIdentifier("contacts.import.escolher")
+                        }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

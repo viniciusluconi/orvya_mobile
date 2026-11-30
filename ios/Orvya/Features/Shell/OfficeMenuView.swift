@@ -30,7 +30,7 @@ struct OfficeMenuView: View {
                     .padding(.top, 24)
                     .padding(.bottom, 32)
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, OrvyaLayout.margin)
         }
         .background(Color.orvyaCanvas)
         .navigationTitle("Menu")
@@ -124,7 +124,7 @@ struct MenuSectionTitle: View {
     }
 }
 
-/// Linha do Menu: ícone cinza e o nome do módulo em peso médio, sem seta nem divisória.
+/// Linha do Menu: ícone cinza e o nome do módulo em peso médio, sem seta, com a divisória de 2 pt embaixo.
 struct MenuRow: View {
     let title: String
     let icon: MenuIcon
@@ -156,6 +156,8 @@ struct MenuRowLabel: View {
         }
         .frame(minHeight: 52)
         .contentShape(Rectangle())
+        // Divisória entre os itens, de margem a margem (as listas do Menu e das Configurações já ficam na margem do app).
+        .overlay(alignment: .bottom) { OrvyaDivider() }
     }
 }
 

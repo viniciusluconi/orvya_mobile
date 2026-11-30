@@ -120,31 +120,34 @@ struct PortalMattersView: View {
         PlatformLoadView(loader: loader) { data in
             let matters = filtered(data.matters)
             List {
-                if let office { Section { Text("Portal do Cliente · \(office)").font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
-                if data.matters.isEmpty {
-                    EmptyStateView(title: "Nenhum processo disponível", message: "Aparecem aqui quando o escritório vinculá-los ao seu cadastro.", systemImage: "briefcase")
-                        .listRowBackground(Color.clear)
-                } else if matters.isEmpty {
-                    // A pesquisa não achou nenhum processo: sem isso, a lista ficava em branco.
-                    EmptyStateView(title: "Nenhum processo encontrado", message: "Tente outro nome, número ou juízo.", systemImage: "magnifyingglass")
-                        .listRowBackground(Color.clear)
-                } else {
-                    Section {
-                        ForEach(matters) { m in
-                            NavigationLink { PortalMatterDetailView(id: m.id, title: m.title) } label: { PortalMatterRow(matter: m) }
-                                .accessibilityIdentifier("portal.processo.\(m.id)")
+                Group {
+                    if let office { Section { Text("Portal do Cliente · \(office)").font(.orvya(.subheadline)).foregroundStyle(.secondary) } }
+                    if data.matters.isEmpty {
+                        EmptyStateView(title: "Nenhum processo disponível", message: "Aparecem aqui quando o escritório vinculá-los ao seu cadastro.", systemImage: "briefcase")
+                            .listRowBackground(Color.clear)
+                    } else if matters.isEmpty {
+                        // A pesquisa não achou nenhum processo: sem isso, a lista ficava em branco.
+                        EmptyStateView(title: "Nenhum processo encontrado", message: "Tente outro nome, número ou juízo.", systemImage: "magnifyingglass")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section {
+                            ForEach(matters) { m in
+                                NavigationLink { PortalMatterDetailView(id: m.id, title: m.title) } label: { PortalMatterRow(matter: m) }
+                                    .accessibilityIdentifier("portal.processo.\(m.id)")
+                            }
+                        }
+                    }
+                    if !data.documents.isEmpty {
+                        Section {
+                            ForEach(data.documents) { d in PortalDocumentRow(document: d, previewer: previewer) }
+                        } header: {
+                            Text("Outros documentos")
+                        } footer: {
+                            Text("Sem ligação com um processo.")
                         }
                     }
                 }
-                if !data.documents.isEmpty {
-                    Section {
-                        ForEach(data.documents) { d in PortalDocumentRow(document: d, previewer: previewer) }
-                    } header: {
-                        Text("Outros documentos")
-                    } footer: {
-                        Text("Sem ligação com um processo.")
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
@@ -256,43 +259,46 @@ struct PortalMatterDetailView: View {
     var body: some View {
         PlatformLoadView(loader: loader) { d in
             List {
-                Section("Andamentos") {
-                    if d.movements.isEmpty {
-                        Text("Nenhum andamento compartilhado. O escritório compartilha aqui os andamentos relevantes.").foregroundStyle(.secondary)
+                Group {
+                    Section("Andamentos") {
+                        if d.movements.isEmpty {
+                            Text("Nenhum andamento compartilhado. O escritório compartilha aqui os andamentos relevantes.").foregroundStyle(.secondary)
+                        }
+                        ForEach(d.movements) { mv in PortalMovementRow(movement: mv) }
                     }
-                    ForEach(d.movements) { mv in PortalMovementRow(movement: mv) }
-                }
-                Section("Dados do processo") {
-                    LabeledContent("Situação") {
-                        StatusBadge(text: PortalLabels.matterStatus(d.status), tone: d.status == "ACTIVE" ? .success : .neutral)
+                    Section("Dados do processo") {
+                        LabeledContent("Situação") {
+                            StatusBadge(text: PortalLabels.matterStatus(d.status), tone: d.status == "ACTIVE" ? .success : .neutral)
+                        }
+                        InfoRow(label: "Ficha", value: d.recordNumber)
+                        InfoRow(label: "Tipo", value: PortalLabels.matterType(d.type))
+                        InfoRow(label: "Número", value: d.cnjFormatted)
+                        InfoRow(label: "Classe", value: d.actionType)
+                        InfoRow(label: "Juízo", value: d.court)
+                        InfoRow(label: "Distribuído em", value: d.distributedAt.map { BR.date($0, timeZone: .utc) })
+                        InfoRow(label: "Advogado responsável", value: d.responsibleName)
                     }
-                    InfoRow(label: "Ficha", value: d.recordNumber)
-                    InfoRow(label: "Tipo", value: PortalLabels.matterType(d.type))
-                    InfoRow(label: "Número", value: d.cnjFormatted)
-                    InfoRow(label: "Classe", value: d.actionType)
-                    InfoRow(label: "Juízo", value: d.court)
-                    InfoRow(label: "Distribuído em", value: d.distributedAt.map { BR.date($0, timeZone: .utc) })
-                    InfoRow(label: "Advogado responsável", value: d.responsibleName)
-                }
-                Section("Próximas audiências") {
-                    if d.hearings.isEmpty { Text("Nenhuma audiência agendada").foregroundStyle(.secondary) }
-                    ForEach(d.hearings) { h in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(h.title).font(.orvya(.headline))
-                            Text(BR.dateTime(h.startAt, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.subheadline)).foregroundStyle(.secondary)
-                            if !h.place.isEmpty { Text(h.place).font(.orvya(.footnote)).foregroundStyle(.secondary) }
-                            if let raw = h.meetingUrl, let url = URL(string: raw) {
-                                Button("Acessar sala virtual") { openURL(url) }
-                                    .buttonStyle(.borderless)
-                                    .accessibilityIdentifier("portal.salaVirtual")
+                    Section("Próximas audiências") {
+                        if d.hearings.isEmpty { Text("Nenhuma audiência agendada").foregroundStyle(.secondary) }
+                        ForEach(d.hearings) { h in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(h.title).font(.orvya(.headline))
+                                Text(BR.dateTime(h.startAt, timeZone: session.me?.timeZone ?? .saoPaulo)).font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                                if !h.place.isEmpty { Text(h.place).font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                                if let raw = h.meetingUrl, let url = URL(string: raw) {
+                                    Button("Acessar sala virtual") { openURL(url) }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("portal.salaVirtual")
+                                }
                             }
                         }
                     }
+                    Section("Documentos") {
+                        if d.documents.isEmpty { Text("Nenhum documento compartilhado").foregroundStyle(.secondary) }
+                        ForEach(d.documents) { doc in PortalDocumentRow(document: doc, previewer: previewer) }
+                    }
                 }
-                Section("Documentos") {
-                    if d.documents.isEmpty { Text("Nenhum documento compartilhado").foregroundStyle(.secondary) }
-                    ForEach(d.documents) { doc in PortalDocumentRow(document: doc, previewer: previewer) }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
@@ -349,11 +355,14 @@ struct PortalPaymentsView: View {
                     .refreshable { await loader?.load() }
             } else {
                 List(invoices) { inv in
-                    Button { selected = inv } label: { PortalInvoiceRow(invoice: inv) }
-                        .foregroundStyle(Color.orvyaInk)
-                        .disabled(inv.isPaid)
-                        .accessibilityIdentifier("portal.fatura.\(inv.id)")
-                        .accessibilityHint(inv.isPaid ? "" : "Ver opções de pagamento")
+                    Group {
+                        Button { selected = inv } label: { PortalInvoiceRow(invoice: inv) }
+                            .foregroundStyle(Color.orvyaInk)
+                            .disabled(inv.isPaid)
+                            .accessibilityIdentifier("portal.fatura.\(inv.id)")
+                            .accessibilityHint(inv.isPaid ? "" : "Ver opções de pagamento")
+                    }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .listStyle(.insetGrouped)
@@ -411,32 +420,35 @@ private struct PortalPaymentSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    InfoRow(label: "Valor", value: BR.money(invoice.netValue))
-                    InfoRow(label: "Vencimento", value: BR.date(invoice.dueDate))
-                    InfoRow(label: "Situação", value: PortalLabels.billStatus(invoice.status))
-                }
-                if invoice.isPaid {
-                    Section { Text("Esta fatura já está paga.") }
-                } else if !invoice.hasPaymentOptions {
-                    Section { Text("Fale com o escritório para receber a cobrança.") }
-                } else {
-                    if let pix = invoice.pixPayload, !pix.isEmpty {
-                        Section { PlatformCopyRow(label: "Pix copia e cola", value: pix, copiedMessage: "Código Pix copiado.", identifier: "portal.copiarPix") }
-                    }
-                    if let line = invoice.identificationField, !line.isEmpty {
-                        Section { PlatformCopyRow(label: "Linha digitável", value: line, copiedMessage: "Linha digitável copiada.", identifier: "portal.copiarLinha") }
-                    }
+                Group {
                     Section {
-                        if let raw = invoice.boletoUrl, let url = URL(string: raw) {
-                            Button { openURL(url) } label: { Label("Abrir boleto", systemImage: "doc.richtext") }
-                                .accessibilityIdentifier("portal.abrirBoleto")
+                        InfoRow(label: "Valor", value: BR.money(invoice.netValue))
+                        InfoRow(label: "Vencimento", value: BR.date(invoice.dueDate))
+                        InfoRow(label: "Situação", value: PortalLabels.billStatus(invoice.status))
+                    }
+                    if invoice.isPaid {
+                        Section { Text("Esta fatura já está paga.") }
+                    } else if !invoice.hasPaymentOptions {
+                        Section { Text("Fale com o escritório para receber a cobrança.") }
+                    } else {
+                        if let pix = invoice.pixPayload, !pix.isEmpty {
+                            Section { PlatformCopyRow(label: "Pix copia e cola", value: pix, copiedMessage: "Código Pix copiado.", identifier: "portal.copiarPix") }
                         }
-                        if let raw = invoice.chargeUrl, let url = URL(string: raw) {
-                            Button { openURL(url) } label: { Label("Abrir fatura no provedor", systemImage: "safari") }
+                        if let line = invoice.identificationField, !line.isEmpty {
+                            Section { PlatformCopyRow(label: "Linha digitável", value: line, copiedMessage: "Linha digitável copiada.", identifier: "portal.copiarLinha") }
+                        }
+                        Section {
+                            if let raw = invoice.boletoUrl, let url = URL(string: raw) {
+                                Button { openURL(url) } label: { Label("Abrir boleto", systemImage: "doc.richtext") }
+                                    .accessibilityIdentifier("portal.abrirBoleto")
+                            }
+                            if let raw = invoice.chargeUrl, let url = URL(string: raw) {
+                                Button { openURL(url) } label: { Label("Abrir fatura no provedor", systemImage: "safari") }
+                            }
                         }
                     }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .navigationTitle("Fatura nº \(invoice.number.map(String.init) ?? "—")")
@@ -460,14 +472,17 @@ struct PortalNewsView: View {
                 EmptyStateView(title: "Nenhuma novidade no momento", systemImage: "megaphone")
             } else {
                 List(items) { n in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(n.title).font(.orvya(.headline))
-                        if let d = n.localDate { Text(BR.date(d)).font(.orvya(.caption)).foregroundStyle(.secondary) }
-                        if let body = n.body { Text(body) }
-                        if let raw = n.link, let url = URL(string: raw) {
-                            Button("Saiba mais") { openURL(url) }.buttonStyle(.borderless)
+                    Group {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(n.title).font(.orvya(.headline))
+                            if let d = n.localDate { Text(BR.date(d)).font(.orvya(.caption)).foregroundStyle(.secondary) }
+                            if let body = n.body { Text(body) }
+                            if let raw = n.link, let url = URL(string: raw) {
+                                Button("Saiba mais") { openURL(url) }.buttonStyle(.borderless)
+                            }
                         }
                     }
+                    .orvyaRowDividers()
                 }
                 .orvyaCanvas()
                 .listStyle(.insetGrouped)
@@ -498,47 +513,50 @@ struct PortalProfileView: View {
     var body: some View {
         PlatformLoadView(loader: loader) { p in
             List {
-                Section {
-                    HStack(spacing: 12) {
-                        AvatarView(name: p.name, size: 44)
-                        VStack(alignment: .leading) {
-                            Text(p.name).font(.orvya(.headline))
-                            Text("Acesso com \(session.me?.user.email ?? "")").font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                Group {
+                    Section {
+                        HStack(spacing: 12) {
+                            AvatarView(name: p.name, size: 44)
+                            VStack(alignment: .leading) {
+                                Text(p.name).font(.orvya(.headline))
+                                Text("Acesso com \(session.me?.user.email ?? "")").font(.orvya(.subheadline)).foregroundStyle(.secondary)
+                            }
+                        }
+                        if let office = header?.office?.name { InfoRow(label: "Escritório", value: office) }
+                    }
+                    Section("Telefones") {
+                        if p.phones.isEmpty { Text("Nenhum telefone").foregroundStyle(.secondary) }
+                        ForEach(Array(p.phones.enumerated()), id: \.offset) { _, ph in
+                            InfoRow(label: PortalLabels.phoneTypes.first { $0.code == ph.type }?.label ?? ph.type, value: ph.number)
                         }
                     }
-                    if let office = header?.office?.name { InfoRow(label: "Escritório", value: office) }
-                }
-                Section("Telefones") {
-                    if p.phones.isEmpty { Text("Nenhum telefone").foregroundStyle(.secondary) }
-                    ForEach(Array(p.phones.enumerated()), id: \.offset) { _, ph in
-                        InfoRow(label: PortalLabels.phoneTypes.first { $0.code == ph.type }?.label ?? ph.type, value: ph.number)
-                    }
-                }
-                Section("E-mails") {
-                    if p.emails.isEmpty { Text("Nenhum e-mail").foregroundStyle(.secondary) }
-                    ForEach(Array(p.emails.enumerated()), id: \.offset) { _, e in
-                        InfoRow(label: PortalLabels.emailTypes.first { $0.code == e.type }?.label ?? e.type, value: e.address)
-                    }
-                }
-                Section("Endereços") {
-                    if p.addresses.isEmpty { Text("Nenhum endereço").foregroundStyle(.secondary) }
-                    ForEach(Array(p.addresses.enumerated()), id: \.offset) { _, a in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("\(a.street), \(a.number)\(a.complement?.nilIfBlank.map { " — \($0)" } ?? "")")
-                            Text("\(a.district) · \(a.city)/\(a.state) · \(a.zipCode)").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    Section("E-mails") {
+                        if p.emails.isEmpty { Text("Nenhum e-mail").foregroundStyle(.secondary) }
+                        ForEach(Array(p.emails.enumerated()), id: \.offset) { _, e in
+                            InfoRow(label: PortalLabels.emailTypes.first { $0.code == e.type }?.label ?? e.type, value: e.address)
                         }
                     }
-                }
-                Section {
-                    Button { editing = true } label: { Label("Editar meus dados", systemImage: OrvyaIcon.edit) }
-                        .accessibilityIdentifier("portal.editarPerfil")
-                    NavigationLink { AccountDeletionView() } label: {
-                        Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(Color.statusDanger)
+                    Section("Endereços") {
+                        if p.addresses.isEmpty { Text("Nenhum endereço").foregroundStyle(.secondary) }
+                        ForEach(Array(p.addresses.enumerated()), id: \.offset) { _, a in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(a.street), \(a.number)\(a.complement?.nilIfBlank.map { " — \($0)" } ?? "")")
+                                Text("\(a.district) · \(a.city)/\(a.state) · \(a.zipCode)").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                            }
+                        }
                     }
-                    .accessibilityIdentifier("portal.deleteAccount")
-                    Button(role: .destructive) { confirmLogout = true } label: { DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
-                        .accessibilityIdentifier("portal.sair")
+                    Section {
+                        Button { editing = true } label: { Label("Editar meus dados", systemImage: OrvyaIcon.edit) }
+                            .accessibilityIdentifier("portal.editarPerfil")
+                        NavigationLink { AccountDeletionView() } label: {
+                            Label("Excluir minha conta", systemImage: "person.crop.circle.badge.xmark").foregroundStyle(Color.statusDanger)
+                        }
+                        .accessibilityIdentifier("portal.deleteAccount")
+                        Button(role: .destructive) { confirmLogout = true } label: { DestructiveLabel("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
+                            .accessibilityIdentifier("portal.sair")
+                    }
                 }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .listStyle(.insetGrouped)
@@ -582,82 +600,85 @@ private struct PortalProfileForm: View {
     var body: some View {
         NavigationStack {
             Form {
-                if let error = runner.error, error.fieldMessages.isEmpty {
-                    Section { BannerView(text: error.userMessage, tone: .danger, systemImage: "exclamationmark.triangle") }
-                }
-                Section("Telefones") {
-                    ForEach(phones.indices, id: \.self) { i in
-                        VStack(alignment: .leading) {
-                            Picker("Tipo", selection: phone(i, \.type)) {
-                                ForEach(PortalLabels.phoneTypes, id: \.code) { Text($0.label).tag($0.code) }
+                Group {
+                    if let error = runner.error, error.fieldMessages.isEmpty {
+                        Section { BannerView(text: error.userMessage, tone: .danger, systemImage: "exclamationmark.triangle") }
+                    }
+                    Section("Telefones") {
+                        ForEach(phones.indices, id: \.self) { i in
+                            VStack(alignment: .leading) {
+                                Picker("Tipo", selection: phone(i, \.type)) {
+                                    ForEach(PortalLabels.phoneTypes, id: \.code) { Text($0.label).tag($0.code) }
+                                }
+                                TextField("Número", text: phone(i, \.number))
+                                    .keyboardType(.phonePad)
+                                    .textContentType(.telephoneNumber)
+                                    .accessibilityIdentifier("portal.telefone.\(i)")
+                                FieldErrorText(message: runner.message(for: "phones.\(i).number"))
                             }
-                            TextField("Número", text: phone(i, \.number))
-                                .keyboardType(.phonePad)
-                                .textContentType(.telephoneNumber)
-                                .accessibilityIdentifier("portal.telefone.\(i)")
-                            FieldErrorText(message: runner.message(for: "phones.\(i).number"))
+                        }
+                        .onDelete { phones.remove(atOffsets: $0) }
+                        if phones.count < PortalProfileUpdate.maxPhones {
+                            // Campos cinza de adicionar (telefone, e-mail e endereço), sem o texto azul de link.
+                            Button { phones.append(PortalPhone()) } label: { Label("Adicionar telefone", systemImage: "plus") }
+                                .orvyaAddField()
+                                .accessibilityIdentifier("portal.adicionarTelefone")
                         }
                     }
-                    .onDelete { phones.remove(atOffsets: $0) }
-                    if phones.count < PortalProfileUpdate.maxPhones {
-                        // Campos cinza de adicionar (telefone, e-mail e endereço), sem o texto azul de link.
-                        Button { phones.append(PortalPhone()) } label: { Label("Adicionar telefone", systemImage: "plus") }
-                            .orvyaAddField()
-                            .accessibilityIdentifier("portal.adicionarTelefone")
+                    Section("E-mails") {
+                        ForEach(emails.indices, id: \.self) { i in
+                            VStack(alignment: .leading) {
+                                Picker("Tipo", selection: email(i, \.type)) {
+                                    ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
+                                }
+                                TextField("E-mail", text: email(i, \.address))
+                                    .keyboardType(.emailAddress)
+                                    .textContentType(.emailAddress)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                FieldErrorText(message: runner.message(for: "emails.\(i).address"))
+                            }
+                        }
+                        .onDelete { emails.remove(atOffsets: $0) }
+                        if emails.count < PortalProfileUpdate.maxEmails {
+                            Button { emails.append(PortalEmail()) } label: { Label("Adicionar e-mail", systemImage: "plus") }
+                                .orvyaAddField()
+                        }
                     }
-                }
-                Section("E-mails") {
-                    ForEach(emails.indices, id: \.self) { i in
-                        VStack(alignment: .leading) {
-                            Picker("Tipo", selection: email(i, \.type)) {
+                    ForEach(addresses.indices, id: \.self) { i in
+                        Section {
+                            Picker("Tipo", selection: address(i, \.type)) {
                                 ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
                             }
-                            TextField("E-mail", text: email(i, \.address))
-                                .keyboardType(.emailAddress)
-                                .textContentType(.emailAddress)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            FieldErrorText(message: runner.message(for: "emails.\(i).address"))
+                            field("CEP", address(i, \.zipCode), "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
+                            field("Rua", address(i, \.street), "addresses.\(i).street", content: .streetAddressLine1)
+                            field("Número", address(i, \.number), "addresses.\(i).number")
+                            field("Bairro", address(i, \.district), "addresses.\(i).district", content: .sublocality)
+                            TextField("Complemento", text: Binding(get: { i < addresses.count ? (addresses[i].complement ?? "") : "" },
+                                                                   set: { v in if i < addresses.count { addresses[i].complement = v } }))
+                                .textContentType(.streetAddressLine2)
+                            field("Cidade", address(i, \.city), "addresses.\(i).city", content: .addressCity)
+                            Picker("Estado", selection: address(i, \.state)) {
+                                Text("Selecione").tag("")
+                                ForEach(PortalLabels.ufs, id: \.self) { Text($0).tag($0) }
+                            }
+                            FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
+                            field("País", address(i, \.country), "addresses.\(i).country", content: .countryName)
+                            Button("Remover endereço", role: .destructive) { if i < addresses.count { addresses.remove(at: i) } }
+                        } header: {
+                            Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
                         }
                     }
-                    .onDelete { emails.remove(atOffsets: $0) }
-                    if emails.count < PortalProfileUpdate.maxEmails {
-                        Button { emails.append(PortalEmail()) } label: { Label("Adicionar e-mail", systemImage: "plus") }
-                            .orvyaAddField()
-                    }
-                }
-                ForEach(addresses.indices, id: \.self) { i in
-                    Section {
-                        Picker("Tipo", selection: address(i, \.type)) {
-                            ForEach(PortalLabels.emailTypes, id: \.code) { Text($0.label).tag($0.code) }
+                    if addresses.count < PortalProfileUpdate.maxAddresses {
+                        Section {
+                            Button { addresses.append(PortalAddress()) } label: { Label("Adicionar endereço", systemImage: "plus") }
+                                .orvyaAddField()
+                        } header: {
+                            if addresses.isEmpty { Text("Endereços") }
                         }
-                        field("CEP", address(i, \.zipCode), "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
-                        field("Rua", address(i, \.street), "addresses.\(i).street", content: .streetAddressLine1)
-                        field("Número", address(i, \.number), "addresses.\(i).number")
-                        field("Bairro", address(i, \.district), "addresses.\(i).district", content: .sublocality)
-                        TextField("Complemento", text: Binding(get: { i < addresses.count ? (addresses[i].complement ?? "") : "" },
-                                                               set: { v in if i < addresses.count { addresses[i].complement = v } }))
-                            .textContentType(.streetAddressLine2)
-                        field("Cidade", address(i, \.city), "addresses.\(i).city", content: .addressCity)
-                        Picker("Estado", selection: address(i, \.state)) {
-                            Text("Selecione").tag("")
-                            ForEach(PortalLabels.ufs, id: \.self) { Text($0).tag($0) }
-                        }
-                        FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
-                        field("País", address(i, \.country), "addresses.\(i).country", content: .countryName)
-                        Button("Remover endereço", role: .destructive) { if i < addresses.count { addresses.remove(at: i) } }
-                    } header: {
-                        Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
                     }
                 }
-                if addresses.count < PortalProfileUpdate.maxAddresses {
-                    Section {
-                        Button { addresses.append(PortalAddress()) } label: { Label("Adicionar endereço", systemImage: "plus") }
-                            .orvyaAddField()
-                    } header: {
-                        if addresses.isEmpty { Text("Endereços") }
-                    }
-                }
+                .orvyaRowDividers()
             }
             .orvyaCanvas()
             .scrollDismissesKeyboard(.interactively)

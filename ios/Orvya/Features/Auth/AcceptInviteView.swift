@@ -48,7 +48,8 @@ struct AcceptInviteView: View {
                             .disabled(name.count < 2 || password.count < 6 || runner.isRunning)
                         }
                     }
-                    .padding(24)
+                    .padding(.horizontal, OrvyaLayout.margin)
+                    .padding(.vertical, 24)
                     .frame(maxWidth: 520)
                     .frame(maxWidth: .infinity)
                 }
