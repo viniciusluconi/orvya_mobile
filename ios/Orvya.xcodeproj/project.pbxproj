@@ -49,6 +49,7 @@
 		5B22DB3428FF6D4BD6AF9DEB /* AppStoreScreenshots.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19ECE90C30A6F835D612C128 /* AppStoreScreenshots.swift */; };
 		5DCAC99BC0CE0EC390EF2883 /* AppRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3AE9F651156EFDA8182FB60 /* AppRouter.swift */; };
 		5EE2E9285BB3057558B9C595 /* AccountDeletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D35201BF62CF58F8A5B0C7AD /* AccountDeletionView.swift */; };
+		6279A883FE82A1135CE4E447 /* BottomBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98FBD0E6F07BC362AC453602 /* BottomBar.swift */; };
 		67A291B6CAE96F9C0F054EBE /* DocumentsListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BBB81249764EEBFE61D3795 /* DocumentsListView.swift */; };
 		6875BE4D4CC8904F7B5AF91E /* PortalViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7035AD476F92CCEBC2F326E /* PortalViews.swift */; };
 		69C36CD4F1B4935FFD92CB61 /* RouteDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48BCE727B9A2C576F17B45C8 /* RouteDestination.swift */; };
@@ -92,7 +93,6 @@
 		B7746EA40B55E9748EED66C3 /* AuthFlowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 496D1ECBB00D80B18DCCE0BB /* AuthFlowView.swift */; };
 		B8C2FC1C20FB3E1BB194BDCA /* PublicationActivitySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = E68EA6268FFECE644526DEF0 /* PublicationActivitySheet.swift */; };
 		BAE1E8C6ADB63B3429D1292A /* MainShellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 268DDE1F5DD3251E5AAED0D8 /* MainShellView.swift */; };
-		BB33AB7B9BF67EDC771B161D /* WorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC5FB539AE09F0283DE0227 /* WorkspaceView.swift */; };
 		BDEC1D88435F2D3A104545FC /* ContactFormView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE00DD5821FBAF683BA0665 /* ContactFormView.swift */; };
 		BF84A516EE93239D486B3730 /* DashboardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E67C45B86D037BAFD72070 /* DashboardsView.swift */; };
 		C07937893A85F7927744F0EF /* LawsuitSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86329A962DC8CB575F305C02 /* LawsuitSearchView.swift */; };
@@ -236,6 +236,7 @@
 		93CF5E23B5D519EBA032598E /* FinCashFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinCashFlow.swift; sourceTree = "<group>"; };
 		96C31AA9B6BACFF4BC12C5AD /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		97020D3C93A57573DB39BA01 /* LaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchTests.swift; sourceTree = "<group>"; };
+		98FBD0E6F07BC362AC453602 /* BottomBar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottomBar.swift; sourceTree = "<group>"; };
 		9D3A2D9ECA4CE91695182F42 /* ContactsFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContactsFlowTests.swift; sourceTree = "<group>"; };
 		9FD3250537876516F151DC3A /* FinSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinSettings.swift; sourceTree = "<group>"; };
 		A14057474597B5672A850B98 /* Orvya.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Orvya.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -252,7 +253,6 @@
 		A95163DA76F4D38B57FAFA58 /* MatterOverviewTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MatterOverviewTab.swift; sourceTree = "<group>"; };
 		AB192AD6F98AED77E6102DA3 /* PlatformUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatformUITestSupport.swift; sourceTree = "<group>"; };
 		ACE4710A3806DEFB6B6FFF8A /* MattersUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MattersUITestSupport.swift; sourceTree = "<group>"; };
-		ADC5FB539AE09F0283DE0227 /* WorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceView.swift; sourceTree = "<group>"; };
 		AEDF5BD40F20CAAD270D7B5A /* Debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Debug.xcconfig; sourceTree = "<group>"; };
 		B0AB4BD4C9687567C9CCFB13 /* CalcComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcComponents.swift; sourceTree = "<group>"; };
 		B1CE4E2BF279FC0A28CA7CF4 /* PlanUsageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanUsageView.swift; sourceTree = "<group>"; };
@@ -400,6 +400,7 @@
 			isa = PBXGroup;
 			children = (
 				4178D15DE407890AF2F63967 /* ActionSheet.swift */,
+				98FBD0E6F07BC362AC453602 /* BottomBar.swift */,
 				71E7CA0212370C4D1D23600D /* Components.swift */,
 				DD0A2958F6C425784DBC0B18 /* Controls.swift */,
 				A1AE0D7B7B3A88479E2511A1 /* HeaderSearch.swift */,
@@ -545,7 +546,6 @@
 				DD001576946DA6CAB3A39EDA /* AgendaView.swift */,
 				7B24BDA045FA7F3E4CA98A55 /* AlertsView.swift */,
 				7213E0E6CAAD2B4B7486FD7C /* RecentCommentsView.swift */,
-				ADC5FB539AE09F0283DE0227 /* WorkspaceView.swift */,
 			);
 			path = Activities;
 			sourceTree = "<group>";
@@ -773,6 +773,7 @@
 				5DCAC99BC0CE0EC390EF2883 /* AppRouter.swift in Sources */,
 				5A04787EF0C2FB995D9563C5 /* AppleSignIn.swift in Sources */,
 				B7746EA40B55E9748EED66C3 /* AuthFlowView.swift in Sources */,
+				6279A883FE82A1135CE4E447 /* BottomBar.swift in Sources */,
 				C63181A3D166BC18AC164E2E /* CalcComponents.swift in Sources */,
 				D4160C3440D78A9AC1B2C777 /* CalculationMemoryView.swift in Sources */,
 				EE9E0FE4BCAF69310FF90961 /* CalculationsHomeView.swift in Sources */,
@@ -860,7 +861,6 @@
 				DA9D7BCC31FE6B550B93470B /* Theme.swift in Sources */,
 				2B3F87A622C68837FB50240F /* ToastCenter.swift in Sources */,
 				AB70741E9A1889439B6EDD3E /* Typography.swift in Sources */,
-				BB33AB7B9BF67EDC771B161D /* WorkspaceView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

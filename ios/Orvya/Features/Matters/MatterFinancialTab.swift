@@ -427,9 +427,9 @@ struct MatterDemandFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.valor.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(demand == nil ? "Adicionar valor" : "Salvar", isLoading: runner.isRunning, identifier: "matters.valor.salvar") {
+                Task { await save() }
             }
         }
     }
@@ -637,7 +637,7 @@ struct MatterHonoraryFormView: View {
     @State var responsibleId: String? = nil
     @State var runner = ActionRunner()
     @State var localError: String? = nil
-    /// Cliente e responsável do lançamento novo (sem eles, "Salvar" não teria como enviar).
+    /// Cliente e responsável do lançamento novo (sem eles, o lançamento não teria como ser enviado).
     @State var localErrors: [String: String] = [:]
 
     init(matter: MatterDetail, honorary: MatterHonoraryRow?, onSaved: @escaping () -> Void) {
@@ -703,9 +703,9 @@ struct MatterHonoraryFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.honorario.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(honorary == nil ? "Adicionar honorário" : "Salvar", isLoading: runner.isRunning, identifier: "matters.honorario.salvar") {
+                Task { await save() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -758,7 +758,7 @@ struct MatterExpenseFormView: View {
     @State var responsibleId: String? = nil
     @State var runner = ActionRunner()
     @State var localError: String? = nil
-    /// Cliente e responsável do lançamento novo (sem eles, "Salvar" não teria como enviar).
+    /// Cliente e responsável do lançamento novo (sem eles, o lançamento não teria como ser enviado).
     @State var localErrors: [String: String] = [:]
 
     init(matter: MatterDetail, expense: MatterExpenseRow?, onSaved: @escaping () -> Void) {
@@ -808,9 +808,9 @@ struct MatterExpenseFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.despesa.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(expense == nil ? "Adicionar despesa" : "Salvar", isLoading: runner.isRunning, identifier: "matters.despesa.salvar") {
+                Task { await save() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }

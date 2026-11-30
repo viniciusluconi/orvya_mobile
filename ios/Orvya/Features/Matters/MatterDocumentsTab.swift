@@ -318,9 +318,11 @@ struct MatterUploadFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Enviar") { Task { await save() } }.accessibilityIdentifier("matters.documento.enviar") }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, no plural com vários arquivos.
+            .orvyaBottomAction(files.count > 1 ? "Enviar documentos" : "Enviar documento", isLoading: runner.isRunning,
+                               identifier: "matters.documento.enviar") {
+                Task { await save() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -387,13 +389,11 @@ struct MatterLinkFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(url.trimmingCharacters(in: .whitespaces).isEmpty || description.trimmingCharacters(in: .whitespaces).isEmpty)
-                            .accessibilityIdentifier("matters.link.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Adicionar link",
+                               isEnabled: !(url.trimmingCharacters(in: .whitespaces).isEmpty || description.trimmingCharacters(in: .whitespaces).isEmpty),
+                               isLoading: runner.isRunning, identifier: "matters.link.salvar") {
+                Task { await save() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }
@@ -482,13 +482,10 @@ struct MatterGenerateDocumentView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Gerar") { Task { await save() } }
-                            .disabled(templateId.isEmpty || responsibleId == nil)
-                            .accessibilityIdentifier("matters.gerar.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Gerar documento", isEnabled: !(templateId.isEmpty || responsibleId == nil),
+                               isLoading: runner.isRunning, identifier: "matters.gerar.salvar") {
+                Task { await save() }
             }
             .task { await load() }
             .onChange(of: templateId) { _, _ in

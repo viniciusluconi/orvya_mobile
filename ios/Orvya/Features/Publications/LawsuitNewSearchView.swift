@@ -58,19 +58,6 @@ struct LawsuitNewSearchView: View {
         }
         .navigationTitle("Buscar processos")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if allowed, canCreate {
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Buscar") { Task { await submit() } }
-                            .disabled(submitDisabled)
-                            .accessibilityIdentifier("lawsuit.nova.buscar")
-                    }
-                }.orvyaHeaderTint() }
-            }
-        }
         .task {
             guard allowed, canCreate else { return }
             await loadQuota()
@@ -105,6 +92,10 @@ struct LawsuitNewSearchView: View {
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
         .accessibilityIdentifier("lawsuit.nova.formulario")
+        // "Buscar processos" fixo embaixo (só com o formulário: sem acesso ou sem permissão, a tela não tem a ação).
+        .orvyaBottomAction("Buscar processos", isEnabled: !submitDisabled, isLoading: runner.isRunning, identifier: "lawsuit.nova.buscar") {
+            Task { await submit() }
+        }
         .sheet(isPresented: $pickingCourt) {
             NavigationStack {
                 SuggestSearchList(type: .court, title: "Tribunal") { option in

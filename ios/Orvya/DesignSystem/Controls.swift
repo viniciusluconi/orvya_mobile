@@ -351,3 +351,31 @@ struct SheetCloseButton: View {
         .accessibilityLabel(label)
     }
 }
+
+/// Botão redondo de cabeçalho que não fica na barra do sistema (ex.: o X da folha de ações), no mesmo layout dos botões
+/// da barra: no iOS 26, o círculo de vidro do sistema; antes dele, o círculo cinza dos botões de fechar do iOS.
+struct HeaderCircleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.orvya(.body, weight: .semibold))
+            .foregroundStyle(Color.orvyaInk)
+            .frame(width: 36, height: 36)
+            .background(Color.orvyaSoft, in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
+extension View {
+    /// Aplica o botão redondo de cabeçalho (`HeaderCircleButtonStyle`; no iOS 26, o vidro do sistema).
+    @ViewBuilder func orvyaHeaderCircle() -> some View {
+        if #available(iOS 26.0, *) {
+            buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .controlSize(.large)
+        } else {
+            buttonStyle(HeaderCircleButtonStyle())
+        }
+    }
+}

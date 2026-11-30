@@ -375,14 +375,12 @@ struct RgpsPeriodEditor: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { editingSalaries = false } }.orvyaHeaderTint() }
-                    ToolbarItem(placement: .confirmationAction) { Group {
-                        Button("Aplicar") {
-                            let parsed = RgpsSalaries.parse(salariesText)
-                            if !parsed.errors.isEmpty { salaryErrors = parsed.errors; return }
-                            model.setArray(p("salarios"), parsed.salaries)
-                            editingSalaries = false
-                        }
-                    }.orvyaHeaderTint() }
+                }
+                .orvyaBottomAction("Aplicar salários", identifier: "calculations.rgps.salarios.aplicar") {
+                    let parsed = RgpsSalaries.parse(salariesText)
+                    if !parsed.errors.isEmpty { salaryErrors = parsed.errors; return }
+                    model.setArray(p("salarios"), parsed.salaries)
+                    editingSalaries = false
                 }
             }
         }

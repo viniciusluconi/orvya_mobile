@@ -200,6 +200,28 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// Botão de ação destrutiva (anular, cancelar a atividade, excluir): o mesmo formato do principal, em vermelho com texto
+/// branco.
+struct DangerButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.orvya(.body, weight: .semibold))
+            .foregroundStyle(isEnabled ? Color.white : Self.disabledText)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(isEnabled ? Color.statusDanger.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
+                        in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+    }
+
+    private static let disabledText = Color(UIColor { $0.userInterfaceStyle == .dark ? .lightGray : .darkGray })
+}
+
+extension ButtonStyle where Self == DangerButtonStyle {
+    static var orvyaDanger: DangerButtonStyle { DangerButtonStyle() }
+}
+
 extension ButtonStyle where Self == PrimaryButtonStyle {
     static var orvyaPrimary: PrimaryButtonStyle { PrimaryButtonStyle() }
 }

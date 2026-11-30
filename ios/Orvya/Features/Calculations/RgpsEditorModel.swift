@@ -517,6 +517,10 @@ struct RgpsEditorChrome: ViewModifier {
     @State private var duplicatedId: String?
     @State private var confirmDelete = false
     @State private var confirmLeave = false
+    /// Botão de baixo que está salvando (o indicador vai só nele).
+    @State private var saving: Saving?
+
+    private enum Saving { case draft, run }
 
     init(model: RgpsEditorModel, title: String, previewer: FilePreviewer, runLabel: String = "Salvar e calcular") {
         _model = Bindable(model)
@@ -527,9 +531,15 @@ struct RgpsEditorChrome: ViewModifier {
 
     private var readOnly: Bool { session.me?.isReadOnly == true }
 
+    /// A barra de baixo aparece com o formulário na tela (com o plano e o cálculo salvo já carregado) e para quem pode
+    /// alterar o cálculo (sem permissão, os dois botões ficariam sempre desabilitados).
+    private var showsActions: Bool {
+        session.me?.flag("rgpsCalculations") == true && (model.id == nil || model.detail != nil) && model.editable(readOnly: readOnly)
+    }
+
     func body(content: Content) -> some View {
         content
-            // O botão de calcular fica embaixo: a barra de abas flutuante o cobriria.
+            // Os botões de salvar ficam embaixo: a barra de abas flutuante os cobriria.
             .hidesTabBar(true)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
@@ -537,15 +547,14 @@ struct RgpsEditorChrome: ViewModifier {
             // Com alterações pendentes, a folha não fecha arrastando para baixo (sairia sem a confirmação do "Cancelar").
             .interactiveDismissDisabled(model.dirty && model.editable(readOnly: readOnly))
             .disabled(model.runner.isRunning)
+            // "Salvar rascunho" e o cálculo fixos embaixo, como no rodapé do web.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showsActions { actionBar }
+            }
             .toolbar {
                 if model.dirty && model.editable(readOnly: readOnly) {
                     ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { confirmLeave = true } }.orvyaHeaderTint() }
                 }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await model.saveDraft(toasts: toasts) } }
-                        .disabled(!model.editable(readOnly: readOnly) || model.isRunning)
-                        .accessibilityIdentifier("calculations.salvar")
-                }.orvyaHeaderTint() }
                 if model.id != nil {
                     ToolbarItem(placement: .topBarTrailing) { Group {
                         Menu {
@@ -562,16 +571,6 @@ struct RgpsEditorChrome: ViewModifier {
                             Label("Mais ações", systemImage: "ellipsis")
                         }
                     }.orvyaHeaderTint() }
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        Task { await model.saveAndRun(toasts: toasts) }
-                    } label: {
-                        Text(runLabel).frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(!model.canRun(readOnly: readOnly))
-                    .accessibilityIdentifier("calculations.calcular")
                 }
             }
             .task(id: "\(model.detail?.status ?? "")-\(model.pollTick)") {
@@ -593,5 +592,35 @@ struct RgpsEditorChrome: ViewModifier {
             } message: {
                 Text("As alterações feitas nesta tela não foram salvas.")
             }
+    }
+
+    private var actionBar: some View {
+        BottomActionBar {
+            Button {
+                saving = .draft
+                Task {
+                    await model.saveDraft(toasts: toasts)
+                    saving = nil
+                }
+            } label: {
+                if saving == .draft { ProgressView().accessibilityLabel("Salvar rascunho") } else { Text("Salvar rascunho") }
+            }
+            .buttonStyle(.orvyaSecondary)
+            // Também enquanto salva: o segundo toque não fazia nada (o `ActionRunner` ignora) e tirava o indicador.
+            .disabled(!model.editable(readOnly: readOnly) || model.isRunning || model.runner.isRunning)
+            .accessibilityIdentifier("calculations.salvar")
+            Button {
+                saving = .run
+                Task {
+                    await model.saveAndRun(toasts: toasts)
+                    saving = nil
+                }
+            } label: {
+                if saving == .run { ProgressView().accessibilityLabel(runLabel) } else { Text(runLabel) }
+            }
+            .buttonStyle(.orvyaPrimary)
+            .disabled(!model.canRun(readOnly: readOnly))
+            .accessibilityIdentifier("calculations.calcular")
+        }
     }
 }

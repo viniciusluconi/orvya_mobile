@@ -113,15 +113,11 @@ struct MatterFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(lookingUp)
-                            .accessibilityIdentifier("matters.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, sempre à mão (sobe com o teclado); bloqueado enquanto a busca no tribunal preenche os campos.
+            .orvyaBottomAction(isEditing ? "Salvar" : "Adicionar processo", isEnabled: !lookingUp, isLoading: runner.isRunning,
+                               identifier: "matters.salvar") {
+                Task { await save() }
             }
             .confirmationDialog("Alterar para extrajudicial?", isPresented: $askCase, titleVisibility: .visible) {
                 Button("Alterar tipo") { input.type = "CASE" }

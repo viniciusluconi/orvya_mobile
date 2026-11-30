@@ -191,11 +191,9 @@ struct FinChargeFormView: View {
                         SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button(isEditing ? "Salvar" : "Adicionar") { Task { await save() } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(isEditing ? "Salvar" : "Adicionar cobrança", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .onAppear(perform: hydrate)
@@ -332,10 +330,22 @@ struct FinChargeInvoiceSheet: View {
                         SheetCloseButton("Fechar") { dismiss() }.disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
+            }
+            // "Emitir nota fiscal" fixo embaixo só no formulário de emissão; a nota já emitida é só leitura.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if view.value?.canIssue == true {
-                    ToolbarItem(placement: .confirmationAction) { Group {
-                        Button("Emitir") { Task { await issue() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                    }.orvyaHeaderTint() }
+                    BottomActionBar {
+                        Button { Task { await issue() } } label: {
+                            if runner.isRunning {
+                                ProgressView().accessibilityLabel("Emitir nota fiscal")
+                            } else {
+                                Text("Emitir nota fiscal")
+                            }
+                        }
+                        .buttonStyle(.orvyaPrimary)
+                        .disabled(runner.isRunning)
+                        .accessibilityIdentifier("financial.salvar")
+                    }
                 }
             }
             .task { await load() }
@@ -555,6 +565,7 @@ struct FinLinkEntrySheet: View {
             }
             .orvyaCanvas()
             .searchable(text: $q, prompt: "Buscar lançamento")
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Vincular a lançamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -565,9 +576,9 @@ struct FinLinkEntrySheet: View {
                         SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Vincular") { Task { await link() } }.disabled(entryId == nil || runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Vincular ao lançamento", isEnabled: entryId != nil, isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await link() }
             }
             .task(id: q) {
                 if !q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -632,11 +643,10 @@ struct FinLinkContactSheet: View {
             .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Vincular") { Task { await link() } }
-                        .disabled(contactId.isEmpty || contactId == state.value?.linked?.id || runner.isRunning)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Vincular contato", isEnabled: !contactId.isEmpty && contactId != state.value?.linked?.id,
+                               isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await link() }
             }
             .task { await load() }
         }
@@ -755,6 +765,18 @@ struct FinChargeActionSheet: View {
         }
     }
 
+    /// Texto do botão de baixo: o verbo e o objeto da ação, no singular com uma cobrança só.
+    private var confirmTitle: String {
+        let one = rows.count == 1
+        switch action {
+        case .dueDate: return one ? "Alterar vencimento" : "Alterar vencimentos"
+        case .email: return "Enviar por e-mail"
+        case .note: return "Adicionar anotação"
+        case .settle: return one ? "Marcar como paga" : "Marcar como pagas"
+        case .share: return "Compartilhar cobranças"
+        }
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -801,10 +823,22 @@ struct FinChargeActionSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton(action == .share ? "Fechar" : "Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+            }
+            // A ação fixa embaixo; "Compartilhar" é só a lista de links, sem ação principal.
+            .safeAreaInset(edge: .bottom, spacing: 0) {
                 if action != .share {
-                    ToolbarItem(placement: .confirmationAction) { Group {
-                        Button(action == .email ? "Enviar" : "Aplicar") { Task { await run() } }.disabled(invalid || running).accessibilityIdentifier("financial.salvar")
-                    }.orvyaHeaderTint() }
+                    BottomActionBar {
+                        Button { Task { await run() } } label: {
+                            if running {
+                                ProgressView().accessibilityLabel(confirmTitle)
+                            } else {
+                                Text(confirmTitle)
+                            }
+                        }
+                        .buttonStyle(.orvyaPrimary)
+                        .disabled(invalid || running)
+                        .accessibilityIdentifier("financial.salvar")
+                    }
                 }
             }
             .onAppear {

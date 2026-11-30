@@ -284,7 +284,7 @@ private struct ConsultationsFiltersSheet: View {
     @State private var draft = ConsultationFilters()
     @State private var draftClient: SuggestOption?
 
-    /// "De" depois de "Até": o "Aplicar" fica desabilitado e o aviso explica por quê.
+    /// "De" depois de "Até": o "Aplicar filtros" fica desabilitado e o aviso explica por quê.
     private var invalidRange: Bool {
         if let f = draft.from, let t = draft.to { return f > t }
         return false
@@ -318,23 +318,26 @@ private struct ConsultationsFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") {
-                        var next = draft
-                        next.q = filters.q
-                        next.clientId = draftClient?.id
-                        filters = next
-                        client = draftClient
-                        dismiss()
-                    }
-                    .disabled(invalidRange)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Limpar") {
-                        draft = ConsultationFilters()
-                        draftClient = nil
-                    }
+            }
+            // "Limpar" e "Aplicar filtros" fixos embaixo, lado a lado.
+            .orvyaBottomBar {
+                Button("Limpar") {
+                    draft = ConsultationFilters()
+                    draftClient = nil
                 }
+                .buttonStyle(.orvyaSecondary)
+                .accessibilityIdentifier("consultations.filtros.limpar")
+                Button("Aplicar filtros") {
+                    var next = draft
+                    next.q = filters.q
+                    next.clientId = draftClient?.id
+                    filters = next
+                    client = draftClient
+                    dismiss()
+                }
+                .buttonStyle(.orvyaPrimary)
+                .disabled(invalidRange)
+                .accessibilityIdentifier("consultations.filtros.aplicar")
             }
             .onAppear {
                 draft = filters

@@ -296,21 +296,17 @@ struct ActivityCloseSheet: View {
             .disabled(runner.isRunning)
             .navigationTitle("\(canceling ? "Cancelar" : "Concluir") \(activity.type.noun)")
             .navigationBarTitleDisplayMode(.inline)
+            // "Concluir" ou "Cancelar tarefa" fixo embaixo, como no rodapé do web.
+            .orvyaBottomAction(canceling ? "Cancelar \(activity.type.noun)" : "Concluir", role: canceling ? .destructive : nil,
+                               isEnabled: result.count <= Self.maxResult,
+                               isLoading: runner.isRunning, identifier: "activities.conclusao.confirmar") {
+                Task { await submit() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     // O X das demais folhas; "Voltar" fica como rótulo (um "Cancelar" se confundiria com "Cancelar tarefa").
                     SheetCloseButton("Voltar") { if result.isEmpty && files.isEmpty { dismiss() } else { confirmDiscard = true } }
                         .disabled(runner.isRunning)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button(canceling ? "Cancelar \(activity.type.noun)" : "Concluir", role: canceling ? .destructive : nil) { Task { await submit() } }
-                            .tint(canceling ? Color.statusDanger : nil)
-                            .disabled(result.count > Self.maxResult)
-                            .accessibilityIdentifier("activities.conclusao.confirmar")
-                    }
                 }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar o que foi preenchido?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -381,13 +377,10 @@ struct ActivityRescheduleSheet: View {
             .disabled(saving)
             .navigationTitle("Reagendar")
             .navigationBarTitleDisplayMode(.inline)
+            // A data escolhida nos seletores vale pelo botão fixo embaixo; os atalhos aplicam com um toque.
+            .orvyaBottomAction("Reagendar", isLoading: saving, identifier: "activities.reagendar.aplicar") { applyPicked() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if saving { ProgressView() } else {
-                        Button("Aplicar") { applyPicked() }.accessibilityIdentifier("activities.reagendar.aplicar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .onAppear {
                 let current = activity.scheduleDay(timeZone: tz) ?? LocalDate(Date(), timeZone: tz)

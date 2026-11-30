@@ -67,21 +67,18 @@ struct ConsultationFormSheet: View {
                     .orvyaCanvas()
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)
+                    // Ação principal fixa embaixo, só com o formulário na tela (não no carregando nem no erro).
+                    .orvyaBottomAction(editId == nil ? "Adicionar atendimento" : "Salvar",
+                                       isEnabled: !(loading || loadError != nil || session.contactsReadOnly),
+                                       isLoading: runner.isRunning, identifier: "consultations.salvar") {
+                        Task { await save() }
+                    }
                 }
             }
             .navigationTitle(editId == nil ? "Adicionar atendimento" : "Editar atendimento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(loading || loadError != nil || session.contactsReadOnly)
-                            .accessibilityIdentifier("consultations.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .task { await load() }
         }
@@ -183,15 +180,6 @@ struct ContactsMatterSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(loading || loadError != nil || clients.isEmpty || session.contactsReadOnly)
-                            .accessibilityIdentifier("matterFromClients.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
@@ -247,6 +235,11 @@ struct ContactsMatterSheet: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
+        // Ação principal fixa embaixo, só com o formulário na tela (não no carregando nem no erro).
+        .orvyaBottomAction("Adicionar processo", isEnabled: !(loading || loadError != nil || clients.isEmpty || session.contactsReadOnly),
+                           isLoading: runner.isRunning, identifier: "matterFromClients.salvar") {
+            Task { await save() }
+        }
     }
 
     private func load() async {

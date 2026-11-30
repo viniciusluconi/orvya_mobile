@@ -47,7 +47,7 @@ struct FinEntryDetailView: View {
         }
         .sheet(isPresented: $settling) {
             if let e = state.value {
-                FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: "Confirmar",
+                FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: e.isIn ? "Confirmar recebimento" : "Confirmar pagamento",
                                defaultAccountId: e.accountId, accounts: lookups.activeAccounts) { date, accountId in
                     await settle(date: date, accountId: accountId)
                 }

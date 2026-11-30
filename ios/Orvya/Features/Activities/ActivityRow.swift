@@ -1,8 +1,8 @@
 import OrvyaKit
 import SwiftUI
 
-/// Linha de atividade das listas (Início, agenda e subatividades), no padrão do Astrea: a legenda do tipo na cor dele, o
-/// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora do Início e da agenda, o responsável,
+/// Linha de atividade das listas (agenda e outras listas de atividades), no padrão do Astrea: a legenda do tipo na cor dele, o
+/// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora da agenda, o responsável,
 /// com os selos de situação e o resultado. Na lista por dia da agenda vira cartão com borda fina.
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
@@ -11,7 +11,7 @@ struct ActivityRow: View {
     var showsDate = true
     /// Cartão com borda fina (lista por dia da agenda) no lugar da linha entre divisórias.
     var bordered = false
-    /// Responsável na linha da data (o Início e a agenda não mostram, por decisão do dono do produto em 29/11/2026).
+    /// Responsável na linha da data (a agenda não mostra, por decisão do dono do produto em 29/11/2026).
     var showsResponsible = true
 
     @Environment(SessionStore.self) private var session

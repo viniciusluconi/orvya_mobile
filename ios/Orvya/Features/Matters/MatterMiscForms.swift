@@ -102,9 +102,10 @@ struct MatterInstanceFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Adicionar") { Task { await save() } }.accessibilityIdentifier("matters.instancia.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            // "Adicionar recurso" ou "Adicionar desdobramento", como o título.
+            .orvyaBottomAction(title, isLoading: runner.isRunning, identifier: "matters.instancia.salvar") {
+                Task { await save() }
             }
             .task {
                 if let r = try? await MattersService(client: session.client).instances(matter.id) {
@@ -205,9 +206,9 @@ struct MatterConsultationFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atendimento.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Adicionar atendimento", isLoading: runner.isRunning, identifier: "matters.atendimento.salvar") {
+                Task { await save() }
             }
             .onChange(of: adding) { _, option in
                 guard let option else { return }
@@ -270,11 +271,10 @@ struct MatterAttachSheet: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Apensar") { Task { await save() } }.disabled(target == nil).accessibilityIdentifier("matters.apenso.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(mode == .child ? "Apensar processo" : "Apensar a outro processo", isEnabled: target != nil,
+                               isLoading: runner.isRunning, identifier: "matters.apenso.salvar") {
+                Task { await save() }
             }
         }
         .presentationDetents([.medium, .large])
@@ -332,9 +332,9 @@ struct MatterCurrentInstanceSheet: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.instanciaAtual.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Salvar", isLoading: runner.isRunning, identifier: "matters.instanciaAtual.salvar") {
+                Task { await save() }
             }
         }
         .presentationDetents([.medium, .large])

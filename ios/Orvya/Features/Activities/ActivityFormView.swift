@@ -104,8 +104,9 @@ private struct ActivityFormContent: View {
 
     var body: some View {
         let tz = session.activityTimeZone
-        // Como os formulários do Astrea: o título grande no alto, os campos preenchidos com o rótulo em cima e o
-        // "Salvar" fixo embaixo; na barra, só o X de fechar.
+        // Como os formulários do Astrea: o título grande no alto, os campos preenchidos com o rótulo em cima e a ação
+        // principal fixa embaixo ("Adicionar tarefa", "Adicionar prazo"… na criação; "Salvar" na edição); na barra, só o X
+        // de fechar.
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 notices
@@ -126,7 +127,9 @@ private struct ActivityFormContent: View {
         .environment(\.timeZone, tz)
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
-        .safeAreaInset(edge: .bottom) { saveBar }
+        .orvyaBottomAction(existing == nil ? type.addTitle : "Salvar", isLoading: runner.isRunning, identifier: "activities.salvar") {
+            Task { await submit() }
+        }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Group {
                 SheetCloseButton("Fechar") { if isDirty { confirmDiscard = true } else { dismiss() } }
@@ -463,24 +466,6 @@ private struct ActivityFormContent: View {
                 .font(.orvya(.footnote))
                 .foregroundStyle(Color.graphite)
         }
-    }
-
-    /// "Salvar" azul em largura total, fixo embaixo, com o indicador enquanto salva.
-    private var saveBar: some View {
-        Button {
-            Task { await submit() }
-        } label: {
-            HStack(spacing: 8) {
-                if runner.isRunning { ProgressView() }
-                Text("Salvar")
-            }
-        }
-        .buttonStyle(.orvyaPrimary)
-        .disabled(runner.isRunning)
-        .accessibilityIdentifier("activities.salvar")
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Color.orvyaCanvas)
     }
 
     /// Data (ou hora) no campo preenchido: ícone à esquerda e o seletor compacto do sistema.
@@ -1046,13 +1031,11 @@ struct TitleItemFormSheet: View {
             .disabled(runner.isRunning)
             .navigationTitle("Novo título")
             .navigationBarTitleDisplayMode(.inline)
+            .orvyaBottomAction("Cadastrar título", isLoading: runner.isRunning, identifier: "activities.tituloNovo.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Salvar") { Task { await save() } }.accessibilityIdentifier("activities.tituloNovo.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .onAppear { if name.isEmpty { name = initialName } }
         }
@@ -1107,16 +1090,14 @@ struct RecurrenceSheet: View {
             .environment(\.timeZone, tz)
             .navigationTitle("Recorrência do evento")
             .navigationBarTitleDisplayMode(.inline)
+            .orvyaBottomAction("Salvar", identifier: "activities.recorrencia.salvar") {
+                let day = hasEnd ? LocalDate(endDate, timeZone: tz) : nil
+                if let day, day < LocalDate(Date(), timeZone: tz) { error = "A data final deve ser futura"; return }
+                onSave(selected, day)
+                dismiss()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") {
-                        let day = hasEnd ? LocalDate(endDate, timeZone: tz) : nil
-                        if let day, day < LocalDate(Date(), timeZone: tz) { error = "A data final deve ser futura"; return }
-                        onSave(selected, day)
-                        dismiss()
-                    }
-                }.orvyaHeaderTint() }
             }
             .onAppear {
                 selected = rule.isEmpty ? "WEEKLY" : rule

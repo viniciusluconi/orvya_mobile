@@ -340,30 +340,29 @@ private struct MattersListContent: View {
 
     // MARK: - Barra de ferramentas
 
-    /// Topo no padrão do Astrea: a seleção em círculo à esquerda (vira "OK" durante a seleção) e, à direita, a cápsula
-    /// com os filtros, as demais opções e o +.
+    /// Topo no padrão do Astrea: o canto esquerdo fica livre para o botão do Menu (posto pelo `MainShellView` nas raízes
+    /// das abas) e, à direita, uma cápsula só com a seleção, os filtros, as demais opções e o +. Durante a seleção, o "OK"
+    /// fica à direita, no lugar da cápsula, até sair dela.
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento); "OK" fica até sair da seleção.
-        if !readOnly, isSelecting || !loader.items.isEmpty {
-            ToolbarItem(placement: .topBarLeading) { Group {
-                if isSelecting {
-                    Button("OK") {
-                        editMode = .inactive
-                        selection = []
-                    }
-                    .accessibilityIdentifier("matters.selecionar.ok")
-                } else {
+        if isSelecting {
+            ToolbarItem(placement: .topBarTrailing) { Group {
+                Button("OK") {
+                    editMode = .inactive
+                    selection = []
+                }
+                .accessibilityIdentifier("matters.selecionar.ok")
+            }.orvyaHeaderTint() }
+        } else {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
+                // Selecionar só com processos na lista (nada a marcar no vazio ou no carregamento).
+                if !readOnly, !loader.items.isEmpty {
                     Button { editMode = .active } label: {
                         Image(systemName: OrvyaIcon.select)
                     }
                     .accessibilityLabel("Selecionar")
                     .accessibilityIdentifier("matters.selecionar")
                 }
-            }.orvyaHeaderTint() }
-        }
-        if !isSelecting {
-            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button {
                     showFilters = true
                 } label: {
@@ -716,11 +715,11 @@ struct MattersBulkParamsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") { onApply(client?.id, responsible) }
-                        .disabled(kind == .client ? client == nil : responsible == nil)
-                        .accessibilityIdentifier("matters.lote.aplicar")
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, com o texto do título; o lote roda na lista depois que a folha fecha.
+            .orvyaBottomAction(kind == .client ? "Alterar clientes" : "Alterar responsáveis",
+                               isEnabled: kind == .client ? client != nil : responsible != nil, identifier: "matters.lote.aplicar") {
+                onApply(client?.id, responsible)
             }
         }
         .presentationDetents([.medium, .large])

@@ -89,6 +89,11 @@ struct PublicationImportSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Importar publicações")
             .navigationBarTitleDisplayMode(.inline)
+            // Importar (ou reimportar as rejeitadas) fixo embaixo; sobe com o teclado ao colar o conteúdo.
+            .orvyaBottomAction(saved ? "Reimportar rejeitadas" : "Importar publicações", isLoading: running,
+                               identifier: "publications.importar.enviar") {
+                Task { await run() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     // O X das demais folhas, com o texto de antes como rótulo.
@@ -97,14 +102,6 @@ struct PublicationImportSheet: View {
                         dismiss()
                     }
                     .disabled(running)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if running {
-                        ProgressView()
-                    } else {
-                        Button(saved ? "Reimportar rejeitadas" : "Importar") { Task { await run() } }
-                            .accessibilityIdentifier("publications.importar.enviar")
-                    }
                 }.orvyaHeaderTint() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .json, .plainText, .text], allowsMultipleSelection: false) { result in

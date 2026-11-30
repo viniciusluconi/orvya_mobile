@@ -212,11 +212,9 @@ struct ProfileIdentificationView: View {
                         .accessibilityHint("Desfaz as alterações do nome e do apelido")
                 }
             }.orvyaHeaderTint() }
-            ToolbarItem(placement: .confirmationAction) { Group {
-                Button("Salvar") { Task { await save() } }
-                    .disabled(!dirty || runner.isRunning)
-                    .accessibilityIdentifier("account.salvar")
-            }.orvyaHeaderTint() }
+        }
+        .orvyaBottomAction("Salvar", isEnabled: dirty, isLoading: runner.isRunning, identifier: "account.salvar") {
+            Task { await save() }
         }
         .onAppear { if !loaded { reset(); loaded = true } }
         .onChange(of: photoItem) { _, item in
@@ -308,11 +306,9 @@ struct ProfilePhoneSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Salvar", isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .onAppear { phone = current.map { BR.phone($0) } ?? "" }
         }
@@ -377,11 +373,9 @@ struct ProfilePasswordSheet: View {
             .interactiveDismissDisabled(!current.isEmpty || !new.isEmpty)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Alterar senha", isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
         }
     }
@@ -431,11 +425,6 @@ struct ProfileNotificationsView: View {
                         .accessibilityHint("Desfaz as alterações das preferências")
                 }.orvyaHeaderTint() }
             }
-            ToolbarItem(placement: .confirmationAction) { Group {
-                Button("Salvar") { Task { await save() } }
-                    .disabled(draft == original || runner.isRunning || state.value == nil)
-                    .accessibilityIdentifier("account.salvar")
-            }.orvyaHeaderTint() }
         }
         .task { if state.value == nil { state = .loading; await load() } }
         .task { await refreshPush() }
@@ -484,6 +473,11 @@ struct ProfileNotificationsView: View {
             ProfileWhatsAppSection()
         }
         .orvyaCanvas()
+        // "Salvar" fixo embaixo, só com as preferências carregadas (carregando ou com erro, a tela não tem a barra).
+        .orvyaBottomAction("Salvar", isEnabled: draft != original && state.value != nil, isLoading: runner.isRunning,
+                           identifier: "account.salvar") {
+            Task { await save() }
+        }
     }
 
     @ViewBuilder
@@ -612,19 +606,14 @@ struct ProfileTimeZoneView: View {
         .orvyaCanvas()
         .navigationTitle("Fuso horário")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Group {
-                Button("Salvar") {
-                    Task {
-                        let ok = await runner.perform(toasts, success: "Fuso horário atualizado.") { _ in
-                            _ = try await AccountProfileService(client: session.client).updatePreferences(timezone: selected)
-                        }
-                        if ok { await session.refresh() }
-                    }
+        .orvyaBottomAction("Salvar", isEnabled: !selected.isEmpty && selected != current, isLoading: runner.isRunning,
+                           identifier: "account.salvar") {
+            Task {
+                let ok = await runner.perform(toasts, success: "Fuso horário atualizado.") { _ in
+                    _ = try await AccountProfileService(client: session.client).updatePreferences(timezone: selected)
                 }
-                .disabled(selected.isEmpty || selected == current || runner.isRunning)
-                .accessibilityIdentifier("account.salvar")
-            }.orvyaHeaderTint() }
+                if ok { await session.refresh() }
+            }
         }
         .onAppear { if selected.isEmpty { selected = current } }
     }

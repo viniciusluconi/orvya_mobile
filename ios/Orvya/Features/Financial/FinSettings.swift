@@ -213,8 +213,13 @@ struct FinAccountForm: View {
                 if kind == "CHECKING" {
                     Section {
                         TextField("Banco", text: $bankCode, prompt: Text("Ex.: 001 - Banco do Brasil"))
+                        // Números com o dígito (1234-5); o teclado ainda troca para letras no dígito "X".
                         TextField("Agência", text: $agency)
+                            .keyboardType(.numbersAndPunctuation)
+                            .autocorrectionDisabled()
                         TextField("Conta", text: $accountNumber)
+                            .keyboardType(.numbersAndPunctuation)
+                            .autocorrectionDisabled()
                         EntityPicker(title: "Gerente", type: .contact, selection: $manager, placeholder: "Contato do gerente da conta")
                         FieldErrorText(message: runner.message(for: "managerContactId"))
                     }
@@ -239,9 +244,9 @@ struct FinAccountForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save(credential: false) } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(account == nil ? "Adicionar conta" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save(credential: false) }
             }
             .onAppear(perform: hydrate)
         }
@@ -407,9 +412,9 @@ struct FinCategoryForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(category == nil ? "Adicionar categoria" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 guard !hydrated else { return }
@@ -524,13 +529,14 @@ struct FinCostCenterForm: View {
                 }
             }
             .orvyaCanvas()
-            .navigationTitle(center == nil ? "Novo centro de custo" : "Editar centro de custo")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(center == nil ? "Adicionar centro de custo" : "Editar centro de custo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(center == nil ? "Adicionar centro de custo" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 if let c = center, name.isEmpty { name = c.name; active = c.isActive }
@@ -661,9 +667,9 @@ struct FinBillingSettingsForm: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 guard next.isEmpty else { return }

@@ -846,15 +846,11 @@ private struct ContactNotificationSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(email.trimmingCharacters(in: .whitespaces).isEmpty)
-                            .accessibilityIdentifier("contacts.notifications.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction("Adicionar notificação", isEnabled: !email.trimmingCharacters(in: .whitespaces).isEmpty,
+                               isLoading: runner.isRunning, identifier: "contacts.notifications.salvar") {
+                Task { await save() }
             }
             .onAppear { if email.isEmpty { email = contact.emails.first?.address ?? "" } }
         }

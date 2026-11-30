@@ -31,7 +31,7 @@ enum PlatformUI {
         return app
     }
 
-    /// Aba ou item da aba Menu (rola até ele quando a lista é longa).
+    /// Aba ou item do Menu lateral (rola até ele quando a lista é longa).
     static func openMore(_ app: XCUIApplication, item identifier: String, file: StaticString = #filePath, line: UInt = #line) {
         Shell.tap(app, id: identifier, file: file, line: line)
     }

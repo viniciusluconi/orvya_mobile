@@ -267,11 +267,10 @@ struct MatterActivityFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.atividade.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, com o mesmo texto do título ("Adicionar prazo", "Adicionar audiência"...).
+            .orvyaBottomAction("Adicionar \(typeLabel.lowercased())", isLoading: runner.isRunning, identifier: "matters.atividade.salvar") {
+                Task { await save() }
             }
             .task { await prepare(force: false) }
             .onChange(of: titleItemId) { _, id in
@@ -407,7 +406,7 @@ struct MatterActivityFormView: View {
         let ok = await runner.run { _ in _ = try await linked.createActivity(body) }
         guard ok else { return }
         toasts.success("\(typeLabel) adicionad\(type == "TASK" || type == "HEARING" ? "a" : "o").")
-        // Agenda e Início abertos nas abas também mostram a atividade nova.
+        // A Agenda aberta na aba também mostra a atividade nova.
         ActivityEvents.shared.changed()
         onSaved()
         dismiss()
@@ -458,9 +457,9 @@ struct MatterRecordFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else { Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.registro.salvar") }
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Adicionar registro", isLoading: runner.isRunning, identifier: "matters.registro.salvar") {
+                Task { await save() }
             }
             .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
         }

@@ -11,8 +11,8 @@ struct SheetAction: Identifiable {
 }
 
 extension View {
-    /// Folha de ações do Astrea (o botão "⋮"): sobe de baixo sobre a tela escurecida, com o X à esquerda, a divisória e as
-    /// ações em lista. Escolhida a ação, a folha fecha e só então a ação roda (ela pode abrir outra folha ou um diálogo).
+    /// Folha de ações do Astrea (o botão "⋮"): sobe de baixo sobre a tela escurecida, com o X em círculo à esquerda, a
+    /// divisória e as ações em lista. Escolhida a ação, a folha fecha e só então a ação roda (ela pode abrir outra folha ou um diálogo).
     func orvyaActionSheet(isPresented: Binding<Bool>, title: String? = nil, actions: @escaping () -> [SheetAction]) -> some View {
         modifier(OrvyaActionSheetModifier(isPresented: isPresented, title: title, actions: actions))
     }
@@ -53,14 +53,13 @@ private struct OrvyaActionSheetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
+                // O X no círculo dos botões de cabeçalho do iOS (vidro no iOS 26), como o fechar das demais folhas.
                 Button { dismiss() } label: {
                     Image(systemName: "xmark")
-                        .font(.orvya(.title3))
-                        .foregroundStyle(Color.orvyaIcon)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                        .font(.orvya(.body, weight: .semibold))
+                        .foregroundStyle(Color.orvyaInk)
                 }
-                .buttonStyle(PressDimStyle())
+                .orvyaHeaderCircle()
                 .accessibilityLabel("Fechar")
                 .accessibilityIdentifier("actionSheet.close")
                 if let title {

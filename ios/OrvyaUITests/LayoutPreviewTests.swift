@@ -26,47 +26,51 @@ final class LayoutPreviewTests: XCTestCase {
         app.launch()
         XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
         sleep(2)
-        shot(app, "\(prefix)-01-inicio")
+        // O app abre na Agenda; o Menu é lateral, pelo botão do topo à esquerda.
+        shot(app, "\(prefix)-01-agenda")
 
-        for (module, name) in [("agenda", "02-agenda"), ("matters", "03-processos"), ("alerts", "04-notificacoes"), ("menu", "05-menu")] {
+        for (module, name) in [("matters", "02-processos"), ("alerts", "03-notificacoes")] {
             Shell.open(app, module)
             sleep(2)
             shot(app, "\(prefix)-\(name)")
         }
+        Shell.openMenu(app)
+        sleep(1)
+        shot(app, "\(prefix)-04-menu")
         guard style == "light" else { return }
 
         app.swipeUp()
         sleep(1)
-        shot(app, "\(prefix)-06-menu-fim")
+        shot(app, "\(prefix)-05-menu-fim")
         app.swipeDown()
         sleep(1)
 
         if tapIfExists(app, "menu.search") {
             sleep(2)
-            shot(app, "\(prefix)-07-pesquisa")
+            shot(app, "\(prefix)-06-pesquisa")
             Shell.closeSheets(app)
         }
 
         Shell.openAccount(app)
         sleep(2)
-        shot(app, "\(prefix)-08-conta")
+        shot(app, "\(prefix)-07-conta")
         Shell.closeSheets(app)
 
-        for (module, name) in [("contacts", "09-contatos"), ("financial", "10-financeiro")] {
+        for (module, name) in [("contacts", "08-contatos"), ("financial", "09-financeiro")] {
             guard Shell.open(app, module, required: false) else { continue }
             sleep(2)
             shot(app, "\(prefix)-\(name)")
             Shell.closeSheets(app)
         }
 
-        Shell.open(app, "home")
+        Shell.open(app, "agenda")
         sleep(1)
         if tapIfExists(app, "activities.novo") {
             sleep(1)
-            shot(app, "\(prefix)-11-nova-atividade")
+            shot(app, "\(prefix)-10-nova-atividade")
             if tapIfExists(app, "activities.novo.TASK") {
                 sleep(2)
-                shot(app, "\(prefix)-12-formulario")
+                shot(app, "\(prefix)-11-formulario")
             }
         }
     }

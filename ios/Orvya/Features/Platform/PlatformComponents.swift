@@ -132,25 +132,19 @@ struct PlatformReasonSheet: View {
             .disabled(running)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            // A confirmação ("Anular envelope"...) fixa embaixo; a destrutiva em vermelho.
+            .orvyaBottomAction(confirmLabel, role: destructive ? .destructive : nil, isLoading: running, identifier: "platform.confirmar") {
+                if required && reason.isEmpty { error = "Descreva o motivo."; return }
+                if reason.count > maxLength { error = "Use até \(maxLength) caracteres."; return }
+                running = true
+                Task {
+                    let ok = await onConfirm(reason)
+                    running = false
+                    if ok { dismiss() }
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if running {
-                        ProgressView()
-                    } else {
-                        Button(confirmLabel, role: destructive ? .destructive : nil) {
-                            if required && reason.isEmpty { error = "Descreva o motivo."; return }
-                            if reason.count > maxLength { error = "Use até \(maxLength) caracteres."; return }
-                            running = true
-                            Task {
-                                let ok = await onConfirm(reason)
-                                running = false
-                                if ok { dismiss() }
-                            }
-                        }
-                        .accessibilityIdentifier("platform.confirmar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .onAppear { if choice.isEmpty { choice = presets.first ?? "" } }
             // O aviso some quando o motivo muda.

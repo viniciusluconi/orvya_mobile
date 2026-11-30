@@ -43,15 +43,6 @@ struct ContactMergeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-            ToolbarItem(placement: .confirmationAction) { Group {
-                if runner.isRunning {
-                    ProgressView()
-                } else {
-                    Button("Mesclar") { confirm = true }
-                        .disabled((contacts.value?.count ?? 0) < 2 || keepId.isEmpty || session.contactsReadOnly)
-                        .accessibilityIdentifier("contacts.mesclar.confirmar")
-                }
-            }.orvyaHeaderTint() }
         }
         .confirmationDialog("Mesclar contatos", isPresented: $confirm, titleVisibility: .visible) {
             Button("Mesclar", role: .destructive) { Task { await merge() } }
@@ -101,6 +92,11 @@ struct ContactMergeView: View {
         }
         .orvyaCanvas()
         .disabled(runner.isRunning)
+        // Fixo embaixo, só com a comparação na tela; a confirmação vem antes de mesclar.
+        .orvyaBottomAction("Mesclar contatos", isEnabled: !((contacts.value?.count ?? 0) < 2 || keepId.isEmpty || session.contactsReadOnly),
+                           isLoading: runner.isRunning, identifier: "contacts.mesclar.confirmar") {
+            confirm = true
+        }
     }
 
     private func choiceRow(selected: Bool, title: String, subtitle: String, action: @escaping () -> Void) -> some View {
@@ -243,21 +239,8 @@ struct ContactImportView: View {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     Button(result == nil ? "Cancelar" : "Concluir") { dismiss() }.disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else if let result {
-                        if !result.errors.isEmpty {
-                            Button("Reimportar") { Task { await send(Data(rejected.utf8), name: "contatos-rejeitados.csv") } }
-                                .disabled(rejected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        }
-                    } else {
-                        Button("Importar") { if let file { Task { await send(file.data, name: file.name) } } }
-                            .disabled(file == nil || session.contactsReadOnly)
-                            .accessibilityIdentifier("contacts.import.enviar")
-                    }
-                }.orvyaHeaderTint() }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) { importBar }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [.commaSeparatedText, .plainText, .text]) { picked in
                 switch picked {
                 case let .success(url):
@@ -277,6 +260,43 @@ struct ContactImportView: View {
                 }
             }
         }
+    }
+
+    /// Ação principal fixa embaixo: "Importar contatos" antes do envio e "Reimportar linhas rejeitadas" enquanto houver
+    /// linhas a corrigir. Importado sem rejeitadas, a folha fica só com o "Concluir" do topo.
+    @ViewBuilder
+    private var importBar: some View {
+        if let result {
+            if !result.errors.isEmpty {
+                BottomActionBar {
+                    mainButton("Reimportar linhas rejeitadas", enabled: !rejected.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                               identifier: "contacts.import.reenviar") {
+                        Task { await send(Data(rejected.utf8), name: "contatos-rejeitados.csv") }
+                    }
+                }
+            }
+        } else {
+            BottomActionBar {
+                mainButton("Importar contatos", enabled: file != nil && !session.contactsReadOnly, identifier: "contacts.import.enviar") {
+                    if let file { Task { await send(file.data, name: file.name) } }
+                }
+            }
+        }
+    }
+
+    /// Botão azul da barra de baixo (o mesmo do `.orvyaBottomAction`): o indicador e o bloqueio enquanto envia.
+    private func mainButton(_ title: String, enabled: Bool, identifier: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            if runner.isRunning {
+                ProgressView()
+                    .accessibilityLabel(title)
+            } else {
+                Text(title)
+            }
+        }
+        .buttonStyle(.orvyaPrimary)
+        .disabled(!enabled || runner.isRunning)
+        .accessibilityIdentifier(identifier)
     }
 
     private func send(_ data: Data, name: String) async {

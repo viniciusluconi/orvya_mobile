@@ -99,7 +99,7 @@ struct OdsignEnvelopeDetailView: View {
                                 message: center.voidAndDelete
                                     ? "“\(v.subject)” está em curso: para sair do Orvya, ele é anulado antes no ODSign. A anulação não pode ser desfeita; o envelope vai para os Excluídos."
                                     : "“\(v.subject)” passa a Anulado e todos os links de assinatura deixam de funcionar. A anulação não pode ser desfeita: para enviar de novo, copie o envelope.",
-                                presets: OdsignCatalog.voidReasons, confirmLabel: center.voidAndDelete ? "Anular e excluir" : "Anular",
+                                presets: OdsignCatalog.voidReasons, confirmLabel: center.voidAndDelete ? "Anular e excluir envelope" : "Anular envelope",
                                 destructive: true, maxLength: 200) { reason in
                 await voidEnvelope(v, reason: reason, remove: center.voidAndDelete)
             }
@@ -454,13 +454,11 @@ struct OdsignLinkSheet: View {
             .orvyaCanvas()
             .navigationTitle("Vincular no Orvya")
             .navigationBarTitleDisplayMode(.inline)
+            .orvyaBottomAction("Salvar vínculos", isLoading: runner.isRunning, identifier: "platform.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("platform.salvar")
-                }.orvyaHeaderTint() }
             }
             .onAppear {
                 guard !loaded else { return }

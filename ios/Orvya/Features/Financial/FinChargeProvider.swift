@@ -21,6 +21,8 @@ struct FinChargeProviderView: View {
     @State private var manual: FinChargeProvider.Webhook.Manual?
     @State private var confirmDisconnect = false
     @State private var hydrated = false
+    /// Salvando o credenciamento ou os padrões (o indicador vai só no botão de baixo, e não no "Testar conexão").
+    @State private var saving = false
     // Padrões de cobrança
     @State private var fine = "2"
     @State private var interest = "1"
@@ -65,6 +67,36 @@ struct FinChargeProviderView: View {
         let showWizard = !data.enabled || replacing
         formBody(data, showWizard: showWizard)
             .scrollDismissesKeyboard(.interactively)
+            .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(showWizard: showWizard) }
+    }
+
+    /// Ação principal fixa embaixo (só para quem pode alterar): no credenciamento, "Salvar credenciamento" (e "Cancelar
+    /// troca" ao trocar a credencial); com a conta credenciada, "Salvar padrões".
+    @ViewBuilder
+    private func actionBar(showWizard: Bool) -> some View {
+        if canEdit {
+            BottomActionBar {
+                if showWizard {
+                    if replacing {
+                        Button("Cancelar troca", role: .cancel) { replacing = false; clearSecrets() }
+                            .buttonStyle(.orvyaSecondary)
+                    }
+                    Button { Task { await connect() } } label: {
+                        if saving { ProgressView().accessibilityLabel("Salvar credenciamento") } else { Text("Salvar credenciamento") }
+                    }
+                    .buttonStyle(.orvyaPrimary)
+                    .disabled(!(env == "SIMULATED" || (test?.ok == true && credentialsFilled)) || runner.isRunning)
+                    .accessibilityIdentifier("financial.credenciar")
+                } else {
+                    Button { Task { await saveSettings() } } label: {
+                        if saving { ProgressView().accessibilityLabel("Salvar padrões") } else { Text("Salvar padrões") }
+                    }
+                    .buttonStyle(.orvyaPrimary)
+                    .disabled(runner.isRunning)
+                    .accessibilityIdentifier("financial.salvar")
+                }
+            }
+        }
     }
 
     private func formBody(_ data: FinChargeProvider, showWizard: Bool) -> some View {
@@ -134,7 +166,7 @@ struct FinChargeProviderView: View {
                     }
                 }
                 if env != "SIMULATED" {
-                    Section("2. Testar conexão") {
+                    Section {
                         Button("Testar conexão") { Task { await runTest() } }
                             .disabled(!canEdit || !credentialsFilled || runner.isRunning)
                         if let t = test {
@@ -145,6 +177,11 @@ struct FinChargeProviderView: View {
                                 Label(t.error ?? "Falha na conexão.", systemImage: "xmark").foregroundStyle(Color.statusDanger)
                             }
                         }
+                    } header: {
+                        Text("2. Testar conexão")
+                    } footer: {
+                        // O "Salvar credenciamento" fica embaixo e só libera depois do teste.
+                        if canEdit && test?.ok != true { Text("Teste a conexão antes de salvar.") }
                     }
                 }
             }
@@ -164,16 +201,6 @@ struct FinChargeProviderView: View {
                             Button("Já cadastrei — verificar") { Task { await verify() } }.disabled(runner.isRunning)
                         }
                     }
-                }
-            }
-            if showWizard && canEdit {
-                Section {
-                    Button("Salvar credenciamento") { Task { await connect() } }
-                        .disabled(!(env == "SIMULATED" || (test?.ok == true && credentialsFilled)) || runner.isRunning)
-                        .accessibilityIdentifier("financial.credenciar")
-                    if replacing { Button("Cancelar troca", role: .cancel) { replacing = false; clearSecrets() } }
-                } footer: {
-                    if env != "SIMULATED" && test?.ok != true { Text("Teste a conexão antes de salvar.") }
                 }
             }
             if !canEdit {
@@ -210,9 +237,6 @@ struct FinChargeProviderView: View {
             if !efi {
                 Toggle("Asaas envia notificações ao cliente", isOn: $notifyPayer)
                 Toggle("Registrar tarifa do Asaas como saída (\"Tarifas Bancárias\")", isOn: $registerFees)
-            }
-            if !wizard && canEdit {
-                Button("Salvar padrões") { Task { await saveSettings() } }.disabled(runner.isRunning).accessibilityIdentifier("financial.salvar")
             }
         } header: {
             Text(wizard ? "3. Padrões de cobrança" : "Padrões de cobrança")
@@ -305,6 +329,8 @@ struct FinChargeProviderView: View {
     }
 
     private func connect() async {
+        saving = true
+        defer { saving = false }
         let svc = session.finCharges
         let creds = credentials(withSettings: true)
         var result: FinChargeProvider?
@@ -320,6 +346,8 @@ struct FinChargeProviderView: View {
     }
 
     private func saveSettings() async {
+        saving = true
+        defer { saving = false }
         let svc = session.finCharges
         let settings = currentSettings()
         var result: FinChargeProvider?
@@ -371,7 +399,10 @@ struct FinWebhookManualSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group { Button("Verificar") { dismiss(); onVerify() } }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Verificar webhook", identifier: "financial.webhook.verificar") {
+                dismiss()
+                onVerify()
             }
         }
     }

@@ -57,15 +57,15 @@ struct FinEntryFormView: View {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton(saved != nil ? "Fechar" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if saved != nil {
-                        Button("Tentar emitir") { Task { await emit() } }.disabled(runner.isRunning)
-                    } else {
-                        Button("Salvar") { Task { await save(withCharge: false) } }
-                            .disabled(runner.isRunning || editing?.transfer == true)
-                            .accessibilityIdentifier("financial.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // A ação principal fica fixa embaixo: salvar o lançamento ou, salvo com a cobrança pendente, tentar emiti-la.
+            .orvyaBottomAction(saved != nil ? "Tentar emitir cobrança" : saveTitle,
+                               isEnabled: saved != nil || editing?.transfer != true,
+                               isLoading: runner.isRunning,
+                               identifier: saved != nil ? "financial.emitir" : "financial.salvar") {
+                Task {
+                    if saved != nil { await emit() } else { await save(withCharge: false) }
+                }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .onAppear(perform: hydrate)
@@ -75,6 +75,11 @@ struct FinEntryFormView: View {
 
     private var title: String {
         editing != nil ? (isIn ? "Editar entrada" : "Editar saída") : (isIn ? "Adicionar entrada" : "Adicionar saída")
+    }
+
+    /// Texto do botão de baixo: o verbo e o objeto da folha na criação; "Salvar" na edição.
+    private var saveTitle: String {
+        editing != nil ? "Salvar" : (isIn ? "Adicionar entrada" : "Adicionar saída")
     }
 
     @ViewBuilder
@@ -294,11 +299,9 @@ struct FinTransferFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save(another: false) } }
-                        .disabled(runner.isRunning)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Adicionar transferência", isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save(another: false) }
             }
             .onAppear {
                 if responsibleId.isEmpty { responsibleId = session.finAccess.userId }

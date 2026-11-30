@@ -1,7 +1,8 @@
 import OrvyaKit
 import SwiftUI
 
-/// Filtros da lista de processos (situação, tipo, período, pessoas, vínculo com o tribunal e grau), aplicados ao tocar em Aplicar.
+/// Filtros da lista de processos (situação, tipo, período, pessoas, vínculo com o tribunal e grau), aplicados ao tocar em
+/// Aplicar filtros.
 struct MatterFiltersSheet: View {
     let onApply: (MatterFilters, [String: String]) -> Void
 
@@ -102,11 +103,6 @@ struct MatterFiltersSheet: View {
                         Text("Todos").tag("ALL")
                     }
                 }
-                Section {
-                    // Não apaga dados: botão comum, sem o vermelho das ações destrutivas.
-                    Button("Limpar filtros") { reset() }
-                        .accessibilityIdentifier("matters.filtro.limpar")
-                }
             }
             .orvyaCanvas()
             .navigationTitle("Filtros")
@@ -114,7 +110,7 @@ struct MatterFiltersSheet: View {
             .environment(\.locale, BR.locale)
             .task { members = (try? await LookupService(client: session.client).members()) ?? [] }
             .toolbar {
-                // Como os formulários do Astrea: voltar em círculo no topo e "Aplicar" em largura total embaixo.
+                // Como os formulários do Astrea: voltar em círculo no topo e as ações em largura total embaixo.
                 ToolbarItem(placement: .topBarLeading) { Group {
                     Button { dismiss() } label: {
                         Image(systemName: "chevron.left")
@@ -124,13 +120,15 @@ struct MatterFiltersSheet: View {
                     .accessibilityIdentifier("matters.filtro.voltar")
                 }.orvyaHeaderTint() }
             }
-            .safeAreaInset(edge: .bottom) {
-                Button("Aplicar") { apply() }
+            // "Limpar" e "Aplicar filtros" fixos embaixo, lado a lado, sem rolar até o fim da folha. Limpar não apaga
+            // dados: botão cinza, sem o vermelho das ações destrutivas.
+            .orvyaBottomBar {
+                Button("Limpar") { reset() }
+                    .buttonStyle(.orvyaSecondary)
+                    .accessibilityIdentifier("matters.filtro.limpar")
+                Button("Aplicar filtros") { apply() }
                     .buttonStyle(.orvyaPrimary)
                     .accessibilityIdentifier("matters.filtro.aplicar")
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.orvyaCanvas)
             }
         }
     }

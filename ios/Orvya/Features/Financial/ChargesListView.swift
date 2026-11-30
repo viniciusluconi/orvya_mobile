@@ -696,7 +696,10 @@ struct FinChargeFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group { Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar") }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Aplicar filtros", identifier: "financial.aplicar") {
+                filters = draft
+                dismiss()
             }
             .onAppear { draft = filters }
         }

@@ -37,10 +37,15 @@ struct DebtCalculationEditorView: View {
     @State private var duplicatedId: String?
     @State private var confirmDelete = false
     @State private var editingItem: CalcItemInput?
-    /// Parcela criada por "Adicionar parcela" e ainda não confirmada no "OK": sai da lista se a folha for cancelada.
+    /// Parcela criada por "Adicionar parcela" e ainda não confirmada na folha da parcela: sai da lista se a folha for
+    /// cancelada.
     @State private var addedItemId: UUID?
     @State private var generateCount = 12
     @State private var confirmLeave = false
+    /// Botão de baixo que está salvando (o indicador vai só nele).
+    @State private var saving: CalcSaving?
+
+    private enum CalcSaving { case draft, run }
 
     init(id: String?, prefillMatterId: String? = nil, prefillContactId: String? = nil) {
         initialId = id
@@ -95,7 +100,7 @@ struct DebtCalculationEditorView: View {
             Text("As alterações feitas nesta tela não foram salvas.")
         }
         .sheet(item: $editingItem, onDismiss: discardCancelledNewItem) { item in
-            CalcItemEditorSheet(item: item, editable: editable) { updated in
+            CalcItemEditorSheet(item: item, editable: editable, isNew: item.id == addedItemId) { updated in
                 if updated.id == addedItemId { addedItemId = nil }
                 if let i = input.items.firstIndex(where: { $0.id == updated.id }) { input.items[i] = updated }
             }
@@ -136,6 +141,40 @@ struct DebtCalculationEditorView: View {
         // do servidor e apagava a edição sem aviso. Como nos editores RGPS.
         .refreshable { if currentId != nil { await load() } }
         .accessibilityIdentifier("calculations.editor")
+        // "Salvar rascunho" e "Salvar e calcular" fixos embaixo, como no rodapé do web (a barra de abas fica escondida).
+        // Sem permissão para alterar, a barra não aparece: os dois botões ficariam sempre desabilitados.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if editable { actionBar }
+        }
+    }
+
+    private var actionBar: some View {
+        BottomActionBar {
+            Button {
+                saving = .draft
+                Task {
+                    await saveDraft()
+                    saving = nil
+                }
+            } label: {
+                if saving == .draft { ProgressView().accessibilityLabel("Salvar rascunho") } else { Text("Salvar rascunho") }
+            }
+            .buttonStyle(.orvyaSecondary)
+            .disabled(!editable || runner.isRunning)
+            .accessibilityIdentifier("calculations.salvar")
+            Button {
+                saving = .run
+                Task {
+                    await saveAndRun()
+                    saving = nil
+                }
+            } label: {
+                if saving == .run { ProgressView().accessibilityLabel("Salvar e calcular") } else { Text("Salvar e calcular") }
+            }
+            .buttonStyle(.orvyaPrimary)
+            .disabled(!editable || runner.isRunning)
+            .accessibilityIdentifier("calculations.calcular")
+        }
     }
 
     private var dataSection: some View {
@@ -297,11 +336,6 @@ struct DebtCalculationEditorView: View {
                 SheetCloseButton("Cancelar") { confirmLeave = true }
             }.orvyaHeaderTint() }
         }
-        ToolbarItem(placement: .confirmationAction) { Group {
-            Button("Salvar") { Task { await saveDraft() } }
-                .disabled(!editable || runner.isRunning)
-                .accessibilityIdentifier("calculations.salvar")
-        }.orvyaHeaderTint() }
         if currentId != nil {
             ToolbarItem(placement: .topBarTrailing) { Group {
                 Menu {
@@ -319,18 +353,6 @@ struct DebtCalculationEditorView: View {
                 }
                 .accessibilityIdentifier("calculations.mais")
             }.orvyaHeaderTint() }
-        }
-        if session.me?.feature("calculations") != false && (currentId == nil || detail != nil) {
-            ToolbarItem(placement: .bottomBar) {
-                Button {
-                    Task { await saveAndRun() }
-                } label: {
-                    Text("Salvar e calcular").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!editable || runner.isRunning)
-                .accessibilityIdentifier("calculations.calcular")
-            }
         }
     }
 
@@ -451,14 +473,17 @@ struct DebtCalculationEditorView: View {
 struct CalcItemEditorSheet: View {
     let original: CalcItemInput
     let editable: Bool
+    /// Parcela recém-criada por "Adicionar parcela" (o botão de baixo diz "Adicionar parcela"; na edição, "Salvar").
+    let isNew: Bool
     let onSave: (CalcItemInput) -> Void
 
     @Environment(\.dismiss) private var dismiss
     @State private var item: CalcItemInput
 
-    init(item: CalcItemInput, editable: Bool, onSave: @escaping (CalcItemInput) -> Void) {
+    init(item: CalcItemInput, editable: Bool, isNew: Bool = false, onSave: @escaping (CalcItemInput) -> Void) {
         original = item
         self.editable = editable
+        self.isNew = isNew
         self.onSave = onSave
         _item = State(initialValue: item)
     }
@@ -486,14 +511,10 @@ struct CalcItemEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("OK") {
-                        onSave(item)
-                        dismiss()
-                    }
-                    .disabled(!editable)
-                    .accessibilityIdentifier("calculations.parcela.ok")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(isNew ? "Adicionar parcela" : "Salvar", isEnabled: editable, identifier: "calculations.parcela.ok") {
+                onSave(item)
+                dismiss()
             }
         }
         .presentationDetents([.medium, .large])

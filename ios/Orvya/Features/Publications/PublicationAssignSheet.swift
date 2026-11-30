@@ -81,19 +81,14 @@ struct PublicationAssignSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
+            // Cria as atividades marcadas e conclui a publicação, fixo embaixo (o "Salvar e concluir" do web).
+            .orvyaBottomAction("Salvar e concluir", isEnabled: loaded, isLoading: saving, identifier: "publications.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(saving)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Button("Concluir") { Task { await save() } }
-                            .disabled(!loaded)
-                            .accessibilityIdentifier("publications.salvar")
-                    }
                 }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
@@ -251,7 +246,9 @@ struct PublicationBulkActivitiesFlow: View {
                 NavigationStack {
                     Group {
                         if let error {
+                            // A que não carrega pode ser pulada pelo botão fixo embaixo, como no rodapé do web.
                             ErrorStateView(error: error) { await load() }
+                                .orvyaBottomAction("Pular publicação", identifier: "publications.lote.pular") { next() }
                         } else {
                             LoadingStateView(message: "Carregando publicação…")
                         }
@@ -260,9 +257,6 @@ struct PublicationBulkActivitiesFlow: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
-                        if error != nil {
-                            ToolbarItem(placement: .confirmationAction) { Group { Button("Pular") { next() } }.orvyaHeaderTint() }
-                        }
                     }
                 }
             }

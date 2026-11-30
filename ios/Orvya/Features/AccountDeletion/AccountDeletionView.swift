@@ -72,20 +72,27 @@ struct AccountDeletionView: View {
                     if let e = runner.error, e.fieldMessages.isEmpty {
                         Section { Text(e.userMessage).foregroundStyle(Color.statusDanger) }
                     }
-                    Section {
-                        Button(role: .destructive) {
-                            confirming = true
-                        } label: {
-                            if runner.isRunning { ProgressView() } else { Text(p.mode == .immediate ? "Excluir minha conta" : "Pedir a exclusão da conta") }
-                        }
-                        .disabled(runner.isRunning || (p.requiresPassword ? password.isEmpty : confirmEmail.isEmpty))
-                        .accessibilityIdentifier("accountDeletion.submit")
-                    }
                 }
             }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
+        // O pedido fica fixo embaixo, em vermelho, como nas demais folhas; o diálogo confirma antes de excluir.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !requested && p.mode != .blocked {
+                let title = p.mode == .immediate ? "Excluir minha conta" : "Pedir a exclusão da conta"
+                BottomActionBar {
+                    Button(role: .destructive) {
+                        confirming = true
+                    } label: {
+                        if runner.isRunning { ProgressView().accessibilityLabel(title) } else { Text(title) }
+                    }
+                    .buttonStyle(.orvyaDanger)
+                    .disabled(runner.isRunning || (p.requiresPassword ? password.isEmpty : confirmEmail.isEmpty))
+                    .accessibilityIdentifier("accountDeletion.submit")
+                }
+            }
+        }
         .confirmationDialog(p.mode == .immediate ? "Excluir a conta definitivamente?" : "Enviar o pedido de exclusão?", isPresented: $confirming, titleVisibility: .visible) {
             Button(p.mode == .immediate ? "Excluir" : "Enviar pedido", role: .destructive) { Task { await submit(p) } }
             Button("Cancelar", role: .cancel) {}

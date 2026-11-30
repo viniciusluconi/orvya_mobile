@@ -176,23 +176,18 @@ struct FinToBillClientView: View {
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                VStack(alignment: .leading) {
-                    Text("\(count) \(count == 1 ? "item" : "itens")").font(.orvya(.caption)).foregroundStyle(.secondary)
-                    Text("\(BR.money(sum)) bruto").font(.orvya(.headline).monospacedDigit())
-                }
-                Spacer()
-                Button("Gerar fatura") { generating = true }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(count == 0 || !canWrite)
-                    .accessibilityIdentifier("financial.gerarFatura")
+        // O total escolhido e "Gerar fatura" fixos embaixo, na barra das folhas (botão azul em largura total).
+        .orvyaBottomBar {
+            VStack(alignment: .leading) {
+                Text("\(count) \(count == 1 ? "item" : "itens")").font(.orvya(.caption)).foregroundStyle(.secondary)
+                Text("\(BR.money(sum)) bruto").font(.orvya(.headline).monospacedDigit())
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            // Barra opaca com a linha fina do web por cima (sem o material translúcido).
-            .background(Color.orvyaCanvas)
-            .overlay(alignment: .top) { OrvyaDivider() }
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            Button("Gerar fatura") { generating = true }
+                .buttonStyle(.orvyaPrimary)
+                .disabled(count == 0 || !canWrite)
+                .accessibilityIdentifier("financial.gerarFatura")
         }
     }
 
@@ -285,11 +280,9 @@ struct FinGenerateBillSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Gerar") { Task { await create() } }
-                        .disabled(runner.isRunning || preview.value == nil)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Gerar fatura", isEnabled: preview.value != nil, isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await create() }
             }
             .task {
                 dueDate = session.finAccess.today.adding(days: 10)
@@ -440,12 +433,12 @@ struct FinIssuedBills: View {
         .filePreview(previewer)
         .sheet(item: $files) { $0 }
         .sheet(item: $paying) { b in
-            FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+            FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar pagamento", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
                 await markPaid(b, date: date, accountId: accountId)
             }
         }
         .sheet(isPresented: $bulkPaying) {
-            FinSettleSheet(title: "Marcar como pagas", confirmLabel: "Confirmar", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
+            FinSettleSheet(title: "Marcar como pagas", confirmLabel: "Confirmar pagamentos", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
                 Task { await bulk(.paid(date, accountId)) }
                 return true
             }
@@ -658,7 +651,7 @@ struct FinBillDetailView: View {
         }
         .sheet(isPresented: $paying) {
             if let b = state.value {
-                FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+                FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar pagamento", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
                     await act("mark-paid") { try await session.finService.markBillPaid(billId, date: date, accountId: accountId) }
                 }
             }

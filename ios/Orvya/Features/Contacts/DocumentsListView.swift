@@ -442,13 +442,10 @@ private struct DocumentsResponsibleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") {
-                        if let responsibleId { onApply(responsibleId) }
-                        dismiss()
-                    }
-                    .disabled(responsibleId == nil)
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Alterar responsável", isEnabled: responsibleId != nil, identifier: "documents.responsavel.aplicar") {
+                if let responsibleId { onApply(responsibleId) }
+                dismiss()
             }
         }
         .presentationDetents([.medium, .large])
@@ -510,7 +507,7 @@ private struct DocumentsFiltersSheet: View {
     @State private var draftClient: SuggestOption?
     @State private var draftLink: SuggestOption?
 
-    /// "De" depois de "Até": o "Aplicar" fica desabilitado e o aviso explica por quê.
+    /// "De" depois de "Até": o "Aplicar filtros" fica desabilitado e o aviso explica por quê.
     private var invalidRange: Bool {
         if let f = draft.from, let t = draft.to { return f > t }
         return false
@@ -551,28 +548,31 @@ private struct DocumentsFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") {
-                        var next = draft
-                        next.q = filters.q
-                        next.sort = filters.sort
-                        next.contactId = draftClient?.id
-                        next.matterId = draftLink?.kind == "CONSULTATION" ? nil : draftLink?.id
-                        next.consultationId = draftLink?.kind == "CONSULTATION" ? draftLink?.id : nil
-                        filters = next
-                        client = draftClient
-                        link = draftLink
-                        dismiss()
-                    }
-                    .disabled(invalidRange)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Limpar") {
-                        draft = DocumentFilters()
-                        draftClient = nil
-                        draftLink = nil
-                    }
+            }
+            // "Limpar" e "Aplicar filtros" fixos embaixo, lado a lado.
+            .orvyaBottomBar {
+                Button("Limpar") {
+                    draft = DocumentFilters()
+                    draftClient = nil
+                    draftLink = nil
                 }
+                .buttonStyle(.orvyaSecondary)
+                .accessibilityIdentifier("documents.filtros.limpar")
+                Button("Aplicar filtros") {
+                    var next = draft
+                    next.q = filters.q
+                    next.sort = filters.sort
+                    next.contactId = draftClient?.id
+                    next.matterId = draftLink?.kind == "CONSULTATION" ? nil : draftLink?.id
+                    next.consultationId = draftLink?.kind == "CONSULTATION" ? draftLink?.id : nil
+                    filters = next
+                    client = draftClient
+                    link = draftLink
+                    dismiss()
+                }
+                .buttonStyle(.orvyaPrimary)
+                .disabled(invalidRange)
+                .accessibilityIdentifier("documents.filtros.aplicar")
             }
             .onAppear {
                 draft = filters

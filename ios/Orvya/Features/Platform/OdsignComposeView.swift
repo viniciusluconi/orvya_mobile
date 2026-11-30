@@ -127,15 +127,6 @@ struct OdsignComposeView: View {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if submitting == true {
-                        ProgressView()
-                    } else {
-                        Button("Enviar") { Task { await submit(send: true) } }
-                            .disabled(submitting != nil || session.me?.isReadOnly == true || connection?.value?.connected != true)
-                            .accessibilityIdentifier("platform.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar o envelope?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
@@ -299,21 +290,36 @@ struct OdsignComposeView: View {
             }
 
             Section {
-                Button { Task { await submit(send: false) } } label: {
-                    HStack {
-                        Text("Salvar como rascunho")
-                        if submitting == false { Spacer(); ProgressView() }
-                    }
-                }
-                .disabled(submitting != nil || session.me?.isReadOnly == true)
-                .accessibilityIdentifier("odsign.salvarRascunho")
             } footer: {
-                Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar.")
+                Text("O rascunho fica no ODSign e não sai para ninguém até você usar Enviar envelope.")
             }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .onChange(of: recipients) { _, _ in dirty = true }
+        // As duas ações fixas embaixo, como no rodapé do web: salvar o rascunho (cinza) e enviar o envelope (azul).
+        .orvyaBottomBar {
+            Button { Task { await submit(send: false) } } label: {
+                if submitting == false {
+                    ProgressView().accessibilityLabel("Salvar rascunho")
+                } else {
+                    Text("Salvar rascunho")
+                }
+            }
+            .buttonStyle(.orvyaSecondary)
+            .disabled(submitting != nil || session.me?.isReadOnly == true)
+            .accessibilityIdentifier("odsign.salvarRascunho")
+            Button { Task { await submit(send: true) } } label: {
+                if submitting == true {
+                    ProgressView().accessibilityLabel("Enviar envelope")
+                } else {
+                    Text("Enviar envelope")
+                }
+            }
+            .buttonStyle(.orvyaPrimary)
+            .disabled(submitting != nil || session.me?.isReadOnly == true || connection?.value?.connected != true)
+            .accessibilityIdentifier("platform.salvar")
+        }
     }
 
     // MARK: Ações do formulário
@@ -771,17 +777,18 @@ struct OdsignOrvyaDocumentsSheet: View {
             .orvyaCanvas()
             .overlay { if loading && rows.isEmpty { ProgressView() } }
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Descrição ou nome do arquivo")
+            // Rolar os resultados da pesquisa recolhe o teclado, como nas demais listas.
+            .scrollDismissesKeyboard(.immediately)
             .navigationTitle("Documentos do Orvya")
             .navigationBarTitleDisplayMode(.inline)
+            // Vários documentos marcados de uma vez: a ação fixa embaixo diz quantos entram no envelope.
+            .orvyaBottomAction(picked.isEmpty ? "Adicionar documentos" : picked.count == 1 ? "Adicionar 1 documento" : "Adicionar \(picked.count) documentos",
+                               isEnabled: !picked.isEmpty, identifier: "odsign.documentosOrvya.adicionar") {
+                onPick(rows.filter { picked.contains($0.id) })
+                dismiss()
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button(picked.isEmpty ? "Adicionar" : "Adicionar (\(picked.count))") {
-                        onPick(rows.filter { picked.contains($0.id) })
-                        dismiss()
-                    }
-                    .disabled(picked.isEmpty)
-                }.orvyaHeaderTint() }
             }
             .task(id: query) {
                 try? await Task.sleep(nanoseconds: 250_000_000)

@@ -90,17 +90,14 @@ struct PublicationActivitySheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Adicionar \(type.label.lowercased())")
             .navigationBarTitleDisplayMode(.inline)
+            // "Adicionar prazo" (o título da folha) fixo embaixo.
+            .orvyaBottomAction("Adicionar \(type.label.lowercased())",
+                               isEnabled: !(!prepared || titleItem == nil || responsibleId.isEmpty || (type == .hearing && matter == nil)),
+                               isLoading: runner.isRunning, identifier: "publications.atividade.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(!prepared || titleItem == nil || responsibleId.isEmpty || (type == .hearing && matter == nil))
-                            .accessibilityIdentifier("publications.atividade.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .task { await prepare() }
             .onChange(of: date) { _, newValue in

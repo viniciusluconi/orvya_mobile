@@ -513,19 +513,21 @@ private struct ContactsFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") {
-                        // A pesquisa fica na lista; a folha cuida só dos filtros que mostra.
-                        var next = draft
-                        next.q = filters.q
-                        filters = next
-                        dismiss()
-                    }
-                    .accessibilityIdentifier("contacts.filtros.aplicar")
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Limpar") { draft = ContactFilters() }
+            }
+            // "Limpar" e "Aplicar filtros" fixos embaixo, lado a lado.
+            .orvyaBottomBar {
+                Button("Limpar") { draft = ContactFilters() }
+                    .buttonStyle(.orvyaSecondary)
+                    .accessibilityIdentifier("contacts.filtros.limpar")
+                Button("Aplicar filtros") {
+                    // A pesquisa fica na lista; a folha cuida só dos filtros que mostra.
+                    var next = draft
+                    next.q = filters.q
+                    filters = next
+                    dismiss()
                 }
+                .buttonStyle(.orvyaPrimary)
+                .accessibilityIdentifier("contacts.filtros.aplicar")
             }
             .onAppear { draft = filters }
         }

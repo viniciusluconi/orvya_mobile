@@ -548,13 +548,6 @@ struct RgpsRmaSimulatorView: View {
                 RgpsMonthField(title: "Limitar até", value: $until)
                 Toggle("Não ficar abaixo do mínimo", isOn: $floor)
                 Toggle("Limitar ao teto", isOn: $ceiling)
-                Button {
-                    Task { await project() }
-                } label: {
-                    HStack { Label("Projetar renda", systemImage: "chart.line.uptrend.xyaxis"); if loading { Spacer(); ProgressView() } }
-                }
-                .disabled(loading || integration?.tables == false)
-                .accessibilityIdentifier("calculations.rma.projetar")
             } footer: {
                 Text("Reajustes anuais (o primeiro proporcional), com piso e teto. Sem IRT e revisões.")
             }
@@ -587,6 +580,10 @@ struct RgpsRmaSimulatorView: View {
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Simulador RMA")
         .navigationBarTitleDisplayMode(.inline)
+        // A projeção fica fixa embaixo; o resultado aparece logo abaixo dos dados.
+        .orvyaBottomAction("Projetar renda", isEnabled: integration?.tables != false, isLoading: loading, identifier: "calculations.rma.projetar") {
+            Task { await project() }
+        }
         .task { integration = try? await CalculationsService(client: session.client).rgpsStatus() }
     }
 
@@ -645,20 +642,14 @@ struct RgpsPdfSplitterView: View {
             } footer: {
                 Text("Um intervalo gera um PDF; vários, um ZIP. O arquivo não é enviado à Fábrica.")
             }
-            Section {
-                Button {
-                    Task { await run() }
-                } label: {
-                    HStack { Label("Gerar segmentos", systemImage: "square.split.2x1"); if runner.isRunning { Spacer(); ProgressView() } }
-                }
-                .disabled(runner.isRunning)
-                .accessibilityIdentifier("calculations.segmentador.gerar")
-            }
         }
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Segmentador PDF")
         .navigationBarTitleDisplayMode(.inline)
+        .orvyaBottomAction("Gerar segmentos", isLoading: runner.isRunning, identifier: "calculations.segmentador.gerar") {
+            Task { await run() }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf], allowsMultipleSelection: false) { result in
             guard case let .success(urls) = result, let url = urls.first else { return }
             let access = url.startAccessingSecurityScopedResource()

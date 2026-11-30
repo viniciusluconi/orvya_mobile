@@ -290,13 +290,14 @@ private struct ActivityBulkSheet: View {
             .environment(\.timeZone, tz)
             .navigationTitle(pending.action.title)
             .navigationBarTitleDisplayMode(.inline)
+            // A ação fixa embaixo com o mesmo texto do título ("Alterar prioridade", "Reagendar"...); o progresso do lote
+            // aparece na lista, depois que a folha fecha.
+            .orvyaBottomAction(pending.action.title, isEnabled: !(pending.action == .responsible && responsible == nil),
+                               identifier: "activities.lote.aplicar") {
+                submit(tz: tz, onlyTimed: onlyTimed)
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") { submit(tz: tz, onlyTimed: onlyTimed) }
-                        .disabled(pending.action == .responsible && responsible == nil)
-                        .accessibilityIdentifier("activities.lote.aplicar")
-                }.orvyaHeaderTint() }
             }
             .task { await directory.ensure(session) }
         }

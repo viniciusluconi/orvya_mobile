@@ -631,16 +631,15 @@ struct HearingSuggestionReviewSheet: View {
             .disabled(saving)
             .navigationTitle("Sugestão de audiência")
             .navigationBarTitleDisplayMode(.inline)
+            // Cancelar a audiência ou revisar a atividade no formulário (como o web), fixo embaixo; sem permissão, fica
+            // desabilitado, com o aviso na lista.
+            .orvyaBottomAction(s.action == "CANCEL" ? "Cancelar audiência" : "Revisar atividade", role: s.action == "CANCEL" ? .destructive : nil,
+                               isEnabled: canApply, isLoading: saving,
+                               identifier: "alerts.sugestao.confirmar") {
+                Task { await apply() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() }.disabled(saving) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if saving { ProgressView() } else {
-                        Button(s.action == "CANCEL" ? "Cancelar audiência" : "Continuar", role: s.action == "CANCEL" ? .destructive : nil) {
-                            Task { await apply() }
-                        }
-                        .disabled(!canApply)
-                    }
-                }.orvyaHeaderTint() }
             }
             .onAppear { if candidates.count == 1 { activityId = candidates[0].id } }
         }

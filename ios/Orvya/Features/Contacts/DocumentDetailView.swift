@@ -435,14 +435,13 @@ private struct DocxTemplateSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(inspecting || fileError != nil || title.trimmingCharacters(in: .whitespaces).isEmpty || fileName.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction(template == nil ? "Adicionar modelo" : "Salvar",
+                               isEnabled: !(inspecting || fileError != nil || title.trimmingCharacters(in: .whitespaces).isEmpty
+                                   || fileName.trimmingCharacters(in: .whitespaces).isEmpty),
+                               isLoading: runner.isRunning, identifier: "templates.salvar") {
+                Task { await save() }
             }
             .fileImporter(isPresented: $showImporter, allowedContentTypes: [Self.docxType]) { result in
                 switch result {
@@ -580,14 +579,13 @@ private struct HTMLTemplateSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty || (!keepsRichContent && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction(template == nil ? "Adicionar modelo" : "Salvar",
+                               isEnabled: !(title.trimmingCharacters(in: .whitespaces).isEmpty
+                                   || (!keepsRichContent && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)),
+                               isLoading: runner.isRunning, identifier: "templates.salvar") {
+                Task { await save() }
             }
             .task {
                 guard !didInit else { return }

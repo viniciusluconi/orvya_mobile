@@ -13,22 +13,23 @@ final class AppStoreScreenshots: XCTestCase {
         app.launch()
         try E2E.login(app)
         XCTAssertTrue(E2E.waitForTabs(app))
-        sleep(3)
-        E2E.attach(self, app, "01-inicio")
+        // O app abre na Agenda.
+        sleep(4)
+        E2E.attach(self, app, "01-agenda")
 
         Shell.open(app, "matters")
         sleep(4)
         E2E.attach(self, app, "02-processos")
 
-        Shell.open(app, "agenda")
+        Shell.open(app, "alerts")
         sleep(4)
-        E2E.attach(self, app, "03-agenda")
+        E2E.attach(self, app, "03-notificacoes")
 
         Shell.open(app, "publications", required: false)
         sleep(4)
         E2E.attach(self, app, "04-publicacoes")
 
-        // Demais módulos pela aba Menu (identificador `more.<módulo>` em qualquer tipo de elemento).
+        // Demais módulos pelo Menu lateral (identificador `more.<módulo>` em qualquer tipo de elemento).
         for (module, name) in [("financial", "05-financeiro"), ("contacts", "06-contatos"), ("documents", "07-documentos")] {
             guard Shell.open(app, module, required: false) else { continue }
             sleep(5)

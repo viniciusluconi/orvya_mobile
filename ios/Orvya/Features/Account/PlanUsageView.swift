@@ -272,11 +272,10 @@ struct PlanCancelSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Voltar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Cancelar assinatura", role: .destructive) { Task { await save() } }
-                        .disabled(reason.isEmpty || detail.count > 1000 || runner.isRunning)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Cancelar assinatura", role: .destructive, isEnabled: !reason.isEmpty && detail.count <= 1000,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
         }
     }

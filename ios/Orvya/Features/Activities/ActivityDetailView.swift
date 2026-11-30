@@ -3,9 +3,9 @@ import SwiftUI
 import UIKit
 
 /// Página da atividade (`ActivityOverlay` do web) no padrão do Astrea: no topo, a legenda do tipo, o círculo de concluir
-/// ao lado do título, o selo da data e as linhas de dados; depois as observações, o resultado e as abas Documentos,
-/// Atividades, Checklists, Comentários e Histórico; embaixo, a barra de comentário. As demais ações ficam na folha do
-/// "…" da barra. Registros mostram só o texto, a data e quem registrou.
+/// ao lado do título, o selo da data e as linhas de dados; depois as observações, o resultado e os anexos. Concluir e
+/// cancelar ficam fixos embaixo, editar fica na cápsula do topo e as demais ações na folha do "…". Registros mostram só o
+/// texto, os anexos, a data e quem registrou.
 struct ActivityDetailView: View {
     let id: String
 
@@ -19,7 +19,6 @@ struct ActivityDetailView: View {
     @State private var center = ActivityActionCenter()
     @State private var directory = ActivityDirectory.shared
     @State private var events = ActivityEvents.shared
-    @State private var tab: DetailTab = .documents
     @State private var notes = ""
     @State private var notesSeed = ""
     @State private var savingNotes = false
@@ -29,15 +28,9 @@ struct ActivityDetailView: View {
     @State private var removingAttachment: ActivityAttachment?
     @State private var showActions = false
     @State private var choosingPriority = false
-    @State private var commentsRevision = 0
 
     /// Coluna dos ícones do cabeçalho: a mesma do `MetaRow` (ícone de 28 pt e 16 pt até o texto).
     private static let iconColumn: CGFloat = 44
-
-    enum DetailTab: String, CaseIterable, Identifiable {
-        case documents, activities, checklists, comments, history
-        var id: String { rawValue }
-    }
 
     var body: some View {
         Group {
@@ -55,18 +48,14 @@ struct ActivityDetailView: View {
         .activityActions(center)
         .filePreview(previewer)
         .task {
-            // Só fecha quando a excluída é esta: as subatividades da aba Atividades usam o mesmo centro de ações.
+            // Só fecha quando a excluída é esta atividade.
             center.onDeleted = { deleted in if deleted.id == id { dismiss() } }
             center.onUpdated = { d in apply(d) }
             await directory.ensure(session)
             if state.value == nil { await load() }
         }
         .onChange(of: events.revision) { Task { await load() } }
-        .refreshable {
-            // Puxar para atualizar também relê os comentários e o histórico (eles têm carga própria).
-            commentsRevision += 1
-            await load()
-        }
+        .refreshable { await load() }
     }
 
     /// Carregada, a barra fica só com os botões: o tipo e o título estão no cabeçalho do conteúdo, como no Astrea.
@@ -117,34 +106,15 @@ struct ActivityDetailView: View {
                         if !sig.isEmpty { Text(sig).font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
                     }
                 }
-                Section {
-                    tabBar(d)
-                        .modifier(DetailPlainRow(top: 4, bottom: 4))
-                }
-                switch tab {
-                case .documents: attachmentsSection(d, canEdit: p.canEdit)
-                case .activities: childrenSection(d)
-                case .checklists: ActivityChecklistsSection(detail: d, canChange: p.canEdit || p.canComplete) { apply($0) }
-                case .comments: ActivityCommentsSection(activityId: a.id, revision: commentsRevision)
-                case .history: ActivityHistorySection(activityId: a.id, revision: commentsRevision)
-                }
+                attachmentsSection(d, canEdit: p.canEdit)
             }
         }
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .scrollDismissesKeyboard(.interactively)
         .accessibilityIdentifier("activities.detalhe")
-        .safeAreaInset(edge: .bottom) {
-            // Comentar fica sempre à mão, como no Astrea (fora dos registros e do modo somente leitura).
-            if !a.isRecord && !session.activityReadOnly {
-                ActivityCommentBar(activityId: a.id, canAttach: p.canEdit, files: $newFiles, uploading: uploading) {
-                    commentsRevision += 1
-                    tab = .comments
-                    Task { await load() }
-                }
-            }
-        }
-        .toolbar { toolbarItems(d) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar(a, p: p) }
+        .toolbar { toolbarItems(d, p: p) }
         .orvyaActionSheet(isPresented: $showActions) { sheetActions(d, p: p) }
         .confirmationDialog("Prioridade", isPresented: $choosingPriority, titleVisibility: .visible) {
             ForEach(ActivityPriority.levels.filter { $0 != a.priority }, id: \.self) { level in
@@ -158,7 +128,7 @@ struct ActivityDetailView: View {
             guard !files.isEmpty else { return }
             Task { await upload(d, files) }
         }
-        .confirmationDialog("Excluir o documento?", isPresented: Binding(get: { removingAttachment != nil }, set: { if !$0 { removingAttachment = nil } }),
+        .confirmationDialog("Excluir o anexo?", isPresented: Binding(get: { removingAttachment != nil }, set: { if !$0 { removingAttachment = nil } }),
                             titleVisibility: .visible, presenting: removingAttachment) { att in
             Button("Excluir", role: .destructive) { Task { await removeAttachment(d, att) } }
             Button("Cancelar", role: .cancel) {}
@@ -400,57 +370,12 @@ struct ActivityDetailView: View {
         }
     }
 
-    // MARK: - Abas
-
-    /// Abas em botões preenchidos roláveis (a escolhida em azul), no lugar do seletor em menu.
-    private func tabBar(_ d: ActivityDetail) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(DetailTab.allCases) { t in
-                    tabButton(t, title: tabTitle(t, d))
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("activities.abas")
-    }
-
-    private func tabButton(_ t: DetailTab, title: String) -> some View {
-        let selected = tab == t
-        return Button {
-            tab = t
-        } label: {
-            Text(title)
-                .font(.orvya(.subheadline, weight: .medium))
-                .foregroundStyle(selected ? Color.white : Color.orvyaInk)
-                .lineLimit(1)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 40)
-                .background(selected ? Color.buttonPrimary : Color.orvyaSoft,
-                            in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-        }
-        .buttonStyle(PressDimStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func tabTitle(_ t: DetailTab, _ d: ActivityDetail) -> String {
-        switch t {
-        case .documents: "Documentos\(d.attachments.isEmpty ? "" : " (\(d.attachments.count))")"
-        case .activities: "Atividades\(d.children.isEmpty ? "" : " (\(d.children.count))")"
-        case .checklists: "Checklists\(d.checklists.isEmpty ? "" : " (\(d.checklists.count))")"
-        case .comments: "Comentários\(d.activity.commentCount > 0 ? " (\(d.activity.commentCount))" : "")"
-        case .history: "Histórico"
-        }
-    }
-
-    // MARK: - Documentos
+    // MARK: - Anexos
 
     @ViewBuilder private func attachmentsSection(_ d: ActivityDetail, canEdit: Bool) -> some View {
         Section {
             if d.attachments.isEmpty {
-                Text("Nenhum documento").foregroundStyle(Color.graphite)
+                Text("Nenhum anexo").foregroundStyle(Color.graphite)
             }
             ForEach(d.attachments) { att in
                 Button {
@@ -479,11 +404,11 @@ struct ActivityDetailView: View {
                 if uploading {
                     HStack { ProgressView(); Text("Enviando…").foregroundStyle(Color.graphite) }
                 } else {
-                    AttachmentPicker(files: $newFiles, label: "Anexar documentos")
+                    AttachmentPicker(files: $newFiles, label: "Adicionar anexos")
                 }
             }
         } header: {
-            Text("Documentos")
+            Text("Anexos")
         }
     }
 
@@ -496,8 +421,6 @@ struct ActivityDetailView: View {
         do {
             _ = try await ActivitiesService(client: session.client).uploadAttachments(id: d.id, files: files.map { ActivityUploadFile(name: $0.name, data: $0.data, mimeType: $0.mimeType) })
             toasts.success(files.count > 1 ? "Anexos enviados." : "Anexo enviado.")
-            // Enviado pela barra de baixo: a aba Documentos mostra o que entrou.
-            tab = .documents
             await load()
             ActivityEvents.shared.changed()
         } catch {
@@ -508,43 +431,61 @@ struct ActivityDetailView: View {
     private func removeAttachment(_ d: ActivityDetail, _ att: ActivityAttachment) async {
         do {
             _ = try await ActivitiesService(client: session.client).deleteAttachment(activityId: d.id, attachmentId: att.id)
-            toasts.success("Documento excluído.")
+            toasts.success("Anexo excluído.")
             await load()
         } catch {
             toasts.error(error)
         }
     }
 
-    // MARK: - Subatividades
+    // MARK: - Ações fixas
 
-    @ViewBuilder private func childrenSection(_ d: ActivityDetail) -> some View {
-        let a = d.activity
-        Section {
-            if d.children.isEmpty {
-                Text("Nenhuma atividade vinculada").foregroundStyle(Color.graphite)
+    /// Concluir (ou reabrir) e cancelar ficam fixos embaixo, sempre à mão, como os botões do rodapé do Astrea. Registros e
+    /// quem não pode concluir não têm a barra.
+    @ViewBuilder private func actionBar(_ a: Activity, p: ActivityPermissions) -> some View {
+        if !a.isRecord && p.canComplete {
+            let busy = center.busyIds.contains(a.id)
+            BottomActionBar {
+                if !a.isCanceled {
+                    Button {
+                        center.cancel(a)
+                    } label: {
+                        Text("Cancelar \(a.type.noun)")
+                    }
+                    .buttonStyle(.orvyaSecondary)
+                    .disabled(busy)
+                    .accessibilityIdentifier("activities.cancelar")
+                }
+                Button {
+                    center.toggleCompletion(a)
+                } label: {
+                    if busy {
+                        ProgressView()
+                    } else {
+                        Text(a.isOpen ? "Concluir" : "Reabrir")
+                    }
+                }
+                .buttonStyle(.orvyaPrimary)
+                .disabled(busy)
+                .accessibilityIdentifier(a.isOpen ? "activities.acoes.concluir" : "activities.acoes.reabrir")
             }
-            ForEach(d.children) { child in
-                ActivityRow(activity: child, center: center)
-                    .activityRowActions(child, center: center)
-            }
-            AddActivityMenu(center: center, context: {
-                var c = ActivityFormContext()
-                c.parentActivityId = a.id
-                if let m = a.matter { c.matter = SuggestOption(id: m.id, label: m.title, kind: "MATTER") }
-                else if let cs = a.consultation { c.matter = SuggestOption(id: cs.id, label: cs.subject, kind: "CONSULTATION") }
-                return c
-            })
-        } header: {
-            Text("Atividades")
         }
     }
 
     // MARK: - Barra e folha de ações
 
-    @ToolbarContentBuilder private func toolbarItems(_ d: ActivityDetail) -> some ToolbarContent {
+    @ToolbarContentBuilder private func toolbarItems(_ d: ActivityDetail, p: ActivityPermissions) -> some ToolbarContent {
         let a = d.activity
-        // Como a cápsula do Astrea: o compartilhar e o "…", que abre a folha com as demais ações.
+        // Uma cápsula só, como a do Astrea: editar, compartilhar e o "…", que abre a folha com as demais ações.
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
+            if p.canEdit {
+                Button {
+                    center.edit(a)
+                } label: {
+                    Label("Editar", systemImage: OrvyaIcon.edit)
+                }
+                .accessibilityIdentifier("activities.editar")
+            }
             if !a.isRecord {
                 ShareLink(item: ActivityReminder.message(d, session.activityTimeZone)) {
                     Label("Compartilhar lembrete", systemImage: "square.and.arrow.up")
@@ -559,21 +500,15 @@ struct ActivityDetailView: View {
         }.orvyaHeaderTint() }
     }
 
-    /// Ações do "…", com as mesmas permissões de antes (e da linha das listas); as destrutivas por último, em vermelho.
+    /// Ações do "…": as que não ficam fixas (concluir e cancelar estão embaixo e editar no topo), com as mesmas permissões
+    /// da linha das listas; a destrutiva por último, em vermelho.
     private func sheetActions(_ d: ActivityDetail, p: ActivityPermissions) -> [SheetAction] {
         let a = d.activity
         var actions: [SheetAction] = []
-        if !a.isRecord, p.canComplete, !center.busyIds.contains(a.id) {
-            actions.append(SheetAction(title: a.isOpen ? "Concluir" : "Reabrir", systemImage: a.isOpen ? OrvyaIcon.complete : OrvyaIcon.reopen,
-                                       identifier: a.isOpen ? "activities.acoes.concluir" : "activities.acoes.reabrir") { center.toggleCompletion(a) })
-        }
-        if p.canEdit {
-            actions.append(SheetAction(title: "Editar", systemImage: OrvyaIcon.edit, identifier: "activities.editar") { center.edit(a) })
-            if !a.isRecord {
-                actions.append(SheetAction(title: "Reagendar", systemImage: OrvyaIcon.reschedule) { center.reschedule(a) })
-                actions.append(SheetAction(title: "Alterar responsável", systemImage: OrvyaIcon.responsible) { center.changeResponsible(a) })
-                actions.append(SheetAction(title: "Alterar prioridade", systemImage: OrvyaIcon.priority) { choosingPriority = true })
-            }
+        if p.canEdit, !a.isRecord {
+            actions.append(SheetAction(title: "Reagendar", systemImage: OrvyaIcon.reschedule) { center.reschedule(a) })
+            actions.append(SheetAction(title: "Alterar responsável", systemImage: OrvyaIcon.responsible) { center.changeResponsible(a) })
+            actions.append(SheetAction(title: "Alterar prioridade", systemImage: OrvyaIcon.priority) { choosingPriority = true })
         }
         if !a.isRecord, let url = ActivityReminder.whatsappURL(d, session.activityTimeZone) {
             actions.append(SheetAction(title: "Lembrete por WhatsApp", systemImage: "message") { openURL(url) })
@@ -582,10 +517,6 @@ struct ActivityDetailView: View {
             UIPasteboard.general.string = a.title
             toasts.success("Título copiado.")
         })
-        if !a.isRecord, p.canComplete, !a.isCanceled {
-            actions.append(SheetAction(title: "Cancelar \(a.type.noun)", systemImage: "xmark.circle", role: .destructive,
-                                       identifier: "activities.cancelar") { center.cancel(a) })
-        }
         if p.canDelete {
             actions.append(SheetAction(title: "Excluir", systemImage: OrvyaIcon.delete, role: .destructive, identifier: "activities.excluir") { center.delete(a) })
         }
@@ -593,7 +524,7 @@ struct ActivityDetailView: View {
     }
 }
 
-/// Linha sem cartão nem separador (cabeçalho, observações e abas), na margem do conteúdo.
+/// Linha sem cartão nem separador (cabeçalho e observações), na margem do conteúdo.
 private struct DetailPlainRow: ViewModifier {
     var top: CGFloat = 8
     var bottom: CGFloat = 8
@@ -622,399 +553,6 @@ private struct DetailEditableRow<Row: View>: View {
             .accessibilityHint(hint)
         } else {
             row()
-        }
-    }
-}
-
-// MARK: - Barra de comentário
-
-/// Barra fixa embaixo, como a do Astrea: o "+" em círculo cinza (anexa aos documentos, para quem pode editar), o
-/// campo preenchido "Adicionar comentário" com o "@" de mencionar e o enviar quando há texto.
-private struct ActivityCommentBar: View {
-    let activityId: String
-    let canAttach: Bool
-    @Binding var files: [PickedFile]
-    let uploading: Bool
-    let onPosted: () -> Void
-
-    @Environment(SessionStore.self) private var session
-    @Environment(ToastCenter.self) private var toasts
-    @State private var directory = ActivityDirectory.shared
-    @State private var text = ""
-    @State private var mentions: [String] = []
-    @State private var sending = false
-
-    var body: some View {
-        VStack(spacing: 0) {
-            OrvyaDivider()
-            HStack(alignment: .bottom, spacing: 10) {
-                if canAttach {
-                    if uploading {
-                        ProgressView()
-                            .frame(width: 44, height: 44)
-                            .background(Color.orvyaSoft, in: Circle())
-                    } else {
-                        AttachmentPicker(files: $files, label: "Anexar documentos")
-                            .labelStyle(CommentAttachLabelStyle())
-                    }
-                }
-                HStack(alignment: .bottom, spacing: 4) {
-                    TextField("Adicionar comentário", text: $text, axis: .vertical)
-                        .font(.orvya(.body))
-                        .lineLimit(1...5)
-                        .padding(.vertical, 11)
-                        .accessibilityIdentifier("activities.comentario.texto")
-                    Menu {
-                        ForEach(directory.activeMembers) { m in
-                            Button(m.name) { mention(m) }
-                        }
-                    } label: {
-                        Image(systemName: "at")
-                            .font(.orvya(.body))
-                            .foregroundStyle(Color.orvyaIcon)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    // Sem a lista de pessoas (ainda carregando ou sem conexão), o menu abriria vazio.
-                    .disabled(directory.activeMembers.isEmpty)
-                    .accessibilityLabel("Mencionar")
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 4)
-                .frame(minHeight: 44)
-                .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
-                if sending {
-                    ProgressView()
-                        .frame(width: 44, height: 44)
-                } else if text.nilIfBlank != nil {
-                    Button {
-                        Task { await send() }
-                    } label: {
-                        Image(systemName: "arrow.up.circle.fill")
-                            .font(.orvya(.title))
-                            .foregroundStyle(Color.buttonPrimary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressDimStyle())
-                    .accessibilityLabel("Enviar")
-                    .accessibilityIdentifier("activities.comentario.enviar")
-                }
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-        }
-        .background(Color.orvyaCanvas)
-    }
-
-    private func mention(_ m: MemberLookup) {
-        if !text.isEmpty, !text.hasSuffix(" "), !text.hasSuffix("\n") { text += " " }
-        text += "@\(m.name) "
-        if !mentions.contains(m.userId) { mentions.append(m.userId) }
-    }
-
-    private func send() async {
-        guard let body = text.nilIfBlank, body.count <= 5000 else {
-            toasts.error("Use até 5.000 caracteres.")
-            return
-        }
-        // Só seguem as menções que continuam no texto.
-        let ids = mentions.filter { id in body.contains("@" + directory.name(id)) }
-        sending = true
-        defer { sending = false }
-        do {
-            _ = try await ActivitiesService(client: session.client).addComment(activityId: activityId, text: body, mentions: ids)
-            text = ""
-            mentions = []
-            onPosted()
-        } catch {
-            toasts.error(error)
-        }
-    }
-}
-
-/// O "Anexar documentos" do `AttachmentPicker` como o "+" da barra do Astrea: só o sinal, num círculo cinza de 44 pt
-/// (o título continua como rótulo de acessibilidade).
-private struct CommentAttachLabelStyle: LabelStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        Label {
-            configuration.title
-        } icon: {
-            Image(systemName: "plus")
-                .font(.orvya(.title3))
-                .foregroundStyle(Color.orvyaInk)
-                .frame(width: 44, height: 44)
-                .background(Color.orvyaSoft, in: Circle())
-        }
-        .labelStyle(.iconOnly)
-        .contentShape(Circle())
-    }
-}
-
-// MARK: - Checklists
-
-struct ActivityChecklistsSection: View {
-    let detail: ActivityDetail
-    let canChange: Bool
-    let onRefresh: (ActivityDetail) -> Void
-
-    @Environment(SessionStore.self) private var session
-    @Environment(ToastCenter.self) private var toasts
-    @State private var creating = false
-    @State private var newTitle = ""
-    @State private var drafts: [String: String] = [:]
-    @State private var busy = false
-
-    var body: some View {
-        if detail.checklists.isEmpty {
-            Section("Checklists") { Text("Nenhum checklist").foregroundStyle(Color.graphite); addButton }
-        }
-        ForEach(detail.checklists) { c in
-            Section {
-                ProgressView(value: c.items.isEmpty ? 0 : Double(c.doneCount) / Double(c.items.count))
-                    .tint(Color.statusSuccess)
-                    .accessibilityLabel("Progresso de \(c.title)")
-                ForEach(c.items) { item in
-                    Button {
-                        Task { await toggle(c, item) }
-                    } label: {
-                        HStack {
-                            Image(systemName: item.done ? "checkmark.square.fill" : "square")
-                                .foregroundStyle(item.done ? Color.statusSuccess : Color.orvyaIcon)
-                                .accessibilityHidden(true)
-                            Text(item.text).strikethrough(item.done).foregroundStyle(item.done ? Color.graphite : Color.orvyaInk)
-                        }
-                    }
-                    .disabled(!canChange || busy)
-                    .accessibilityAddTraits(item.done ? .isSelected : [])
-                    .swipeActions {
-                        if canChange {
-                            Button(role: .destructive) { Task { await save(c, c.items.filter { $0.id != item.id }) } } label: { Label("Remover item", systemImage: "xmark") }
-                        }
-                    }
-                }
-                if canChange {
-                    HStack {
-                        TextField("Adicionar item", text: Binding(get: { drafts[c.id] ?? "" }, set: { drafts[c.id] = $0 }))
-                            .onSubmit { Task { await addItem(c) } }
-                        Button("Adicionar") { Task { await addItem(c) } }
-                            .disabled((drafts[c.id] ?? "").nilIfBlank == nil || busy)
-                    }
-                    .buttonStyle(.borderless)
-                }
-            } header: {
-                HStack {
-                    Text(c.title)
-                    Spacer()
-                    Text("\(c.doneCount) de \(c.items.count)")
-                    if canChange {
-                        // O menu é a confirmação: um toque em "…" e outro em "Excluir checklist".
-                        Menu {
-                            Button(role: .destructive) { Task { await remove(c) } } label: { DestructiveLabel("Excluir checklist", systemImage: OrvyaIcon.delete) }
-                        } label: {
-                            // Área de toque de 44 pt sem aumentar a altura do cabeçalho da seção.
-                            Image(systemName: "ellipsis")
-                                .frame(width: 44, height: 44)
-                                .contentShape(Rectangle())
-                                .padding(.vertical, -12)
-                        }
-                        .accessibilityLabel("Opções do checklist \(c.title)")
-                    }
-                }
-            }
-        }
-        if !detail.checklists.isEmpty, canChange {
-            Section { addButton }
-        }
-    }
-
-    /// Novo checklist: o título numa linha, como o formulário inline do web.
-    @ViewBuilder private var addButton: some View {
-        if canChange {
-            if creating {
-                TextField("Título do checklist (ex.: Documentos do cliente)", text: $newTitle)
-                    .onSubmit { Task { await create() } }
-                HStack {
-                    Button("Cancelar", role: .cancel) { creating = false; newTitle = "" }
-                    Spacer()
-                    Button("Salvar") { Task { await create() } }.disabled(newTitle.nilIfBlank == nil || busy)
-                }
-                .buttonStyle(.borderless)
-            } else {
-                Button { newTitle = ""; creating = true } label: { Label("Adicionar checklist", systemImage: "plus") }
-            }
-        }
-    }
-
-    private var svc: ActivitiesService { ActivitiesService(client: session.client) }
-
-    private func refresh() async {
-        if let d = try? await svc.detail(id: detail.id) { onRefresh(d) }
-    }
-
-    private func create() async {
-        guard let title = newTitle.nilIfBlank else { toasts.error(APIError.validationMessage); return }
-        do {
-            _ = try await svc.addChecklist(activityId: detail.id, title: String(title.prefix(200)))
-            toasts.success("Checklist adicionado.")
-            creating = false
-            newTitle = ""
-            await refresh()
-        } catch { toasts.error(error) }
-    }
-
-    private func toggle(_ c: ActivityChecklist, _ item: ActivityChecklistItem) async {
-        busy = true
-        defer { busy = false }
-        do {
-            _ = try await svc.toggleChecklistItem(activityId: detail.id, checklistId: c.id, itemId: item.id, done: !item.done)
-        } catch { toasts.error(error) }
-        await refresh()
-    }
-
-    /// Itens são salvos com a lista inteira (`PUT`), depois da última alteração confirmada.
-    private func save(_ c: ActivityChecklist, _ items: [ActivityChecklistItem]) async {
-        busy = true
-        defer { busy = false }
-        do {
-            _ = try await svc.updateChecklist(activityId: detail.id, checklistId: c.id, title: c.title, items: items)
-            await refresh()
-        } catch { toasts.error(error) }
-    }
-
-    private func addItem(_ c: ActivityChecklist) async {
-        guard let text = drafts[c.id]?.nilIfBlank else { return }
-        await save(c, c.items + [ActivityChecklistItem(text: String(text.prefix(500)))])
-        drafts[c.id] = ""
-    }
-
-    private func remove(_ c: ActivityChecklist) async {
-        do {
-            try await svc.deleteChecklist(activityId: detail.id, checklistId: c.id)
-            toasts.success("Checklist excluído.")
-            await refresh()
-        } catch { toasts.error(error) }
-    }
-}
-
-// MARK: - Comentários
-
-/// Comentários da atividade; o envio fica na barra de baixo do detalhe (`ActivityCommentBar`).
-struct ActivityCommentsSection: View {
-    let activityId: String
-    /// Muda a cada comentário enviado pela barra: a lista recarrega.
-    var revision = 0
-
-    @Environment(SessionStore.self) private var session
-    @State private var comments: [ActivityComment] = []
-    @State private var error: Error?
-    @State private var loading = true
-    @State private var loadedKey: String?
-
-    var body: some View {
-        let tz = session.activityTimeZone
-        Section("Comentários") {
-            if let error {
-                InlineRetryRow(error: error) { await load() }
-            } else if loading && comments.isEmpty {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if comments.isEmpty {
-                Text("Nenhum comentário").foregroundStyle(Color.graphite)
-            }
-            ForEach(comments) { c in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack {
-                        Text(c.authorName ?? "Usuário removido").font(.orvya(.subheadline, weight: .semibold))
-                        Spacer()
-                        Text(BR.relative(c.createdAt)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
-                            .accessibilityLabel(BR.dateTime(c.createdAt, timeZone: tz))
-                    }
-                    Text(c.text).font(.orvya(.body)).textSelection(.enabled)
-                }
-            }
-        }
-        .task(id: "\(activityId)#\(revision)") { start("\(activityId)#\(revision)") }
-    }
-
-    /// O `.task` de uma `Section` roda em cada linha dela, e de novo quando a linha volta à tela ao rolar: a carga sai
-    /// uma vez por chave, numa tarefa própria (a troca das linhas durante a carga não a cancela).
-    private func start(_ key: String) {
-        guard loadedKey != key else { return }
-        loadedKey = key
-        Task { await load() }
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            comments = try await ActivitiesService(client: session.client).comments(activityId: activityId)
-            error = nil
-        } catch APIError.cancelled {
-        } catch {
-            self.error = error
-        }
-    }
-}
-
-// MARK: - Histórico
-
-struct ActivityHistorySection: View {
-    let activityId: String
-    /// Muda ao puxar para atualizar o detalhe e a cada comentário enviado: o histórico recarrega.
-    var revision = 0
-
-    @Environment(SessionStore.self) private var session
-    @State private var rows: [ActivityComment] = []
-    @State private var error: Error?
-    @State private var loading = true
-    @State private var loadedKey: String?
-
-    var body: some View {
-        let tz = session.activityTimeZone
-        Section {
-            if let error {
-                InlineRetryRow(error: error) { await load() }
-            } else if loading && rows.isEmpty {
-                ProgressView().frame(maxWidth: .infinity)
-            } else if rows.isEmpty {
-                Text("Nenhuma alteração registrada").foregroundStyle(Color.graphite)
-            }
-            ForEach(rows) { h in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(h.text)
-                    Text(BR.dateTime(h.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
-                }
-            }
-        } header: {
-            HStack {
-                Text("Histórico")
-                Spacer()
-                Button("Atualizar") { Task { await load() } }
-                    .font(.orvya(.caption))
-                    .buttonStyle(.borderless)
-                    .disabled(loading)
-            }
-        }
-        .task(id: "\(activityId)#\(revision)") { start("\(activityId)#\(revision)") }
-    }
-
-    /// Uma carga por chave, como nos comentários (o `.task` da `Section` roda em cada linha).
-    private func start(_ key: String) {
-        guard loadedKey != key else { return }
-        loadedKey = key
-        Task { await load() }
-    }
-
-    private func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            rows = try await ActivitiesService(client: session.client).history(activityId: activityId)
-            error = nil
-        } catch APIError.cancelled {
-        } catch {
-            self.error = error
         }
     }
 }

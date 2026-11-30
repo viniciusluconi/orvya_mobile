@@ -323,6 +323,7 @@ struct AdminMemberFormSheet: View {
             Form {
                 Section {
                     TextField("Nome", text: $name)
+                        .textInputAutocapitalization(.words)
                         .disabled(member != nil)
                         .accessibilityIdentifier("admin.member.name")
                     FieldErrorText(message: runner.message(for: "name"))
@@ -384,11 +385,11 @@ struct AdminMemberFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button(member == nil ? "Enviar convite" : "Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || (member == nil && (name.trimmingCharacters(in: .whitespaces).count < 2 || email.isEmpty)))
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(member == nil ? "Enviar convite" : "Salvar",
+                               isEnabled: !(member == nil && (name.trimmingCharacters(in: .whitespaces).count < 2 || email.isEmpty)),
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 guard !filled else { return }
@@ -633,15 +634,15 @@ struct AdminPortalClientSheet: View {
                 }
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Convidar cliente")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Enviar convite") { Task { await save() } }
-                        .disabled(runner.isRunning || looking || contact == nil || email.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Enviar convite", isEnabled: !looking && contact != nil && !email.trimmingCharacters(in: .whitespaces).isEmpty,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .presentationDetents([.medium, .large])
             .onChange(of: contact) { _, c in

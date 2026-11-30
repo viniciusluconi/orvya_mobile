@@ -181,15 +181,16 @@ struct AdminTeamFormSheet: View {
                 }
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || memberIds.isEmpty)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(team == nil ? "Adicionar equipe" : "Salvar",
+                               isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && !memberIds.isEmpty,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .task {
                 if !filled, let team {
@@ -406,15 +407,16 @@ struct AdminTitleItemSheet: View {
                 }
             }
             .orvyaCanvas()
-            .navigationTitle(item == nil ? "Novo item" : "Editar item")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle(item == nil ? "Cadastrar item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty || name.count > 500 || description.count > 10000)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(item == nil ? "Cadastrar item" : "Salvar",
+                               isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && name.count <= 500 && description.count <= 10000,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 guard !filled else { return }
@@ -571,15 +573,15 @@ struct AdminHolidaySheet: View {
                 }
             }
             .orvyaCanvas()
-            .navigationTitle("Novo feriado")
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Adicionar feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Adicionar feriado", isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .onAppear {
                 if year != Calendar(identifier: .gregorian).component(.year, from: Date()),

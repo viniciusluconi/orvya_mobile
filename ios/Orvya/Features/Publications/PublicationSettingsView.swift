@@ -370,16 +370,12 @@ struct PublicationSearchFormSheet: View {
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle(initial == nil ? "Adicionar pesquisa" : "Editar pesquisa")
             .navigationBarTitleDisplayMode(.inline)
+            .orvyaBottomAction(initial == nil ? "Adicionar pesquisa" : "Salvar", isLoading: runner.isRunning,
+                               identifier: "publications.pesquisa.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .accessibilityIdentifier("publications.pesquisa.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .interactiveDismissDisabled(runner.isRunning)
             .task {

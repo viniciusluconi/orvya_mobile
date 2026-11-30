@@ -216,12 +216,8 @@ struct OdsignHomeView: View {
         }
         .hidesTabBar(editMode.isEditing)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) { Group {
-                Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: OrvyaIcon.signature) }
-                    .disabled(!writable)
-                    .accessibilityIdentifier("platform.novo")
-            }.orvyaHeaderTint() }
-            ToolbarItem(placement: .topBarTrailing) { Group {
+            // Uma cápsula só à direita: o "Mais" (filtros e demais ações) e, por último, enviar para assinatura.
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Menu {
                     filterMenu
                     Divider()
@@ -238,6 +234,9 @@ struct OdsignHomeView: View {
                     Label("Mais", systemImage: filtered ? OrvyaIcon.filter : "ellipsis")
                 }
                 .accessibilityIdentifier("odsign.menu")
+                Button { center.compose = OdsignComposeSeed() } label: { Label("Enviar para assinatura", systemImage: OrvyaIcon.signature) }
+                    .disabled(!writable)
+                    .accessibilityIdentifier("platform.novo")
             }.orvyaHeaderTint() }
             if editMode == .active {
                 ToolbarItemGroup(placement: .bottomBar) {
@@ -252,14 +251,15 @@ struct OdsignHomeView: View {
                                 message: center.voidAndDelete
                                     ? "“\(e.subject)” está em curso: para sair do Orvya, ele é anulado antes no ODSign. Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo."
                                     : "“\(e.subject)” passa a Anulado e todos os links de assinatura deixam de funcionar. A anulação não pode ser desfeita.",
-                                presets: OdsignCatalog.voidReasons, confirmLabel: center.voidAndDelete ? "Anular e excluir" : "Anular",
+                                presets: OdsignCatalog.voidReasons, confirmLabel: center.voidAndDelete ? "Anular e excluir envelope" : "Anular envelope",
                                 destructive: true, maxLength: 200) { reason in
                 await voidEnvelope(e, reason: reason, remove: center.voidAndDelete)
             }
         }
         .sheet(isPresented: $bulkVoid) {
             PlatformReasonSheet(title: selection.count == 1 ? "Anular 1 envelope" : "Anular \(selection.count) envelopes", message: "Os links de assinatura deixam de funcionar e quem já recebeu o convite é avisado, com o motivo. Não dá para desfazer.",
-                                presets: OdsignCatalog.voidReasons, confirmLabel: "Anular", destructive: true, maxLength: 200) { reason in
+                                presets: OdsignCatalog.voidReasons, confirmLabel: selection.count == 1 ? "Anular envelope" : "Anular envelopes",
+                                destructive: true, maxLength: 200) { reason in
                 await bulk("Envelopes anulados") { e in e.isActive && e.voidable } run: { e in _ = try await service.void(id: e.id, reason: reason) }
                 return true
             }
@@ -604,24 +604,16 @@ struct OdsignBulkLinkSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .disabled(saving)
             .interactiveDismissDisabled(saving)
+            .orvyaBottomAction("Salvar vínculos", isEnabled: !(contact == nil && matter == nil), isLoading: saving, identifier: "platform.salvar") {
+                saving = true
+                Task {
+                    await onSave(contact?.id, matter?.id)
+                    saving = false
+                    dismiss()
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(saving) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if saving {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") {
-                            saving = true
-                            Task {
-                                await onSave(contact?.id, matter?.id)
-                                saving = false
-                                dismiss()
-                            }
-                        }
-                        .disabled(contact == nil && matter == nil)
-                        .accessibilityIdentifier("platform.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
         }
     }

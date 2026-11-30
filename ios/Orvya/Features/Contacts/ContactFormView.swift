@@ -4,7 +4,7 @@ import SwiftUI
 /// Formulário de contato PF/PJ (`ContactFormPage` do web), em folha, no padrão do Astrea: o nome em destaque, Tipo e
 /// Perfil lado a lado e as seções com o ícone azul separadas por divisórias grossas (identificação, telefones, e-mails,
 /// sites, endereços com CEP pelo ViaCEP, dados complementares, outros documentos, conta bancária, comentários e "não usar
-/// IA"). Fecha pelo X à esquerda e salva pelo botão azul fixo embaixo.
+/// IA"). Fecha pelo X à esquerda; "Adicionar contato" (na edição, "Salvar") fica no botão azul fixo embaixo.
 struct ContactFormView: View {
     let contactId: String?
     let initialName: String?
@@ -44,7 +44,7 @@ struct ContactFormView: View {
     @State private var showOtherDocs = false
     @State private var showBank = false
     @State private var showComments = false
-    /// Seção com o primeiro erro depois de "Salvar", para a rolagem ir até ela.
+    /// Seção com o primeiro erro depois de tentar salvar, para a rolagem ir até ela.
     @State private var scrollTarget: FormSection?
     /// Largura do seletor de UF ao lado da cidade (acompanha o Dynamic Type).
     @ScaledMetric(relativeTo: .body) private var stateFieldWidth: CGFloat = 112
@@ -63,21 +63,23 @@ struct ContactFormView: View {
                     ErrorStateView(error: loadError) { await load() }
                 } else {
                     form
+                        // Carregando ou com erro de carga, a ação principal (desabilitada) não aparece.
+                        .orvyaBottomAction(contactId == nil ? "Adicionar contato" : "Salvar",
+                                           isEnabled: !(loading || loadError != nil || session.contactsReadOnly),
+                                           isLoading: runner.isRunning, identifier: "contacts.salvar") {
+                            Task { await save() }
+                        }
                 }
             }
             .navigationTitle(contactId == nil ? "Adicionar contato" : "Editar contato")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                // Fechar só com o ícone, como nas folhas do Astrea; o "Salvar" fica fixo embaixo.
+                // Fechar só com o ícone, como nas folhas do Astrea; a ação principal fica fixa embaixo.
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Fechar") { if dirty { showDiscard = true } else { dismiss() } }
                         .disabled(runner.isRunning)
                         .accessibilityIdentifier("contacts.cancelar")
                 }.orvyaHeaderTint() }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                // Carregando ou com erro de carga, o "Salvar" (desabilitado) não aparece.
-                if !loading && loadError == nil { saveBar }
             }
             .confirmationDialog("Descartar alterações?", isPresented: $showDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
@@ -87,24 +89,6 @@ struct ContactFormView: View {
             .task { await load() }
             .onChange(of: input.kind) { _, kind in docKind = kind == "COMPANY" ? .cnpj : .cpf }
         }
-    }
-
-    /// "Salvar" azul em largura total, fixo embaixo, com o indicador enquanto salva.
-    private var saveBar: some View {
-        Button {
-            Task { await save() }
-        } label: {
-            HStack(spacing: 8) {
-                if runner.isRunning { ProgressView() }
-                Text(runner.isRunning ? "Salvando…" : "Salvar")
-            }
-        }
-        .buttonStyle(.orvyaPrimary)
-        .disabled(runner.isRunning || loading || loadError != nil || session.contactsReadOnly)
-        .accessibilityIdentifier("contacts.salvar")
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(Color.orvyaCanvas, ignoresSafeAreaEdges: .bottom)
     }
 
     // MARK: Formulário
@@ -168,7 +152,7 @@ struct ContactFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .onChange(of: scrollTarget) { _, target in
-                // Depois de "Salvar" com erro: leva à primeira seção com campo inválido (já aberta).
+                // Depois de salvar com erro: leva à primeira seção com campo inválido (já aberta).
                 guard let target else { return }
                 scrollTarget = nil
                 withAnimation(.easeInOut(duration: 0.3)) { proxy.scrollTo(target, anchor: .top) }
@@ -405,7 +389,8 @@ struct ContactFormView: View {
                               keyboard: .numberPad, contentType: .postalCode, identifier: "contacts.form.cep.\(i)")
             addressField(i, "Rua", \.street, "street")
             HStack(alignment: .top, spacing: 12) {
-                addressField(i, "Número", \.number, "number")
+                // Teclado de números, com as letras a um toque (ex.: "S/N", "120A").
+                addressField(i, "Número", \.number, "number", keyboard: .numbersAndPunctuation)
                 ContactPlainField(title: "Complemento",
                                   text: Binding(get: { i < input.addresses.count ? (input.addresses[i].complement ?? "") : "" },
                                                 set: { v in if i < input.addresses.count { input.addresses[i].complement = v.isEmpty ? nil : v } }))
@@ -597,11 +582,12 @@ struct ContactFormView: View {
                 set: { v in if i < input.addresses.count { input.addresses[i][keyPath: field] = v } })
     }
 
-    private func addressField(_ i: Int, _ title: String, _ field: WritableKeyPath<ContactAddress, String>, _ path: String) -> some View {
+    private func addressField(_ i: Int, _ title: String, _ field: WritableKeyPath<ContactAddress, String>, _ path: String,
+                              keyboard: UIKeyboardType = .default) -> some View {
         ContactPlainField(title: title,
                           text: Binding(get: { i < input.addresses.count ? input.addresses[i][keyPath: field] : "" },
                                         set: { v in if i < input.addresses.count { input.addresses[i][keyPath: field] = v } }),
-                          required: true, error: err("addresses.\(i).\(path)"), identifier: "contacts.form.\(path).\(i)")
+                          required: true, error: err("addresses.\(i).\(path)"), keyboard: keyboard, identifier: "contacts.form.\(path).\(i)")
     }
 
     /// CEP com máscara; com 8 dígitos, preenche rua, bairro, cidade e estado vazios pelo ViaCEP (falha silenciosa).

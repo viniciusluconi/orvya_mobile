@@ -197,29 +197,23 @@ struct AccountTypeToConfirmSheet: View {
                 } header: {
                     Text("Digite \(expected) para confirmar")
                 }
-                Section {
-                    Button(role: .destructive) {
-                        Task {
-                            running = true
-                            await onConfirm()
-                            running = false
-                            dismiss()
-                        }
-                    } label: {
-                        HStack {
-                            Text(confirmLabel)
-                            if running { Spacer(); ProgressView() }
-                        }
-                    }
-                    .disabled(typed.trimmingCharacters(in: .whitespaces) != expected || running)
-                    .accessibilityIdentifier("account.confirmDanger")
-                }
             }
             .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+            }
+            // A ação destrutiva fixa embaixo, em vermelho; só libera com o texto de confirmação digitado.
+            .orvyaBottomAction(confirmLabel, role: .destructive, isEnabled: typed.trimmingCharacters(in: .whitespaces) == expected,
+                               isLoading: running, identifier: "account.confirmDanger") {
+                Task {
+                    running = true
+                    await onConfirm()
+                    running = false
+                    dismiss()
+                }
             }
         }
         .presentationDetents([.medium, .large])

@@ -60,9 +60,19 @@ struct DocumentFormSheet: View {
 
     private var title: String {
         switch mode {
-        case .upload: "Adicionar documento"
+        case .upload: "Enviar documento"
         case .link: "Adicionar link"
         case .edit: isLinkKind ? "Editar link" : isStandardHTML ? "Editar documento padrão" : "Editar documento"
+        }
+    }
+
+    /// Ação principal, fixa embaixo: o verbo e o objeto do título na criação (no plural com vários arquivos) e "Salvar"
+    /// na edição.
+    private var actionTitle: String {
+        switch mode {
+        case .upload: files.count > 1 ? "Enviar documentos" : "Enviar documento"
+        case .link: "Adicionar link"
+        case .edit: "Salvar"
         }
     }
 
@@ -81,15 +91,6 @@ struct DocumentFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(loading || loadError != nil || session.contactsReadOnly)
-                            .accessibilityIdentifier("documents.salvar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil, editId == nil { responsibleId = session.me?.user.id }
@@ -173,6 +174,11 @@ struct DocumentFormSheet: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
+        // Ação principal fixa embaixo, só com o formulário na tela (não no carregando nem no erro).
+        .orvyaBottomAction(actionTitle, isEnabled: !(loading || loadError != nil || session.contactsReadOnly),
+                           isLoading: runner.isRunning, identifier: "documents.salvar") {
+            Task { await save() }
+        }
     }
 
     private func err(_ path: String) -> String? { localErrors[path] ?? runner.message(for: path) }
@@ -319,15 +325,6 @@ struct DocumentGenerateSheet: View {
                             .disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Gerar") { Task { await generate(complete: askingVariables) } }
-                            .disabled(templateId.isEmpty || responsibleId == nil || effectiveTitle.isEmpty || (format == .pdf && !pdfEnabled) || session.contactsReadOnly)
-                            .accessibilityIdentifier("documents.gerar")
-                    }
-                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
@@ -339,6 +336,11 @@ struct DocumentGenerateSheet: View {
     }
 
     private struct TitleKey: Hashable { let templateId: String; let link: String?; let person: String?; let responsible: String? }
+
+    /// Modelo, responsável e título escolhidos (e o PDF só quando disponível).
+    private var canGenerate: Bool {
+        !(templateId.isEmpty || responsibleId == nil || effectiveTitle.isEmpty || (format == .pdf && !pdfEnabled) || session.contactsReadOnly)
+    }
 
     private func mainForm(_ list: [DocumentTemplate]) -> some View {
         Form {
@@ -381,6 +383,10 @@ struct DocumentGenerateSheet: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
+        // Fixo embaixo nas duas etapas (com variáveis próprias, a próxima pede os valores antes de gerar).
+        .orvyaBottomAction("Gerar documento", isEnabled: canGenerate, isLoading: runner.isRunning, identifier: "documents.gerar") {
+            Task { await generate(complete: askingVariables) }
+        }
     }
 
     private func variablesForm(_ template: DocumentTemplate) -> some View {
@@ -397,6 +403,9 @@ struct DocumentGenerateSheet: View {
         .orvyaCanvas()
         .scrollDismissesKeyboard(.interactively)
         .disabled(runner.isRunning)
+        .orvyaBottomAction("Gerar documento", isEnabled: canGenerate, isLoading: runner.isRunning, identifier: "documents.gerar") {
+            Task { await generate(complete: askingVariables) }
+        }
     }
 
     private func input() -> DocumentGenerateInput? {

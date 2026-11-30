@@ -3,7 +3,7 @@ import PhotosUI
 import SwiftUI
 
 /// Configurações do escritório (`/app/config/...`, só `admin.access`): Escritório, Equipe, Acesso, Tabelas, Feriados,
-/// Segurança e os atalhos para Plano de uso, Modelos de documento e Publicações.
+/// Segurança e os atalhos para Modelos de documento e Publicações, nas mesmas linhas do Menu lateral.
 struct AdminHomeView: View {
     @Environment(SessionStore.self) private var session
 
@@ -16,38 +16,45 @@ struct AdminHomeView: View {
                 .navigationTitle("Configurações")
                 .navigationBarTitleDisplayMode(.inline)
         } else {
-            List {
-                if me?.isReadOnly == true {
-                    Section {
+            // Mesmas linhas do Menu lateral: ícone cinza de 28 pt e o nome em peso médio, sem divisórias.
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    if me?.isReadOnly == true {
                         BannerView(text: "O escritório está em modo somente leitura: as alterações ficam bloqueadas até a regularização.", tone: .warning, systemImage: "lock")
+                            .padding(.vertical, 8)
                     }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                }
-                Section {
-                    NavigationLink { AdminOfficeView() } label: { Label("Escritório", systemImage: "building.2") }
+                    NavigationLink { AdminOfficeView() } label: { MenuRowLabel(title: "Escritório", icon: .symbol("building.2")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.office")
-                    NavigationLink { AdminTeamsView() } label: { Label("Equipe", systemImage: "person.3") }
+                    NavigationLink { AdminTeamsView() } label: { MenuRowLabel(title: "Equipe", icon: .symbol("person.3")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.teams")
-                    NavigationLink { AdminAccessView() } label: { Label("Acesso", systemImage: "person.badge.key") }
+                    NavigationLink { AdminAccessView() } label: { MenuRowLabel(title: "Acesso", icon: .symbol("person.badge.key")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.access")
-                    NavigationLink { AdminTablesView() } label: { Label("Tabelas", systemImage: "list.bullet.rectangle") }
+                    NavigationLink { AdminTablesView() } label: { MenuRowLabel(title: "Tabelas", icon: .symbol("list.bullet.rectangle")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.tables")
-                    NavigationLink { AdminHolidaysView() } label: { Label("Feriados", systemImage: "calendar.badge.exclamationmark") }
+                    NavigationLink { AdminHolidaysView() } label: { MenuRowLabel(title: "Feriados", icon: .symbol("calendar.badge.exclamationmark")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.holidays")
-                    NavigationLink { AdminSecurityView() } label: { Label("Segurança", systemImage: "lock.shield") }
+                    NavigationLink { AdminSecurityView() } label: { MenuRowLabel(title: "Segurança", icon: .symbol("lock.shield")) }
+                        .buttonStyle(RowPressStyle())
                         .accessibilityIdentifier("admin.security")
-                }
-                Section {
-                    NavigationLink(value: AppRoute.module("documents")) { Label("Modelos de documento", systemImage: "doc.richtext") }
+                    MenuSectionTitle(title: "Outras configurações")
+                    NavigationLink(value: AppRoute.module("documents")) { MenuRowLabel(title: "Modelos de documento", icon: .symbol("doc.richtext")) }
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("admin.documents")
                     if me?.feature("publications") == true {
-                        NavigationLink(value: AppRoute.module("publications")) { Label("Publicações", systemImage: "newspaper") }
+                        NavigationLink(value: AppRoute.module("publications")) { MenuRowLabel(title: "Publicações", icon: .symbol("newspaper")) }
+                            .buttonStyle(RowPressStyle())
+                            .accessibilityIdentifier("admin.publications")
                     }
-                } header: {
-                    Text("Outras configurações")
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 24)
             }
-            .orvyaCanvas()
+            .background(Color.orvyaCanvas)
             .navigationTitle("Configurações")
             .navigationBarTitleDisplayMode(.inline)
             .accessibilityIdentifier("account.lista")
@@ -172,7 +179,7 @@ struct AdminOfficeView: View {
                         .background(Color.white, in: RoundedRectangle(cornerRadius: 6))
                         .accessibilityLabel("Logotipo do escritório")
                 } else {
-                    Image(systemName: "photo").font(.orvya(.title2)).foregroundStyle(.secondary).accessibilityLabel("Sem logotipo")
+                    Image(systemName: "photo").font(.orvya(.title2)).foregroundStyle(Color.graphite).accessibilityLabel("Sem logotipo")
                 }
                 Spacer()
             }
@@ -196,7 +203,7 @@ struct AdminOfficeView: View {
         Button(role: .destructive, action: action) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(button)
-                Text(detail).font(.orvya(.footnote)).foregroundStyle(.secondary)
+                Text(detail).font(.orvya(.footnote)).foregroundStyle(Color.graphite)
             }
         }
         .disabled(readOnly || runner.isRunning)
@@ -287,11 +294,11 @@ struct AdminOfficeFormSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || name.trimmingCharacters(in: .whitespaces).count < 2)
-                        .accessibilityIdentifier("account.salvar")
-                }.orvyaHeaderTint() }
+            }
+            // Salvar fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction("Salvar", isEnabled: name.trimmingCharacters(in: .whitespaces).count >= 2,
+                               isLoading: runner.isRunning, identifier: "account.salvar") {
+                Task { await save() }
             }
             .onAppear(perform: fill)
         }
@@ -386,7 +393,7 @@ struct AdminAiCreditsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(b.sourceLabel + ((b.note?.nilIfBlank != nil && b.source != "PLAN") ? " · \(b.note!)" : ""))
                                     Text("\(BR.integer(b.remaining)) de \(OfficeAiCredits.credits(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: tz))" } ?? "")")
-                                        .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                        .font(.orvya(.caption)).foregroundStyle(Color.graphite)
                                 }
                             }
                         } header: {
@@ -411,8 +418,8 @@ struct AdminAiCreditsView: View {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.orvya(.subheadline, weight: .semibold))
                                         let sub = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
-                                        if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(.secondary) }
-                                        Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(.secondary)
+                                        if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
+                                        Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                                     }
                                     Spacer()
                                     Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)")
@@ -462,7 +469,7 @@ struct AdminSecurityView: View {
                 }
                 Section("Sessões ativas (\(sessions.count))") {
                     if sessions.isEmpty {
-                        Text("Nenhuma sessão ativa.").foregroundStyle(.secondary)
+                        Text("Nenhuma sessão ativa.").foregroundStyle(Color.graphite)
                     }
                     ForEach(sessions) { s in
                         VStack(alignment: .leading, spacing: 2) {
@@ -471,7 +478,7 @@ struct AdminSecurityView: View {
                                 if s.current { StatusBadge(text: "Sessão atual", tone: .success) }
                             }
                             Text(ProfileRules.describeUserAgent(s.userAgent)).font(.orvya(.caption))
-                            Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.orvya(.caption)).foregroundStyle(.secondary)
+                            Text("\(s.ip ?? "IP desconhecido") · último acesso \(BR.relative(s.lastSeenAt))").font(.orvya(.caption)).foregroundStyle(Color.graphite)
                         }
                         .accessibilityElement(children: .combine)
                     }

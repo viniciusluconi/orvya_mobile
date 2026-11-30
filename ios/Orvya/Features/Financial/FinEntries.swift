@@ -93,13 +93,13 @@ struct FinEntriesSection: View {
             FinEntryFormView(direction: e.direction, editing: e, lookups: lookups) { _ in Task { await reload() } }
         }
         .sheet(item: $settling) { e in
-            FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: "Confirmar",
+            FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: e.isIn ? "Confirmar recebimento" : "Confirmar pagamento",
                            defaultAccountId: e.accountId, accounts: lookups.activeAccounts) { date, accountId in
                 await settle(e, date: date, accountId: accountId)
             }
         }
         .sheet(isPresented: $bulkSettle) {
-            FinSettleSheet(title: "Registrar baixas", confirmLabel: "Registrar", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
+            FinSettleSheet(title: "Registrar baixas", confirmLabel: "Registrar baixas", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
                 Task { await runBulk(.settle(date, accountId)) }
                 return true
             }
@@ -568,9 +568,10 @@ struct FinEntryFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Aplicar") { filters = draft; dismiss() }.accessibilityIdentifier("financial.aplicar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Aplicar filtros", identifier: "financial.aplicar") {
+                filters = draft
+                dismiss()
             }
             .onAppear { draft = filters }
         }
@@ -607,18 +608,14 @@ struct FinSettleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button(confirmLabel) {
-                        running = true
-                        Task {
-                            let ok = await onConfirm(date, accountId.isEmpty ? nil : accountId)
-                            running = false
-                            if ok { dismiss() }
-                        }
-                    }
-                    .disabled(running)
-                    .accessibilityIdentifier("financial.baixa.confirmar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(confirmLabel, isLoading: running, identifier: "financial.baixa.confirmar") {
+                running = true
+                Task {
+                    let ok = await onConfirm(date, accountId.isEmpty ? nil : accountId)
+                    running = false
+                    if ok { dismiss() }
+                }
             }
             .onAppear {
                 date = session.finAccess.today

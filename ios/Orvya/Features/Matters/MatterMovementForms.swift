@@ -114,11 +114,11 @@ struct MatterMovementFormView: View {
             .disabled(runner.isRunning)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Salvar") { Task { await save() } }.accessibilityIdentifier("matters.andamento.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction(movement == nil ? "Adicionar andamento" : "Salvar", isLoading: runner.isRunning,
+                               identifier: "matters.andamento.salvar") {
+                Task { await save() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }

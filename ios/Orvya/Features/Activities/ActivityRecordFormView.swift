@@ -82,6 +82,12 @@ struct ActivityRecordFormView: View {
                     .environment(\.timeZone, tz)
                     .scrollDismissesKeyboard(.interactively)
                     .disabled(runner.isRunning)
+                    // A ação principal fixa embaixo, só com o formulário na tela (carregando ou com erro, fica só o fechar).
+                    .orvyaBottomAction(request.editId == nil ? "Adicionar registro" : "Salvar",
+                                       isEnabled: !(request.editId != nil && existing == nil), isLoading: runner.isRunning,
+                                       identifier: "activities.salvar") {
+                        Task { await save() }
+                    }
                 }
             }
             .navigationTitle(request.editId == nil ? "Adicionar registro" : "Editar registro")
@@ -90,13 +96,6 @@ struct ActivityRecordFormView: View {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if isDirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(runner.isRunning)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning { ProgressView() } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(request.editId != nil && existing == nil)
-                            .accessibilityIdentifier("activities.salvar")
-                    }
                 }.orvyaHeaderTint() }
             }
             // Como no formulário da atividade: o texto do registro não se perde num toque no X nem ao arrastar a folha.

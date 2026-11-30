@@ -631,16 +631,17 @@ private struct PortalProfileForm: View {
                         field("CEP", address(i, \.zipCode), "addresses.\(i).zipCode", keyboard: .numberPad, content: .postalCode)
                         field("Rua", address(i, \.street), "addresses.\(i).street", content: .streetAddressLine1)
                         field("Número", address(i, \.number), "addresses.\(i).number")
-                        field("Bairro", address(i, \.district), "addresses.\(i).district")
+                        field("Bairro", address(i, \.district), "addresses.\(i).district", content: .sublocality)
                         TextField("Complemento", text: Binding(get: { i < addresses.count ? (addresses[i].complement ?? "") : "" },
                                                                set: { v in if i < addresses.count { addresses[i].complement = v } }))
+                            .textContentType(.streetAddressLine2)
                         field("Cidade", address(i, \.city), "addresses.\(i).city", content: .addressCity)
                         Picker("Estado", selection: address(i, \.state)) {
                             Text("Selecione").tag("")
                             ForEach(PortalLabels.ufs, id: \.self) { Text($0).tag($0) }
                         }
                         FieldErrorText(message: runner.message(for: "addresses.\(i).state"))
-                        field("País", address(i, \.country), "addresses.\(i).country")
+                        field("País", address(i, \.country), "addresses.\(i).country", content: .countryName)
                         Button("Remover endereço", role: .destructive) { if i < addresses.count { addresses.remove(at: i) } }
                     } header: {
                         Text(i == 0 ? "Endereços" : "Endereço \(i + 1)")
@@ -659,18 +660,13 @@ private struct PortalProfileForm: View {
             .disabled(runner.isRunning)
             .navigationTitle("Meus dados")
             .navigationBarTitleDisplayMode(.inline)
+            .orvyaBottomAction("Salvar", isLoading: runner.isRunning, identifier: "platform.salvar") {
+                Task { await save() }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(runner.isRunning)
-                }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .accessibilityIdentifier("platform.salvar")
-                    }
                 }.orvyaHeaderTint() }
             }
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {

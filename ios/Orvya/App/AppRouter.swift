@@ -2,35 +2,32 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Abas do escritório no iPhone, no padrão do Astrea: Início, Agenda, Processos, Notificações e Menu. Os demais
-/// módulos abrem pelo Menu, em folha sobre as abas.
+/// Abas do escritório no iPhone: Agenda (a de abertura), Processos e Notificações. Os demais módulos ficam no Menu
+/// lateral, aberto pelo botão do topo à esquerda, e abrem em folha sobre as abas. O Início e a aba Menu saíram do app
+/// em 29/11/2026 (decisão do dono do produto).
 enum AppTab: String, Hashable, CaseIterable {
-    case home, agenda, matters, alerts, menu
+    case agenda, matters, alerts
 
     var title: String {
         switch self {
-        case .home: "Início"
         case .agenda: "Agenda"
         case .matters: "Processos"
         case .alerts: "Notificações"
-        case .menu: "Menu"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .home: "house"
         case .agenda: "calendar"
         case .matters: "folder"
         case .alerts: "bell"
-        case .menu: "line.3.horizontal"
         }
     }
 }
 
-/// Módulos do escritório (os do menu da web): Início, Agenda e Processos têm aba; os demais ficam no Menu.
+/// Módulos do escritório (os do menu da web): Agenda e Processos têm aba; os demais ficam no Menu.
 enum AppDestination: String, Hashable, CaseIterable {
-    case home, matters, agenda, publications
+    case matters, agenda, publications
     case contacts, consultations, documents, lawsuitSearch, odsign
     case financial, charges, honoraries
     case calculations, aiAnalysis, reports, dashboards
@@ -41,8 +38,8 @@ enum AppDestination: String, Hashable, CaseIterable {
 
     init?(module: String) {
         switch module {
-        case "workspace": self = .home
-        case "activities", "calendar": self = .agenda
+        // A Área de trabalho (Início) saiu do app: os links dela abrem a Agenda.
+        case "workspace", "activities", "calendar": self = .agenda
         case "lawsuit-search": self = .lawsuitSearch
         case "ai-analysis", "analise-ia": self = .aiAnalysis
         default:
@@ -53,7 +50,6 @@ enum AppDestination: String, Hashable, CaseIterable {
 
     var title: String {
         switch self {
-        case .home: "Início"
         case .matters: "Processos"
         case .agenda: "Agenda"
         case .publications: "Publicações"
@@ -77,7 +73,6 @@ enum AppDestination: String, Hashable, CaseIterable {
     /// Ícone da linha do Menu; Cálculos usa o desenho próprio do catálogo.
     var icon: MenuIcon {
         switch self {
-        case .home: .symbol("house")
         case .matters: .symbol("folder")
         case .agenda: .symbol("calendar")
         case .publications: .symbol("doc.text")
@@ -100,7 +95,6 @@ enum AppDestination: String, Hashable, CaseIterable {
     /// Aba que mostra o módulo (os demais abrem em folha).
     var tab: AppTab? {
         switch self {
-        case .home: .home
         case .agenda: .agenda
         case .matters: .matters
         default: nil
@@ -145,15 +139,17 @@ extension EnvironmentValues {
     @Entry var routePresentation: RoutePresentation = .sheet
 }
 
-/// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba e, por cima, a folha da rota aberta
-/// (módulos do Menu, registros, links e notificações) com a pilha dela. Traduz os links da web.
+/// Navegação central, no padrão do Astrea: a aba atual com a pilha de cada aba, o Menu lateral e, por cima, a folha da
+/// rota aberta (módulos do Menu, registros, links e notificações) com a pilha dela. Traduz os links da web.
 @MainActor
 @Observable
 final class AppRouter {
-    var tab: AppTab = .home
+    var tab: AppTab = .agenda
     var paths: [AppTab: NavigationPath] = [:]
     var sheet: RouteSheet?
     var sheetPath = NavigationPath()
+    /// Menu lateral aberto (o botão do topo à esquerda das abas). Fecha sozinho ao abrir uma rota ou trocar de aba.
+    var menuOpen = false
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
@@ -163,19 +159,26 @@ final class AppRouter {
 
     func reset() {
         paths = [:]
-        tab = .home
+        tab = .agenda
         sheet = nil
         sheetPath = NavigationPath()
+        menuOpen = false
     }
+
+    func openMenu() { menuOpen = true }
+
+    func closeMenu() { menuOpen = false }
 
     /// Toque numa aba: tocar na aba atual volta à raiz dela.
     func select(_ tab: AppTab) {
         if self.tab == tab { paths[tab] = NavigationPath() }
         self.tab = tab
+        menuOpen = false
     }
 
-    /// Abre a rota em folha sobre as abas; um módulo com aba (Início, Agenda, Processos, Notificações) abre a aba.
+    /// Abre a rota em folha sobre as abas; um módulo com aba (Agenda, Processos, Notificações) abre a aba.
     func present(_ route: AppRoute) {
+        menuOpen = false
         if case let .module(name) = route, let tab = Self.tab(forModule: name) {
             sheet = nil
             paths[tab] = NavigationPath()

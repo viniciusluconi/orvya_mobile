@@ -313,15 +313,11 @@ private struct ConsultationNoteEditor: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if runner.isRunning {
-                        ProgressView()
-                    } else {
-                        Button("Salvar") { Task { await save() } }
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            .accessibilityIdentifier("consultations.note.salvar")
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // "Salvar" fixo embaixo, sempre à mão (sobe com o teclado).
+            .orvyaBottomAction("Salvar", isEnabled: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                               isLoading: runner.isRunning, identifier: "consultations.note.salvar") {
+                Task { await save() }
             }
             .onAppear { if text.isEmpty { text = note.plainText } }
         }
@@ -371,13 +367,11 @@ private struct ConsultationNotesBatchDelete: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    if running {
-                        ProgressView()
-                    } else {
-                        Button("Excluir") { confirm = true }.disabled(selected.isEmpty)
-                    }
-                }.orvyaHeaderTint() }
+            }
+            // Fixo embaixo; a confirmação vem antes de excluir.
+            .orvyaBottomAction("Excluir registros", role: .destructive, isEnabled: !selected.isEmpty, isLoading: running,
+                               identifier: "consultations.registros.excluir") {
+                confirm = true
             }
             .confirmationDialog("Excluir registros?", isPresented: $confirm, titleVisibility: .visible) {
                 Button("Excluir", role: .destructive) { Task { await run() } }

@@ -299,7 +299,8 @@ struct DebtCalculationsListView: View {
                 .accessibilityIdentifier("calculations.selecionar")
             }.orvyaHeaderTint() }
         } else {
-            ToolbarItem(placement: .topBarTrailing) { Group {
+            // Filtro e "Novo cálculo" numa cápsula só.
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Menu {
                     Picker("Situação", selection: $model.status) {
                         Text("Todas as situações").tag(String?.none)
@@ -314,13 +315,11 @@ struct DebtCalculationsListView: View {
                     Label(model.status == nil ? "Filtrar" : "Filtrar (1)", systemImage: OrvyaIcon.filter)
                 }
                 .accessibilityIdentifier("calculations.filtro")
-            }.orvyaHeaderTint() }
-            if !readOnly {
-                ToolbarItem(placement: .topBarTrailing) { Group {
+                if !readOnly {
                     Button { showNew = true } label: { Label("Novo cálculo", systemImage: "plus") }
                         .accessibilityIdentifier("calculations.novo")
-                }.orvyaHeaderTint() }
-            }
+                }
+            }.orvyaHeaderTint() }
         }
         if editMode == .active {
             ToolbarItemGroup(placement: .bottomBar) {

@@ -51,7 +51,7 @@ final class AuthFlowTests: XCTestCase {
         try E2E.login(app, email: "cliente@silva.demo")
         XCTAssertTrue(Shell.waitForShell(app, timeout: 45) || app.navigationBars.firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.tabBars.buttons["Meus processos"].waitForExistence(timeout: 15), "abas do portal")
-        XCTAssertFalse(app.tabBars.buttons["Menu"].exists, "o portal não mostra o Menu do escritório")
+        XCTAssertFalse(app.buttons["menu.open"].exists, "o portal não mostra o Menu do escritório")
         XCTAssertFalse(app.buttons["more.matters"].exists || app.buttons["more.agenda"].exists, "o portal não mostra os módulos do escritório")
         E2E.attach(self, app, "portal-do-cliente")
     }

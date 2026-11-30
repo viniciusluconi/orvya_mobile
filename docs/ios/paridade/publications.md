@@ -30,7 +30,7 @@ Siglas dos arquivos:
 | Ações por linha (adaptação do toque/menus) | não somente leitura | Deslizar: Concluir/Restaurar (esquerda), Dispensar/Não é do escritório (direita); menu de contexto com copiar número | mesmos endpoints | `PL` | — | — | adaptado (o web só trata em lote ou na página; no iPhone a linha ganhou gestos com as mesmas regras e confirmações) |
 | Abrir a publicação com a aba, a busca e o período da lista | idem | Toque na linha (`PublicationListContext`) | `GET /publications/{id}` | `PL` → `PD` | UT | — | implementado |
 | "Analisar com IA" / "Ver análise da IA" na linha | `features.aiAnalysis` | — | módulo AiAnalysis | — | — | inventário D (IA) | fora do iOS (pertence ao módulo AiAnalysis, grupo D; este grupo não implementa a IA) |
-| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some da aba Menu) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
+| Sem acesso: Colaborador ou plano sem `publications` | — | `PubLockedView` (e o item some do Menu lateral) | `403 FORBIDDEN`/`FEATURE_DISABLED` | `PL`, `PD`, `MoreView` | IT `testCollaboratorHasNoAccessToPublications` | — | implementado |
 
 ## Publicações — página (`/app/publications/:id`)
 

@@ -568,11 +568,9 @@ struct FinHonoraryFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || locked || session.finAccess.readOnly)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(saveTitle, isEnabled: !locked && !session.finAccess.readOnly, isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .task {
                 hydrate()
@@ -584,6 +582,12 @@ struct FinHonoraryFormView: View {
     private var title: String {
         if success { return editing == nil ? "Honorário de êxito" : "Editar honorário de êxito" }
         return editing == nil ? "Adicionar honorário" : "Editar honorário"
+    }
+
+    /// Botão de baixo: "Adicionar honorário" (ou "honorários", com várias linhas) na criação e "Salvar" na edição.
+    private var saveTitle: String {
+        if editing != nil { return "Salvar" }
+        return !success && rows.count > 1 ? "Adicionar honorários" : "Adicionar honorário"
     }
 
     private func err(_ i: Int, _ field: String) -> String? {
@@ -739,11 +743,10 @@ struct FinExpenseFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
-                ToolbarItem(placement: .confirmationAction) { Group {
-                    Button("Salvar") { Task { await save() } }
-                        .disabled(runner.isRunning || locked || session.finAccess.readOnly)
-                        .accessibilityIdentifier("financial.salvar")
-                }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction(editing != nil ? "Salvar" : (kind == "ADVANCE" ? "Adicionar adiantamento" : "Adicionar despesa"),
+                               isEnabled: !locked && !session.finAccess.readOnly, isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await save() }
             }
             .filePreview(previewer)
             .confirmationDialog("Remover anexo?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { a in
