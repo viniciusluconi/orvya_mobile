@@ -139,7 +139,8 @@ struct ActivityDetailView: View {
     // MARK: - Cabeçalho
 
     /// Cabeçalho do Astrea, sem cartão: só o título (com a barra do tipo), o selo da data e as linhas de dados.
-    /// Quem pode editar toca na data, no responsável ou na prioridade para alterar.
+    /// Quem pode editar toca na data (abre o calendário ali mesmo, com a hora quando a atividade tem horário), no
+    /// responsável (menu nativo com usuários e equipes) ou na prioridade para alterar — sem folha inferior.
     @ViewBuilder private func header(_ d: ActivityDetail, p: ActivityPermissions) -> some View {
         let a = d.activity
         let tz = session.activityTimeZone
@@ -148,16 +149,13 @@ struct ActivityDetailView: View {
         Section {
             titleRow(a)
                 .modifier(DetailPlainRow(top: 4, bottom: 12))
-            DetailEditableRow(editable: editable, hint: "Reagendar", action: { center.reschedule(a) }) {
-                MetaRow(systemImage: "calendar") { DateChip(text: when, late: a.isLate) }
-            }
-            .accessibilityLabel("Data: \(when)")
-            .accessibilityIdentifier("activities.detalhe.data")
-            .modifier(DetailPlainRow())
-            DetailEditableRow(editable: editable, hint: "Alterar responsável", action: { center.changeResponsible(a) }) {
-                MetaRow(systemImage: "person", label: "Responsável") { Text(directory.responsibleName(a)) }
-            }
-            .modifier(DetailPlainRow())
+            DetailDateRow(activity: a, when: when, editable: editable, center: center)
+                .accessibilityLabel("Data: \(when)")
+                .accessibilityIdentifier("activities.detalhe.data")
+                .modifier(DetailPlainRow())
+            DetailResponsibleRow(activity: a, editable: editable, center: center)
+                .accessibilityIdentifier("activities.detalhe.responsavel")
+                .modifier(DetailPlainRow())
             if !a.isRecord {
                 DetailEditableRow(editable: editable, hint: "Alterar prioridade", action: { choosingPriority = true }) {
                     MetaRow(systemImage: Self.priorityIcon(a.priority), label: "Prioridade") { Text(ActivityPriority.text(a.priority)) }
@@ -471,9 +469,9 @@ struct ActivityDetailView: View {
     private func sheetActions(_ d: ActivityDetail, p: ActivityPermissions) -> [SheetAction] {
         let a = d.activity
         var actions: [SheetAction] = []
+        // Reagendar e alterar responsável saíram daqui: a data e o responsável se alteram tocando nas próprias linhas do
+        // cabeçalho (pedido do dono do produto em 30/11/2026).
         if p.canEdit, !a.isRecord {
-            actions.append(SheetAction(title: "Reagendar", systemImage: OrvyaIcon.reschedule) { center.reschedule(a) })
-            actions.append(SheetAction(title: "Alterar responsável", systemImage: OrvyaIcon.responsible) { center.changeResponsible(a) })
             actions.append(SheetAction(title: "Alterar prioridade", systemImage: OrvyaIcon.priority) { choosingPriority = true })
         }
         if p.canDelete {
@@ -496,7 +494,7 @@ private struct DetailPlainRow: ViewModifier {
     }
 }
 
-/// Linha de dado do cabeçalho que abre a alteração (reagendar, responsável, prioridade) quando a pessoa pode editar.
+/// Linha de dado do cabeçalho que abre a alteração (a prioridade) quando a pessoa pode editar.
 private struct DetailEditableRow<Row: View>: View {
     let editable: Bool
     let hint: String
@@ -512,6 +510,187 @@ private struct DetailEditableRow<Row: View>: View {
             .accessibilityHint(hint)
         } else {
             row()
+        }
+    }
+}
+
+/// Data do cabeçalho: com permissão, o toque abre o calendário num balão ancorado no selo (o mesmo do `DatePicker` do iOS),
+/// com a hora junto quando a atividade tem horário (eventos e audiências que não são de dia inteiro). A alteração vale
+/// quando o balão fecha, só se a data (ou a hora) mudou; sem horário, escolher o dia já fecha o balão. Embaixo do
+/// calendário, tarefas com prazo têm "Remover a data" e tarefas sem data têm "Definir para hoje" (o calendário abre em
+/// hoje e tocar no dia já marcado não conta como mudança).
+private struct DetailDateRow: View {
+    let activity: Activity
+    let when: String
+    let editable: Bool
+    let center: ActivityActionCenter
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var picking = false
+    @State private var pick = Date()
+    @State private var initial = Date()
+    /// Ação do rodapé do balão, aplicada quando ele fecha.
+    @State private var footerAction: FooterAction?
+
+    private enum FooterAction { case remove, today }
+
+    var body: some View {
+        if editable {
+            Button(action: open) {
+                MetaRow(systemImage: "calendar") {
+                    DateChip(text: when, late: activity.isLate)
+                        .popover(isPresented: $picking, arrowEdge: .top) {
+                            picker.presentationCompactAdaptation(.popover)
+                        }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressDimStyle())
+            .disabled(center.busyIds.contains(activity.id))
+            .accessibilityHint(activity.hasScheduledTime ? "Alterar data e hora" : "Alterar data")
+            .onChange(of: picking) { _, isOpen in if !isOpen { commit() } }
+        } else {
+            MetaRow(systemImage: "calendar") { DateChip(text: when, late: activity.isLate) }
+        }
+    }
+
+    private var picker: some View {
+        VStack(spacing: 0) {
+            DatePicker(activity.hasScheduledTime ? "Data e hora" : "Data", selection: $pick,
+                       displayedComponents: activity.hasScheduledTime ? [.date, .hourAndMinute] : [.date])
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .tint(Color.brandPrimary)
+                .accessibilityIdentifier("activities.detalhe.data.seletor")
+            if activity.type == .task {
+                Divider()
+                if activity.dueDate != nil {
+                    Button("Remover a data", role: .destructive) { close(with: .remove) }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("activities.detalhe.data.remover")
+                } else {
+                    Button("Definir para hoje") { close(with: .today) }
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .accessibilityIdentifier("activities.detalhe.data.hoje")
+                }
+            }
+        }
+        .onChange(of: pick) { if !activity.hasScheduledTime { picking = false } }
+        .padding(8)
+        .frame(width: 336)
+        .environment(\.timeZone, session.activityTimeZone)
+    }
+
+    private func open() {
+        let tz = session.activityTimeZone
+        if activity.hasScheduledTime {
+            initial = activity.startAt ?? ActivityClock.nextHalfHour(tz)
+        } else {
+            initial = ActivityClock.noon(activity.scheduleDay(timeZone: tz) ?? LocalDate(Date(), timeZone: tz), tz)
+        }
+        pick = initial
+        footerAction = nil
+        picking = true
+    }
+
+    private func close(with action: FooterAction) {
+        footerAction = action
+        picking = false
+    }
+
+    private func commit() {
+        let tz = session.activityTimeZone
+        let a = activity
+        let action = footerAction
+        footerAction = nil
+        if action == .remove {
+            Task { await center.run(a, session: session, toasts: toasts, success: "Data removida.") { try await $0.reschedule(id: a.id, .none) } }
+            return
+        }
+        let target = action == .today ? LocalDate(Date(), timeZone: tz) : LocalDate(pick, timeZone: tz)
+        // "Definir para hoje" sempre salva; o calendário só quando a escolha mudou.
+        if action != .today {
+            let changed = a.hasScheduledTime ? pick != initial : target != LocalDate(initial, timeZone: tz)
+            guard changed else { return }
+        }
+        let start: Date? = a.hasScheduledTime ? pick : nil
+        Task {
+            await center.run(a, session: session, toasts: toasts, success: "Atividade reagendada.") { svc in
+                try await svc.reschedule(id: a.id, to: target, startAt: start)
+            }
+        }
+    }
+}
+
+/// Responsável do cabeçalho: com permissão, o toque abre o menu nativo do iOS com os usuários ativos e as equipes com
+/// membros, com a marca no atual; escolher outro salva na hora.
+private struct DetailResponsibleRow: View {
+    let activity: Activity
+    let editable: Bool
+    let center: ActivityActionCenter
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var directory = ActivityDirectory.shared
+
+    private var current: ResponsibleChoice? {
+        activity.responsibleTeamId.map(ResponsibleChoice.team) ?? activity.responsibleId.map(ResponsibleChoice.user)
+    }
+
+    var body: some View {
+        if editable {
+            Menu {
+                menuItems
+            } label: {
+                row.contentShape(Rectangle())
+            }
+            .menuStyle(.button)
+            .buttonStyle(PressDimStyle())
+            .disabled(center.busyIds.contains(activity.id))
+            .accessibilityHint("Alterar responsável")
+        } else {
+            row
+        }
+    }
+
+    private var row: some View {
+        MetaRow(systemImage: "person", label: "Responsável") { Text(directory.responsibleName(activity)) }
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        let me = session.me?.user.id
+        let teams = directory.assignableTeams
+        if directory.members.isEmpty {
+            Text(directory.failed ? "Não foi possível carregar os usuários." : "Carregando…")
+        } else {
+            Section("Usuários") {
+                ForEach(directory.activeMembers) { m in
+                    option(m.userId == me ? "\(m.name) (eu)" : m.name, .user(m.userId))
+                }
+            }
+            if !teams.isEmpty {
+                Section("Equipes") {
+                    ForEach(teams) { t in option(t.name, .team(t.id)) }
+                }
+            }
+        }
+    }
+
+    /// `Toggle` no menu: o iOS desenha a marca à esquerda do escolhido, como num seletor.
+    private func option(_ title: String, _ value: ResponsibleChoice) -> some View {
+        Toggle(title, isOn: Binding(get: { current == value }, set: { _ in select(value) }))
+    }
+
+    private func select(_ value: ResponsibleChoice) {
+        guard value != current else { return }
+        let a = activity
+        let patch: ActivityQuickPatch = switch value {
+        case let .user(id): ActivityQuickPatch(responsibleId: id)
+        case let .team(id): ActivityQuickPatch(responsibleTeamId: id)
+        }
+        Task {
+            await center.run(a, session: session, toasts: toasts, success: "Responsável alterado.") { try await $0.quick(id: a.id, patch) }
         }
     }
 }

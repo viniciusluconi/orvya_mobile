@@ -51,7 +51,7 @@ final class SessionStore {
     func refresh() async {
         do {
             let me = try await auth.me()
-            apply(me)
+            await apply(me)
         } catch let error as APIError {
             if error.isUnauthenticated {
                 await signOutLocally(notice: nil)
@@ -65,9 +65,12 @@ final class SessionStore {
         }
     }
 
-    private func apply(_ me: Me) {
+    /// Grava a identidade no cliente antes de abrir as telas: gravada depois (num `Task` solto), a troca de identidade
+    /// descartava como cancelados os pedidos que as telas faziam ao abrir (a Agenda, a tela de abertura, ficava sem
+    /// atividades até sair e voltar para ela).
+    private func apply(_ me: Me) async {
         let previous = self.me
-        Task { await client.setContextIdentity(me.contextIdentity) }
+        await client.setContextIdentity(me.contextIdentity)
         if previous?.contextIdentity != me.contextIdentity { contextVersion += 1 }
         state = .signedIn(me)
         notice = nil
@@ -77,27 +80,27 @@ final class SessionStore {
     func login(email: String, password: String) async throws {
         _ = try await auth.login(email: email, password: password, remember: true)
         let me = try await auth.me()
-        apply(me)
+        await apply(me)
     }
 
     /// Iniciar sessão com a Apple: o identity token de conta já ligada vira a sessão (cookies guardados no Keychain).
     func loginWithApple(identityToken: String) async throws {
         _ = try await auth.appleAppSignIn(identityToken: identityToken)
         let me = try await auth.me()
-        apply(me)
+        await apply(me)
     }
 
     /// Entrar com o Google: o ID token do cliente iOS vira a sessão (cookies guardados no Keychain).
     func loginWithGoogle(idToken: String) async throws {
         _ = try await auth.googleAppSignIn(idToken: idToken)
         let me = try await auth.me()
-        apply(me)
+        await apply(me)
     }
 
     /// Depois de um fluxo que já abriu a sessão no servidor (cadastro verificado, convite aceito).
     func didOpenSession() async throws {
         let me = try await auth.me()
-        apply(me)
+        await apply(me)
     }
 
     func switchTenant(_ tenantId: String) async throws {
@@ -105,7 +108,7 @@ final class SessionStore {
         TemporaryFiles.purge()
         await client.setContextIdentity(nil)
         let me = try await auth.me()
-        apply(me)
+        await apply(me)
     }
 
     func logout() async {

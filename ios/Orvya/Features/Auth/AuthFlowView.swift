@@ -45,8 +45,9 @@ struct LoginView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Como a entrada do Astrea: o logo centralizado no alto e os campos preenchidos logo abaixo.
-                OrvyaLogo(height: 44)
+                // Como a entrada do Astrea: o logo centralizado no alto e os campos preenchidos logo abaixo. O logo tem
+                // 56 pt de altura (antes 44), a pedido do dono do produto em 30/11/2026.
+                OrvyaLogo(height: 56)
                     .frame(maxWidth: .infinity)
                     .padding(.top, 72)
                     .padding(.bottom, 28)
@@ -64,7 +65,7 @@ struct LoginView: View {
                         .submitLabel(.next)
                         .focused($focus, equals: .email)
                         .onSubmit { focus = .password }
-                        .orvyaFieldBackground(error: runner.message(for: "email") != nil)
+                        .orvyaFieldBackground(error: runner.message(for: "email") != nil, pill: true)
                         .accessibilityIdentifier("login.email")
                 }
                 FieldBlock(label: "Senha", error: runner.message(for: "password")) {
@@ -95,7 +96,7 @@ struct LoginView: View {
                         .accessibilityIdentifier("login.showPassword")
                     }
                     .padding(.trailing, -10)
-                    .orvyaFieldBackground(error: runner.message(for: "password") != nil)
+                    .orvyaFieldBackground(error: runner.message(for: "password") != nil, pill: true)
                 }
                 if let error = runner.error, error.fieldMessages.isEmpty {
                     BannerView(text: error.userMessage, tone: .danger)
@@ -123,9 +124,10 @@ struct LoginView: View {
                 }
                 .accessibilityHidden(true)
 
-                AppleSignInButton(identifier: "login.apple") { Task { await signInWithApple() } }
+                // Em pílula (raio de metade da altura), como o "Entrar" e o botão do Google.
+                AppleSignInButton(identifier: "login.apple", cornerRadius: 26) { Task { await signInWithApple() } }
                     .frame(height: 52)
-                    .clipShape(RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+                    .clipShape(Capsule())
                     .id(colorScheme)
                     .disabled(runner.isRunning || googleBusy || appleBusy)
                     .opacity(appleBusy ? 0.6 : 1)

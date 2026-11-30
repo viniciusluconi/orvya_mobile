@@ -190,6 +190,7 @@ struct FinToBillClientView: View {
             }
             .layoutPriority(1)
             .accessibilityElement(children: .combine)
+            .orvyaBottomBarLeading()
             Button("Gerar fatura") { generating = true }
                 .buttonStyle(.orvyaPrimary)
                 .disabled(count == 0 || !canWrite)

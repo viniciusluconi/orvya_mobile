@@ -122,14 +122,17 @@ extension View {
         tint(Color.brandPrimary)
     }
 
-    /// Campo preenchido do Astrea: fundo cinza névoa, sem borda, cantos de 10 pt e 52 pt de altura mínima.
-    func orvyaFieldBackground(error: Bool = false) -> some View {
-        padding(.horizontal, 16)
+    /// Campo preenchido do Astrea: fundo cinza névoa, sem borda, cantos de 10 pt e 52 pt de altura mínima. Com `pill`
+    /// (campos de uma linha das telas públicas, como os botões em pílula da entrada), os cantos têm metade da altura e o
+    /// texto se afasta um pouco mais da curva.
+    func orvyaFieldBackground(error: Bool = false, pill: Bool = false) -> some View {
+        let shape = RoundedRectangle(cornerRadius: pill ? 26 : OrvyaRadius.control, style: pill ? .circular : .continuous)
+        return padding(.horizontal, pill ? 20 : 16)
             .frame(minHeight: 52)
-            .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+            .background(Color.orvyaSoft, in: shape)
             .overlay {
                 if error {
-                    RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous).strokeBorder(Color.statusDanger, lineWidth: 1)
+                    shape.strokeBorder(Color.statusDanger, lineWidth: 1)
                 }
             }
     }
@@ -148,9 +151,16 @@ enum OrvyaChrome {
         nav.shadowColor = .clear
         nav.titleTextAttributes = [.foregroundColor: ink, .font: OrvyaFont.uiFont(.headline, size: 18, weight: .bold)]
         nav.largeTitleTextAttributes = [.foregroundColor: ink]
+        let brand = UIColor(named: "BrandPrimary") ?? .systemBlue
+        if #available(iOS 26.0, *) {
+            // A barra de vidro do iOS 26 desenha a seta do voltar do sistema em preto e ignora o `tintColor` da barra
+            // (as páginas empilhadas ficavam com a seta preta). A seta vai como imagem já pintada no azul da marca.
+            nav.setBackIndicatorImage(backIndicator(brand), transitionMaskImage: backIndicator(brand))
+            nav.backButtonAppearance.normal.titleTextAttributes = [.foregroundColor: brand]
+        }
         let navigationBar = UINavigationBar.appearance()
         // Voltar e demais botões do cabeçalho no azul da marca (no iOS 26 o padrão da barra de vidro é o preto).
-        navigationBar.tintColor = UIColor(named: "BrandPrimary") ?? .systemBlue
+        navigationBar.tintColor = brand
         navigationBar.standardAppearance = nav
         navigationBar.scrollEdgeAppearance = nav
         navigationBar.compactAppearance = nav
@@ -181,6 +191,19 @@ enum OrvyaChrome {
             UITabBar.appearance().scrollEdgeAppearance = tabs
         }
     }
+
+    /// Seta do voltar do sistema (`chevron.backward`, no tamanho e no peso da seta padrão) pintada na cor da marca, com
+    /// as versões clara e escura registradas no mesmo `UIImageAsset` para acompanhar o tema.
+    private static func backIndicator(_ color: UIColor) -> UIImage {
+        let config = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold, scale: .large)
+        guard let base = UIImage(systemName: "chevron.backward", withConfiguration: config) else { return UIImage() }
+        let asset = UIImageAsset()
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            let traits = UITraitCollection(userInterfaceStyle: style)
+            asset.register(base.withTintColor(color.resolvedColor(with: traits), renderingMode: .alwaysOriginal), with: traits)
+        }
+        return asset.image(with: UITraitCollection(userInterfaceStyle: .light))
+    }
 }
 
 extension EnvironmentValues {
@@ -193,10 +216,10 @@ extension EnvironmentValues {
 enum OrvyaPillKind { case primary, secondary, danger }
 
 /// Botão em pílula em largura total (como o "Novo" do sistema, decisão do dono do produto em 30/11/2026). Nas barras fixas
-/// embaixo, no iOS 26, vira o botão de vidro do sistema, no tamanho grande: o principal e o destrutivo em vidro tingido
-/// (`.glassProminent`, azul ou vermelho, texto branco) e o secundário em vidro claro com o texto azul (`.glass`), com a
-/// transparência, o brilho e a resposta ao toque do Liquid Glass (pedido do dono do produto em 30/11/2026). Fora delas, ou
-/// antes do iOS 26, a pílula preenchida.
+/// embaixo, no iOS 26, vira a pílula de vidro do Liquid Glass na altura dos botões do cabeçalho (44 pt) e na largura do
+/// próprio texto (pedido do dono do produto em 30/11/2026): o principal e o destrutivo em vidro tingido (azul ou vermelho,
+/// texto branco) e o secundário em vidro claro com o texto azul, com a transparência, o brilho e a resposta ao toque do
+/// sistema. Fora delas, ou antes do iOS 26, a pílula preenchida.
 struct OrvyaPillButtonStyle: PrimitiveButtonStyle {
     let kind: OrvyaPillKind
     @Environment(\.orvyaGlassButtons) private var glass
@@ -219,18 +242,45 @@ struct OrvyaPillButtonStyle: PrimitiveButtonStyle {
     }
 
     @available(iOS 26.0, *)
-    @ViewBuilder private func glassButton(_ configuration: Configuration) -> some View {
-        let button = Button(role: configuration.role) { configuration.trigger() } label: {
-            configuration.label
-                .font(.orvya(.body, weight: kind == .secondary ? .medium : .semibold))
-                .frame(maxWidth: .infinity, minHeight: 30)
-        }
-        .controlSize(.large)
-        .buttonBorderShape(.capsule)
+    private func glassButton(_ configuration: Configuration) -> some View {
+        Button(role: configuration.role) { configuration.trigger() } label: { configuration.label }
+            .buttonStyle(GlassPillStyle(kind: kind))
+    }
+}
+
+/// Pílula de vidro das barras fixas embaixo no iOS 26: 44 pt de altura, como os botões do cabeçalho, e a largura do texto
+/// com 20 pt de folga de cada lado. O principal e o destrutivo em vidro tingido com texto branco; o secundário em vidro
+/// claro com texto azul. Desabilitado: vidro claro com o texto apagado.
+@available(iOS 26.0, *)
+private struct GlassPillStyle: ButtonStyle {
+    let kind: OrvyaPillKind
+    @Environment(\.isEnabled) private var isEnabled
+
+    /// Altura dos botões do cabeçalho (barra de navegação).
+    static let height: CGFloat = 44
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.orvya(.body, weight: kind == .secondary ? .medium : .semibold))
+            .foregroundStyle(foreground)
+            .tint(foreground)
+            .padding(.horizontal, 20)
+            .frame(minWidth: Self.height, minHeight: Self.height)
+            .contentShape(Capsule())
+            .glassEffect(glass, in: Capsule())
+    }
+
+    private var foreground: Color {
+        guard isEnabled else { return Color.secondary }
+        return kind == .secondary ? Color.brandPrimary : Color.white
+    }
+
+    private var glass: Glass {
+        guard isEnabled else { return .regular }
         switch kind {
-        case .primary: button.buttonStyle(.glassProminent).tint(Color.buttonPrimary)
-        case .danger: button.buttonStyle(.glassProminent).tint(Color.statusDanger)
-        case .secondary: button.buttonStyle(.glass).tint(Color.brandPrimary)
+        case .primary: return .regular.tint(Color.buttonPrimary).interactive()
+        case .danger: return .regular.tint(Color.statusDanger).interactive()
+        case .secondary: return .regular.interactive()
         }
     }
 }

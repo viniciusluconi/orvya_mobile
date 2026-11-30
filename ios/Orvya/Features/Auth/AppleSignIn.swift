@@ -80,6 +80,8 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
 struct AppleSignInButton: UIViewRepresentable {
     var type: ASAuthorizationAppleIDButton.ButtonType = .signIn
     var identifier: String?
+    /// Raio dos cantos; na entrada, metade da altura (pílula, como os demais botões do app).
+    var cornerRadius: CGFloat = 12
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
@@ -87,7 +89,7 @@ struct AppleSignInButton: UIViewRepresentable {
 
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
         let button = ASAuthorizationAppleIDButton(authorizationButtonType: type, authorizationButtonStyle: colorScheme == .dark ? .white : .black)
-        button.cornerRadius = 12
+        button.cornerRadius = cornerRadius
         button.accessibilityIdentifier = identifier
         button.addTarget(context.coordinator, action: #selector(Coordinator.tap), for: .touchUpInside)
         return button
@@ -95,6 +97,7 @@ struct AppleSignInButton: UIViewRepresentable {
 
     func updateUIView(_ view: ASAuthorizationAppleIDButton, context: Context) {
         context.coordinator.action = action
+        view.cornerRadius = cornerRadius
     }
 
     @MainActor

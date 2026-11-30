@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Barra fixa embaixo da tela ou da folha, com os botões em pílula em largura total (o principal em azul, `.orvyaPrimary`;
-/// o secundário, `.orvyaSecondary`; o destrutivo em vermelho, `.orvyaDanger`). No iOS 26 segue o Liquid Glass do sistema
-/// (pedido do dono do produto em 30/11/2026): sem fundo e sem divisória, os botões de vidro flutuam sobre o conteúdo, que
-/// rola por trás deles e se esmaece na borda (`safeAreaBar`, por `.orvyaBottomInset`). Antes do iOS 26, a barra opaca com a
-/// divisória de 3 pt e as pílulas preenchidas. Fica sempre à mão: sobe junto com o teclado e a lista rola até o fim. Os
+/// Barra fixa embaixo da tela ou da folha, com os botões em pílula (o principal em azul, `.orvyaPrimary`; o secundário,
+/// `.orvyaSecondary`; o destrutivo em vermelho, `.orvyaDanger`). No iOS 26 segue o Liquid Glass do sistema (pedido do dono
+/// do produto em 30/11/2026): sem fundo e sem divisória, as pílulas de vidro flutuam sobre o conteúdo, que rola por trás
+/// delas e se esmaece na borda (`safeAreaBar`, por `.orvyaBottomInset`); têm a altura dos botões do cabeçalho (44 pt) e a
+/// largura do texto, encostadas à direita, como a ação de confirmar do topo. Antes do iOS 26, a barra opaca com a
+/// divisória de 3 pt e as pílulas preenchidas em largura total. Fica sempre à mão: sobe junto com o teclado e a lista rola até o fim. Os
 /// textos longos encolhem um pouco em vez de quebrar.
 struct BottomActionBar<Content: View>: View {
     @ViewBuilder var content: () -> Content
@@ -13,6 +14,7 @@ struct BottomActionBar<Content: View>: View {
         if #available(iOS 26.0, *) {
             GlassEffectContainer(spacing: 12) {
                 row
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .environment(\.orvyaGlassButtons, true)
             .padding(.horizontal, OrvyaLayout.margin)
@@ -67,7 +69,25 @@ struct SelectionBottomBar<Content: View>: View {
     }
 }
 
+private struct BottomBarLeading: ViewModifier {
+    @Environment(\.orvyaGlassButtons) private var glass
+
+    func body(content: Content) -> some View {
+        if glass {
+            content.frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            content
+        }
+    }
+}
+
 extension View {
+    /// Conteúdo que não é botão na barra fixa embaixo (ex.: o total ao lado de "Gerar fatura"): no iOS 26, quando as
+    /// pílulas de vidro ficam na largura do texto e encostadas à direita, ocupa o espaço que sobra, alinhado à esquerda.
+    func orvyaBottomBarLeading() -> some View {
+        modifier(BottomBarLeading())
+    }
+
     /// Prende uma barra embaixo da tela: no iOS 26 com `safeAreaBar` (o conteúdo rola por trás e se esmaece na borda,
     /// como no sistema); antes, com `safeAreaInset`.
     @ViewBuilder func orvyaBottomInset<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {

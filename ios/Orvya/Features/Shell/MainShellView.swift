@@ -81,16 +81,26 @@ extension View {
 
 /// O logotipo numa pílula do tamanho de dois botões do cabeçalho (88 × 44 pt no vidro do iOS 26; antes dele, 80 × 36 pt
 /// em cinza névoa, como os círculos de 36 pt), com o logotipo na altura que cabe nela (a versão branca no tema escuro vem
-/// do catálogo).
+/// do catálogo). A pílula não muda; o logotipo cresceu um pouco (21 pt e 19 pt, antes 18 e 16) e sobe para o corpo das
+/// letras ficar no centro da pílula: a perna do "y" desce abaixo da linha de base e, centrada pela caixa inteira, a
+/// palavra ficava visualmente baixa (pedido do dono do produto em 30/11/2026).
 private struct BarLogo: View {
+    /// Quanto subir o logotipo, em fração da altura: no desenho (`logo.pdf`), o corpo das letras ocupa os 75,5% de cima
+    /// e a perna do "y" o resto; o centro do corpo fica 12,3% da altura acima do centro da caixa.
+    private static let opticalLift: CGFloat = 0.123
+
+    private func logo(height: CGFloat) -> some View {
+        OrvyaLogo(height: height).offset(y: -height * Self.opticalLift)
+    }
+
     var body: some View {
         Group {
             if #available(iOS 26.0, *) {
-                OrvyaLogo(height: 18)
+                logo(height: 21)
                     .frame(width: 88, height: 44)
                     .glassEffect(.regular, in: Capsule())
             } else {
-                OrvyaLogo(height: 16)
+                logo(height: 19)
                     .frame(width: 80, height: 36)
                     .background(Color.orvyaSoft, in: Capsule())
                     .frame(height: 44)
@@ -102,8 +112,9 @@ private struct BarLogo: View {
 }
 
 /// Rótulo das abas com o ícone sempre em contorno, selecionado ou não. A barra do iOS aplica `.fill` aos SF Symbols, e
-/// o `symbolVariants` do ambiente só valia depois do primeiro toque (na abertura do app os ícones vinham cheios). Por
-/// isso o ícone vai como imagem pronta do UIKit (modelo, na cor da barra), que a barra não troca pela variante cheia.
+/// nem o `symbolVariants` do ambiente nem a imagem de símbolo do UIKit seguravam o contorno na abertura do app (os ícones
+/// vinham cheios até o primeiro toque em outra aba). Por isso o contorno é desenhado numa imagem comum (bitmap, modelo,
+/// na cor da barra), que deixa de ser um símbolo e não tem variante cheia para a barra trocar.
 struct TabLabel: View {
     let title: String
     let systemImage: String
@@ -126,8 +137,20 @@ struct TabLabel: View {
         }
     }
 
-    private static func outlineIcon(_ name: String) -> UIImage {
-        (UIImage(systemName: name) ?? UIImage()).withRenderingMode(.alwaysTemplate)
+    /// Tamanho do ícone na barra de abas (o do sistema: 17 pt em escala grande).
+    @MainActor private static let configuration = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular, scale: .large)
+    @MainActor private static var cache: [String: UIImage] = [:]
+
+    @MainActor private static func outlineIcon(_ name: String) -> UIImage {
+        if let cached = cache[name] { return cached }
+        guard let symbol = UIImage(systemName: name, withConfiguration: configuration) else { return UIImage() }
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        let bitmap = UIGraphicsImageRenderer(size: symbol.size, format: format).image { _ in
+            symbol.withTintColor(.black, renderingMode: .alwaysOriginal).draw(in: CGRect(origin: .zero, size: symbol.size))
+        }.withRenderingMode(.alwaysTemplate)
+        cache[name] = bitmap
+        return bitmap
     }
 }
 
