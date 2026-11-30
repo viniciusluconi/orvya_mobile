@@ -41,6 +41,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import net.orvya.core.nav.blockAll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,7 +87,9 @@ fun OrvyaForm(
 ) {
     Column(
         modifier.fillMaxSize().background(Orvya.colors.canvas).verticalScroll(scrollState).padding(bottom = 24.dp)
-            .alpha(if (enabled) 1f else 0.6f),
+            .alpha(if (enabled) 1f else 0.6f)
+            // Enviando: o formulário não aceita toques nem digitação (o `.disabled(runner.isRunning)` do iOS).
+            .then(if (enabled) Modifier else Modifier.pointerInput(Unit) { blockAll() }),
         content = content,
     )
 }
