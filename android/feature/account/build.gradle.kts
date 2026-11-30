@@ -28,3 +28,19 @@ dependencies {
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.mockwebserver)
 }
+
+// Testes de integração contra um backend de testes (seed sintético): só rodam com ORVYA_IT_BASE_URL e ORVYA_IT_PASSWORD.
+tasks.withType<Test>().configureEach {
+    systemProperty("orvya.it.url", System.getenv("ORVYA_IT_BASE_URL") ?: "")
+    systemProperty("orvya.it.password", System.getenv("ORVYA_IT_PASSWORD") ?: "")
+    systemProperty("orvya.it.email", System.getenv("ORVYA_IT_EMAIL") ?: "coordenador@silva.demo")
+    if (!System.getenv("ORVYA_IT_BASE_URL").isNullOrEmpty()) outputs.upToDateWhen { false }
+}
+
+// Testes de integração contra um backend de testes (seed sintético): só rodam com ORVYA_IT_BASE_URL e ORVYA_IT_PASSWORD.
+tasks.withType<Test>().configureEach {
+    systemProperty("orvya.it.url", System.getenv("ORVYA_IT_BASE_URL") ?: "")
+    systemProperty("orvya.it.password", System.getenv("ORVYA_IT_PASSWORD") ?: "")
+    systemProperty("orvya.it.email", System.getenv("ORVYA_IT_EMAIL") ?: "coordenador@silva.demo")
+    if (!System.getenv("ORVYA_IT_BASE_URL").isNullOrEmpty()) outputs.upToDateWhen { false }
+}

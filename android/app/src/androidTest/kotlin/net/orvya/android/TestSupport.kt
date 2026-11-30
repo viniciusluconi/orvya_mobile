@@ -23,6 +23,9 @@ object E2E {
 /** Captura da tela inteira, gravada pelo TestStorage (o CI publica como artefato). */
 fun ComposeTestRule.screenshot(name: String) {
     waitForIdle()
+    // Dá tempo de o quadro chegar à tela (a captura do sistema lê o que já foi desenhado).
+    Thread.sleep(1200)
+    waitForIdle()
     // A tela do aparelho inteira (com diálogos, folhas e a barra de status), pela automação de interface do sistema.
     val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
     runCatching {

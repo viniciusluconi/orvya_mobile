@@ -79,7 +79,24 @@ enum class SheetStyle {
 }
 
 /** Contexto da folha onde a tela está: estilo e como fechá-la. */
-class SheetContext(val style: SheetStyle, val close: () -> Unit)
+class SheetContext(val style: SheetStyle, val close: () -> Unit) {
+    internal var locks by mutableStateOf(0)
+    /** Alguma tela da folha pediu para ela não fechar por arraste/toque fora (alterações pendentes). */
+    val isLocked: Boolean get() = locks > 0
+}
+
+/**
+ * Impede que a folha onde a tela está feche arrastando ou tocando fora enquanto `locked` (o `interactiveDismissDisabled` do
+ * iOS a partir de uma tela empilhada). O botão de fechar e o voltar continuam com a própria regra da tela.
+ */
+@Composable
+fun PreventSheetDismiss(locked: Boolean) {
+    val sheet = LocalSheetContext.current ?: return
+    DisposableEffect(sheet, locked) {
+        if (locked) sheet.locks++
+        onDispose { if (locked) sheet.locks = (sheet.locks - 1).coerceAtLeast(0) }
+    }
+}
 
 val LocalSheetContext = staticCompositionLocalOf<SheetContext?> { null }
 
@@ -242,6 +259,8 @@ private fun SheetLayer(entry: SheetEntry, isTop: Boolean, onRemoved: () -> Unit)
         val offset = remember { Animatable(height) }
         val scrim = remember { Animatable(0f) }
         val full = entry.style == SheetStyle.FULL_SCREEN
+        var contextRef: SheetContext? = null
+        fun gestureAllowed() = entry.dismissEnabled.value && contextRef?.isLocked != true
         fun requestDismiss() {
             if (entry.dismissEnabled.value) entry.onDismiss.value()
         }
@@ -260,9 +279,10 @@ private fun SheetLayer(entry: SheetEntry, isTop: Boolean, onRemoved: () -> Unit)
         BackHandler(enabled = isTop && entry.visible) { requestDismiss() }
         Box(
             Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f * scrim.value))
-                .pointerInput(Unit) { detectTapGestures { if (!full) requestDismiss() } },
+                .pointerInput(Unit) { detectTapGestures { if (!full && gestureAllowed()) requestDismiss() } },
         )
         val context = remember(entry) { SheetContext(entry.style) { requestDismiss() } }
+        contextRef = context
         Column(
             Modifier.fillMaxSize()
                 .graphicsLayer { translationY = offset.value }
@@ -281,7 +301,7 @@ private fun SheetLayer(entry: SheetEntry, isTop: Boolean, onRemoved: () -> Unit)
                     onDrag = { drag -> scope.launch { offset.snapTo((offset.value + drag).coerceAtLeast(0f)) } },
                     onEnd = {
                         scope.launch {
-                            if (offset.value > height * 0.18f && entry.dismissEnabled.value) requestDismiss()
+                            if (offset.value > height * 0.18f && gestureAllowed()) requestDismiss()
                             else offset.animateTo(0f, tween(200))
                         }
                     },
