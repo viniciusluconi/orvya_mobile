@@ -169,7 +169,7 @@ fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) 
             FieldBlock("E-mail", error = runner.message("email")) {
                 FilledTextField(
                     "nome@escritorio.com.br", email, { email = it },
-                    modifier = Modifier.testTag("login.email"),
+                    inputTag = "login.email",
                     pill = true,
                     error = runner.message("email") != null,
                     keyboardType = KeyboardType.Email,
@@ -180,7 +180,7 @@ fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) 
             FieldBlock("Senha", error = runner.message("password")) {
                 FilledTextField(
                     "Sua senha", password, { password = it },
-                    modifier = Modifier.testTag("login.password"),
+                    inputTag = "login.password",
                     pill = true,
                     error = runner.message("password") != null,
                     secure = !showPassword,
@@ -302,17 +302,17 @@ fun ForgotPasswordView() {
             if (ch == null) {
                 Text("Informe o e-mail da sua conta. Enviaremos um código para criar uma nova senha.", style = Orvya.type.body, color = Orvya.colors.graphite)
                 FieldBlock("E-mail", error = runner.message("email")) {
-                    FilledTextField("", email, { email = it }, Modifier.testTag("forgot.email"), pill = true, keyboardType = KeyboardType.Email)
+                    FilledTextField("", email, { email = it }, inputTag = "forgot.email", pill = true, keyboardType = KeyboardType.Email)
                 }
                 runner.generalMessage?.let { BannerView(it, tone = StatusTone.DANGER) }
                 PillButton("Enviar código", Modifier.testTag("forgot.submit"), enabled = email.isNotEmpty(), loading = runner.isRunning) { request() }
             } else {
                 Text("Se houver uma conta com $email, você receberá um código de seis dígitos por e-mail.", style = Orvya.type.body, color = Orvya.colors.graphite)
                 FieldBlock("Código", error = runner.message("code")) {
-                    FilledTextField("000000", code, { code = it.filter(Char::isDigit).take(6) }, Modifier.testTag("forgot.code"), pill = true, keyboardType = KeyboardType.NumberPassword)
+                    FilledTextField("000000", code, { code = it.filter(Char::isDigit).take(6) }, inputTag = "forgot.code", pill = true, keyboardType = KeyboardType.NumberPassword)
                 }
                 FieldBlock("Nova senha", error = runner.message("password")) {
-                    FilledTextField("", password, { password = it }, Modifier.testTag("forgot.password"), pill = true, secure = true)
+                    FilledTextField("", password, { password = it }, inputTag = "forgot.password", pill = true, secure = true)
                 }
                 HelpText("Use pelo menos 6 caracteres.")
                 runner.generalMessage?.let { BannerView(it, tone = StatusTone.DANGER) }

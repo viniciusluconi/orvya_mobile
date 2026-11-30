@@ -377,6 +377,7 @@ fun FilledTextField(
     onImeAction: (() -> Unit)? = null,
     secure: Boolean = false,
     enabled: Boolean = true,
+    inputTag: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth().fieldBackground(error, pill), verticalAlignment = Alignment.CenterVertically) {
@@ -386,7 +387,8 @@ fun FilledTextField(
         }
         OrvyaTextInput(
             value, onValueChange, placeholder,
-            modifier = Modifier.weight(1f).padding(vertical = if (multiline) 14.dp else 0.dp),
+            modifier = Modifier.weight(1f).padding(vertical = if (multiline) 14.dp else 0.dp)
+                .then(if (inputTag != null) Modifier.testTag(inputTag) else Modifier),
             singleLine = !multiline,
             minLines = if (multiline) 3 else 1,
             keyboardType = keyboardType,

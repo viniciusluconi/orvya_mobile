@@ -97,7 +97,14 @@ object Push {
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
-        runCatching { NotificationManagerCompat.from(context).notify(alertId, 0, notification) }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        try {
+            NotificationManagerCompat.from(context).notify(alertId, 0, notification)
+        } catch (_: SecurityException) {
+            // Permissão retirada entre a conferência e o aviso: nada a mostrar.
+        }
     }
 }
 

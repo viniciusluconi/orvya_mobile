@@ -3,6 +3,8 @@ package net.orvya.android
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import net.orvya.android.auth.GoogleAuthState
 import net.orvya.core.nav.AppRouter
@@ -74,7 +76,8 @@ class LayoutPreviewTest {
         start()
         rule.waitForTag("tab.menu")
         rule.onNodeWithTag("tab.menu").performClick()
-        rule.waitForTag("menu.logout")
+        rule.waitForTag("menu.lista")
+        rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("menu.logout"))
         rule.onNodeWithTag("menu.logout").performClick()
         rule.waitForTag("menu.logout.confirmar")
         rule.screenshot("17-sair")

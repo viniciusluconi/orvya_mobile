@@ -99,6 +99,9 @@ val LocalNavigator = staticCompositionLocalOf<NavStack> { NavStack() }
 /** Profundidade da tela atual na pilha (0 = raiz da aba ou da folha). */
 val LocalStackDepth = compositionLocalOf { 0 }
 
+/** A camada está ativa (aba atual, folha de cima, tela do topo): só ela responde ao voltar do sistema. */
+val LocalLayerActive = compositionLocalOf { true }
+
 /**
  * Desenha a pilha: a raiz e as telas empilhadas por cima, com a entrada pela direita e a saída para a direita (como no
  * iPhone). O voltar do sistema volta uma tela.
@@ -106,7 +109,7 @@ val LocalStackDepth = compositionLocalOf { 0 }
 @Composable
 fun NavStackHost(stack: NavStack, modifier: Modifier = Modifier, root: @Composable () -> Unit) {
     val routeContent = LocalRouteContent.current
-    BackHandler(enabled = stack.canPop) { stack.pop() }
+    BackHandler(enabled = stack.canPop && LocalLayerActive.current) { stack.pop() }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = with(LocalDensity.current) { maxWidth.toPx() }
         val entries = stack.entries.toList()
@@ -165,7 +168,7 @@ fun StackLayer(visible: Boolean, interactive: Boolean, depth: Int, modifier: Mod
             .background(Orvya.colors.canvas)
             .then(if (interactive) Modifier.pointerInput(Unit) { detectTapGestures() } else Modifier.clearAndSetSemantics { }.pointerInput(Unit) { blockAll() }),
     ) {
-        CompositionLocalProvider(LocalStackDepth provides depth) { content() }
+        CompositionLocalProvider(LocalStackDepth provides depth, LocalLayerActive provides (LocalLayerActive.current && interactive)) { content() }
     }
 }
 

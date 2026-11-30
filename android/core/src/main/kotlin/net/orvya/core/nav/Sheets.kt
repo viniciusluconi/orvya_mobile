@@ -272,27 +272,11 @@ private fun SheetLayer(entry: SheetEntry, isTop: Boolean, onRemoved: () -> Unit)
                 .then(if (full) Modifier else Modifier.consumeWindowInsets(WindowInsets.statusBars))
                 .pointerInput(Unit) { detectTapGestures() },
         ) {
-            // Faixa de arrastar (o topo da folha): puxar para baixo fecha, como no iPhone.
-            if (!full) {
-                Box(
-                    Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) {
-                        detectVerticalDragGestures(
-                            onDragEnd = {
-                                scope.launch {
-                                    if (offset.value > height * 0.18f && entry.dismissEnabled.value) requestDismiss()
-                                    else offset.animateTo(0f, tween(200))
-                                }
-                            },
-                        ) { _, drag -> scope.launch { offset.snapTo((offset.value + drag).coerceAtLeast(0f)) } }
-                    },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(Modifier.width(36.dp).height(5.dp).clip(RoundedCornerShape(3.dp)).background(Orvya.colors.line))
-                }
-            }
+            // Arrastar a barra do topo da folha para baixo fecha, como no iPhone (sem a alça visível, igual às folhas do app iOS).
             CompositionLocalProvider(
                 LocalSheetContext provides context,
                 LocalRoutePresentation provides RoutePresentation.PUSH,
+                LocalLayerActive provides isTop,
                 LocalTopBarDrag provides if (full) null else TopBarDrag(
                     onDrag = { drag -> scope.launch { offset.snapTo((offset.value + drag).coerceAtLeast(0f)) } },
                     onEnd = {

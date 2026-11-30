@@ -99,6 +99,7 @@ fun MainShell() {
         if (!showsPublications && router.tab == AppTab.PUBLICATIONS) router.select(AppTab.AGENDA)
     }
     LaunchedEffect(session.client) { AlertsBadge.start(session.client) }
+    NotificationPermissionRequest()
     val tabs = AppTab.entries.filter { it in router.availableTabs }
     val visited = remember { mutableStateOf(setOf(AppTab.AGENDA)) }
     LaunchedEffect(router.tab) { visited.value = visited.value + router.tab }
@@ -263,3 +264,29 @@ fun OfficeMenuView() {
     )
 }
 
+
+/**
+ * Pede a permissão de notificações (Android 13+) uma vez, ao abrir a sessão do escritório, como o iPhone pede ao entrar;
+ * aceita, registra o aparelho para o push.
+ */
+@Composable
+private fun NotificationPermissionRequest() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val session = LocalSession.current
+    if (android.os.Build.VERSION.SDK_INT < 33) return
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        val me = session.me
+        if (granted && me != null) net.orvya.android.push.Push.sessionDidStart(context, session.client, me)
+    }
+    LaunchedEffect(Unit) {
+        val prefs = context.getSharedPreferences("orvya.push.ask", android.content.Context.MODE_PRIVATE)
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!granted && !prefs.getBoolean("asked", false) && net.orvya.android.push.Push.configured(context)) {
+            prefs.edit().putBoolean("asked", true).apply()
+            launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+}

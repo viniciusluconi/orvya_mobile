@@ -132,7 +132,7 @@ fun OrvyaScreen(
     var searchOpen by remember { mutableStateOf(false) }
     val searching = search != null && (searchOpen || search.text.isNotEmpty())
     HideTabBar(searching)
-    BackHandler(enabled = searching) {
+    BackHandler(enabled = searching && LocalLayerActive.current) {
         search?.onTextChange?.invoke("")
         searchOpen = false
     }

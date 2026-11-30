@@ -3,6 +3,8 @@ package net.orvya.android
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assume.assumeTrue
@@ -51,7 +53,8 @@ class EndToEndTest {
         }
         val modules = listOf("contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "aiAnalysis", "admin")
         modules.forEachIndexed { i, m ->
-            if (rule.exists("more.$m")) {
+            val found = runCatching { rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("more.$m")) }.isSuccess
+            if (found && rule.exists("more.$m")) {
                 rule.onNodeWithTag("more.$m").performClick()
                 rule.waitForTag("sheet.close")
                 Thread.sleep(2500)
@@ -60,6 +63,7 @@ class EndToEndTest {
                 rule.waitUntil(5_000) { !rule.exists("sheet.close") }
             }
         }
+        rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("more.profile"))
         rule.onNodeWithTag("more.profile").performClick()
         rule.waitForTag("sheet.close")
         Thread.sleep(2000)

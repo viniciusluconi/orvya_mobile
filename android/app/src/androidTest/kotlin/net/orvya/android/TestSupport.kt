@@ -16,14 +16,15 @@ object E2E {
     private val args get() = InstrumentationRegistry.getArguments()
     val url: String get() = args.getString("orvyaE2EUrl").orEmpty()
     val password: String get() = args.getString("orvyaE2EPassword").orEmpty()
-    val email: String get() = args.getString("orvyaE2EEmail").orEmpty().ifEmpty { "coordenador@demo.orvya.local" }
+    val email: String get() = args.getString("orvyaE2EEmail").orEmpty().ifEmpty { "coordenador@silva.demo" }
     val enabled: Boolean get() = url.isNotEmpty() && password.isNotEmpty()
 }
 
 /** Captura da tela inteira, gravada pelo TestStorage (o CI publica como artefato). */
 fun ComposeTestRule.screenshot(name: String) {
     waitForIdle()
-    val bitmap = onRoot(useUnmergedTree = true).captureToImage().asAndroidBitmap()
+    // A tela do aparelho inteira (com diálogos, folhas e a barra de status), pela automação de interface do sistema.
+    val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
     runCatching {
         TestStorage().openOutputFile("screenshots/$name.png").use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
