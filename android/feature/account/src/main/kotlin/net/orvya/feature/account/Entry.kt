@@ -1,53 +1,42 @@
 package net.orvya.feature.account
 
 import androidx.compose.runtime.Composable
-import net.orvya.core.nav.OrvyaScreen
-import net.orvya.core.ui.EmptyStateView
+import androidx.compose.ui.unit.Dp
 
-// Pontos de entrada do módulo usados pelo :app (RouteDestination e barra de abas). Provisório: substituído pelas telas portadas do iOS.
+// Pontos de entrada do módulo usados pelo :app (RouteDestination, barra de abas e Menu).
 
+/** Conta: o cartão da pessoa, as preferências do perfil, as configurações do escritório, sair e excluir a conta. */
 @Composable
-fun ProfileView() {
-    OrvyaScreen(title = "Conta") { EmptyStateView("Conta") }
-}
+fun ProfileView() = ProfileScreen()
 
+/** Troca de escritório (`POST /auth/switch-tenant`). */
 @Composable
-fun SwitchTenantView() {
-    OrvyaScreen(title = "Trocar de escritório") { EmptyStateView("Trocar de escritório") }
-}
+fun SwitchTenantView() = SwitchTenantScreen()
 
+/** Pesquisa global, aberta em tela inteira pelo Menu. */
 @Composable
-fun GlobalSearchView() {
-    OrvyaScreen(title = "Pesquisar") { EmptyStateView("Pesquisar") }
-}
+fun GlobalSearchView() = GlobalSearchScreen()
 
+/** Configurações do escritório (só administradores). */
 @Composable
-fun AdminHomeView() {
-    OrvyaScreen(title = "Configurações") { EmptyStateView("Configurações") }
-}
+fun AdminHomeView() = AdminHomeScreen()
 
+/** Plano de uso (consulta, sem preço nem compra). */
 @Composable
-fun PlanUsageView() {
-    OrvyaScreen(title = "Plano de uso") { EmptyStateView("Plano de uso") }
-}
+fun PlanUsageView() = PlanUsageScreen()
 
+/** Ajuda e suporte (central de ajuda, vídeos e o chat de suporte). */
 @Composable
-fun SupportView() {
-    OrvyaScreen(title = "Ajuda e suporte") { EmptyStateView("Ajuda e suporte") }
-}
+fun SupportView() = SupportScreen()
 
+/** Fatura do plano em consulta. */
 @Composable
-fun InvoiceDetailView(id: String) {
-    OrvyaScreen(title = "Fatura") { EmptyStateView("Fatura") }
-}
+fun InvoiceDetailView(id: String) = InvoiceDetailScreen(id)
 
+/** Excluir minha conta. */
 @Composable
-fun AccountDeletionView() {
-    OrvyaScreen(title = "Excluir conta") { EmptyStateView("Excluir conta") }
-}
+fun AccountDeletionView() = AccountDeletionScreen()
 
 /** Foto da pessoa (ou as iniciais) no topo do Menu e da Conta. */
 @Composable
-fun AccountAvatar(name: String, hasPhoto: Boolean, size: androidx.compose.ui.unit.Dp) {
-    net.orvya.core.ui.AvatarView(name, size)
-}
+fun AccountAvatar(name: String, hasPhoto: Boolean, size: Dp) = AccountAvatarImage(name, hasPhoto, size)

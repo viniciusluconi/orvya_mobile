@@ -1,17 +1,17 @@
 package net.orvya.feature.matters
 
 import androidx.compose.runtime.Composable
-import net.orvya.core.nav.OrvyaScreen
-import net.orvya.core.ui.EmptyStateView
 
-// Pontos de entrada do módulo usados pelo :app (RouteDestination e barra de abas). Provisório: substituído pelas telas portadas do iOS.
+// Pontos de entrada do módulo usados pelo :app (RouteDestination e barra de abas).
 
+/** Raiz da aba Processos (`/app/matters`). */
 @Composable
 fun MattersListView() {
-    OrvyaScreen(title = "Processos") { EmptyStateView("Processos") }
+    MattersListScreen()
 }
 
+/** Detalhe do processo (`/app/matters/:id?tab=&movementId=`). */
 @Composable
 fun MatterDetailView(id: String, initialTab: String? = null, movementId: String? = null) {
-    OrvyaScreen(title = "Processo") { EmptyStateView("Processo") }
+    MatterDetailScreen(id, initialTab, movementId)
 }

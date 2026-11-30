@@ -66,6 +66,7 @@ fun OrvyaRoot(
 ) {
     val sheets = remember { SheetHost() }
     val chrome = remember { ChromeState() }
+    val context = androidx.compose.ui.platform.LocalContext.current
     CompositionLocalProvider(
         LocalSession provides session,
         LocalRouter provides router,
@@ -73,6 +74,9 @@ fun OrvyaRoot(
         LocalSheetHost provides sheets,
         LocalChrome provides chrome,
         LocalRouteContent provides { route -> RouteDestination(route) },
+        net.orvya.core.session.LocalPushRegistration provides {
+            session.me?.let { net.orvya.android.push.Push.sessionDidStart(context, session.client, it) }
+        },
     ) {
         Box(Modifier.fillMaxSize().background(Orvya.colors.canvas)) {
             when (val state = session.state) {
