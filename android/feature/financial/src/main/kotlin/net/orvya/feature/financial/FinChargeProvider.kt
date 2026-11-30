@@ -46,6 +46,7 @@ import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.BottomSecondaryAction
 import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.ScreenSearch
 import net.orvya.core.nav.TopBarMenuButton
@@ -302,6 +303,7 @@ internal fun FinChargeProviderScreen(accountId: String) {
 
     val data = loader.value
     val showWizard = data != null && (!data.enabled || replacing)
+    PreventSheetDismiss(runner.isRunning || saving || apiKey.isNotEmpty() || clientId.isNotEmpty() || clientSecret.isNotEmpty())
     OrvyaScreen(
         title = "Credenciamento",
         bottomBar = if (data != null && canEdit) {

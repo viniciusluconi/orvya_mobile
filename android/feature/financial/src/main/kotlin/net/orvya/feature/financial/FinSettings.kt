@@ -40,6 +40,7 @@ import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.TopBarIconButton
 import net.orvya.core.nav.rememberDismiss
@@ -248,6 +249,7 @@ private fun FinAccountFormScreen(account: FinAccount?, lookups: FinLookups, onCr
         if (credential) onCredential(s.id)
     }
 
+    PreventSheetDismiss(rememberFinDirty(kind, name, hasStart, startDate, opening, bankCode, agency, accountNumber, manager?.id, isDefault, isActive) || runner.isRunning)
     OrvyaScreen(
         title = if (account == null) "Adicionar conta" else "Editar conta",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -392,6 +394,7 @@ private fun FinCategoryFormScreen(category: FinCategory?, lookups: FinLookups) {
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(name, color, parentId, allowsEntries, active) || runner.isRunning)
     OrvyaScreen(
         title = if (category == null) "Adicionar categoria" else "Editar categoria",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -500,6 +503,7 @@ private fun FinCostCenterFormScreen(center: FinCostCenter?, lookups: FinLookups)
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(name, active) || runner.isRunning)
     OrvyaScreen(
         title = if (center == null) "Adicionar centro de custo" else "Editar centro de custo",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -593,6 +597,7 @@ private fun FinBillingSettingsForm(settings: FinBillingSettings, onSaved: (FinBi
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(next, simples, taxes.map { listOf(it.name, it.pct, it.min) }) || runner.isRunning)
     OrvyaScreen(
         title = "Faturamento",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },

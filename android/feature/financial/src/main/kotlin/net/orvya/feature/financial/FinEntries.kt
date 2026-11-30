@@ -36,6 +36,7 @@ import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.HideTabBar
 import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.ScreenSearch
 import net.orvya.core.nav.TopBarMenuButton
@@ -565,6 +566,7 @@ internal fun FinSettleScreen(
     var date by remember { mutableStateOf(access.today) }
     var accountId by remember { mutableStateOf(defaultAccountId ?: "") }
     var running by remember { mutableStateOf(false) }
+    PreventSheetDismiss(running)
     OrvyaScreen(
         title = title,
         bottomBar = {

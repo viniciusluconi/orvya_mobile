@@ -40,6 +40,7 @@ import net.orvya.core.nav.AppRoute
 import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSearchBar
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.RouteLink
@@ -231,6 +232,7 @@ internal fun FinChargeFormScreen(
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(client?.id, billingType, value, installments, dueDate, interest, fineType, fine, discountType, discount, discountDays, descriptionText, printAfter, postal) || runner.isRunning)
     OrvyaScreen(
         title = if (isEditing) "Editar cobrança" else "Adicionar cobrança",
         // Na revisão em lote, "Pular cobrança" continua em texto; fora dela, o X das folhas.
@@ -387,6 +389,7 @@ internal fun FinChargeInvoiceScreen(
     }
 
     val canIssue = view.value?.canIssue == true
+    PreventSheetDismiss(runner.isRunning || service != null || observations.isNotEmpty() || deductions.isNotEmpty() || retainIss || taxes.isNotEmpty())
     OrvyaScreen(
         title = if (canIssue) "Emitir nota fiscal" else "Nota fiscal",
         navigationIcon = if (reviewLabel != null) NavIcon.None else NavIcon.Close("Fechar") { if (!runner.isRunning) dismiss() },
@@ -572,6 +575,7 @@ internal fun FinLinkEntryScreen(
         dismiss()
     }
 
+    PreventSheetDismiss(entryId != null || runner.isRunning)
     OrvyaScreen(
         title = "Vincular a lançamento",
         navigationIcon = if (reviewLabel != null) NavIcon.None else NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -673,6 +677,7 @@ internal fun FinLinkContactScreen(accountId: String, charge: FinChargeRow, onSav
         if (ok && r != null) done(r)
     }
 
+    PreventSheetDismiss(other != null || runner.isRunning)
     OrvyaScreen(
         title = "Vincular contato",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -844,6 +849,7 @@ internal fun FinChargeActionScreen(
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(dueDate, email, note) || running)
     OrvyaScreen(
         title = action.title,
         navigationIcon = NavIcon.Close("Cancelar") { if (!running) dismiss() },

@@ -51,6 +51,7 @@ import net.orvya.core.files.readPickedFile
 import net.orvya.core.nav.HideTabBar
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.TopBarMenuButton
 import net.orvya.core.nav.rememberDismiss
 import net.orvya.core.session.LocalSession
@@ -608,6 +609,8 @@ internal fun RgpsEditorScaffold(
     }
 
     HideTabBar(true)
+    // Com alterações pendentes (ou salvando), a folha não fecha arrastando para baixo nem tocando fora.
+    PreventSheetDismiss(locked = (model.dirty && editable) || model.runner.isRunning)
     BackHandler(enabled = model.dirty && editable) { confirmLeave = true }
     OrvyaScreen(
         title = title,

@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.rememberDismiss
 import net.orvya.core.session.LocalSession
@@ -139,6 +140,7 @@ internal fun FinEntryFormScreen(direction: String, editing: FinEntry?, lookups: 
         emit()
     }
 
+    PreventSheetDismiss(rememberFinDirty(settled, dueDate, settledAt, kind, counterpart?.id, descriptionText, value, documentNumber, if (editing != null) categoryId else categoryTouched, costCenterId, if (editing != null) accountId else null, matter?.id, recurring, scopeChoice) || runner.isRunning || saved != null)
     OrvyaScreen(
         title = title,
         navigationIcon = NavIcon.Close(if (saved != null) "Fechar" else "Cancelar") { if (!runner.isRunning) dismiss() },
@@ -281,6 +283,7 @@ internal fun FinTransferFormScreen(lookups: FinLookups, onSaved: () -> Unit) {
         }
     }
 
+    PreventSheetDismiss(rememberFinDirty(fromAccountId, toAccountId, date, value, descriptionText, documentNumber, responsibleId) || runner.isRunning)
     OrvyaScreen(
         title = "Adicionar transferência",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },

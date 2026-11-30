@@ -35,6 +35,7 @@ import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
 import net.orvya.core.nav.OrvyaSheet
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.TopBarMenuButton
 import net.orvya.core.nav.rememberDismiss
 import net.orvya.core.session.LocalSession
@@ -272,6 +273,8 @@ internal fun DebtCalculationEditorView(id: String?, prefillMatterId: String? = n
     }
 
     HideTabBar(true)
+    // Com alterações pendentes (ou salvando), a folha não fecha arrastando para baixo nem tocando fora.
+    PreventSheetDismiss(locked = (dirty && editable) || runner.isRunning)
     BackHandler(enabled = dirty && editable) { confirmLeave = true }
     OrvyaScreen(
         title = if (currentId == null) "Novo cálculo" else "Cálculo de débitos",
@@ -504,6 +507,7 @@ private fun androidx.compose.foundation.layout.RowScope.CalcItemRow(n: Int, item
 @Composable
 private fun CalcItemEditorSheet(original: CalcItemInput, editable: Boolean, isNew: Boolean, onSave: (CalcItemInput) -> Unit) {
     var item by remember(original.localId) { mutableStateOf(original) }
+    PreventSheetDismiss(locked = editable && item != original)
     OrvyaScreen(
         title = "Parcela",
         bottomBar = { BottomAction(if (isNew) "Adicionar parcela" else "Salvar", enabled = editable, testTag = "calculations.parcela.ok") { onSave(item) } },

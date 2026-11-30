@@ -48,6 +48,7 @@ import net.orvya.core.nav.HideTabBar
 import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.ScreenSearch
 import net.orvya.core.nav.TopBarIconButton
@@ -298,6 +299,7 @@ private fun FinGenerateBillScreen(clientId: String, clientName: String, honorary
         onIssued(b)
     }
 
+    PreventSheetDismiss(rememberFinDirty(dueDate, notes) || runner.isRunning)
     OrvyaScreen(
         title = "Gerar fatura",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },

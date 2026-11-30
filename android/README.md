@@ -21,7 +21,7 @@ de navegação.
 | `feature/<grupo>/` | Modelos, serviços e telas de cada grupo (Agenda e Notificações, Processos, Contatos/Documentos/Atendimentos, Publicações, Financeiro, Cálculos/IA/Relatórios, Conta/Configurações, Portal/Assinaturas) |
 | `app/` | Activity, login (e-mail e senha, Google por Custom Tab + PKCE), barra de abas, Menu, rotas, push (FCM) |
 
-Convenções e equivalências com o iOS: `docs/CONVENCOES.md`.
+Convenções e equivalências com o iOS: `docs/CONVENCOES.md`. Paridade e adaptações de plataforma: `docs/PARIDADE.md`.
 
 ## Sessão e segurança
 
@@ -43,5 +43,19 @@ Convenções e equivalências com o iOS: `docs/CONVENCOES.md`.
 ./gradlew connectedDebugAndroidTest        # testes de interface (emulador)
 ```
 
-O GitHub Actions (`.github/workflows/android.yml`) roda tudo isso a cada push, inclusive os testes de interface num
-emulador, e publica os APKs e as capturas de tela como artefatos.
+O GitHub Actions (`.github/workflows/android.yml`) roda tudo isso a cada push, inclusive os testes de interface em
+emuladores (API 30 e 35), e publica os APKs, o AAB e as capturas de tela como artefatos.
+
+Testes de integração contra um backend de testes com seed sintético (pulam sem ele):
+
+```bash
+scripts/check.sh matters it      # padrão: http://127.0.0.1:28088; ou ORVYA_IT_BASE_URL e ORVYA_IT_PASSWORD
+```
+
+Testes de interface de ponta a ponta no CI: defina a variável de repositório `ORVYA_E2E_URL` (um backend de testes
+acessível pela internet) e o segredo `ORVYA_E2E_PASSWORD` (senha das contas de demonstração), ou informe `backend_url` ao
+disparar o workflow manualmente. Sem eles, o CI roda só os testes de interface sem servidor.
+
+Push: defina `ORVYA_FCM_APP_ID`, `ORVYA_FCM_API_KEY`, `ORVYA_FCM_SENDER_ID` e `ORVYA_FCM_PROJECT_ID` no build (projeto do
+Firebase do Orvya) e as credenciais FCM no backend. Assinatura do Release: `ORVYA_UPLOAD_STORE`, `ORVYA_UPLOAD_PASSWORD`
+(e opcionalmente `ORVYA_UPLOAD_ALIAS`, `ORVYA_UPLOAD_KEY_PASSWORD`).

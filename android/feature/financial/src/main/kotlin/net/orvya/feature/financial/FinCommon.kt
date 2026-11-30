@@ -936,3 +936,10 @@ internal fun FinColorRow(label: String, hex: String, onChange: (String) -> Unit,
 /** Sessão atual (atalho). */
 @Composable
 internal fun rememberFinAccess(): FinAccess = FinAccess(LocalSession.current.me)
+
+/** Algum dos valores mudou desde a abertura da tela (alterações pendentes no formulário). */
+@Composable
+internal fun rememberFinDirty(vararg values: Any?): Boolean {
+    val initial = remember { values.toList() }
+    return values.toList() != initial
+}

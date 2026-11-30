@@ -32,6 +32,7 @@ import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.LocalNavigator
 import net.orvya.core.nav.OrvyaScreen
 import net.orvya.core.nav.OrvyaSheet
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.session.LocalSession
 import net.orvya.core.theme.Orvya
 import net.orvya.core.theme.OrvyaLayout
@@ -357,6 +358,7 @@ private fun RgpsPeriodEditor(model: RgpsEditorModel, index: Int, editable: Boole
         }
     }
     OrvyaSheet(visible = editingSalaries, onDismiss = { editingSalaries = false }) {
+        PreventSheetDismiss(locked = salariesText != RgpsSalaries.text(model.array(p("salarios"))))
         OrvyaScreen(
             title = "Salários do período",
             bottomBar = {

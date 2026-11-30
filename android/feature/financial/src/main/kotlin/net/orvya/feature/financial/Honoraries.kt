@@ -45,6 +45,7 @@ import net.orvya.core.nav.BottomAction
 import net.orvya.core.nav.HideTabBar
 import net.orvya.core.nav.NavIcon
 import net.orvya.core.nav.OrvyaScreen
+import net.orvya.core.nav.PreventSheetDismiss
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.ScreenSearch
 import net.orvya.core.nav.TopBarIconButton
@@ -591,6 +592,7 @@ internal fun FinHonoraryFormScreen(kind: String, editing: FinHonorary?, onSaved:
         dismiss()
     }
 
+    PreventSheetDismiss(rememberFinDirty(link?.id, client?.id, responsibleId, pct, alertOnClose, successDescription, rows.map { listOf(it.dueDate, it.value, it.description, it.recurring) }) || runner.isRunning)
     OrvyaScreen(
         title = title,
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
@@ -731,6 +733,7 @@ internal fun FinExpenseFormScreen(editing: FinExpense?, onSaved: () -> Unit) {
         }
     }
 
+    PreventSheetDismiss(rememberFinDirty(kind, link?.id, client?.id, responsibleId, rows.map { listOf(it.date, it.value, it.description, it.files.size) }) || runner.isRunning || attachmentPending)
     OrvyaScreen(
         title = if (editing == null) "Adicionar despesa" else "Editar despesa",
         navigationIcon = NavIcon.Close("Cancelar") { if (!runner.isRunning) dismiss() },
