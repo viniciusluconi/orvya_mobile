@@ -21,7 +21,14 @@ O Codemagic compila o app num Mac da nuvem dele, assina com certificado e perfil
   ```
   O número do build é o último do TestFlight nessa versão mais um.
 - **Acompanhar:** pelo painel do Codemagic, ou no App Store Connect › TestFlight. A Apple ainda processa a build por alguns minutos depois do envio.
-- **Revisão da App Store:** continua manual, só com autorização do dono.
+- **Revisão da App Store:** workflow **iOS – App Store (revisão)** (`ios-app-store`). Ele faz o mesmo build do TestFlight, envia ao grupo "Orvya Interno" e, quando a Apple termina de processar a build, a anexa à versão do `MARKETING_VERSION` e envia à revisão. Dispare pela tag `ios-store-v<versão>`, que precisa ser igual ao `MARKETING_VERSION`, ou manualmente em Start new build:
+  ```bash
+  git tag -a ios-store-v1.0.5 -m "Orvya para iPhone 1.0.5 na App Store" && git push origin ios-store-v1.0.5
+  ```
+  - Antes, a versão precisa estar completa no App Store Connect: descrição, palavras-chave, URLs de suporte e de privacidade, capturas (workflow `ios-screenshots`), classificação etária, privacidade do app, preço e disponibilidade, e contato e conta de demonstração da revisão. O Codemagic só anexa a build e envia; se faltar algo, a Apple recusa o envio e o erro aparece no log do pós-processamento.
+  - Se houver um envio anterior ainda em revisão, ele é cancelado e substituído (`cancel_previous_submissions`).
+  - Depois da aprovação, a publicação na loja é manual (`release_type: MANUAL`), no App Store Connect. Para publicar sozinho ao ser aprovado, troque por `AFTER_APPROVAL`.
+  - O envio acontece no pós-processamento, depois que o build termina. Ele não gasta minutos e pode levar até 2 horas; acompanhe pelo log do build no Codemagic ou pelos e-mails da Apple.
 
 ## Observações
 

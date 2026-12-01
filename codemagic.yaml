@@ -4,6 +4,7 @@
 #   - grupo de variáveis "orvya_ios" com CERTIFICATE_PRIVATE_KEY: a chave privada do certificado Apple Distribution do
 #     Orvya (AYNDD6DXUD). A equipe já tem o máximo de certificados de distribuição (o outro é o do ODSign).
 # Disparo: tag `ios-v<versão>` (ex.: ios-v1.0.3) ou manual em Start new build.
+# Revisão da App Store: workflow ios-app-store, pela tag `ios-store-v<versão>` (ex.: ios-store-v1.0.5).
 workflows:
   ios-testflight:
     name: iOS – TestFlight
@@ -11,7 +12,7 @@ workflows:
     max_build_duration: 60
     integrations:
       app_store_connect: Orvya ASC
-    environment:
+    environment: &ios_environment
       xcode: latest
       groups:
         - orvya_ios
@@ -27,10 +28,12 @@ workflows:
         - pattern: 'ios-v*'
           include: true
     scripts:
-      - name: Projeto pelo project.yml (XcodeGen fixado)
+      - &xcodegen_script
+        name: Projeto pelo project.yml (XcodeGen fixado)
         script: |
           ios/ci_scripts/ci_post_clone.sh
-      - name: Certificado e perfil App Store pela API
+      - &signing_script
+        name: Certificado e perfil App Store pela API
         script: |
           keychain initialize
           # Acha o certificado Apple Distribution da chave em CERTIFICATE_PRIVATE_KEY e o perfil App Store do net.orvya.ios
@@ -38,7 +41,8 @@ workflows:
           app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
           keychain add-certificates
           xcode-project use-profiles --project "$XCODE_PROJECT"
-      - name: Número do build (último do TestFlight nesta versão + 1)
+      - &build_number_script
+        name: Número do build (último do TestFlight nesta versão + 1)
         script: |
           VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
           LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" --pre-release-version "$VERSION" 2>/dev/null || true)"
@@ -46,10 +50,11 @@ workflows:
           BUILD=$((LATEST + 1))
           sed -i '' "s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $BUILD/" ios/Config/Base.xcconfig
           echo "Orvya para iPhone $VERSION ($BUILD)"
-      - name: Archive e .ipa
+      - &build_ipa_script
+        name: Archive e .ipa
         script: |
           xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME" --config Release
-    artifacts:
+    artifacts: &ios_artifacts
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
@@ -59,6 +64,47 @@ workflows:
         submit_to_testflight: true
         beta_groups:
           - Orvya Interno
+
+  # App Store: o mesmo build do TestFlight, enviado também à revisão da App Store assim que a Apple termina de processá-lo.
+  # Disparo: tag `ios-store-v<versão>` igual ao MARKETING_VERSION do Base.xcconfig (ex.: ios-store-v1.0.5) ou manual.
+  # Antes, a versão precisa estar completa no App Store Connect (textos, capturas, classificação etária, privacidade,
+  # preço e disponibilidade, contato e conta de demonstração da revisão): o Codemagic só anexa o build e envia.
+  # Envio anterior ainda em revisão é cancelado e substituído. Depois da aprovação, a publicação é manual (release_type).
+  ios-app-store:
+    name: iOS – App Store (revisão)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      app_store_connect: Orvya ASC
+    environment: *ios_environment
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'ios-store-v*'
+          include: true
+    scripts:
+      - *xcodegen_script
+      - name: Tag confere com a versão
+        script: |
+          VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
+          if [ -n "${CM_TAG:-}" ] && [ "${CM_TAG#ios-store-v}" != "$VERSION" ]; then
+            echo "A tag $CM_TAG não confere com MARKETING_VERSION = $VERSION em ios/Config/Base.xcconfig."; exit 1
+          fi
+          echo "Orvya para iPhone $VERSION vai para a revisão da App Store."
+      - *signing_script
+      - *build_number_script
+      - *build_ipa_script
+    artifacts: *ios_artifacts
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        beta_groups:
+          - Orvya Interno
+        submit_to_app_store: true
+        cancel_previous_submissions: true
+        release_type: MANUAL
 
   # Capturas da App Store (6,9"): o teste AppStoreScreenshots roda no simulador do iPhone 17 Pro Max contra a produção,
   # com a conta do Escritório de Avaliação (dados fictícios), e as imagens vão direto para a versão do Base.xcconfig no
