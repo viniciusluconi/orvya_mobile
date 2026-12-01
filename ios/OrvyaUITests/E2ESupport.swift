@@ -27,6 +27,7 @@ enum E2E {
         let (_, pw) = try requireServer()
         let account: String
         if let email { account = email } else { account = E2E.email }
+        app.openEmailLogin()
         let field = app.textFields["login.email"]
         XCTAssertTrue(field.waitForExistence(timeout: 30), "tela de entrada")
         field.tap()
@@ -204,5 +205,21 @@ enum Shell {
         }
         XCTAssertTrue(element.waitForExistence(timeout: 10), "item \(item) da conta", file: file, line: line)
         element.tap()
+    }
+}
+
+extension XCUIApplication {
+    /// Das boas-vindas até a entrada por e-mail e senha: "Já tenho uma conta" › folha Entrar › "Usar e-mail e senha".
+    /// Já na entrada por e-mail (ou sem as boas-vindas na tela), não faz nada.
+    @discardableResult
+    func openEmailLogin(timeout: TimeInterval = 30) -> Bool {
+        if textFields["login.email"].exists { return true }
+        let welcome = buttons["welcome.login"]
+        guard welcome.waitForExistence(timeout: timeout) else { return textFields["login.email"].exists }
+        welcome.tap()
+        let email = buttons["authSheet.email"]
+        guard email.waitForExistence(timeout: 10) else { return false }
+        email.tap()
+        return textFields["login.email"].waitForExistence(timeout: 10)
     }
 }

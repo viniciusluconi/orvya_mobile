@@ -23,6 +23,89 @@ public struct ResetChallenge: Decodable, Sendable, Equatable {
     public let resendAt: Date?
 }
 
+/// Cadastro pendente: o código de seis dígitos foi enviado ao e-mail e vale até `expiresAt`.
+public struct SignupChallenge: Decodable, Sendable, Equatable, Hashable {
+    public let token: String
+    public let email: String?
+    public let phone: String?
+    public let expiresAt: Date?
+    public let resendAt: Date?
+}
+
+/// Cadastro do escritório pelo app (`POST /auth/signup`): nome, e-mail, celular e senha. A origem marca o canal, para o
+/// cadastro feito no iPhone aparecer como tal nos relatórios de aquisição.
+public struct SignupRequest: Encodable, Sendable, Equatable {
+    public let name: String
+    public let email: String
+    public let phone: String
+    public let password: String
+    public let officeName: String?
+    public let origin: [String: String]
+
+    public init(name: String, email: String, phone: String, password: String, officeName: String? = nil) {
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.email = Self.normalizedEmail(email)
+        self.phone = ProfileRules.mobileDigits(phone)
+        self.password = password
+        let office = officeName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.officeName = office.isEmpty ? nil : office
+        origin = ["utm_source": "ios-app"]
+    }
+
+    /// Senha mínima do servidor (`Password::PASSWORD_MIN_LENGTH`).
+    public static let minimumPasswordLength = 6
+
+    public static func normalizedEmail(_ value: String) -> String {
+        value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// E-mail com cara de e-mail (algo@dominio.tld, sem espaços), para liberar o "Continuar". A validação de verdade é a
+    /// do servidor, que responde no campo `email`.
+    public static func isPlausibleEmail(_ value: String) -> Bool {
+        let email = normalizedEmail(value)
+        guard !email.contains(where: \.isWhitespace) else { return false }
+        let parts = email.split(separator: "@", omittingEmptySubsequences: false)
+        guard parts.count == 2, !parts[0].isEmpty else { return false }
+        let domain = parts[1].split(separator: ".", omittingEmptySubsequences: false)
+        return domain.count >= 2 && domain.allSatisfy { !$0.isEmpty }
+    }
+
+}
+
+/// Provedor do cadastro e do login social no app.
+public enum SignupProvider: String, Sendable, Hashable {
+    case google, apple
+}
+
+/// "Continuar com o Google/Apple" no app (`POST /auth/{google,apple}/app/signup/start`): a conta já ligada entra (sessão
+/// aberta nesta resposta, com `redirectTo`); sem conta, `signup` traz a identidade cifrada para a última etapa.
+public struct ProviderSignupStart: Decodable, Sendable, Equatable {
+    public struct Pending: Decodable, Sendable, Equatable, Hashable {
+        /// Identidade verificada e cifrada pelo servidor (vale 30 minutos), devolvida na última etapa.
+        public let token: String
+        public let email: String
+        public let name: String
+    }
+
+    public let redirectTo: String?
+    public let signup: Pending?
+}
+
+/// Última etapa do cadastro com o Google ou a Apple no app: nome e celular, com a identidade de `ProviderSignupStart`.
+public struct ProviderSignupRequest: Encodable, Sendable, Equatable {
+    public let signupToken: String
+    public let name: String
+    public let phone: String
+    public let origin: [String: String]
+
+    public init(signupToken: String, name: String, phone: String) {
+        self.signupToken = signupToken
+        self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.phone = ProfileRules.mobileDigits(phone)
+        origin = ["utm_source": "ios-app"]
+    }
+}
+
 public struct InviteInfo: Decodable, Sendable, Equatable {
     public let email: String
     public let name: String?
@@ -98,6 +181,43 @@ public struct AuthService: Sendable {
     public func googleAppSignIn(idToken: String) async throws -> LoginResult {
         struct Body: Encodable { let idToken: String }
         return try await client.send(.post("/auth/google/app/token", Body(idToken: idToken)))
+    }
+
+    /// Cadastro, passo 1: cria o cadastro pendente e envia o código de seis dígitos ao e-mail.
+    public func signup(_ request: SignupRequest) async throws -> SignupChallenge {
+        try await client.send(.post("/auth/signup", request))
+    }
+
+    /// Cadastro, passo 2: o código confirma o e-mail, cria o escritório e abre a sessão (cookies nesta resposta). O app
+    /// pede a sessão longa (`remember`), como no login.
+    public func verifySignup(token: String, code: String) async throws -> LoginResult {
+        struct Body: Encodable { let token: String; let code: String; let remember: Bool }
+        return try await client.send(.post("/auth/signup/verify", Body(token: token, code: code.filter(\.isNumber), remember: true)))
+    }
+
+    /// "Continuar com o Google": o ID token do cliente iOS entra na conta ligada ou começa o cadastro.
+    public func googleAppSignupStart(idToken: String) async throws -> ProviderSignupStart {
+        struct Body: Encodable { let idToken: String }
+        return try await client.send(.post("/auth/google/app/signup/start", Body(idToken: idToken)))
+    }
+
+    /// "Continuar com a Apple": o identity token entra na conta ligada ou começa o cadastro. `name`: o nome que a Apple
+    /// entrega só na primeira autorização.
+    public func appleAppSignupStart(identityToken: String, name: String?) async throws -> ProviderSignupStart {
+        struct Body: Encodable { let identityToken: String; let name: String? }
+        let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await client.send(.post("/auth/apple/app/signup/start", Body(identityToken: identityToken, name: trimmed?.isEmpty == false ? trimmed : nil)))
+    }
+
+    /// Última etapa do cadastro com o Google ou a Apple: cria o escritório e abre a sessão longa (cookies nesta resposta).
+    public func completeProviderSignup(_ provider: SignupProvider, _ request: ProviderSignupRequest) async throws -> LoginResult {
+        try await client.send(.post("/auth/\(provider.rawValue)/app/signup", request))
+    }
+
+    /// Reenvia o código (o servidor controla a espera em `resendAt`).
+    public func resendSignup(token: String) async throws -> SignupChallenge {
+        struct Body: Encodable { let token: String }
+        return try await client.send(.post("/auth/signup/resend", Body(token: token)))
     }
 
     public func inviteInfo(token: String) async throws -> InviteInfo {

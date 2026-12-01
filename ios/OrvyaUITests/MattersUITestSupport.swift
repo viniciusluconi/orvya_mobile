@@ -16,6 +16,7 @@ extension XCTestCase {
         app.launchEnvironment["ORVYA_BASE_URL"] = base
         app.launch()
 
+        app.openEmailLogin()
         let email = app.textFields["login.email"]
         XCTAssertTrue(email.waitForExistence(timeout: 20), "tela de entrada", file: file, line: line)
         email.tap()

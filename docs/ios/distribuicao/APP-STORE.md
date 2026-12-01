@@ -82,8 +82,8 @@ APIs com motivo declarado: `UserDefaults` (CA92.1).
 
 ## Conta e login
 
-- Sem cadastro de escritório no app (decisão do dono, 28/11/2026): só entrar, recuperar a senha e aceitar convite. Exclusão da conta em Meu perfil › Excluir minha conta (contrato em `docs/ios/CONTRATOS-BACKEND.md`).
-- Login de terceiros: o app oferece "Entrar com o Google" (pedido do dono, 28/11/2026). O app também oferece "Iniciar sessão com a Apple" (diretriz 4.8), com capability `Sign in with Apple` no App ID `net.orvya.ios`, perfil "Orvya iOS App Store" refeito com o entitlement e chave do Sign in with Apple `8XC3A7PF3G` para revogar o acesso na exclusão da conta (5.1.1(v)). Para a revisão, a conta de demonstração entra com e-mail e senha; a pessoa da revisão pode conectar o ID Apple em Meu perfil › Segurança.
+- Cadastro de escritório no app (decisão do dono, 30/11/2026, que revoga a de 28/11): por e-mail (com o código enviado ao e-mail), com o Google ou com a Apple, como no web. O cadastro é gratuito e não pede pagamento; as telas não mostram preço, plano nem teste grátis (3.1.1). Exclusão da conta em Meu perfil › Excluir minha conta (5.1.1(v), contrato em `docs/ios/CONTRATOS-BACKEND.md`).
+- Login de terceiros: a folha Entrar (o "Já tenho uma conta", único botão das boas-vindas) oferece "Continuar com o Google" (pedido do dono, 28/11/2026) e, ao lado e no mesmo tamanho, o botão oficial "Continuar com a Apple" (diretriz 4.8, também no cadastro), com capability `Sign in with Apple` no App ID `net.orvya.ios`, perfil "Orvya iOS App Store" refeito com o entitlement e chave do Sign in with Apple `8XC3A7PF3G` para revogar o acesso na exclusão da conta (5.1.1(v)). Para a revisão, a conta de demonstração entra com e-mail e senha; a pessoa da revisão pode conectar o ID Apple em Meu perfil › Segurança.
 
 ## Modelo comercial e regras de pagamento
 

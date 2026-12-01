@@ -52,6 +52,6 @@ final class PlatformFlowTests: XCTestCase {
 
         app.buttons["portal.sair"].tap()
         app.sheets.buttons["Sair"].firstMatch.tap()
-        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 20), "voltou à tela de entrada")
+        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 20), "voltou às boas-vindas")
     }
 }

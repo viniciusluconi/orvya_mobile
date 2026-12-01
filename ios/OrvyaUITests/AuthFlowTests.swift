@@ -23,7 +23,7 @@ final class AuthFlowTests: XCTestCase {
         for _ in 0..<4 where !(logout.exists && logout.isHittable) { again.swipeUp() }
         XCTAssertTrue(logout.waitForExistence(timeout: 10))
         logout.tap()
-        XCTAssertTrue(again.textFields["login.email"].waitForExistence(timeout: 20), "volta para a entrada")
+        XCTAssertTrue(again.buttons["welcome.login"].waitForExistence(timeout: 20), "volta para as boas-vindas")
     }
 
     @MainActor
@@ -31,6 +31,7 @@ final class AuthFlowTests: XCTestCase {
         let (_, _) = try E2E.requireServer()
         let app = try E2E.app()
         app.launch()
+        app.openEmailLogin()
         let field = app.textFields["login.email"]
         XCTAssertTrue(field.waitForExistence(timeout: 30))
         field.tap()

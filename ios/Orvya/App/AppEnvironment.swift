@@ -20,7 +20,11 @@ final class AppEnvironment {
         let override = isUITesting ? env["ORVYA_BASE_URL"] : nil
         baseURL = URL(string: override ?? configured) ?? URL(string: "https://app.orvya.net")!
         let store: CredentialStore = KeychainCredentialStore(service: isUITesting ? "net.orvya.ios.session.uitests" : "net.orvya.ios.session")
-        if args.contains("-reset-session") { store.clear() }
+        if args.contains("-reset-session") {
+            store.clear()
+            // Os testes começam sem "Último acesso" na folha Entrar.
+            SignInMethod.last = nil
+        }
         credentialStore = store
         client = APIClient(configuration: APIConfiguration(baseURL: baseURL, userAgent: Self.userAgent), store: store)
     }

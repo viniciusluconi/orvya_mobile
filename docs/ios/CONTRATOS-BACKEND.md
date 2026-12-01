@@ -30,7 +30,7 @@ O app usa o cliente OAuth do tipo **iOS** do Google Cloud (bundle `net.orvya.ios
 
 1. `POST /auth/google/app/start` (público, com CSRF) devolve `{ clientId, nonce }`. O nonce fica no Redis (`google:app:nonce:<sha256>`, 10 minutos). Com o login Google desligado: `422 GOOGLE_DISABLED`.
 2. O app abre `accounts.google.com/o/oauth2/v2/auth` numa `ASWebAuthenticationSession`, com o client ID iOS, PKCE S256, `state`, o nonce e o retorno `com.googleusercontent.apps.<id>:/oauth2redirect`. Depois troca o código pelo ID token em `oauth2.googleapis.com/token`, sem segredo.
-3. `POST /auth/google/app/token { idToken }`: o servidor consome o nonce do token, uso único mesmo com dois envios simultâneos. Depois confere assinatura (JWKS do Google), emissor, audiência e `azp` do cliente iOS, validade e nonce, e entra só em conta já ligada (`googleSub`). Não há cadastro de escritório pelo app. A sessão é aberta com `AuthService::startSession` (método `GOOGLE`, persistente) e a resposta é a mesma do login com senha.
+3. `POST /auth/google/app/token { idToken }` (só entrada; desde 01/12/2026 o app usa `POST /auth/google/app/signup/start`, seção "Cadastro no app", e esta rota fica para as versões antigas): o servidor consome o nonce do token, uso único mesmo com dois envios simultâneos. Depois confere assinatura (JWKS do Google), emissor, audiência e `azp` do cliente iOS, validade e nonce, e entra só em conta já ligada (`googleSub`). Não há cadastro de escritório pelo app. A sessão é aberta com `AuthService::startSession` (método `GOOGLE`, persistente) e a resposta é a mesma do login com senha.
 4. Erros: `422 GOOGLE_LOGIN_FAILED` com `details.reason`, um entre `sessao-expirada`, `sem-conta`, `vinculo-necessario`, `desativado`, `email-nao-verificado`, `indisponivel` e `falhou`, e a mensagem igual à da web.
 
 Testes: `GoogleAuthTest::test_app_do_iphone_*`.
@@ -49,3 +49,21 @@ Segue o modelo do Google: entra só a conta já ligada ao ID Apple (`User.appleS
 Revogação, exigida pela App Store: com a chave do Sign in with Apple (`APPLE_SIGNIN_KEY_ID` e `APPLE_SIGNIN_KEY_P8`), o vínculo troca o `authorizationCode` pelo refresh token em `/auth/token`. O token fica guardado cifrado em `User.appleRefreshTokenEnc` e é revogado em `/auth/revoke` ao desconectar, ao trocar de ID Apple e ao excluir a conta, seja pelo próprio usuário ou pelo Super Admin. O client secret é um JWT ES256 da equipe `X23B5MZ5FB` para o bundle. Sem a chave, o login funciona e a revogação fica desligada.
 
 Testes: `AppleAuthTest`.
+
+## Cadastro no app: e-mail, Google e Apple (01/12/2026)
+
+O cadastro do escritório voltou ao iPhone por decisão do dono do produto (30/11/2026), com as mesmas formas do web. O app não guarda cookies além da sessão e do CSRF, então a identidade verificada pelo Google ou pela Apple, que o web guarda num cookie cifrado por 30 minutos, volta cifrada no corpo da resposta e o app a devolve na última etapa (`signupToken`, o mesmo conteúdo do cookie, com a mesma validade).
+
+| Rota | Efeito |
+| --- | --- |
+| `POST /auth/google/app/signup/start { idToken }` | ID token do cliente iOS e nonce de `POST /auth/google/app/start`, conferidos como no login. Conta ligada ao Google: sessão aberta (persistente, como no login do app) e `{ redirectTo }`. Sem conta e com o cadastro aberto: `{ signup: { token, email, name } }`, sem sessão. Com o cadastro fechado: `422 GOOGLE_LOGIN_FAILED` com `reason` `sem-conta`; e-mail já cadastrado sem vínculo: `vinculo-necessario`. |
+| `POST /auth/google/app/signup { signupToken, name, phone, officeName?, attribution?, processVolume?, origin? }` | Conclui como o `POST /auth/google/signup` do web: celular obrigatório, escritório criado na hora, sessão persistente, `201 { redirectTo }`. Identidade ausente, vencida ou adulterada: `422 GOOGLE_SIGNUP_EXPIRED`; conta já criada: `409 GOOGLE_ACCOUNT_EXISTS`. |
+| `POST /auth/apple/app/signup/start { identityToken, name? }` | Identity token do bundle `net.orvya.ios` e nonce de `POST /auth/apple/app/start`. O app pede o nome à Apple (que só o entrega na primeira autorização) e o envia em `name`. Mesmas respostas do Google, com `APPLE_LOGIN_FAILED` e também `sem-email` (a Apple não informou o e-mail). |
+| `POST /auth/apple/app/signup { signupToken, name, phone, ... }` | Conclui como o `POST /auth/apple/signup` do web, com sessão persistente. Erros `APPLE_SIGNUP_EXPIRED` e `APPLE_ACCOUNT_EXISTS`. |
+| `POST /auth/signup/verify { token, code, remember? }` | Campo novo e opcional: com `remember: true` (só o app envia), a sessão do cadastro por e-mail é a persistente de 30 dias, como no login do app; sem ele, a de 24 horas do web. |
+
+O app usa a rota de início na folha Entrar (a única das boas-vindas, por decisão do dono do produto para o iPhone): conta ligada entra; sem conta, a última etapa do cadastro abre com o aviso de que ainda não havia conta, como o web faz no login pelo Google. A origem do cadastro vai como `utm_source=ios-app` (`TenantAttribution`).
+
+Implementação no backend: `GoogleAuthService::appSignupStart` e `AppleAuthService::appSignupStart`; a conclusão reaproveita o `signup` de cada serviço com o token no lugar do cookie, e `AuthService::completeProviderOfficeSignup` e `verifySignup` passaram a aceitar a sessão persistente. Esquema novo: `Schemas::appProviderSignup` (o do web mais `signupToken`).
+
+Testes: `GoogleAuthTest::test_app_do_iphone_cadastra_escritorio_com_o_google_e_a_conta_ligada_entra_direto`, `AppleAuthTest::test_app_do_iphone_cadastra_escritorio_com_a_apple_e_a_conta_ligada_entra_direto` e `SignupTest::test_app_do_iphone_pede_a_sessao_longa_ao_confirmar_o_cadastro`, executados no `review-checks` em 01/12/2026 com o restante de `GoogleAuthTest`, `AppleAuthTest` e `SignupTest` (52 aprovados; Pint e PHPStan sem erros). No app: `AuthSignupTests` (OrvyaKit).

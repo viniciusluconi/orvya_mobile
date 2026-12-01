@@ -12,6 +12,7 @@ enum FinancialUI {
         app.launchArguments = ["-ui-testing", "-reset-session"]
         app.launchEnvironment["ORVYA_BASE_URL"] = base
         app.launch()
+        app.openEmailLogin()
         let field = app.textFields["login.email"]
         XCTAssertTrue(field.waitForExistence(timeout: 20), "tela de entrada")
         field.tap()

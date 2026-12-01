@@ -18,6 +18,7 @@ enum PlatformUI {
         app.launchArguments = ["-ui-testing", "-reset-session"]
         app.launchEnvironment["ORVYA_BASE_URL"] = base
         app.launch()
+        app.openEmailLogin()
         let emailField = app.textFields["login.email"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 20), "tela de entrada", file: file, line: line)
         emailField.tap()

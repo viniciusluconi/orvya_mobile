@@ -9,6 +9,8 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     struct Credential {
         let identityToken: String
         let authorizationCode: String?
+        /// Nome que a Apple entrega só na primeira autorização deste app (pedido no cadastro); nas outras, `nil`.
+        let fullName: String?
     }
 
     struct Failure: LocalizedError {
@@ -22,10 +24,11 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     /// Mantém o pedido vivo até a resposta (o controller não retém o delegate).
     private var controller: ASAuthorizationController?
 
-    /// Devolve `nil` quando a pessoa cancela.
-    func request(nonce: String) async throws -> Credential? {
+    /// Devolve `nil` quando a pessoa cancela. `includeName`: pede também o nome (cadastro), que a Apple só entrega na
+    /// primeira autorização; o vínculo em Meu perfil pede só o e-mail.
+    func request(nonce: String, includeName: Bool = false) async throws -> Credential? {
         let request = ASAuthorizationAppleIDProvider().createRequest()
-        request.requestedScopes = [.email]
+        request.requestedScopes = includeName ? [.fullName, .email] : [.email]
         request.nonce = nonce
         let controller = ASAuthorizationController(authorizationRequests: [request])
         controller.delegate = self
@@ -41,9 +44,10 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
         let apple = authorization.credential as? ASAuthorizationAppleIDCredential
         let token = apple?.identityToken.flatMap { String(data: $0, encoding: .utf8) }
         let code = apple?.authorizationCode.flatMap { String(data: $0, encoding: .utf8) }
+        let name = apple?.fullName.map { PersonNameComponentsFormatter.localizedString(from: $0, style: .default) }
         MainActor.assumeIsolated {
             if let token {
-                finish(.success(Credential(identityToken: token, authorizationCode: code)))
+                finish(.success(Credential(identityToken: token, authorizationCode: code, fullName: name?.isEmpty == false ? name : nil)))
             } else {
                 finish(.failure(Failure(code: "falhou")))
             }
@@ -76,19 +80,22 @@ final class AppleSignIn: NSObject, ASAuthorizationControllerDelegate, ASAuthoriz
     }
 }
 
-/// Botão oficial "Iniciar sessão com a Apple" (exigência das diretrizes de interface), no estilo do tema atual.
+/// Botão oficial da Apple (exigência das diretrizes de interface), no estilo do tema atual: preto no claro e branco no
+/// escuro, ou com contorno (`outline`) no claro, ao lado dos botões contornados da folha Entrar.
 struct AppleSignInButton: UIViewRepresentable {
     var type: ASAuthorizationAppleIDButton.ButtonType = .signIn
     var identifier: String?
     /// Raio dos cantos; na entrada, metade da altura (pílula, como os demais botões do app).
     var cornerRadius: CGFloat = 12
+    var outline = false
     let action: () -> Void
     @Environment(\.colorScheme) private var colorScheme
 
     func makeCoordinator() -> Coordinator { Coordinator(action: action) }
 
     func makeUIView(context: Context) -> ASAuthorizationAppleIDButton {
-        let button = ASAuthorizationAppleIDButton(authorizationButtonType: type, authorizationButtonStyle: colorScheme == .dark ? .white : .black)
+        let style: ASAuthorizationAppleIDButton.Style = colorScheme == .dark ? .white : (outline ? .whiteOutline : .black)
+        let button = ASAuthorizationAppleIDButton(authorizationButtonType: type, authorizationButtonStyle: style)
         button.cornerRadius = cornerRadius
         button.accessibilityIdentifier = identifier
         button.addTarget(context.coordinator, action: #selector(Coordinator.tap), for: .touchUpInside)

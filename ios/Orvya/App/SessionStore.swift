@@ -81,6 +81,7 @@ final class SessionStore {
         _ = try await auth.login(email: email, password: password, remember: true)
         let me = try await auth.me()
         await apply(me)
+        SignInMethod.last = .email
     }
 
     /// Iniciar sessão com a Apple: o identity token de conta já ligada vira a sessão (cookies guardados no Keychain).
@@ -88,6 +89,7 @@ final class SessionStore {
         _ = try await auth.appleAppSignIn(identityToken: identityToken)
         let me = try await auth.me()
         await apply(me)
+        SignInMethod.last = .apple
     }
 
     /// Entrar com o Google: o ID token do cliente iOS vira a sessão (cookies guardados no Keychain).
@@ -95,12 +97,15 @@ final class SessionStore {
         _ = try await auth.googleAppSignIn(idToken: idToken)
         let me = try await auth.me()
         await apply(me)
+        SignInMethod.last = .google
     }
 
-    /// Depois de um fluxo que já abriu a sessão no servidor (cadastro verificado, convite aceito).
-    func didOpenSession() async throws {
+    /// Depois de um fluxo que já abriu a sessão no servidor: cadastro (por e-mail, Google ou Apple), convite aceito ou
+    /// "Continuar com o Google/Apple" numa conta já ligada.
+    func didOpenSession(method: SignInMethod = .email) async throws {
         let me = try await auth.me()
         await apply(me)
+        SignInMethod.last = method
     }
 
     func switchTenant(_ tenantId: String) async throws {
@@ -122,6 +127,7 @@ final class SessionStore {
 
     /// A conta saiu no servidor (as sessões junto): só limpa o aparelho.
     func didDeleteAccount() async {
+        SignInMethod.last = nil
         await signOutLocally(notice: "Sua conta foi excluída.")
     }
 
@@ -164,5 +170,18 @@ final class SessionStore {
         case let .maintenance(message):
             notice = message
         }
+    }
+}
+
+/// Forma de entrar usada por último neste iPhone: a folha "Entrar" marca essa opção com "Último acesso". Fica só no
+/// aparelho (sem nada da conta) e sai com a exclusão da conta.
+enum SignInMethod: String {
+    case email, google, apple
+
+    private static let key = "orvya.auth.lastMethod"
+
+    static var last: SignInMethod? {
+        get { UserDefaults.standard.string(forKey: key).flatMap(SignInMethod.init(rawValue:)) }
+        set { UserDefaults.standard.set(newValue?.rawValue, forKey: key) }
     }
 }
