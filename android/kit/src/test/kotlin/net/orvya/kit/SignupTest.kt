@@ -131,4 +131,18 @@ class SignupTest {
             .exceptionOrNull() as ApiError
         assertTrue(Signup.isExistingAccount(error.fieldMessages["email"]))
     }
+
+    @Test
+    fun publicSettingsDecodeTheOfferFromProduction() = runBlocking {
+        // Resposta real de GET /public/settings (30/11/2026): a oferta vem num objeto com mais campos que o app usa.
+        routes["GET /public/settings"] = { json(200, PRODUCTION_SETTINGS) }
+        val settings = auth().publicSettings()
+        assertTrue(settings.signupEnabled)
+        assertEquals(true, settings.offer?.trialEnabled)
+        assertEquals("São 7 dias grátis para conhecer tudo, sem informar cartão de crédito.", Signup.offerLine(settings.offer))
+    }
+
+    private companion object {
+        const val PRODUCTION_SETTINGS = "{\"offer\": {\"signupEnabled\": true, \"trialEnabled\": true, \"trialDays\": 7, \"trialPlanCode\": \"PROFISSIONAL\", \"cardRequiredForTrial\": false, \"automaticPaidTrialConversion\": false, \"renewal\": \"AUTOMATIC\", \"paymentMethods\": [\"PIX\", \"BOLETO\", \"CREDIT_CARD\"], \"timezone\": \"America/Sao_Paulo\", \"billingExplanation\": \"Sem cart\\u00e3o no cadastro. A contrata\\u00e7\\u00e3o \\u00e9 feita em Plano de uso. Planos pagos t\\u00eam renova\\u00e7\\u00e3o autom\\u00e1tica mensal ou anual, conforme o ciclo escolhido; o anual \\u00e9 cobrado pelo total anual. Cancele a renova\\u00e7\\u00e3o na assinatura. Os dados de cart\\u00e3o s\\u00e3o informados no Asaas.\"}, \"signupEnabled\": true, \"googleLoginEnabled\": true, \"appleLoginEnabled\": true, \"support\": {\"videos\": [{\"url\": \"https://www.youtube.com/watch?v=VMyqihUu1IM\", \"title\": \"Menos rotina, mais advocacia\"}, {\"url\": \"https://www.youtube.com/shorts/iFIzGHd1io8\", \"title\": \"Processos, prazos, clientes, financeiro...\"}], \"helpCenter\": \"https://orvya.net/ajuda\", \"suggestions\": null}}"
+    }
 }
