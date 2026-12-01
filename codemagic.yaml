@@ -69,7 +69,8 @@ workflows:
   # Disparo: tag `ios-store-v<versão>` igual ao MARKETING_VERSION do Base.xcconfig (ex.: ios-store-v1.0.5) ou manual.
   # Antes, a versão precisa estar completa no App Store Connect (textos, capturas, classificação etária, privacidade,
   # preço e disponibilidade, contato e conta de demonstração da revisão): o Codemagic só anexa o build e envia.
-  # Envio anterior ainda em revisão é cancelado e substituído. Depois da aprovação, a publicação é manual (release_type).
+  # Envio anterior ainda em revisão é cancelado e substituído. Aprovada, a versão vai para a loja sozinha (release_type
+  # AFTER_APPROVAL, decisão do dono do produto em 01/12/2026).
   ios-app-store:
     name: iOS – App Store (revisão)
     instance_type: mac_mini_m2
@@ -104,7 +105,7 @@ workflows:
           - Orvya Interno
         submit_to_app_store: true
         cancel_previous_submissions: true
-        release_type: MANUAL
+        release_type: AFTER_APPROVAL
 
   # Capturas da App Store (6,9"): o teste AppStoreScreenshots roda no simulador do iPhone 17 Pro Max contra a produção,
   # com a conta do Escritório de Avaliação (dados fictícios), e as imagens vão direto para a versão do Base.xcconfig no

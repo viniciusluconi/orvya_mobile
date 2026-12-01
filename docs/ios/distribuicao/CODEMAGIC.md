@@ -27,7 +27,8 @@ O Codemagic compila o app num Mac da nuvem dele, assina com certificado e perfil
   ```
   - Antes, a versão precisa estar completa no App Store Connect: descrição, palavras-chave, URLs de suporte e de privacidade, capturas (workflow `ios-screenshots`), classificação etária, privacidade do app, preço e disponibilidade, e contato e conta de demonstração da revisão. O Codemagic só anexa a build e envia; se faltar algo, a Apple recusa o envio e o erro aparece no log do pós-processamento.
   - Se houver um envio anterior ainda em revisão, ele é cancelado e substituído (`cancel_previous_submissions`).
-  - Depois da aprovação, a publicação na loja é manual (`release_type: MANUAL`), no App Store Connect. Para publicar sozinho ao ser aprovado, troque por `AFTER_APPROVAL`.
+  - Aprovada a revisão, a versão vai para a loja sozinha (`release_type: AFTER_APPROVAL`, decisão do dono do produto em 01/12/2026). Para segurar a publicação e lançar à mão no App Store Connect, troque por `MANUAL`.
+  - Em 01/12/2026, a tag `ios-store-v1.0.5` enviada ao GitHub não disparou o build sozinha (o gatilho por tag depende do webhook do GitHub no app do Codemagic). O build foi iniciado à mão em Applications › orvya_ios › Start new build › Build tag (`ios-store-v1.0.5`) › workflow iOS – App Store (revisão). A tag de uma versão já usada existe no remoto: para reenviar a mesma versão, inicie à mão pela `main`.
   - O envio acontece no pós-processamento, depois que o build termina. Ele não gasta minutos e pode levar até 2 horas; acompanhe pelo log do build no Codemagic ou pelos e-mails da Apple.
 
 ## Observações
