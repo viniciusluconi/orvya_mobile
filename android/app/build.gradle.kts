@@ -8,7 +8,7 @@ plugins {
 // Servidor do Orvya: produção por padrão; os testes de ponta a ponta passam outro com -Porvya.baseUrl=...
 val baseUrl = (findProperty("orvya.baseUrl") as String?) ?: "https://app.orvya.net"
 val appVersionCode = ((findProperty("orvya.versionCode") as String?) ?: System.getenv("ORVYA_VERSION_CODE") ?: "1").toInt()
-val appVersionName = (findProperty("orvya.versionName") as String?) ?: "1.0.0"
+val appVersionName = (findProperty("orvya.versionName") as String?) ?: "1.0.1"
 
 android {
     namespace = "net.orvya.android"

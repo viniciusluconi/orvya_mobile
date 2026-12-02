@@ -60,6 +60,20 @@ jobs:
           ORVYA_FCM_PROJECT_ID: ${{ vars.ORVYA_FCM_PROJECT_ID }}
           ORVYA_FCM_API_KEY: ${{ secrets.ORVYA_FCM_API_KEY }}
         run: ./gradlew assembleDebug assembleRelease bundleRelease --console=plain -Porvya.versionCode=${{ github.run_number }}
+      # Cópia do AAB para enviar pelo navegador (limite de 10 MB): sem o mapa do R8 embutido (vai à parte, mapping.txt) e
+      # assinada de novo com a chave de upload.
+      - name: AAB para o Play Console (sem o mapa do R8)
+        if: env.ORVYA_UPLOAD_STORE != ''
+        env:
+          ORVYA_UPLOAD_PASSWORD: ${{ secrets.ORVYA_UPLOAD_PASSWORD }}
+        run: |
+          cd app/build/outputs/bundle/release
+          cp app-release.aab app-release-play.aab
+          zip -q -d app-release-play.aab 'BUNDLE-METADATA/com.android.tools.build.obfuscation/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -digestalg SHA-256 -keystore "$ORVYA_UPLOAD_STORE" \
+            -storepass "$ORVYA_UPLOAD_PASSWORD" -keypass "$ORVYA_UPLOAD_PASSWORD" app-release-play.aab upload
+          jarsigner -verify app-release-play.aab
+          ls -la *.aab
       - name: Lint (Release)
         run: ./gradlew :app:lintRelease --console=plain
       - name: Relatórios
