@@ -4,7 +4,7 @@ import UIKit
 
 /// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Agenda, a de abertura,
 /// Processos, Publicações (com o recurso no plano e a permissão), Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a
-/// folha da rota aberta por cima (módulos do Menu, registros, links e notificações). A raiz da Agenda leva o logotipo do
+/// folha da rota aberta por cima (módulos do Menu, registros, links e notificações). A raiz da Agenda leva o emblema do
 /// Orvya no topo à esquerda.
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
@@ -62,9 +62,9 @@ struct MainShellView: View {
 }
 
 extension View {
-    /// Logotipo horizontal do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura), dentro de uma pílula
-    /// do tamanho de dois botões do cabeçalho (pedido do dono do produto em 30/11/2026). No iOS 26 a pílula é de vidro,
-    /// desenhada pelo próprio logotipo (o vidro compartilhado da barra fica desligado para não dobrar a cápsula).
+    /// Emblema do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura), num círculo do tamanho dos
+    /// botões do cabeçalho (pedido do dono do produto em 02/12/2026). No iOS 26 o círculo é de vidro, desenhado pelo
+    /// próprio emblema (o vidro compartilhado da barra fica desligado para não dobrar o círculo).
     @ViewBuilder func orvyaLogoInBar() -> some View {
         if #available(iOS 26.0, *) {
             toolbar {
@@ -79,30 +79,28 @@ extension View {
     }
 }
 
-/// O logotipo numa pílula do tamanho de dois botões do cabeçalho (88 × 44 pt no vidro do iOS 26; antes dele, 80 × 36 pt
-/// em cinza névoa, como os círculos de 36 pt), com o logotipo na altura que cabe nela (a versão branca no tema escuro vem
-/// do catálogo). A pílula não muda; o logotipo cresceu um pouco (21 pt e 19 pt, antes 18 e 16) e sobe para o corpo das
-/// letras ficar no centro da pílula: a perna do "y" desce abaixo da linha de base e, centrada pela caixa inteira, a
-/// palavra ficava visualmente baixa (pedido do dono do produto em 30/11/2026).
+/// O emblema do Orvya (só o símbolo, sem o nome: pedido do dono do produto em 02/12/2026, no lugar do logotipo de
+/// 30/11/2026) num círculo do tamanho dos botões do cabeçalho: 44 pt no vidro do iOS 26; antes dele, 36 pt em cinza
+/// névoa, como os demais círculos do cabeçalho.
 private struct BarLogo: View {
-    /// Quanto subir o logotipo, em fração da altura: no desenho (`logo.pdf`), o corpo das letras ocupa os 75,5% de cima
-    /// e a perna do "y" o resto; o centro do corpo fica 12,3% da altura acima do centro da caixa.
-    private static let opticalLift: CGFloat = 0.123
-
-    private func logo(height: CGFloat) -> some View {
-        OrvyaLogo(height: height).offset(y: -height * Self.opticalLift)
+    private func emblem(_ size: CGFloat) -> some View {
+        Image("Symbol")
+            .resizable()
+            .scaledToFit()
+            .frame(width: size, height: size)
+            .accessibilityLabel("Orvya")
     }
 
     var body: some View {
         Group {
             if #available(iOS 26.0, *) {
-                logo(height: 21)
-                    .frame(width: 88, height: 44)
-                    .glassEffect(.regular, in: Capsule())
+                emblem(24)
+                    .frame(width: 44, height: 44)
+                    .glassEffect(.regular, in: Circle())
             } else {
-                logo(height: 19)
-                    .frame(width: 80, height: 36)
-                    .background(Color.orvyaSoft, in: Capsule())
+                emblem(20)
+                    .frame(width: 36, height: 36)
+                    .background(Color.orvyaSoft, in: Circle())
                     .frame(height: 44)
             }
         }

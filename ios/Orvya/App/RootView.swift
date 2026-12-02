@@ -90,22 +90,28 @@ struct NoTenantView: View {
 /// Conta só da plataforma (sem escritório): o Super Admin não faz parte do app do iPhone.
 struct PlatformOnlyView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(AppRouter.self) private var router
+    @State private var confirmLogout = false
 
+    /// Quem só tem acesso à plataforma (sem escritório) abre direto no Super Admin do iPhone: consulta do painel e o
+    /// Atendimento completo. Links e pushes do Atendimento abrem em folha, como no app do escritório.
     var body: some View {
+        @Bindable var router = router
         NavigationStack {
-            StateMessageView(title: "Administração da plataforma",
-                             message: "O Super Admin é usado pelo navegador, em app.orvya.net. No iPhone, entre com uma conta vinculada a um escritório.",
-                             systemImage: "desktopcomputer") {
-                Button("Sair") { Task { await session.logout() } }
-                    .buttonStyle(.orvyaSecondary)
-                    .frame(maxWidth: 260)
-                    .padding(.top, 6)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.orvyaCanvas)
-            .navigationTitle("Orvya")
-            // Título compacto e central, como nas demais telas (sem o título grande do sistema).
-            .navigationBarTitleDisplayMode(.inline)
+            SuperAdminHomeView()
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { Group {
+                        Button { confirmLogout = true } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
+                            .accessibilityIdentifier("platform.logout")
+                    }.orvyaHeaderTint() }
+                }
+        }
+        .sheet(item: $router.sheet) { sheet in
+            RouteSheetView(sheet: sheet)
+        }
+        .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
+            Button("Sair", role: .destructive) { Task { await session.logout() } }
+            Button("Cancelar", role: .cancel) {}
         }
     }
 }

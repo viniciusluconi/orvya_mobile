@@ -481,7 +481,7 @@ struct ActivityDetailView: View {
     }
 }
 
-/// Linha sem cartão (cabeçalho e observações), na margem do conteúdo, com a divisória de 3 pt do app embaixo.
+/// Linha sem cartão (cabeçalho e observações), na margem do conteúdo, com a divisória de 1 pt do app embaixo.
 private struct DetailPlainRow: ViewModifier {
     var top: CGFloat = 8
     var bottom: CGFloat = 8
@@ -564,7 +564,7 @@ private struct DetailDateRow: View {
                 .tint(Color.brandPrimary)
                 .accessibilityIdentifier("activities.detalhe.data.seletor")
             if activity.type == .task {
-                Divider()
+                OrvyaDivider()
                 if activity.dueDate != nil {
                     Button("Remover a data", role: .destructive) { close(with: .remove) }
                         .frame(maxWidth: .infinity, minHeight: 44)

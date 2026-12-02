@@ -61,6 +61,13 @@ struct ProfileView: View {
                     NavigationLink { ProfilePrivacyView() } label: { SettingsLabel("Privacidade", systemImage: "hand.raised") }
                         .accessibilityIdentifier("profile.privacy")
                 }
+                if me?.user.isPlatformStaff == true {
+                    // Super Admin no iPhone: consulta do painel e o Atendimento completo (pedido do dono do produto em 02/12/2026).
+                    Section("Plataforma") {
+                        NavigationLink { SuperAdminHomeView() } label: { SettingsLabel("Super Admin", systemImage: "shield.lefthalf.filled") }
+                            .accessibilityIdentifier("account.superadmin")
+                    }
+                }
                 if member?.can(.adminAccess) == true {
                     Section("Escritório") {
                         NavigationLink { AdminHomeView() } label: { SettingsLabel("Configurações do escritório", systemImage: "gearshape") }

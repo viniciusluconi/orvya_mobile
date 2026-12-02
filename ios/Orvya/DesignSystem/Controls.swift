@@ -193,7 +193,7 @@ struct TitleField: View {
                 .accessibilityLabel(label)
             Rectangle()
                 .fill(error == nil ? Color.orvyaLine : Color.statusDanger)
-                .frame(height: 2)
+                .frame(height: OrvyaDivider.thickness)
             FieldErrorText(message: error)
         }
     }
@@ -312,21 +312,22 @@ struct DateChip: View {
     }
 }
 
-/// Divisória única do app (decisão do dono do produto em 30/11/2026): 3 pt em cinza claro (`orvyaDivider`), entre as
-/// linhas das listas, os itens do Menu, as seções e acima das barras fixas. `vertical` para separar lado a lado.
+/// Divisória única do app: 1 pt (pedido do dono do produto em 02/12/2026, no lugar dos 3 pt de 30/11/2026) no cinza das
+/// bordas (`orvyaLine`, o cinza 200 do web), entre as linhas das listas, os itens do Menu, as seções e acima das barras
+/// fixas. `vertical` para separar lado a lado. Toda linha divisória do app usa esta espessura.
 struct OrvyaDivider: View {
-    static let thickness: CGFloat = 3
+    static let thickness: CGFloat = 1
     var vertical = false
 
     var body: some View {
         Rectangle()
-            .fill(Color.orvyaDivider)
+            .fill(Color.orvyaLine)
             .frame(width: vertical ? Self.thickness : nil, height: vertical ? nil : Self.thickness)
             .accessibilityHidden(true)
     }
 }
 
-/// Fundo da linha de lista com a divisória de 3 pt embaixo, entre as margens do app (`OrvyaLayout.margin`). O fundo
+/// Fundo da linha de lista com a divisória de 1 pt embaixo, entre as margens do app (`OrvyaLayout.margin`). O fundo
 /// cobre a célula inteira, então a divisória fica no limite da linha, com o recuo que a linha tiver.
 struct OrvyaRowDividerBackground: View {
     /// Fundo da linha (o realce azul de um item aberto por link, por exemplo); a divisória continua embaixo.
@@ -341,7 +342,7 @@ struct OrvyaRowDividerBackground: View {
 }
 
 extension View {
-    /// Troca o separador fino do sistema pela divisória de 3 pt do app em todas as linhas de uma `List`/`Form`. Vai no
+    /// Troca o separador fino do sistema pela divisória de 1 pt do app em todas as linhas de uma `List`/`Form`. Vai no
     /// `Group` que envolve o conteúdo de cada lista; linha com fundo próprio (`listRowBackground`, ex.: avisos e
     /// indicadores de fundo transparente) fica sem divisória.
     func orvyaRowDividers() -> some View {

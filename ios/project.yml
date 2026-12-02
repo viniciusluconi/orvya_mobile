@@ -63,7 +63,8 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
-        NSCameraUsageDescription: "O Orvya usa a câmera para fotografar documentos e anexá-los a processos, atividades e contatos."
+        NSCameraUsageDescription: "O Orvya usa a câmera para fotografar documentos e anexá-los a processos, atividades, contatos e às conversas do Atendimento."
+        NSMicrophoneUsageDescription: "O Orvya usa o microfone para gravar as mensagens de áudio que você envia pelo Atendimento."
         NSPhotoLibraryAddUsageDescription: "O Orvya salva na sua fototeca as imagens que você baixar dos documentos do escritório."
         NSFaceIDUsageDescription: "O Orvya usa o Face ID para desbloquear o app sem digitar a senha."
         UIBackgroundModes: [remote-notification]

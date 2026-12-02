@@ -273,9 +273,6 @@ struct MatterFormView: View {
                 FieldErrorText(message: err("teamId"))
             }
             Toggle("Processo em segredo de justiça", isOn: $input.judicialSecrecy)
-            if input.judicialSecrecy, session.me?.feature("aiAnalysis") == true {
-                Text("A análise com IA fica desligada para este processo.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-            }
         } header: {
             if group == nil { Text("Responsável e acesso") }
         }

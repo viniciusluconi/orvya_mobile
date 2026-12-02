@@ -175,12 +175,6 @@ final class AccountOfficeIntegrationTests: XCTestCase {
         let usage = try await svc.usage()
         XCTAssertGreaterThan(usage.seats.max, 0)
         XCTAssertGreaterThanOrEqual(usage.usage.users, 4)
-        do {
-            let credits = try await svc.aiCredits()
-            if !credits.active { XCTAssertNil(credits.balance) }
-        } catch let e as APIError {
-            XCTAssertEqual(e.status, 403, "\(e)")
-        }
     }
 
     func testLogoUploadAndRemove() async throws {

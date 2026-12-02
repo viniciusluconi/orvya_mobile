@@ -37,7 +37,8 @@ final class PushCoordinator: NSObject {
     func sessionDidStart(_ me: Me) {
         registeredForSession = false
         currentTenantId = me.tenant?.id
-        sessionAllowsPush = !me.isPortal && me.impersonation == nil && me.tenant != nil
+        // A equipe da plataforma também recebe push sem escritório (mensagens novas do Atendimento).
+        sessionAllowsPush = !me.isPortal && me.impersonation == nil && (me.tenant != nil || me.user.isPlatformStaff)
         guard sessionAllowsPush, !AppEnvironment.shared.isUITesting else { return }
         Task {
             await refreshAuthorization()
@@ -104,7 +105,10 @@ final class PushCoordinator: NSObject {
                 await AlertsBadge.shared.refresh()
             }
         }
-        if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
+        if let conversationId = payload.supportConversationId {
+            // Mensagem do Atendimento: abre a conversa (sem aviso a marcar como lido).
+            if SupportChatPresence.openConversationId != conversationId { router?.navigate(to: .supportConversation(id: conversationId)) }
+        } else if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
             router?.open(link: link)
         } else if let matterId = payload.movementMatterId {
             router?.navigate(to: .matter(id: matterId, tab: "events"))
@@ -117,6 +121,10 @@ final class PushCoordinator: NSObject {
 extension PushCoordinator: UNUserNotificationCenterDelegate {
     /// Com o app aberto o aviso também aparece como banner, e o contador da aba Notificações é atualizado na hora.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        // Mensagem do Atendimento com a própria conversa aberta: ela já aparece na tela, sem banner.
+        let conversationId = notification.request.content.userInfo["supportConversationId"] as? String
+        if let conversationId, await SupportChatPresence.isOpen(conversationId) { return [] }
+        if conversationId != nil { return [.banner, .list, .sound] }
         await refreshBadge()
         return [.banner, .list, .sound, .badge]
     }
@@ -140,4 +148,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
+}
+
+/// Conversa do Atendimento aberta na tela (o push dela não mostra banner nem reabre a conversa).
+@MainActor
+enum SupportChatPresence {
+    static var openConversationId: String?
+
+    static func isOpen(_ id: String) -> Bool { openConversationId == id }
 }

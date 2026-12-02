@@ -1,6 +1,6 @@
 import XCTest
 
-/// Fluxos de Cálculos, Relatórios, Painéis e Análise com IA contra o backend real do CI (seed de demonstração).
+/// Fluxos de Cálculos, Relatórios e Painéis contra o backend real do CI (seed de demonstração).
 final class CalculationsFlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -108,22 +108,5 @@ final class CalculationsFlowTests: XCTestCase {
         field.tap()
         field.typeText("3a 5m 3d + 10a 0m 4d\n")
         XCTAssertTrue(app.staticTexts["= 13a 5m 7d · 4.837 dias"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    func testAiAnalysisListsTasksOrExplainsUnavailability() throws {
-        let app = try CalcUI.launchSignedIn()
-        guard CalcUI.openModule(app, "aiAnalysis") else { throw XCTSkip("Análise com IA não oferecida ao escritório de demonstração.") }
-        let list = app.collectionViews["ai.lista"]
-        let unavailable = app.otherElements["ai.indisponivel"]
-        XCTAssertTrue(list.waitForExistence(timeout: 15) || unavailable.exists)
-        if list.exists {
-            app.buttons["picker.matter"].firstMatch.tap()
-            let first = app.cells.element(boundBy: 0)
-            if first.waitForExistence(timeout: 15) {
-                first.tap()
-                XCTAssertTrue(app.buttons["ai.tarefa.MATTER_SUMMARY"].waitForExistence(timeout: 15))
-            }
-        }
     }
 }

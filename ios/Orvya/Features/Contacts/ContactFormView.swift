@@ -23,7 +23,7 @@ struct ContactFormView: View {
 
     /// Seções do formulário, na ordem da tela (o erro abre a seção recolhida e a rolagem vai até a primeira com erro).
     private enum FormSection: Int {
-        case header, identification, contactPerson, phones, emails, websites, addresses, complementary, otherDocuments, bank, comments, ai
+        case header, identification, contactPerson, phones, emails, websites, addresses, complementary, otherDocuments, bank, comments
     }
 
     @Environment(SessionStore.self) private var session
@@ -139,11 +139,6 @@ struct ContactFormView: View {
                     sectionDivider
                     collapsible("Comentários", systemImage: "text.bubble", isExpanded: $showComments) { comments }
                         .id(FormSection.comments)
-                    if session.me?.flag("aiAnalysisSetup") == true {
-                        sectionDivider
-                        aiSection
-                            .id(FormSection.ai)
-                    }
                 }
                 .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.bottom, 16)
@@ -160,7 +155,7 @@ struct ContactFormView: View {
         }
     }
 
-    /// Divisória entre as seções (a de 3 pt do app).
+    /// Divisória entre as seções (a de 1 pt do app).
     private var sectionDivider: some View {
         OrvyaDivider()
     }
@@ -491,18 +486,6 @@ struct ContactFormView: View {
         FieldErrorText(message: err("comments"))
     }
 
-    /// "Não usar IA" (quando o escritório tem a análise com IA configurada).
-    private var aiSection: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ContactSectionHeader(title: "Análise com IA", systemImage: "sparkles")
-            Toggle("O cliente pediu para não usar IA nos dados dele", isOn: Binding(get: { input.aiOptOut ?? false }, set: { input.aiOptOut = $0 }))
-            Text("Marcado, a análise com IA fica desligada nos processos, publicações, andamentos e documentos deste cliente.")
-                .font(.orvya(.footnote))
-                .foregroundStyle(Color.graphite)
-        }
-        .padding(.vertical, 24)
-    }
-
     // MARK: Apoio
 
     /// Seção recolhível do Astrea: o cabeçalho com o chevron azul abre e fecha o conteúdo.
@@ -673,7 +656,6 @@ struct ContactFormView: View {
             return !isPerson || ["cpf", "cnpj", "rg", "stateRegistration"].contains(block) ? .identification : .otherDocuments
         case "bankAccount": return .bank
         case "comments": return .comments
-        case "aiOptOut": return .ai
         default: return .header
         }
     }

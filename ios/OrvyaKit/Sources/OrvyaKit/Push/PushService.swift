@@ -31,11 +31,14 @@ public struct PushPayload: Sendable, Equatable {
     public let tenantId: String?
     public let link: String?
     public let movementMatterId: String?
+    /// Push de mensagem do Atendimento do Super Admin (`SupportPush` do backend): a conversa que o toque abre.
+    public let supportConversationId: String?
 
     public init(userInfo: [AnyHashable: Any]) {
         alertId = userInfo["alertId"] as? String
         tenantId = userInfo["tenantId"] as? String
         link = userInfo["link"] as? String
         movementMatterId = userInfo["movementMatterId"] as? String
+        supportConversationId = userInfo["supportConversationId"] as? String
     }
 }

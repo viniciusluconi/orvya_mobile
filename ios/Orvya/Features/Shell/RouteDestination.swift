@@ -15,8 +15,8 @@ struct RouteDestination: View {
         case let .consultation(id): ConsultationDetailView(id: id)
         case let .charge(id): ChargeDetailView(id: id)
         case let .calculation(id): CalculationDetailView(id: id)
-        case let .aiAnalysis(id): AIAnalysisDetailView(id: id)
         case let .invoice(id): InvoiceDetailView(id: id)
+        case let .supportConversation(id): SupportChatView(conversationId: id)
         case let .module(name): ModuleView(name: name)
         }
     }
@@ -44,12 +44,13 @@ struct ModuleView: View {
         case "honoraries": HonorariesView()
         case "charges": ChargesListView()
         case "calculations": CalculationsHomeView()
-        case "aiAnalysis": AIAnalysisListView()
         case "reports": ReportsView()
         case "dashboards": DashboardsView()
         case "admin": AdminHomeView()
         case "plan": PlanUsageView()
         case "support": SupportView()
+        case "superadmin": SuperAdminHomeView()
+        case "superadminSupport": SupportInboxView()
         default: EmptyStateView(title: "Página não encontrada", systemImage: "questionmark.folder")
         }
     }

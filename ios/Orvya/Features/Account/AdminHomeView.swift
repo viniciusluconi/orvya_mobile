@@ -62,7 +62,6 @@ struct AdminOfficeView: View {
     @State private var confirmRemoveLogo = false
     @State private var runner = ActionRunner()
     @State private var danger: Danger?
-    @State private var ai: OfficeAiSettings?
 
     enum Danger: String, Identifiable { case financial, account; var id: String { rawValue } }
 
@@ -91,17 +90,6 @@ struct AdminOfficeView: View {
                     }
                     if let hasLogo = o.hasLogo {
                         logoSection(hasLogo: hasLogo)
-                    }
-                    if session.me?.flag("aiAnalysisSetup") == true, let ai {
-                        Section("Análise com IA") {
-                            Text("Incluída no plano. Ao pedir uma análise, os dados são enviados para \(ai.providerText). Confira o resultado antes de usá-lo.")
-                                .font(.orvya(.footnote))
-                        }
-                    }
-                    if session.me?.flag("aiCredits") == true {
-                        Section {
-                            NavigationLink { AdminAiCreditsView() } label: { Label("Créditos de IA", systemImage: "sparkles") }
-                        }
                     }
                     Section {
                         dangerRow(detail: "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", button: "Limpar dados do financeiro") { danger = .financial }
@@ -145,7 +133,6 @@ struct AdminOfficeView: View {
         }
         .task {
             if state.value == nil { state = .loading; await load() }
-            if session.me?.flag("aiAnalysisSetup") == true { ai = try? await service.aiSettings() }
         }
         .onChange(of: logoItem) { _, item in
             guard let item else { return }
@@ -353,92 +340,6 @@ struct AdminOfficeFormSheet: View {
             await session.refresh()
             dismiss()
         }
-    }
-}
-
-// MARK: - Créditos de IA (consulta)
-
-/// Saldo, origem dos créditos, custo de cada tarefa e extrato. A compra de pacotes e o pagamento de pedidos não entram
-/// no iOS (App Review 3.1.1).
-struct AdminAiCreditsView: View {
-    @Environment(SessionStore.self) private var session
-    @State private var state: LoadState<OfficeAiCredits> = .idle
-
-    var body: some View {
-        AccountLoadView(state: state, retry: load) { s in
-            List {
-                Group {
-                    if !s.active {
-                        EmptyStateView(title: "Créditos de IA desligados", message: "A análise com IA do escritório não usa créditos.", systemImage: "sparkles")
-                            .listRowBackground(Color.clear)
-                    } else {
-                        let tz = session.me?.timeZone ?? .saoPaulo
-                        Section {
-                            LabeledContent("Saldo", value: OfficeAiCredits.credits(s.balance ?? 0))
-                            LabeledContent("Franquia do plano", value: s.monthly.map { "\(OfficeAiCredits.credits($0)) por mês\(s.planName.map { " (\($0))" } ?? ""), renova em \(BR.date(s.renewsAt, timeZone: tz))" } ?? "Sem franquia mensal")
-                            LabeledContent("Usados neste mês", value: OfficeAiCredits.credits(s.usedThisMonth ?? 0))
-                        } footer: {
-                            if (s.balance ?? 0) == 0 {
-                                Text("O escritório está sem créditos. A franquia do plano renova na data indicada.")
-                            }
-                        }
-                        if let buckets = s.buckets, !buckets.isEmpty {
-                            Section {
-                                ForEach(buckets) { b in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(b.sourceLabel + ((b.note?.nilIfBlank != nil && b.source != "PLAN") ? " · \(b.note!)" : ""))
-                                        Text("\(BR.integer(b.remaining)) de \(OfficeAiCredits.credits(b.amount))\(b.expiresAt.map { " · vence em \(BR.dateTime($0, timeZone: tz))" } ?? "")")
-                                            .font(.orvya(.caption)).foregroundStyle(Color.graphite)
-                                    }
-                                }
-                            } header: {
-                                Text("De onde vêm os créditos")
-                            } footer: {
-                                Text("O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.")
-                            }
-                        }
-                        if let costs = s.costs, !costs.isEmpty {
-                            Section {
-                                ForEach(costs) { c in LabeledContent(c.label, value: c.text) }
-                            } header: {
-                                Text("Quanto cada tarefa usa")
-                            } footer: {
-                                Text("A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.")
-                            }
-                        }
-                        if let movements = s.movements, !movements.isEmpty {
-                            Section("Extrato") {
-                                ForEach(movements) { m in
-                                    HStack(alignment: .top) {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(m.kindLabel + (m.taskLabel.map { " · \($0)" } ?? "")).font(.orvya(.subheadline, weight: .semibold))
-                                            let sub = [m.kind != "DEBIT" ? m.note : nil, m.userName].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
-                                            if !sub.isEmpty { Text(sub).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
-                                            Text(BR.dateTime(m.createdAt, timeZone: tz)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
-                                        }
-                                        Spacer()
-                                        Text(m.amount > 0 ? "+\(m.amount)" : "\(m.amount)")
-                                            .monospacedDigit()
-                                            .foregroundStyle(m.amount < 0 ? Color.statusDanger : Color.statusSuccess)
-                                    }
-                                    .accessibilityElement(children: .combine)
-                                }
-                            }
-                        }
-                    }
-                }
-                .orvyaRowDividers()
-            }
-            .orvyaCanvas()
-            .refreshable { await load() }
-        }
-        .navigationTitle("Créditos de IA")
-        .navigationBarTitleDisplayMode(.inline)
-        .task { if state.value == nil { state = .loading; await load() } }
-    }
-
-    private func load() async {
-        state = await accountFetch(state) { try await OfficeAdminService(client: session.client).aiCredits() }
     }
 }
 

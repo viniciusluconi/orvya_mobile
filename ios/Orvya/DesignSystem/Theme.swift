@@ -177,8 +177,8 @@ enum OrvyaChrome {
         toolbar.compactScrollEdgeAppearance = tools
 
         if #unavailable(iOS 26.0) {
-            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a divisória de 3 pt do app por cima (imagem
-            // modelo de 3 pt tingida pela cor da divisória, que acompanha o tema).
+            // Antes do vidro do iOS 26: barra de abas opaca e branca, com a divisória de 1 pt do app por cima (imagem
+            // modelo de 1 pt tingida pela cor da divisória, que acompanha o tema).
             let tabs = UITabBarAppearance()
             tabs.configureWithOpaqueBackground()
             tabs.backgroundColor = .orvyaCanvas
@@ -186,7 +186,7 @@ enum OrvyaChrome {
                 UIColor.black.setFill()
                 context.fill(CGRect(x: 0, y: 0, width: 1, height: OrvyaDivider.thickness))
             }.withRenderingMode(.alwaysTemplate)
-            tabs.shadowColor = .orvyaDivider
+            tabs.shadowColor = .orvyaLine
             UITabBar.appearance().standardAppearance = tabs
             UITabBar.appearance().scrollEdgeAppearance = tabs
         }

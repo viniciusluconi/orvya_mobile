@@ -34,7 +34,7 @@ enum AppDestination: String, Hashable, CaseIterable {
     case matters, agenda, publications
     case contacts, consultations, documents, lawsuitSearch, odsign
     case financial, charges, honoraries
-    case calculations, aiAnalysis, reports, dashboards
+    case calculations, reports, dashboards
     case admin, plan
 
     /// Nome do módulo nas rotas `.module(...)`, no `ModuleView` e nos identificadores de teste (`more.<módulo>`).
@@ -45,7 +45,6 @@ enum AppDestination: String, Hashable, CaseIterable {
         // A Área de trabalho (Início) saiu do app: os links dela abrem a Agenda.
         case "workspace", "activities", "calendar": self = .agenda
         case "lawsuit-search": self = .lawsuitSearch
-        case "ai-analysis", "analise-ia": self = .aiAnalysis
         default:
             guard let d = AppDestination(rawValue: module) else { return nil }
             self = d
@@ -66,7 +65,6 @@ enum AppDestination: String, Hashable, CaseIterable {
         case .charges: "Cobranças"
         case .honoraries: "Honorários e despesas"
         case .calculations: "Cálculos"
-        case .aiAnalysis: "Análise com IA"
         case .reports: "Relatórios"
         case .dashboards: "Painéis"
         case .admin: "Configurações"
@@ -88,7 +86,6 @@ enum AppDestination: String, Hashable, CaseIterable {
         case .financial, .honoraries: .symbol("dollarsign")
         case .charges: .symbol("qrcode")
         case .calculations: .asset("IconCalculator")
-        case .aiAnalysis: .symbol("sparkles")
         case .reports: .symbol("chart.bar.doc.horizontal")
         case .dashboards: .symbol("chart.line.uptrend.xyaxis")
         case .admin: .symbol("gearshape")
@@ -123,8 +120,9 @@ enum AppRoute: Hashable {
     case consultation(id: String)
     case charge(id: String)
     case calculation(id: String)
-    case aiAnalysis(id: String)
     case invoice(id: String)
+    /// Conversa do Atendimento do Super Admin (push de mensagem nova e link `/superadmin/support?conversation=`).
+    case supportConversation(id: String)
     case module(String)
 }
 
@@ -241,6 +239,15 @@ final class AppRouter {
 
     static func route(fromPath path: String, query: String?) -> AppRoute? {
         let parts = path.split(separator: "/").map(String.init)
+        // Super Admin no iPhone: só o Atendimento tem destino próprio; as demais páginas abrem o painel de consulta.
+        if parts.first == "superadmin" {
+            let items = URLComponents(string: "x:/?\(query ?? "")")?.queryItems ?? []
+            if parts.count > 1, parts[1] == "support" {
+                if let id = items.first(where: { $0.name == "conversation" })?.value, !id.isEmpty { return .supportConversation(id: id) }
+                return .module("superadminSupport")
+            }
+            return .module("superadmin")
+        }
         guard let appIndex = parts.firstIndex(of: "app") ?? (parts.first == "matters" ? -1 : nil) else { return nil }
         let rest = Array(parts.dropFirst(appIndex + 1))
         let items = URLComponents(string: "x:/?\(query ?? "")")?.queryItems ?? []
@@ -267,7 +274,6 @@ final class AppRouter {
         case "consultations": return id.map { .consultation(id: $0) } ?? .module("consultations")
         case "charges": return id.map { .charge(id: $0) } ?? .module("charges")
         case "calculations": return id.map { .calculation(id: $0) } ?? .module("calculations")
-        case "ai-analysis", "analise-ia": return id.map { .aiAnalysis(id: $0) } ?? .module("aiAnalysis")
         default: return .module(first)
         }
     }

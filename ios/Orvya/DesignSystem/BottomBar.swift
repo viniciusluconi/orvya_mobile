@@ -5,7 +5,7 @@ import SwiftUI
 /// do produto em 30/11/2026): sem fundo e sem divisória, as pílulas de vidro flutuam sobre o conteúdo, que rola por trás
 /// delas e se esmaece na borda (`safeAreaBar`, por `.orvyaBottomInset`); têm a altura dos botões do cabeçalho (44 pt) e a
 /// largura do texto, encostadas à direita, como a ação de confirmar do topo. Antes do iOS 26, a barra opaca com a
-/// divisória de 3 pt e as pílulas preenchidas em largura total. Fica sempre à mão: sobe junto com o teclado e a lista rola até o fim. Os
+/// divisória de 1 pt e as pílulas preenchidas em largura total. Fica sempre à mão: sobe junto com o teclado e a lista rola até o fim. Os
 /// textos longos encolhem um pouco em vez de quebrar.
 struct BottomActionBar<Content: View>: View {
     @ViewBuilder var content: () -> Content
@@ -42,7 +42,7 @@ struct BottomActionBar<Content: View>: View {
 }
 
 /// Barra da seleção em lote (contagem, "Selecionar todos", o menu de ações, excluir). No iOS 26, uma cápsula de vidro
-/// flutuante, como as barras de ferramentas de baixo do sistema; antes, a barra opaca com a divisória de 3 pt por cima.
+/// flutuante, como as barras de ferramentas de baixo do sistema; antes, a barra opaca com a divisória de 1 pt por cima.
 struct SelectionBottomBar<Content: View>: View {
     @ViewBuilder var content: () -> Content
 

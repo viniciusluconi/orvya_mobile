@@ -190,14 +190,4 @@ public struct OfficeAdminService: Sendable {
     public func deleteHoliday(id: String) async throws {
         try await client.execute(.delete("/holidays/\(id)"))
     }
-
-    // MARK: Análise com IA
-
-    public func aiSettings() async throws -> OfficeAiSettings {
-        try await client.send(.get("/office/ai-analysis"))
-    }
-
-    public func aiCredits() async throws -> OfficeAiCredits {
-        try await client.send(.get("/office/ai-credits"))
-    }
 }

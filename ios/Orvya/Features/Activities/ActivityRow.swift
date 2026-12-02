@@ -38,8 +38,8 @@ struct ActivityRow: View {
 
     @ViewBuilder private var label: some View {
         if bordered {
-            // Como os eventos do Calendário do iPhone: sem fundo e sem recorte (que cortava a barra), a barra na cor do
-            // tipo à esquerda, na altura do texto, e o horário à direita.
+            // Como os eventos do Calendário do iPhone: sem fundo e sem recorte (que cortava a barra), a barra no tom claro
+            // do tipo à esquerda, um pouco mais baixa que o texto, e o horário à direita.
             HStack(alignment: .top, spacing: 12) {
                 blockDetails
                 timeColumn
@@ -49,9 +49,9 @@ struct ActivityRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(activity.type.tint)
-                    .frame(width: 4)
-                    .padding(.vertical, 8)
+                    .fill(activity.type.lightTint)
+                    .frame(width: ActivityTypeBar.width)
+                    .padding(.vertical, ActivityTypeBar.inset)
                     .accessibilityHidden(true)
             }
         } else {

@@ -110,7 +110,6 @@ struct OfficeMenuView: View {
         } else if member?.can(.honorariesAccess) == true && me?.feature("billing") == true {
             out.append(.honoraries)
         }
-        if me?.feature("aiAnalysis") == true { out.append(.aiAnalysis) }
         if member?.can(.adminAccess) == true { out.append(.admin) }
         return out
     }
@@ -131,7 +130,7 @@ struct MenuSectionTitle: View {
     }
 }
 
-/// Linha do Menu: ícone cinza e o nome do módulo em peso médio, sem seta, com a divisória de 3 pt embaixo.
+/// Linha do Menu: ícone cinza e o nome do módulo em peso regular (400), sem seta, com a divisória de 1 pt embaixo.
 struct MenuRow: View {
     let title: String
     let icon: MenuIcon
@@ -145,8 +144,9 @@ struct MenuRow: View {
     }
 }
 
-/// Conteúdo da linha do Menu (ícone de 28 pt em cinza e o nome em peso médio), também usado nas linhas das
-/// Configurações, para as duas listas terem o mesmo desenho.
+/// Conteúdo da linha do Menu (ícone de 28 pt em cinza e o nome em peso regular, sem negrito: nenhum item do Menu passa
+/// do peso 400, pedido do dono do produto em 02/12/2026), também usado nas linhas das Configurações, para as duas listas
+/// terem o mesmo desenho.
 struct MenuRowLabel: View {
     let title: String
     let icon: MenuIcon
@@ -156,7 +156,7 @@ struct MenuRowLabel: View {
             MenuIconView(icon: icon)
                 .foregroundStyle(Color.orvyaIcon)
             Text(title)
-                .font(.orvya(.body, weight: .medium))
+                .font(.orvya(.body, weight: .regular))
                 .foregroundStyle(Color.orvyaInk)
                 .lineLimit(1)
             Spacer(minLength: 8)

@@ -210,7 +210,7 @@ private struct ActivityFormContent: View {
                     }
                     Rectangle()
                         .fill(message == nil ? Color.orvyaLine : Color.statusDanger)
-                        .frame(height: 2)
+                        .frame(height: OrvyaDivider.thickness)
                 }
                 // A barra na cor do tipo à esquerda do título, como o formulário do Calendário do iPhone.
                 .padding(.leading, 14)
