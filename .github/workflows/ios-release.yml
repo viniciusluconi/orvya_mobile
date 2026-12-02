@@ -9,6 +9,11 @@ name: iOS release
 # Desde 29/11/2026 o envio ao TestFlight é pelo Xcode Cloud (docs/ios/distribuicao/XCODE-CLOUD.md); este workflow fica
 # como alternativa manual (Actions › iOS release › Run workflow), sem disparo por tag para não enviar duas vezes.
 on:
+  # Tag `testflight-v<versão>-<build>` (ex.: testflight-v1.0.6-12): gera, assina e envia ao TestFlight pelo próprio
+  # commit marcado, sem depender do workflow estar registrado no branch padrão. Prefixo diferente do `ios-v*` do
+  # Codemagic para o mesmo build não ser enviado duas vezes.
+  push:
+    tags: ['testflight-v*']
   workflow_dispatch:
     inputs:
       upload:
@@ -65,9 +70,9 @@ jobs:
           mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
           echo "$PROFILE" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/orvya-appstore.mobileprovision"
       - name: Versão e build pela tag
-        if: startsWith(github.ref, 'refs/tags/ios-v')
+        if: startsWith(github.ref, 'refs/tags/ios-v') || startsWith(github.ref, 'refs/tags/testflight-v')
         run: |
-          tag="${GITHUB_REF_NAME#ios-v}"; version="${tag%-*}"; build="${tag##*-}"
+          tag="${GITHUB_REF_NAME#ios-v}"; tag="${tag#testflight-v}"; version="${tag%-*}"; build="${tag##*-}"
           sed -i '' "s/^MARKETING_VERSION = .*/MARKETING_VERSION = $version/; s/^CURRENT_PROJECT_VERSION = .*/CURRENT_PROJECT_VERSION = $build/" ios/Config/Base.xcconfig
           grep -E "MARKETING_VERSION|CURRENT_PROJECT_VERSION" ios/Config/Base.xcconfig
       - name: Archive
@@ -85,7 +90,7 @@ jobs:
             -exportPath build/ipa
           ls -la build/ipa
       - name: Enviar ao App Store Connect (TestFlight)
-        if: ${{ startsWith(github.ref, 'refs/tags/ios-v') || inputs.upload }}
+        if: ${{ startsWith(github.ref, 'refs/tags/ios-v') || startsWith(github.ref, 'refs/tags/testflight-v') || inputs.upload }}
         working-directory: ios
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
