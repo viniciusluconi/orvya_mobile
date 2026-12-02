@@ -181,3 +181,9 @@ final class ActionRunner {
 
     func message(for field: String) -> String? { error?.fieldMessages[field] }
 }
+
+/// Liga um diálogo ou folha a um opcional: aberto enquanto há valor; fechar limpa o valor. Mais leve para o compilador
+/// do que o `Binding(get:set:)` escrito em cada tela.
+func isPresent<T>(_ value: Binding<T?>) -> Binding<Bool> {
+    Binding(get: { value.wrappedValue != nil }, set: { if !$0 { value.wrappedValue = nil } })
+}

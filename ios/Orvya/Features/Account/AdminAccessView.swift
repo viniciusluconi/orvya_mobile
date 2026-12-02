@@ -154,52 +154,55 @@ struct AdminMembersList: View {
             await load()
         }
         .hidesTabBar(editMode.isEditing)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { Group {
-                Button { form = .new } label: { Label("Adicionar usuário", systemImage: "person.badge.plus") }
-                    .disabled(readOnly || seats?.hasAvailable == false)
-                    .accessibilityIdentifier("account.novo")
-            }.orvyaHeaderTint() }
-            ToolbarItem(placement: .topBarLeading) { Group {
-                if !readOnly {
-                    Button(editMode == .active ? "OK" : "Selecionar") {
-                        editMode = editMode == EditMode.active ? EditMode.inactive : EditMode.active
-                        selection = []
-                    }
-                }
-            }.orvyaHeaderTint() }
-            ToolbarItemGroup(placement: .bottomBar) {
-                if editMode == .active {
-                    Menu("Ações (\(selection.count))") {
-                        ForEach(bulkActions) { action in bulkButton(action) }
-                    }
-                    .disabled(selection.isEmpty || runner.isRunning)
-                }
-            }
-        }
+        .toolbar { toolbarContent }
         .sheet(item: $form) { target in
             switch target {
             case .new: AdminMemberFormSheet(member: nil) { Task { await load() } }
             case let .edit(m): AdminMemberFormSheet(member: m) { Task { await load() } }
             }
         }
-        .confirmationDialog("Desativar usuário", isPresented: Binding(get: { confirmDeactivate != nil }, set: { if !$0 { confirmDeactivate = nil } }), titleVisibility: .visible, presenting: confirmDeactivate) { m in
+        .confirmationDialog("Desativar usuário", isPresented: isPresent($confirmDeactivate), titleVisibility: .visible, presenting: confirmDeactivate) { m in
             Button("Desativar", role: .destructive) { Task { await setStatus(m, .inactive) } }
             Button("Cancelar", role: .cancel) {}
         } message: { m in
             Text("\(m.name) perderá o acesso ao escritório imediatamente e suas sessões serão encerradas. Os registros dele serão mantidos.")
         }
-        .confirmationDialog("Excluir usuário do escritório", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible, presenting: confirmDelete) { m in
+        .confirmationDialog("Excluir usuário do escritório", isPresented: isPresent($confirmDelete), titleVisibility: .visible, presenting: confirmDelete) { m in
             Button("Excluir usuário", role: .destructive) { Task { await remove(m) } }
             Button("Cancelar", role: .cancel) {}
         } message: { m in
             Text("Excluir o vínculo de \(m.name) agora? O acesso será encerrado imediatamente. Os registros serão mantidos e as responsabilidades serão transferidas para um administrador. O acesso a outros escritórios será preservado.")
         }
-        .confirmationDialog(pendingBulk?.label ?? "", isPresented: Binding(get: { pendingBulk != nil }, set: { if !$0 { pendingBulk = nil } }), titleVisibility: .visible, presenting: pendingBulk) { action in
-            Button(action.label, role: action.destructive ? ButtonRole.destructive : nil) { Task { await runBulk(action) } }
+        .confirmationDialog(pendingBulk?.label ?? "", isPresented: isPresent($pendingBulk), titleVisibility: .visible, presenting: pendingBulk) { action in
+            Button(action.label, role: Self.role(action)) { Task { await runBulk(action) } }
             Button("Cancelar", role: .cancel) {}
         } message: { action in
             Text(action.confirmation ?? "")
+        }
+    }
+
+    /// Adicionar, Selecionar e o menu das ações em lote (fora do `body` para o compilador conferir os tipos a tempo).
+    @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .primaryAction) { Group {
+            Button { form = .new } label: { Label("Adicionar usuário", systemImage: "person.badge.plus") }
+                .disabled(readOnly || seats?.hasAvailable == false)
+                .accessibilityIdentifier("account.novo")
+        }.orvyaHeaderTint() }
+        ToolbarItem(placement: .topBarLeading) { Group {
+            if !readOnly {
+                Button(editMode == .active ? "OK" : "Selecionar") {
+                    editMode = editMode == EditMode.active ? EditMode.inactive : EditMode.active
+                    selection = []
+                }
+            }
+        }.orvyaHeaderTint() }
+        ToolbarItemGroup(placement: .bottomBar) {
+            if editMode == .active {
+                Menu("Ações (\(selection.count))") {
+                    ForEach(bulkActions) { action in bulkButton(action) }
+                }
+                .disabled(selection.isEmpty || runner.isRunning)
+            }
         }
     }
 
@@ -268,7 +271,7 @@ struct AdminMembersList: View {
     /// Ação do menu em lote com a quantidade a que se aplica (fora do `body` para o compilador conferir os tipos a tempo).
     private func bulkButton(_ action: AccountBulkAction<OfficeMember>) -> some View {
         let count: Int = selected.filter(action.applies).count
-        let role: ButtonRole? = action.destructive ? .destructive : nil
+        let role: ButtonRole? = Self.role(action)
         let title: String = "\(action.label) (\(count))"
         return Button(title, role: role) {
             if action.confirmation != nil {
@@ -278,6 +281,10 @@ struct AdminMembersList: View {
             }
         }
         .disabled(count == 0)
+    }
+
+    private static func role(_ action: AccountBulkAction<OfficeMember>) -> ButtonRole? {
+        action.destructive ? ButtonRole.destructive : nil
     }
 
     private func runBulk(_ action: AccountBulkAction<OfficeMember>) async {
@@ -544,14 +551,14 @@ struct AdminPortalClientsList: View {
             }
         }
         .sheet(isPresented: $adding) { AdminPortalClientSheet { Task { await load() } } }
-        .confirmationDialog("Desativar acesso ao portal", isPresented: Binding(get: { confirmDeactivate != nil }, set: { if !$0 { confirmDeactivate = nil } }), titleVisibility: .visible, presenting: confirmDeactivate) { c in
+        .confirmationDialog("Desativar acesso ao portal", isPresented: isPresent($confirmDeactivate), titleVisibility: .visible, presenting: confirmDeactivate) { c in
             Button("Desativar", role: .destructive) { Task { await setStatus(c, .inactive) } }
             Button("Cancelar", role: .cancel) {}
         } message: { c in
             Text("\(c.displayName) perderá o acesso ao Portal do Cliente.")
         }
-        .confirmationDialog(pendingBulk?.label ?? "", isPresented: Binding(get: { pendingBulk != nil }, set: { if !$0 { pendingBulk = nil } }), titleVisibility: .visible, presenting: pendingBulk) { action in
-            Button(action.label, role: action.destructive ? ButtonRole.destructive : nil) { Task { await runBulk(action) } }
+        .confirmationDialog(pendingBulk?.label ?? "", isPresented: isPresent($pendingBulk), titleVisibility: .visible, presenting: pendingBulk) { action in
+            Button(action.label, role: Self.role(action)) { Task { await runBulk(action) } }
             Button("Cancelar", role: .cancel) {}
         } message: { action in
             Text(action.confirmation ?? "")
@@ -595,7 +602,7 @@ struct AdminPortalClientsList: View {
     /// Ação do menu em lote com a quantidade a que se aplica (fora do `body` para o compilador conferir os tipos a tempo).
     private func bulkButton(_ action: AccountBulkAction<OfficeMember>) -> some View {
         let count: Int = selected.filter(action.applies).count
-        let role: ButtonRole? = action.destructive ? .destructive : nil
+        let role: ButtonRole? = Self.role(action)
         let title: String = "\(action.label) (\(count))"
         return Button(title, role: role) {
             if action.confirmation != nil {
@@ -605,6 +612,10 @@ struct AdminPortalClientsList: View {
             }
         }
         .disabled(count == 0)
+    }
+
+    private static func role(_ action: AccountBulkAction<OfficeMember>) -> ButtonRole? {
+        action.destructive ? ButtonRole.destructive : nil
     }
 
     private func runBulk(_ action: AccountBulkAction<OfficeMember>) async {
