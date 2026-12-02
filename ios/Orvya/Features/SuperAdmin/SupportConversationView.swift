@@ -200,7 +200,7 @@ actor SupportMediaCache {
 /// dados do contato), fundo azul claro, balões com a hora e os ✓✓ dentro, dias e eventos em pílulas no centro, e a
 /// barra de mensagens embaixo (emojis, anexos, câmera, áudio pelo microfone e respostas rápidas com "/"). Sem a barra de
 /// abas. Fora da janela de 24 h, a barra vira o "Enviar modelo".
-struct SupportChatView: View {
+struct SupportConversationView: View {
     let conversationId: String
 
     @Environment(SessionStore.self) private var session

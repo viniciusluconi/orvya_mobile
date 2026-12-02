@@ -16,7 +16,7 @@ struct RouteDestination: View {
         case let .charge(id): ChargeDetailView(id: id)
         case let .calculation(id): CalculationDetailView(id: id)
         case let .invoice(id): InvoiceDetailView(id: id)
-        case let .supportConversation(id): SupportChatView(conversationId: id)
+        case let .supportConversation(id): SupportConversationView(conversationId: id)
         case let .module(name): ModuleView(name: name)
         }
     }

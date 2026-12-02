@@ -83,7 +83,7 @@ struct SupportInboxView: View {
             .onChange(of: query) { _, q in if q.isEmpty { Task { await load() } } }
             .hidesTabBar(true)
             .overlay(alignment: .bottomTrailing) { newButton }
-            .navigationDestination(item: $opened) { id in SupportChatView(conversationId: id) }
+            .navigationDestination(item: $opened) { id in SupportConversationView(conversationId: id) }
             .sheet(isPresented: $newChat) {
                 SupportNewConversationSheet { thread in opened = thread.conversation.id; Task { await load() } }
             }
