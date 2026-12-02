@@ -185,7 +185,7 @@ struct AdminMembersList: View {
     @ToolbarContentBuilder private var toolbarContent: some ToolbarContent {
         ToolbarItem(placement: .primaryAction) { Group {
             Button { form = .new } label: { Label("Adicionar usuário", systemImage: "person.badge.plus") }
-                .disabled(readOnly || seats?.hasAvailable == false)
+                .disabled(readOnly || usage?.seats.hasAvailable == false)
                 .accessibilityIdentifier("account.novo")
         }.orvyaHeaderTint() }
         ToolbarItem(placement: .topBarLeading) { Group {
