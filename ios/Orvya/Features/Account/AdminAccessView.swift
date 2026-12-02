@@ -163,7 +163,7 @@ struct AdminMembersList: View {
             ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly {
                     Button(editMode == .active ? "OK" : "Selecionar") {
-                        editMode = editMode == .active ? .inactive : .active
+                        editMode = editMode == EditMode.active ? EditMode.inactive : EditMode.active
                         selection = []
                     }
                 }
@@ -520,7 +520,7 @@ struct AdminPortalClientsList: View {
             ToolbarItem(placement: .topBarLeading) { Group {
                 if !readOnly {
                     Button(editMode == .active ? "OK" : "Selecionar") {
-                        editMode = editMode == .active ? .inactive : .active
+                        editMode = editMode == EditMode.active ? EditMode.inactive : EditMode.active
                         selection = []
                     }
                 }

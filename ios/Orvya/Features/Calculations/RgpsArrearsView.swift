@@ -360,12 +360,25 @@ struct RgpsBenefitEditor: View {
 
     private func k(_ key: String) -> String { "\(path).\(key)" }
 
+    /// Espécie do benefício (0: nenhuma escolhida). Separada do `body` para o compilador conferir os tipos a tempo.
+    private var especie: Binding<Int> {
+        let key = k("especie")
+        let model = self.model
+        return Binding<Int>(
+            get: { model.value(key)?.intValue ?? 0 },
+            set: { (code: Int) in
+                let value: JSONValue = code == 0 ? JSONValue.null : JSONValue.number(Double(code))
+                model.set(key, value)
+            }
+        )
+    }
+
     var body: some View {
         let dib = model.value(k("dib"))?.stringValue ?? ""
         Form {
             Group {
                 Section {
-                    Picker("Espécie", selection: Binding(get: { model.value(k("especie"))?.intValue ?? 0 }, set: { model.set(k("especie"), $0 == 0 ? .null : .number(Double($0))) })) {
+                    Picker("Espécie", selection: especie) {
                         Text("Escolha").tag(0)
                         ForEach(RgpsLabels.especies, id: \.code) { e in Text("\(e.code) — \(e.label)").tag(e.code) }
                     }
