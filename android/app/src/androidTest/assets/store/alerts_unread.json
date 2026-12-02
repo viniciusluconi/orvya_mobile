@@ -1,0 +1,29 @@
+{
+  "items": [
+    {"id":"al-1","category":"PUBLICATION","important":true,"title":"Nova publicação no DJEN",
+     "body":"Intimação para apresentar contrarrazões ao recurso de apelação no prazo de 15 dias úteis.",
+     "link":"/app/publications/pub-1","createdAt":"2026-12-02T11:42:00.000Z",
+     "matter":{"id":"m-1","title":"Ana Paula Ribeiro x Banco Meridional S.A.","cnjNumber":"00123456720268260100"},"hearingSuggestions":[]},
+    {"id":"al-2","category":"MOVEMENT","important":false,"title":"Novo andamento: audiência designada",
+     "body":"Designada audiência de instrução para 15/12/2026, às 14:00, na sala 12.",
+     "link":"/app/matters/m-3","createdAt":"2026-12-02T10:15:00.000Z","movementMatterId":"m-3",
+     "matter":{"id":"m-3","title":"Jorge Batista x Transportes Veloz Ltda.","cnjNumber":"00102345520265020031"},
+     "hearingSuggestions":[
+       {"movementId":"mv-3001","event":"SCHEDULED","title":"Audiência de instrução","date":"2026-12-15","time":"14:00",
+        "modality":"PRESENCIAL","courthouse":"Fórum Trabalhista Ruy Barbosa","courtRoom":"Sala 12","confidence":0.92,
+        "excerpt":"Designo audiência de instrução para o dia 15/12/2026, às 14h00.","action":"CREATE","activities":[],"canApply":true}
+     ]},
+    {"id":"al-3","category":"TASK","important":false,"title":"Rafael Monteiro atribuiu uma tarefa a você",
+     "body":"Revisar minuta de acordo – vence em 03/12/2026.",
+     "link":"/app/workspace?activity=a-3","createdAt":"2026-12-01T21:30:00.000Z",
+     "contextLabel":"Construtora Horizonte Ltda. x Município de Campinas","hearingSuggestions":[]},
+    {"id":"al-4","category":"CALENDAR","important":false,"title":"Lembrete: audiência de conciliação hoje às 14:00",
+     "body":"Sala virtual do TJSP. Cliente: Ana Paula Ribeiro.",
+     "link":"/app/workspace?activity=a-1","createdAt":"2026-12-02T09:00:00.000Z","hearingSuggestions":[]},
+    {"id":"al-5","category":"FINANCIAL","important":false,"title":"Fatura nº 128 vencida",
+     "body":"Construtora Horizonte Ltda. – R$ 4.500,00 com vencimento em 30/11/2026.",
+     "link":"/app/financial","createdAt":"2026-12-01T12:00:00.000Z","hearingSuggestions":[]}
+  ],
+  "nextCursor": null,
+  "total": 5
+}

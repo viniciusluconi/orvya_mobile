@@ -1,0 +1,7 @@
+[
+  {"userId":"preview-user","name":"Marina Duarte","email":"marina@duarte.adv.br","profile":"COORDINATOR","isAdmin":true,"status":"ACTIVE"},
+  {"userId":"u-rafael","name":"Rafael Monteiro","email":"rafael@duarte.adv.br","profile":"AUTONOMOUS_LAWYER","isAdmin":false,"status":"ACTIVE"},
+  {"userId":"u-camila","name":"Camila Ferraz","email":"camila@duarte.adv.br","profile":"AUTONOMOUS_LAWYER","isAdmin":false,"status":"ACTIVE"},
+  {"userId":"u-thiago","name":"Thiago Albuquerque","email":"thiago@duarte.adv.br","profile":"SUPERVISED_LAWYER","isAdmin":false,"status":"ACTIVE"},
+  {"userId":"u-beatriz","name":"Beatriz Nogueira","email":"beatriz@duarte.adv.br","profile":"COLLABORATOR","isAdmin":false,"status":"ACTIVE"}
+]

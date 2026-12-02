@@ -1,0 +1,5 @@
+[
+  {"id":"cc-civel","name":"Cível","status":"ACTIVE","entriesCount":48},
+  {"id":"cc-trab","name":"Trabalhista","status":"ACTIVE","entriesCount":21},
+  {"id":"cc-adm","name":"Administrativo","status":"ACTIVE","entriesCount":35}
+]

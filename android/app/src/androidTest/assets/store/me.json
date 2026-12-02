@@ -1,0 +1,8 @@
+{"sessionKind":"APP",
+ "user":{"id":"preview-user","name":"Marina Duarte","nickname":"Marina","email":"marina@duarte.adv.br","platformRole":"NONE","platformAreas":[],"isPrimarySuperAdmin":false,"hasPhoto":false},
+ "tenant":{"id":"preview-tenant","name":"Duarte & Associados","status":"ACTIVE","readOnly":false},
+ "membership":{"userId":"preview-user","profile":"COORDINATOR","isAdmin":true,"canAccessFinancial":true,"canAccessHonoraries":true,"teamIds":["team-civel"]},
+ "memberships":[{"tenantId":"preview-tenant","tenantName":"Duarte & Associados","tenantStatus":"ACTIVE"}],
+ "plan":{"limits":{"planCode":"PRO","planName":"Profissional","maxUsers":10,"monitoredLawsuits":200,"publicationNames":10},"usage":{"users":5,"monitoredLawsuits":42,"publicationNames":3}},
+ "features":{"publications":true,"lawsuitSearch":true,"odsign":true,"aiAnalysis":true,"billing":true,"financial":true},
+ "preferences":{"timezone":"America/Sao_Paulo"}}
