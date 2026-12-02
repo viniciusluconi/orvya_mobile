@@ -171,13 +171,7 @@ struct AdminMembersList: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Menu("Ações (\(selection.count))") {
-                        ForEach(bulkActions) { action in
-                            let count = selected.filter(action.applies).count
-                            Button("\(action.label) (\(count))", role: action.destructive ? ButtonRole.destructive : nil) {
-                                if action.confirmation != nil { pendingBulk = action } else { Task { await runBulk(action) } }
-                            }
-                            .disabled(count == 0)
-                        }
+                        ForEach(bulkActions) { action in bulkButton(action) }
                     }
                     .disabled(selection.isEmpty || runner.isRunning)
                 }
@@ -269,6 +263,21 @@ struct AdminMembersList: View {
     private func remove(_ m: OfficeMember) async {
         let ok = await runner.perform(toasts, success: "Usuário excluído do escritório.") { _ in try await service.removeMember(id: m.id) }
         if ok { await load() }
+    }
+
+    /// Ação do menu em lote com a quantidade a que se aplica (fora do `body` para o compilador conferir os tipos a tempo).
+    private func bulkButton(_ action: AccountBulkAction<OfficeMember>) -> some View {
+        let count: Int = selected.filter(action.applies).count
+        let role: ButtonRole? = action.destructive ? .destructive : nil
+        let title: String = "\(action.label) (\(count))"
+        return Button(title, role: role) {
+            if action.confirmation != nil {
+                pendingBulk = action
+            } else {
+                Task { await runBulk(action) }
+            }
+        }
+        .disabled(count == 0)
     }
 
     private func runBulk(_ action: AccountBulkAction<OfficeMember>) async {
@@ -528,13 +537,7 @@ struct AdminPortalClientsList: View {
             ToolbarItemGroup(placement: .bottomBar) {
                 if editMode == .active {
                     Menu("Ações (\(selection.count))") {
-                        ForEach(bulkActions) { action in
-                            let count = selected.filter(action.applies).count
-                            Button("\(action.label) (\(count))", role: action.destructive ? ButtonRole.destructive : nil) {
-                                if action.confirmation != nil { pendingBulk = action } else { Task { await runBulk(action) } }
-                            }
-                            .disabled(count == 0)
-                        }
+                        ForEach(bulkActions) { action in bulkButton(action) }
                     }
                     .disabled(selection.isEmpty || runner.isRunning)
                 }
@@ -587,6 +590,21 @@ struct AdminPortalClientsList: View {
     private func resend(_ c: OfficeMember) async {
         await runner.perform(toasts, success: "Convite reenviado.") { _ in try await service.resendPortalInvite(id: c.id) }
         await load()
+    }
+
+    /// Ação do menu em lote com a quantidade a que se aplica (fora do `body` para o compilador conferir os tipos a tempo).
+    private func bulkButton(_ action: AccountBulkAction<OfficeMember>) -> some View {
+        let count: Int = selected.filter(action.applies).count
+        let role: ButtonRole? = action.destructive ? .destructive : nil
+        let title: String = "\(action.label) (\(count))"
+        return Button(title, role: role) {
+            if action.confirmation != nil {
+                pendingBulk = action
+            } else {
+                Task { await runBulk(action) }
+            }
+        }
+        .disabled(count == 0)
     }
 
     private func runBulk(_ action: AccountBulkAction<OfficeMember>) async {
