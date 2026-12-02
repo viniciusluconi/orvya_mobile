@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 
 /**
  * Capturas da Play Store: o app real, no tema claro, com dados fictícios do escritório "Duarte & Associados" servidos
- * por um interceptor (assets `store/*.json`), sem rede e sem tocar na produção.
+ * por um interceptor (os JSON em `assets/store`), sem rede e sem tocar na produção.
  */
 @RunWith(AndroidJUnit4::class)
 class StoreScreenshotsTest {
