@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.launch
 import net.orvya.android.AppEnvironment
 import net.orvya.core.R as CoreR
@@ -80,6 +81,7 @@ import net.orvya.feature.activities.AlertsView
 import net.orvya.feature.matters.MattersListView
 import net.orvya.feature.publications.PublicationsListView
 import net.orvya.feature.publications.publicationsBadgeCount
+import net.orvya.feature.publications.refreshPublicationsBadge
 import net.orvya.feature.publications.startPublicationsBadge
 import net.orvya.kit.OfficeAction
 import net.orvya.kit.can
@@ -102,6 +104,15 @@ fun MainShell() {
     }
     LaunchedEffect(session.client) { AlertsBadge.start(session.client) }
     LaunchedEffect(session.client, showsPublications) { if (showsPublications) startPublicationsBadge(session.client) }
+    // Ao voltar ao app, os contadores das abas atualizam na hora, sem esperar a próxima consulta periódica (como no iOS).
+    val badgeScope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
+        badgeScope.launch {
+            AlertsBadge.refresh()
+            refreshPublicationsBadge()
+        }
+        onPauseOrDispose { }
+    }
     NotificationPermissionRequest()
     val tabs = AppTab.entries.filter { it in router.availableTabs }
     val visited = remember { mutableStateOf(setOf(AppTab.AGENDA)) }

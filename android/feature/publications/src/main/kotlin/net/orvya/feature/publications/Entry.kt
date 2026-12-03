@@ -10,6 +10,9 @@ val publicationsBadgeCount: Int get() = PublicationsBadge.received
 /** Inicia a consulta periódica do contador; roda até a tarefa ser cancelada. */
 suspend fun startPublicationsBadge(client: net.orvya.kit.ApiClient) = PublicationsBadge.start(client)
 
+/** Atualização imediata do contador (ao voltar ao app). */
+suspend fun refreshPublicationsBadge() = PublicationsBadge.refresh()
+
 /** Raiz da aba Publicações. */
 @Composable
 fun PublicationsListView() {
