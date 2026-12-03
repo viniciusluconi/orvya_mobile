@@ -353,13 +353,14 @@ private fun Header(d: ActivityDetail, p: ActivityPermissions, center: ActivityAc
     }
 }
 
-/** Só o título grande, com a barra na cor do tipo à esquerda, como o detalhe do evento no Calendário do iPhone. */
+/** Só o título grande, com a barra fina no tom claro do tipo à esquerda, como o detalhe do evento no Calendário do iPhone. */
 @Composable
 private fun TitleRow(a: Activity) {
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(a.type.tint, CircleShape))
-        Spacer(Modifier.width(10.dp))
-        SelectionContainer(Modifier.weight(1f)) {
+        // Como as listas: barra fina no tom claro do tipo, passando um pouco do texto em cima e embaixo.
+        Box(Modifier.width(ActivityTypeBar.width).fillMaxHeight().background(a.type.lightTint, CircleShape))
+        Spacer(Modifier.width(14.dp))
+        SelectionContainer(Modifier.weight(1f).padding(vertical = ActivityTypeBar.inset)) {
             Text(
                 a.title,
                 style = Orvya.type.title.w(FontWeight.Bold).copy(textDecoration = if (a.isDone) TextDecoration.LineThrough else null),

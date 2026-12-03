@@ -581,10 +581,10 @@ private fun TitleField(type: ActivityType, item: ActivityTitleCatalogItem?, lega
                 .semantics { contentDescription = "$label ${text ?: "Selecione um título"}" }
                 .pressDim(onClick = onClick),
         ) {
-            // A barra na cor do tipo à esquerda do título, como o formulário do Calendário do iPhone.
-            Box(Modifier.width(4.dp).fillMaxHeight().background(type.tint, CircleShape))
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // A barra fina no tom claro do tipo à esquerda do título, como nas listas, passando um pouco do texto.
+            Box(Modifier.width(ActivityTypeBar.width).fillMaxHeight().background(type.lightTint, CircleShape))
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f).padding(vertical = ActivityTypeBar.inset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(label, style = Orvya.type.subheadline, color = c.graphite)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
