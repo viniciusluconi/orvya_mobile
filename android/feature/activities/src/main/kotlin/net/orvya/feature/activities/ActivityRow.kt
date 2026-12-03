@@ -89,7 +89,7 @@ internal fun ActivityRow(
     }
 }
 
-/** Bloco da agenda: sem fundo, a barra na cor do tipo à esquerda, na altura do texto, e o horário à direita. */
+/** Bloco da agenda: sem fundo, a barra fina no tom claro do tipo à esquerda, quase da altura do bloco, e o horário à direita. */
 @Composable
 private fun BlockLabel(a: Activity, zone: ZoneId) {
     val c = Orvya.colors
@@ -100,23 +100,28 @@ private fun BlockLabel(a: Activity, zone: ZoneId) {
         if (a.isLate) "Atrasada" else null,
         if (a.isRecurring) "Recorrente" else null,
     ).joinToString(", ")
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(vertical = 8.dp)) {
-        Box(Modifier.width(4.dp).fillMaxHeight().background(a.type.tint, CircleShape))
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f).semantics { stateDescription = status }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                a.title,
-                style = Orvya.type.body.w(FontWeight.SemiBold).copy(textDecoration = if (a.isOpen) null else TextDecoration.LineThrough),
-                color = if (a.isOpen) c.ink else c.graphite,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            (a.matter?.title ?: a.consultation?.subject)?.let { parties ->
-                Text(parties, style = Orvya.type.subheadline, color = c.graphite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    // Como o iOS: a barra fina no tom claro do tipo, quase da altura do bloco (recuo de 4 dp), e o texto a 14 dp dela.
+    Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+        Box(
+            Modifier.align(Alignment.CenterStart).padding(vertical = ActivityTypeBar.inset).width(ActivityTypeBar.width)
+                .fillMaxHeight().background(a.type.lightTint, CircleShape),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp, start = 14.dp)) {
+            Column(Modifier.weight(1f).semantics { stateDescription = status }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    a.title,
+                    style = Orvya.type.body.w(FontWeight.SemiBold).copy(textDecoration = if (a.isOpen) null else TextDecoration.LineThrough),
+                    color = if (a.isOpen) c.ink else c.graphite,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                (a.matter?.title ?: a.consultation?.subject)?.let { parties ->
+                    Text(parties, style = Orvya.type.subheadline, color = c.graphite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
+            Spacer(Modifier.width(12.dp))
+            TimeColumn(a, zone)
         }
-        Spacer(Modifier.width(12.dp))
-        TimeColumn(a, zone)
     }
 }
 
