@@ -17,6 +17,7 @@ import net.orvya.kit.ApiConfiguration
 import net.orvya.kit.Me
 import net.orvya.kit.MemoryCredentialStore
 import net.orvya.kit.OrvyaJson
+import net.orvya.kit.todayIn
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -26,6 +27,8 @@ import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /**
  * Capturas da Play Store: o app real, no tema claro, com dados fictícios do escritório "Duarte & Associados" servidos
@@ -36,8 +39,22 @@ class StoreScreenshotsTest {
     @get:Rule
     val rule = createAndroidComposeRule<androidx.activity.ComponentActivity>()
 
-    private fun asset(name: String): String =
-        InstrumentationRegistry.getInstrumentation().context.assets.open("store/$name.json").bufferedReader().use { it.readText() }
+    /**
+     * Os JSON foram escritos com [FIXTURE_TODAY] como "hoje". A agenda abre rolada no dia de hoje e só compõe os dias perto
+     * da tela, então as datas `AAAA-MM-DD` são deslocadas para que esse dia caia em hoje (no fuso do app): as capturas
+     * continuam atuais e o teste não quebra com a passagem do tempo. Números sem hífen (CNJ) não são tocados.
+     */
+    private val shiftDays = ChronoUnit.DAYS.between(FIXTURE_TODAY, todayIn())
+
+    private fun asset(name: String): String {
+        val raw = InstrumentationRegistry.getInstrumentation().context.assets.open("store/$name.json").bufferedReader().use { it.readText() }
+        return if (shiftDays == 0L) raw else ISO_DATE.replace(raw) { LocalDate.parse(it.value).plusDays(shiftDays).toString() }
+    }
+
+    private companion object {
+        val FIXTURE_TODAY: LocalDate = LocalDate.of(2026, 12, 2)
+        val ISO_DATE = Regex("""(?<!\d)\d{4}-\d{2}-\d{2}(?!\d)""")
+    }
 
     private val routes = mapOf(
         "auth/csrf" to "auth_csrf",
