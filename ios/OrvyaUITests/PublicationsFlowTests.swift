@@ -72,16 +72,16 @@ final class PublicationsFlowTests: XCTestCase {
 
         // Dispensar → Restaurar → Não é do escritório.
         let discard = UI.element(app, "publications.dispensar")
-        reveal(discard, in: app)
         discard.tap()
         UI.confirm(app, "Dispensar")
         let restore = UI.element(app, "publications.restaurar")
         XCTAssertTrue(restore.waitForExistence(timeout: 20), "dispensada pode ser restaurada")
-        reveal(restore, in: app)
         restore.tap()
-        let exclude = UI.element(app, "publications.naoEDoEscritorio")
         XCTAssertTrue(UI.element(app, "publications.concluir").waitForExistence(timeout: 20), "voltou para Recebidas")
-        reveal(exclude, in: app)
+        // "Não é do escritório" fica no menu de mais ações do topo.
+        UI.element(app, "publications.detalhe.mais").tap()
+        let exclude = UI.element(app, "publications.naoEDoEscritorio")
+        XCTAssertTrue(exclude.waitForExistence(timeout: 5), "no menu de mais ações")
         exclude.tap()
         UI.confirm(app, "Excluir do aplicativo")
         XCTAssertTrue(UI.element(app, "toast").waitForExistence(timeout: 20), "aviso de exclusão")

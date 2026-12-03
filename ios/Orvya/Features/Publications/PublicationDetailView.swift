@@ -136,6 +136,7 @@ struct PublicationDetailView: View {
         .orvyaCanvas()
         .listStyle(.insetGrouped)
         .refreshable { await refreshQuietly() }
+        .modifier(PublicationBottomActions(enabled: hasBottomActions) { bottomActions })
         .accessibilityIdentifier("publications.detalhe")
     }
 
@@ -368,44 +369,59 @@ struct PublicationDetailView: View {
 
     // MARK: Tratamento
 
+    /// Concluída: o atalho para o processo, no fim da página. Recebida ou dispensada, as ações ficam nas pílulas fixas
+    /// do rodapé (`bottomActions`) e "Não é do escritório" no menu de mais ações do topo.
     @ViewBuilder private func actionsSection(_ p: Publication) -> some View {
-        if !readOnly {
-            Section {
-                switch p.statusValue ?? .assigned {
-                case .received:
-                    actionButton("Concluir", action: .complete, prominent: true) { requestComplete(p) }
-                        .accessibilityIdentifier("publications.concluir")
-                    actionButton("Dispensar", action: .discard) { confirmDiscard = true }
-                        .accessibilityIdentifier("publications.dispensar")
-                    actionButton("Não é do escritório", action: .exclude, destructive: true) { confirmExclude = true }
-                        .accessibilityIdentifier("publications.naoEDoEscritorio")
-                case .rejected:
-                    actionButton("Restaurar", action: .restore, prominent: true) { Task { await act(.restore) } }
-                        .accessibilityIdentifier("publications.restaurar")
-                    actionButton("Não é do escritório", action: .exclude, destructive: true) { confirmExclude = true }
-                        .accessibilityIdentifier("publications.naoEDoEscritorio")
-                case .assigned:
-                    if let m = p.matter {
-                        RouteLink(AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") }
-                    } else {
-                        Text("Concluída sem processo vinculado.").foregroundStyle(Color.graphite)
-                    }
-                }
+        if p.statusValue == .assigned || p.statusValue == nil {
+            if let m = p.matter {
+                Section { RouteLink(AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") } }
+            } else if !readOnly {
+                Section { Text("Concluída sem processo vinculado.").foregroundStyle(Color.graphite) }
             }
-        } else if p.statusValue == .assigned, let m = p.matter {
-            Section { RouteLink(AppRoute.matter(id: m.id, tab: "events")) { Text("Ver no processo") } }
         }
     }
 
-    private func actionButton(_ title: String, action: PublicationBulkAction, prominent: Bool = false, destructive: Bool = false, perform: @escaping () -> Void) -> some View {
-        Button(role: destructive ? .destructive : nil, action: perform) {
-            HStack {
-                Spacer()
-                if busy == action { ProgressView() } else { Text(title).fontWeight(prominent ? .semibold : .regular) }
-                Spacer()
+    /// Ações da publicação fixas no rodapé, em pílula, no padrão dos botões do app (pedido do dono do produto em
+    /// 03/12/2026): recebida, "Dispensar" e "Concluir"; dispensada, "Restaurar".
+    private var hasBottomActions: Bool {
+        guard !readOnly, let s = publication?.statusValue else { return false }
+        return s == .received || s == .rejected
+    }
+
+    @ViewBuilder private var bottomActions: some View {
+        if let p = publication {
+            switch p.statusValue {
+            case .received:
+                pill("Dispensar", action: .discard, style: .secondary) { confirmDiscard = true }
+                    .accessibilityIdentifier("publications.dispensar")
+                pill("Concluir", action: .complete, style: .primary) { requestComplete(p) }
+                    .accessibilityIdentifier("publications.concluir")
+            case .rejected:
+                pill("Restaurar", action: .restore, style: .primary) { Task { await act(.restore) } }
+                    .accessibilityIdentifier("publications.restaurar")
+            default:
+                EmptyView()
             }
         }
+    }
+
+    private enum PillStyle { case primary, secondary }
+
+    @ViewBuilder private func pill(_ title: String, action: PublicationBulkAction, style: PillStyle, perform: @escaping () -> Void) -> some View {
+        let button = Button(action: perform) {
+            if busy == action { ProgressView().accessibilityLabel(title) } else { Text(title) }
+        }
         .disabled(busy != nil)
+        switch style {
+        case .primary: button.buttonStyle(.orvyaPrimary)
+        case .secondary: button.buttonStyle(.orvyaSecondary)
+        }
+    }
+
+    /// "Não é do escritório" (excluir do aplicativo), no menu de mais ações: recebida ou dispensada, fora da leitura.
+    private var canExclude: Bool {
+        guard !readOnly, let s = publication?.statusValue else { return false }
+        return s == .received || s == .rejected
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
@@ -424,11 +440,12 @@ struct PublicationDetailView: View {
         }
     }
 
-    /// Copiar o número do processo e o texto (antes eram ícones pequenos nos cabeçalhos das seções). O compartilhar do
-    /// texto saiu a pedido do dono do produto (30/11/2026): o app não tem botões de encaminhar conteúdo.
+    /// Mais ações: copiar o número do processo e o texto (antes eram ícones pequenos nos cabeçalhos das seções) e, por
+    /// último, "Não é do escritório" (antes um botão no fim da página). O compartilhar do texto saiu a pedido do dono do
+    /// produto (30/11/2026): o app não tem botões de encaminhar conteúdo.
     @ViewBuilder private func copyMenu(_ p: Publication) -> some View {
         let text = PubText.plain(p.content)
-        if p.processNumber != nil || !text.isEmpty {
+        if p.processNumber != nil || !text.isEmpty || canExclude {
             Menu {
                 if let number = p.processNumber {
                     Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
@@ -438,6 +455,15 @@ struct PublicationDetailView: View {
                 if !text.isEmpty {
                     Button { pubCopy(text, message: "Texto da publicação copiado.", toasts: toasts) } label: {
                         Label("Copiar texto", systemImage: OrvyaIcon.copy)
+                    }
+                }
+                if canExclude {
+                    Section {
+                        Button(role: .destructive) { confirmExclude = true } label: {
+                            Label("Não é do escritório", systemImage: "xmark.bin")
+                        }
+                        .disabled(busy != nil)
+                        .accessibilityIdentifier("publications.naoEDoEscritorio")
                     }
                 }
             } label: {
@@ -583,6 +609,20 @@ struct PublicationDetailView: View {
             if let updated = publication { await loadNeighbors(updated) }
         } catch {
             toasts.error(error)
+        }
+    }
+}
+
+/// Pílulas fixas no rodapé da página só quando há ação (recebida ou dispensada, fora da leitura).
+private struct PublicationBottomActions<Bar: View>: ViewModifier {
+    let enabled: Bool
+    @ViewBuilder var bar: () -> Bar
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.orvyaBottomBar(bar)
+        } else {
+            content
         }
     }
 }
