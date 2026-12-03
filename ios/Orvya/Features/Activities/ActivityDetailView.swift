@@ -187,11 +187,13 @@ struct ActivityDetailView: View {
             .accessibilityValue(a.type.label)
             .accessibilityIdentifier("activities.detalhe.titulo")
             .frame(maxWidth: .infinity, alignment: .leading)
+            // Como as listas: barra fina no tom claro do tipo, passando um pouco do texto em cima e embaixo.
+            .padding(.vertical, ActivityTypeBar.inset)
             .padding(.leading, 14)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(a.type.tint)
-                    .frame(width: 4)
+                    .fill(a.type.lightTint)
+                    .frame(width: ActivityTypeBar.width)
                     .accessibilityHidden(true)
             }
     }

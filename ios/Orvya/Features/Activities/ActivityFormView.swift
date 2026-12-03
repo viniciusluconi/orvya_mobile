@@ -212,12 +212,13 @@ private struct ActivityFormContent: View {
                         .fill(message == nil ? Color.orvyaLine : Color.statusDanger)
                         .frame(height: OrvyaDivider.thickness)
                 }
-                // A barra na cor do tipo à esquerda do título, como o formulário do Calendário do iPhone.
+                // A barra fina no tom claro do tipo à esquerda do título, como nas listas, passando um pouco do texto.
+                .padding(.vertical, ActivityTypeBar.inset)
                 .padding(.leading, 14)
                 .overlay(alignment: .leading) {
                     Capsule()
-                        .fill(type.tint)
-                        .frame(width: 4)
+                        .fill(type.lightTint)
+                        .frame(width: ActivityTypeBar.width)
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
