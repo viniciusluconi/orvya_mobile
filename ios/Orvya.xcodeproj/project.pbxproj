@@ -108,6 +108,7 @@
 		BF84A516EE93239D486B3730 /* DashboardsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47E67C45B86D037BAFD72070 /* DashboardsView.swift */; };
 		C07937893A85F7927744F0EF /* LawsuitSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86329A962DC8CB575F305C02 /* LawsuitSearchView.swift */; };
 		C095F003552A2834AEEC3CD3 /* HonorariesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AEB51091AF79316AA8768D2 /* HonorariesView.swift */; };
+		C0A6FFB5250BFE4635C7B1D0 /* WelcomeOabSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A4A2BDED2C56D1F62D8EFA9 /* WelcomeOabSheet.swift */; };
 		C23A86F59AB76C9D8A254E4E /* OdsignEnvelopeDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3404EFEAB3FC49974BBA5441 /* OdsignEnvelopeDetailView.swift */; };
 		C29397A1E1BCD55167910D37 /* MatterFinancialTab.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DC66C89BE5E9AE741904CF5 /* MatterFinancialTab.swift */; };
 		C5BF7E3E511E4947C8849908 /* PlatformComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DD8CDABFF2F2EE6983089EE /* PlatformComponents.swift */; };
@@ -247,6 +248,7 @@
 		83BDA7128182BB3A117268B4 /* GoogleSignIn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignIn.swift; sourceTree = "<group>"; };
 		86329A962DC8CB575F305C02 /* LawsuitSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LawsuitSearchView.swift; sourceTree = "<group>"; };
 		8886F553A6F9FAF863B8752C /* GlobalSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalSearchView.swift; sourceTree = "<group>"; };
+		8A4A2BDED2C56D1F62D8EFA9 /* WelcomeOabSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeOabSheet.swift; sourceTree = "<group>"; };
 		8F0DBCFC3AB01E790258B116 /* LawsuitSearchDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LawsuitSearchDetailView.swift; sourceTree = "<group>"; };
 		906BF4705600EB28975F628A /* AdminHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdminHomeView.swift; sourceTree = "<group>"; };
 		9184F1CA7D873D27FDFE6EB0 /* AuthComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthComponents.swift; sourceTree = "<group>"; };
@@ -478,6 +480,14 @@
 			path = OrvyaUITests;
 			sourceTree = "<group>";
 		};
+		764810CD13BF04B9B3108FC5 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				8A4A2BDED2C56D1F62D8EFA9 /* WelcomeOabSheet.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
 		81DFE51307614222E31AC924 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -534,6 +544,7 @@
 				E30BD90E7DACCC11F4A16F80 /* Contacts */,
 				EF7B8793EB4A337D94A6610A /* Financial */,
 				E8B85A4E13526C43151BB454 /* Matters */,
+				764810CD13BF04B9B3108FC5 /* Onboarding */,
 				706EB9674F277E7A70C44C31 /* Platform */,
 				33BAE3BB6A33D7F7790EC43D /* Publications */,
 				84564B63444B29E3C1B3A7A7 /* Shell */,
@@ -912,6 +923,7 @@
 				DA9D7BCC31FE6B550B93470B /* Theme.swift in Sources */,
 				2B3F87A622C68837FB50240F /* ToastCenter.swift in Sources */,
 				AB70741E9A1889439B6EDD3E /* Typography.swift in Sources */,
+				C0A6FFB5250BFE4635C7B1D0 /* WelcomeOabSheet.swift in Sources */,
 				BCA35A8E65472D7F5CBF17FB /* WelcomeView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -9,6 +9,7 @@ import UIKit
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
+    @State private var welcomeOab = false
 
     var body: some View {
         @Bindable var router = router
@@ -38,6 +39,13 @@ struct MainShellView: View {
         // A Pesquisa global abre em tela inteira, com a mesma pilha e o mesmo botão de voltar das folhas.
         .fullScreenCover(item: $router.fullScreen) { sheet in
             RouteSheetView(sheet: sheet)
+        }
+        // Boas-vindas pela OAB: no primeiro acesso ao escritório pelo iPhone, a folha abre sozinha (uma vez por pessoa
+        // neste aparelho), como o modal do web; fica para depois se um link ou push já abriu outra tela.
+        .sheet(isPresented: $welcomeOab) { WelcomeOabSheet() }
+        .task {
+            try? await Task.sleep(for: .milliseconds(600))
+            if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
         .onChange(of: showsPublications, initial: true) { _, shows in

@@ -9,6 +9,7 @@ struct OfficeMenuView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
     @State private var confirmLogout = false
+    @State private var welcomeOab = false
 
     init() {}
 
@@ -25,6 +26,11 @@ struct OfficeMenuView: View {
                 ForEach(items, id: \.self) { d in
                     MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
                         .accessibilityIdentifier("more.\(d.module)")
+                }
+                // Enquanto as boas-vindas pela OAB estão pendentes (o lembrete do fim do menu do web).
+                if WelcomeOabGate.pending(session) {
+                    MenuRow(title: "Buscar meus processos pela OAB", icon: .symbol("magnifyingglass.circle")) { welcomeOab = true }
+                        .accessibilityIdentifier("menu.welcomeOab")
                 }
                 MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
                     .accessibilityIdentifier("menu.logout")
@@ -49,6 +55,7 @@ struct OfficeMenuView: View {
             }.orvyaHeaderTint() }
         }
         .accessibilityIdentifier("menu.lista")
+        .sheet(isPresented: $welcomeOab) { WelcomeOabSheet() }
         // Sair pede confirmação para um toque sem querer não encerrar a sessão.
         .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
             Button("Sair", role: .destructive) { Task { await session.logout() } }

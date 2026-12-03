@@ -71,6 +71,25 @@ public struct LawsuitSearchService: Sendable {
         try await client.execute(.post("/lawsuit-monitors/\(id)/retry-auto-import"))
     }
 
+    /// `GET /lawsuit-monitors/welcome-oab`: a busca das boas-vindas pela OAB (nil antes de começar).
+    public func welcomeOabStatus() async throws -> WelcomeOabProgress? {
+        struct R: Decodable { let search: WelcomeOabProgress? }
+        let r: R = try await client.send(.get("/lawsuit-monitors/welcome-oab"))
+        return r.search
+    }
+
+    /// `POST /lawsuit-monitors/welcome-oab` (202): começa a busca dos processos da OAB, com importação e monitoramento
+    /// automáticos; o servidor encerra as boas-vindas (`welcomeOabPending` falso).
+    public func startWelcomeOab(number: String, uf: String) async throws {
+        struct Body: Encodable { let oabNumber: String; let oabUf: String }
+        try await client.execute(.post("/lawsuit-monitors/welcome-oab", Body(oabNumber: number, oabUf: uf)))
+    }
+
+    /// `DELETE /lawsuit-monitors/welcome-oab` (204): "Não tenho OAB", as boas-vindas não voltam em nenhum aparelho.
+    public func declineWelcomeOab() async throws {
+        try await client.execute(.delete("/lawsuit-monitors/welcome-oab"))
+    }
+
     /// `POST /lawsuit-monitors/{id}/pause`.
     public func pause(id: String) async throws -> LawsuitSearch {
         try await client.send(.post("/lawsuit-monitors/\(id)/pause"))

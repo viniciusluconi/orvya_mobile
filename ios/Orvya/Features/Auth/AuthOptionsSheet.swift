@@ -6,7 +6,15 @@ import SwiftUI
 /// pela Apple, a conta já ligada entra direto; sem conta, segue para a última etapa do cadastro (nome e celular), como o
 /// web faz no login pelo Google. O e-mail abre a entrada por e-mail e senha, que tem o cadastro por e-mail no rodapé. A
 /// forma usada da última vez aparece marcada com "Último acesso".
+/// No modo `.signup` ("Primeiros passos", das boas-vindas, como o do ODSign), as mesmas opções levam ao cadastro: o
+/// Google e a Apple seguem para a última etapa (a conta já ligada entra direto) e o e-mail abre o cadastro por e-mail.
 struct AuthOptionsSheet: View {
+    enum Mode: String, Identifiable {
+        case signIn, signup
+        var id: String { rawValue }
+    }
+
+    var mode: Mode = .signIn
     var showGoogle = true
     var lastMethod: SignInMethod?
     /// Fecha a folha e abre a tela cheia seguinte (entrada ou cadastro por e-mail, última etapa com o Google ou a Apple).
@@ -25,7 +33,7 @@ struct AuthOptionsSheet: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Text("Entrar")
+                Text(mode == .signup ? "Primeiros passos" : "Entrar")
                     .font(.orvya(.title2, weight: .bold))
                     .foregroundStyle(Color.orvyaInk)
                     .accessibilityAddTraits(.isHeader)
@@ -107,9 +115,9 @@ struct AuthOptionsSheet: View {
 
     private var emailButton: some View {
         Button {
-            proceed(.emailLogin)
+            proceed(mode == .signup ? .signup : .emailLogin)
         } label: {
-            AuthOptionLabel(title: "Usar e-mail e senha") {
+            AuthOptionLabel(title: mode == .signup ? "Continuar com um e-mail" : "Usar e-mail e senha") {
                 Image(systemName: "envelope")
                     .font(.orvya(.body, weight: .medium))
                     .accessibilityHidden(true)
@@ -118,11 +126,12 @@ struct AuthOptionsSheet: View {
         .buttonStyle(AuthOptionButtonStyle())
         .overlay(alignment: .topTrailing) { badge(.email) }
         .accessibilityValue(isLast(.email) ? "Último acesso" : "")
-        .accessibilityIdentifier("authSheet.email")
+        .accessibilityIdentifier(mode == .signup ? "authSheet.signupEmail" : "authSheet.email")
     }
 
+    /// "Último acesso" só na folha Entrar.
     private func isLast(_ method: SignInMethod) -> Bool {
-        lastMethod == method
+        mode == .signIn && lastMethod == method
     }
 
     @ViewBuilder private func badge(_ method: SignInMethod) -> some View {

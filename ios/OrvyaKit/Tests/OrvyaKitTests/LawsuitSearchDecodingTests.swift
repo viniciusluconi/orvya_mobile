@@ -212,4 +212,22 @@ final class LawsuitSearchDecodingTests: XCTestCase {
         let link = try await svc.detail(id: "monitoring:pm1", limit: 60)
         XCTAssertEqual(link.situation.label, "Monitorando")
     }
+
+    func testWelcomeOabNormalizeAndProgress() throws {
+        XCTAssertEqual(WelcomeOab.normalize(" 123.456 "), "123456")
+        XCTAssertEqual(WelcomeOab.normalize("12345-a"), "12345A")
+        XCTAssertEqual(WelcomeOab.normalize("PR 98/765"), nil, "a UF vai no seletor, não no número")
+        XCTAssertNil(WelcomeOab.normalize("1"))
+        XCTAssertNil(WelcomeOab.normalize("123456789"))
+        XCTAssertNil(WelcomeOab.normalize("12AB"))
+
+        struct R: Decodable { let search: WelcomeOabProgress? }
+        let running = try decode(R.self, #"{"search":{"id":"m1","status":"RUNNING","pending":true,"found":12,"imported":3,"monitored":3,"monitoringFull":false,"failed":0,"errorMessage":null}}"#).search
+        XCTAssertEqual(running?.imported, 3)
+        XCTAssertTrue(running?.searching == true)
+        let done = try decode(R.self, #"{"search":{"id":"m1","status":"DONE","pending":false,"found":12,"imported":12,"failed":0}}"#).search
+        XCTAssertFalse(done?.searching == true)
+        XCTAssertNil(try decode(R.self, #"{"search":null}"#).search)
+    }
+
 }

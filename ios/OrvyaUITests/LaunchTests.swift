@@ -34,6 +34,20 @@ final class LaunchTests: XCTestCase {
         XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 5), "Cancelar volta às boas-vindas")
     }
 
+    func testFirstStepsSheetOffersSignupWithGoogleAppleAndEmail() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 15), "Primeiros passos nas boas-vindas")
+        app.buttons["welcome.start"].tap()
+        XCTAssertTrue(app.staticTexts["Primeiros passos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["login.google"].exists)
+        XCTAssertTrue(app.buttons["login.apple"].exists)
+        XCTAssertTrue(app.buttons["authSheet.signupEmail"].exists)
+        app.buttons["authSheet.signupEmail"].tap()
+        XCTAssertTrue(app.buttons["signup.close"].waitForExistence(timeout: 5), "o e-mail abre o cadastro")
+        app.buttons["signup.close"].tap()
+        XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 5))
+    }
+
     func testEmailLoginScreen() {
         let app = launch()
         XCTAssertTrue(app.openEmailLogin(timeout: 15))

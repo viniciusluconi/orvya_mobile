@@ -1,11 +1,13 @@
 import SwiftUI
 
 /// Boas-vindas do Orvya, a primeira tela sem sessão (aprovada pelo dono do produto em 30/11/2026, a do Android): o
-/// fundo azul do destaque de orvya.net, o logotipo e o título no alto, a Agenda de exemplo no meio e, embaixo, só o
-/// "Já tenho uma conta" (decisão do dono para o iPhone, sem o "Começar agora"), que abre a folha Entrar. A fonte é a do
-/// app (SF Pro), que o dono escolheu para o iPhone.
+/// fundo azul do destaque de orvya.net, o logotipo e o título no alto, a Agenda de exemplo no meio e, embaixo, o
+/// "Primeiros passos" (folha de cadastro com Google, Apple e e-mail, pedido do dono em 03/12/2026, como o do ODSign;
+/// some com o cadastro fechado) e o "Já tenho uma conta", que abre a folha Entrar. A fonte é a do app (SF Pro), que o
+/// dono escolheu para o iPhone.
 struct WelcomeView: View {
     var notice: String?
+    var onStart: (() -> Void)?
     let onSignIn: () -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
@@ -55,10 +57,18 @@ struct WelcomeView: View {
             if let notice {
                 noticeBanner(notice)
             }
+            if let onStart {
+                Button(action: onStart) {
+                    Text("Primeiros passos").frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(WelcomeButtonStyle())
+                .accessibilityIdentifier("welcome.start")
+                .padding(.bottom, 12)
+            }
             Button(action: onSignIn) {
                 Text("Já tenho uma conta").frame(maxWidth: .infinity, minHeight: 56)
             }
-            .buttonStyle(WelcomeButtonStyle())
+            .buttonStyle(WelcomeButtonStyle(outlined: onStart != nil))
             .accessibilityIdentifier("welcome.login")
         }
         .padding(.horizontal, 20)
@@ -91,16 +101,25 @@ struct WelcomeView: View {
     }
 }
 
-/// Pílula de 56 pt da tela azul: branca, com o texto azul e a sombra do layout aprovado.
+/// Pílula de 56 pt da tela azul, como as do ODSign (referência do dono do produto em 03/12/2026): a principal branca,
+/// com o texto escuro e a sombra do layout aprovado; a secundária (`outlined`, o "Já tenho uma conta" abaixo do
+/// "Primeiros passos") sem preenchimento, com o contorno fino e claro e o texto branco.
 private struct WelcomeButtonStyle: ButtonStyle {
+    var outlined = false
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.orvya(.body, weight: .semibold))
-            .foregroundStyle(Color(rgb: 0x006ED5))
+            .foregroundStyle(outlined ? Color.white : Color(rgb: 0x1C1C1E))
             .background {
-                Capsule()
-                    .fill(Color.white)
-                    .shadow(color: Color(rgb: 0x001E46).opacity(0.25), radius: 12, x: 0, y: 10)
+                if outlined {
+                    Capsule()
+                        .strokeBorder(Color.white.opacity(0.4), lineWidth: 1.5)
+                } else {
+                    Capsule()
+                        .fill(Color.white)
+                        .shadow(color: Color(rgb: 0x001E46).opacity(0.25), radius: 12, x: 0, y: 10)
+                }
             }
             .contentShape(Capsule())
             .opacity(configuration.isPressed ? 0.8 : 1)
