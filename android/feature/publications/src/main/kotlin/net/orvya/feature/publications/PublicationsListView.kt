@@ -179,7 +179,7 @@ internal fun PublicationsListScreen() {
 
     suspend fun loadCounts() {
         try {
-            counts = service.counts()
+            counts = service.counts().also { PublicationsBadge.update(it) }
             countsError = null
         } catch (e: ApiError.Cancelled) {
         } catch (e: kotlinx.coroutines.CancellationException) {

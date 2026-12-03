@@ -4,6 +4,12 @@ import androidx.compose.runtime.Composable
 
 // Pontos de entrada do módulo usados pelo :app (RouteDestination e barra de abas).
 
+/** Contador de recebidas da aba Publicações na barra inferior. */
+val publicationsBadgeCount: Int get() = PublicationsBadge.received
+
+/** Inicia a consulta periódica do contador; roda até a tarefa ser cancelada. */
+suspend fun startPublicationsBadge(client: net.orvya.kit.ApiClient) = PublicationsBadge.start(client)
+
 /** Raiz da aba Publicações. */
 @Composable
 fun PublicationsListView() {

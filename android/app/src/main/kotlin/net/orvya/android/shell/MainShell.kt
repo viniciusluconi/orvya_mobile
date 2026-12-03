@@ -79,6 +79,8 @@ import net.orvya.feature.activities.AlertsBadge
 import net.orvya.feature.activities.AlertsView
 import net.orvya.feature.matters.MattersListView
 import net.orvya.feature.publications.PublicationsListView
+import net.orvya.feature.publications.publicationsBadgeCount
+import net.orvya.feature.publications.startPublicationsBadge
 import net.orvya.kit.OfficeAction
 import net.orvya.kit.can
 
@@ -99,6 +101,7 @@ fun MainShell() {
         if (!showsPublications && router.tab == AppTab.PUBLICATIONS) router.select(AppTab.AGENDA)
     }
     LaunchedEffect(session.client) { AlertsBadge.start(session.client) }
+    LaunchedEffect(session.client, showsPublications) { if (showsPublications) startPublicationsBadge(session.client) }
     NotificationPermissionRequest()
     val tabs = AppTab.entries.filter { it in router.availableTabs }
     val visited = remember { mutableStateOf(setOf(AppTab.AGENDA)) }
@@ -117,7 +120,7 @@ fun MainShell() {
                 }
             }
         }
-        if (!chrome.tabBarHidden) TabBar(tabs, router.tab, unread = AlertsBadge.unread) { router.select(it) }
+        if (!chrome.tabBarHidden) TabBar(tabs, router.tab, unread = AlertsBadge.unread, publications = publicationsBadgeCount) { router.select(it) }
     }
 
     // Registro ou módulo aberto sobre as abas, com a própria pilha.
@@ -150,7 +153,7 @@ private fun TabRoot(tab: AppTab) {
  * e o contador vermelho de não lidas nas Notificações.
  */
 @Composable
-private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, onSelect: (AppTab) -> Unit) {
+private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, publications: Int, onSelect: (AppTab) -> Unit) {
     val c = Orvya.colors
     Column(Modifier.fillMaxWidth().background(c.canvas).windowInsetsPadding(WindowInsets.navigationBars)) {
         OrvyaDivider()
@@ -160,7 +163,11 @@ private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, onSelect: 
                 val tint = if (isSelected) c.brandPrimary else c.graphite
                 Column(
                     Modifier.weight(1f).height(56.dp)
-                        .semantics(mergeDescendants = true) { this.selected = isSelected; contentDescription = if (tab == AppTab.ALERTS && unread > 0) "${tab.title}, $unread não lidas" else tab.title }
+                        .semantics(mergeDescendants = true) { this.selected = isSelected; contentDescription = when {
+                            tab == AppTab.ALERTS && unread > 0 -> "${tab.title}, $unread não lidas"
+                            tab == AppTab.PUBLICATIONS && publications > 0 -> "${tab.title}, $publications a tratar"
+                            else -> tab.title
+                        } }
                         .testTag("tab.${tab.raw}")
                         .pressDim(role = Role.Tab) { onSelect(tab) },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -169,6 +176,7 @@ private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, onSelect: 
                     Box {
                         Icon(sfIcon(tab.icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
                         if (tab == AppTab.ALERTS && unread > 0) CountBadge(unread, Modifier.offset(x = 14.dp, y = (-6).dp))
+                        if (tab == AppTab.PUBLICATIONS && publications > 0) CountBadge(publications, Modifier.offset(x = 14.dp, y = (-6).dp))
                     }
                     Spacer(Modifier.height(3.dp))
                     Text(tab.title, style = Orvya.type.caption2.w(FontWeight.Medium), color = tint, maxLines = 1)
