@@ -39,7 +39,7 @@ struct ActivityRow: View {
     @ViewBuilder private var label: some View {
         if bordered {
             // Como os eventos do Calendário do iPhone: sem fundo e sem recorte (que cortava a barra), a barra no tom claro
-            // do tipo à esquerda, um pouco mais baixa que o texto, e o horário à direita.
+            // do tipo à esquerda (2 pt, quase da altura do bloco) e o horário à direita, sem negrito.
             HStack(alignment: .top, spacing: 12) {
                 blockDetails
                 timeColumn
@@ -66,7 +66,7 @@ struct ActivityRow: View {
         if a.hasScheduledTime, let start = a.startAt {
             VStack(alignment: .trailing, spacing: 2) {
                 Text(BR.time(start, timeZone: tz))
-                    .font(.orvya(.subheadline, weight: .semibold))
+                    .font(.orvya(.subheadline, weight: .regular))
                     .foregroundStyle(Color.orvyaInk)
                 if let end = a.endAt {
                     Text(BR.time(end, timeZone: tz))

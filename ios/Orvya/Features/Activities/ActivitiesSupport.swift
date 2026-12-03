@@ -181,11 +181,11 @@ extension ActivityType {
     var lightTint: Color { tint.opacity(0.45) }
 }
 
-/// Medidas da barra do tipo na lista de atividades: um pouco mais grossa (6 pt) e mais baixa que o bloco (recuo de 12 pt em
-/// cima e embaixo), no tom claro do tipo (pedido do dono do produto em 02/12/2026).
+/// Medidas da barra do tipo nas listas de atividades: fina (2 pt) e quase da altura do bloco (recuo de 4 pt em cima e
+/// embaixo), no tom claro do tipo (pedido do dono do produto em 03/12/2026).
 enum ActivityTypeBar {
-    static let width: CGFloat = 6
-    static let inset: CGFloat = 12
+    static let width: CGFloat = 2
+    static let inset: CGFloat = 4
 }
 
 enum ActivityText {

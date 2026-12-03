@@ -94,6 +94,8 @@ final class PushCoordinator: NSObject {
 
     fileprivate func refreshBadge() async {
         await AlertsBadge.shared.refresh()
+        // Publicações capturadas chegam como aviso: o contador da aba acompanha.
+        await PublicationsBadge.shared.refresh()
     }
 
     fileprivate func handle(userInfo: [AnyHashable: Any]) {

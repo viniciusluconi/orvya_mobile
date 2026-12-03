@@ -9,6 +9,7 @@ import UIKit
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
+    @Environment(\.scenePhase) private var scenePhase
     @State private var welcomeOab = false
 
     var body: some View {
@@ -24,6 +25,7 @@ struct MainShellView: View {
                 Tab(value: AppTab.publications) {
                     stack(.publications) { PublicationsListView() }
                 } label: { TabLabel(tab: .publications) }
+                .badge(PublicationsBadge.shared.received)
             }
             Tab(value: AppTab.alerts) {
                 stack(.alerts) { AlertsView() }
@@ -48,6 +50,14 @@ struct MainShellView: View {
             if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
+        // Contador da aba Publicações: as recebidas a tratar, só enquanto a aba existe.
+        .task(id: showsPublications) {
+            guard showsPublications else { return }
+            await PublicationsBadge.shared.start(client: session.client)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await PublicationsBadge.shared.refresh() } }
+        }
         .onChange(of: showsPublications, initial: true) { _, shows in
             router.availableTabs = shows ? Set(AppTab.allCases) : Set(AppTab.allCases).subtracting([.publications])
             if !shows && router.tab == .publications { router.tab = .agenda }

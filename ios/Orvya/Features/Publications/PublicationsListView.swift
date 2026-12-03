@@ -436,8 +436,10 @@ struct PublicationsListView: View {
 
     private func loadCounts() async {
         do {
-            counts = try await service.counts()
+            let loaded = try await service.counts()
+            counts = loaded
             countsError = nil
+            PublicationsBadge.shared.update(loaded)
         } catch APIError.cancelled {
         } catch {
             countsError = error
