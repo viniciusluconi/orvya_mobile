@@ -1,11 +1,11 @@
 # App Android do Orvya — convenções de implementação
 
-O app Android é o porte do app iOS (`/opt/orvya_ios/ios`, Swift 6 + SwiftUI) para Kotlin + Jetpack Compose, **com o mesmo
+O app Android é o porte do app iOS (pasta `ios/` deste repositório, Swift 6 + SwiftUI) para Kotlin + Jetpack Compose, **com o mesmo
 layout, as mesmas telas, a mesma ordem de botões e o mesmo jeito de abrir e fechar telas**. Muda só o que é da plataforma
 (diálogos do Android, seletor de data/hora do sistema, folha de compartilhar, toque longo no lugar do deslizar).
 
 Fonte de verdade do comportamento: o código Swift do app iOS (telas em `ios/Orvya/Features/<Grupo>`, dados em
-`ios/OrvyaKit/Sources/OrvyaKit`), as convenções do iOS (`/opt/orvya_ios/docs/ios/CONVENCOES.md`) e, na dúvida sobre um
+`ios/OrvyaKit/Sources/OrvyaKit`), as convenções do iOS (`docs/ios/CONVENCOES.md`, na raiz deste repositório) e, na dúvida sobre um
 contrato, o backend (`/opt/orvya/backend/app/Modules`). Textos em português do Brasil, com acentuação, iguais aos do iOS.
 
 ## Módulos

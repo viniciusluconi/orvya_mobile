@@ -1,7 +1,7 @@
 # Orvya para Android
 
 App nativo em Kotlin e Jetpack Compose que usa o mesmo backend do Orvya (`/api/v1`), com os mesmos usuários, escritórios,
-permissões, planos e dados do app web — porte do app iOS (`viniciusluconi/orvya_ios`), com o mesmo layout e o mesmo padrão
+permissões, planos e dados do app web — porte do app iOS (pasta `ios/` deste mesmo repositório), com o mesmo layout e o mesmo padrão
 de navegação.
 
 | Item | Valor |
@@ -43,7 +43,7 @@ Convenções e equivalências com o iOS: `docs/CONVENCOES.md`. Paridade e adapta
 ./gradlew connectedDebugAndroidTest        # testes de interface (emulador)
 ```
 
-O GitHub Actions (`.github/workflows/android.yml`) roda tudo isso a cada push, inclusive os testes de interface em
+O GitHub Actions (`.github/workflows/android.yml`, na raiz do repositório; os comandos acima rodam dentro de `android/`) roda tudo isso a cada push, inclusive os testes de interface em
 emuladores (API 30 e 35), e publica os APKs, o AAB e as capturas de tela como artefatos.
 
 Testes de integração contra um backend de testes com seed sintético (pulam sem ele):

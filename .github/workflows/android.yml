@@ -4,9 +4,12 @@
 name: Android
 
 on:
+  # Repositório único (iOS na raiz, Android em android/): só roda quando muda o app Android ou este workflow.
   push:
     branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
   pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
   workflow_dispatch:
     inputs:
       backend_url:
@@ -20,6 +23,10 @@ permissions:
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: android
 
 env:
   GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Dkotlin.daemon.jvmargs=-Xmx3g -Dorg.gradle.workers.max=4
@@ -36,6 +43,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: android
       - name: Versões
         run: |
           java -version
@@ -59,7 +68,9 @@ jobs:
           ORVYA_FCM_SENDER_ID: ${{ vars.ORVYA_FCM_SENDER_ID }}
           ORVYA_FCM_PROJECT_ID: ${{ vars.ORVYA_FCM_PROJECT_ID }}
           ORVYA_FCM_API_KEY: ${{ secrets.ORVYA_FCM_API_KEY }}
-        run: ./gradlew assembleDebug assembleRelease bundleRelease --console=plain -Porvya.versionCode=${{ github.run_number }}
+        # versionCode = número da execução + 100: o contador recomeçou em 1 no repositório único (orvya_mobile), e o
+        # orvya_android já tinha chegado à execução 21; o Play exige número sempre maior.
+        run: ./gradlew assembleDebug assembleRelease bundleRelease --console=plain -Porvya.versionCode=$((GITHUB_RUN_NUMBER + 100))
       # Cópia do AAB para enviar pelo navegador (limite de 10 MB): sem o mapa do R8 embutido (vai à parte, mapping.txt) e
       # assinada de novo com a chave de upload.
       - name: AAB para o Play Console (sem o mapa do R8)
@@ -83,13 +94,13 @@ jobs:
           name: android-build-${{ github.sha }}
           retention-days: 14
           path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
-            app/build/outputs/bundle/release/*.aab
-            app/build/outputs/mapping/release/mapping.txt
-            app/build/reports/lint-results-release.html
-            '**/build/test-results/**/*.xml'
-            '**/build/reports/tests/**'
+            android/app/build/outputs/apk/debug/*.apk
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/mapping/release/mapping.txt
+            android/app/build/reports/lint-results-release.html
+            'android/**/build/test-results/**/*.xml'
+            'android/**/build/reports/tests/**'
 
   ui:
     name: Testes de interface (emulador)
@@ -106,6 +117,8 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: android
       - name: Habilitar KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -141,6 +154,7 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          working-directory: android
           script: ./gradlew :app:connectedDebugAndroidTest --console=plain $ARGS
       - name: Capturas e relatórios
         if: always()
@@ -149,6 +163,6 @@ jobs:
           name: android-ui-api${{ matrix.api }}-${{ github.sha }}
           retention-days: 14
           path: |
-            app/build/outputs/connected_android_test_additional_output/
-            app/build/reports/androidTests/
-            app/build/outputs/androidTest-results/
+            android/app/build/outputs/connected_android_test_additional_output/
+            android/app/build/reports/androidTests/
+            android/app/build/outputs/androidTest-results/

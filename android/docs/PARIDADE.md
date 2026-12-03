@@ -1,6 +1,6 @@
 # Paridade com o app iOS
 
-O app Android porta todos os grupos de telas do app iOS (`viniciusluconi/orvya_ios`, `ios/Orvya/Features`), com o mesmo
+O app Android porta todos os grupos de telas do app iOS (pasta `ios/` deste repositório, `ios/Orvya/Features`), com o mesmo
 layout, os mesmos textos, a mesma ordem de botões e a mesma navegação (abas com pilhas próprias, registros e módulos em
 folha sobre as abas, formulários em folha com o X à esquerda e a ação principal fixa embaixo, pesquisa em tela inteira).
 
