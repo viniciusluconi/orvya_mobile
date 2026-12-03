@@ -1,0 +1,154 @@
+# App Android do Orvya: testes de unidade (kit e módulos), lint, compilação Debug e Release (R8, APK e AAB) e testes de
+# interface num emulador (sem servidor e, com um backend de integração informado, de ponta a ponta), com as capturas de
+# tela publicadas como artefato.
+name: Android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: 'URL do backend de integração (seed sintético); vazio pula a ponta a ponta'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Dkotlin.daemon.jvmargs=-Xmx3g -Dorg.gradle.workers.max=4
+
+jobs:
+  build:
+    name: Unidade, lint e compilação (Debug e Release)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Versões
+        run: |
+          java -version
+          ./gradlew --version
+      - name: Testes de unidade (kit e módulos)
+        run: ./gradlew :kit:test testDebugUnitTest --continue --console=plain
+      # Chave de upload do Google Play (segredo em base64). Sem ela (pull request de fork), o Release sai sem assinatura.
+      - name: Chave de upload
+        env:
+          KEYSTORE_B64: ${{ secrets.ORVYA_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "ORVYA_UPLOAD_STORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Compilação Debug, Release (R8) e pacote AAB
+        env:
+          ORVYA_UPLOAD_PASSWORD: ${{ secrets.ORVYA_UPLOAD_PASSWORD }}
+          # Firebase Cloud Messaging (push) do projeto do Orvya.
+          ORVYA_FCM_APP_ID: ${{ vars.ORVYA_FCM_APP_ID }}
+          ORVYA_FCM_SENDER_ID: ${{ vars.ORVYA_FCM_SENDER_ID }}
+          ORVYA_FCM_PROJECT_ID: ${{ vars.ORVYA_FCM_PROJECT_ID }}
+          ORVYA_FCM_API_KEY: ${{ secrets.ORVYA_FCM_API_KEY }}
+        run: ./gradlew assembleDebug assembleRelease bundleRelease --console=plain -Porvya.versionCode=${{ github.run_number }}
+      # Cópia do AAB para enviar pelo navegador (limite de 10 MB): sem o mapa do R8 embutido (vai à parte, mapping.txt) e
+      # assinada de novo com a chave de upload.
+      - name: AAB para o Play Console (sem o mapa do R8)
+        if: env.ORVYA_UPLOAD_STORE != ''
+        env:
+          ORVYA_UPLOAD_PASSWORD: ${{ secrets.ORVYA_UPLOAD_PASSWORD }}
+        run: |
+          cd app/build/outputs/bundle/release
+          cp app-release.aab app-release-play.aab
+          zip -q -d app-release-play.aab 'BUNDLE-METADATA/com.android.tools.build.obfuscation/*' 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.EC' 'META-INF/*.DSA' 'META-INF/MANIFEST.MF' || true
+          jarsigner -digestalg SHA-256 -keystore "$ORVYA_UPLOAD_STORE" \
+            -storepass "$ORVYA_UPLOAD_PASSWORD" -keypass "$ORVYA_UPLOAD_PASSWORD" app-release-play.aab upload
+          jarsigner -verify app-release-play.aab
+          ls -la *.aab
+      - name: Lint (Release)
+        run: ./gradlew :app:lintRelease --console=plain
+      - name: Relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-build-${{ github.sha }}
+          retention-days: 14
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/reports/lint-results-release.html
+            '**/build/test-results/**/*.xml'
+            '**/build/reports/tests/**'
+
+  ui:
+    name: Testes de interface (emulador)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Backend de integração
+        id: backend
+        env:
+          URL: ${{ inputs.backend_url || vars.ORVYA_E2E_URL }}
+        run: |
+          if [ -n "$URL" ] && curl -fsS --max-time 20 "$URL/api/v1/auth/csrf" >/dev/null; then
+            echo "url=$URL" >> "$GITHUB_OUTPUT"
+            echo "Ponta a ponta contra $URL"
+          else
+            echo "url=" >> "$GITHUB_OUTPUT"
+            echo "Sem backend de integração: só os testes sem servidor."
+          fi
+      - name: Compilar o app e os testes
+        env:
+          E2E_URL: ${{ steps.backend.outputs.url }}
+          E2E_PASSWORD: ${{ secrets.ORVYA_E2E_PASSWORD }}
+        run: |
+          ARGS=""
+          if [ -n "$E2E_URL" ]; then ARGS="-Porvya.baseUrl=$E2E_URL -Porvya.e2eUrl=$E2E_URL -Porvya.e2ePassword=$E2E_PASSWORD"; fi
+          echo "ARGS=$ARGS" >> "$GITHUB_ENV"
+          ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --console=plain $ARGS
+      - name: Testes no emulador (API ${{ matrix.api }})
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew :app:connectedDebugAndroidTest --console=plain $ARGS
+      - name: Capturas e relatórios
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ui-api${{ matrix.api }}-${{ github.sha }}
+          retention-days: 14
+          path: |
+            app/build/outputs/connected_android_test_additional_output/
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/

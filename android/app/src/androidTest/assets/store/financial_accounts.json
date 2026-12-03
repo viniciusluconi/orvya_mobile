@@ -1,0 +1,7 @@
+[
+  {"id":"acc-1","name":"Banco do Brasil – Conta corrente","kind":"CHECKING","isDefault":true,"isActive":true,"startDate":"2026-01-01",
+   "openingBalance":"25000.00","bankCode":"001","agency":"1234-5","accountNumber":"56789-0",
+   "chargeEnabled":false,"balance":"84320.55","pendingIn":"21300.00","pendingOut":"6870.80","forecastBalance":"98749.75"},
+  {"id":"acc-2","name":"Caixa do escritório","kind":"OTHER","isDefault":false,"isActive":true,"startDate":"2026-01-01",
+   "openingBalance":"2000.00","chargeEnabled":false,"balance":"1850.00","pendingIn":"0.00","pendingOut":"0.00","forecastBalance":"1850.00"}
+]

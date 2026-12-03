@@ -1,0 +1,31 @@
+{
+  "items": [
+    {"id":"pub-1","searchId":"ps-1","source":"DJEN","publishedAt":"2026-12-02T03:00:00.000Z","journal":"DJEN – TJSP",
+     "content":"Processo 0012345-67.2026.8.26.0100. Ficam as partes intimadas para, no prazo de 15 (quinze) dias úteis, apresentar contrarrazões ao recurso de apelação interposto. Adv.: Marina Duarte (OAB/SP 234.567).",
+     "cnjNumber":"00123456720268260100","cnjFormatted":"0012345-67.2026.8.26.0100","status":"RECEIVED",
+     "matterId":"m-1","matter":{"id":"m-1","recordNumber":"0381","label":"Ana Paula Ribeiro x Banco Meridional S.A.","sublabel":"0012345-67.2026.8.26.0100"},
+     "activitiesCount":0,"hasAiAnalysis":false,"createdAt":"2026-12-02T06:12:00.000Z"},
+    {"id":"pub-2","searchId":"ps-1","source":"DJEN","publishedAt":"2026-12-02T03:00:00.000Z","journal":"DJEN – TRT2",
+     "content":"Processo 0010234-55.2026.5.02.0031. Designo audiência de instrução para o dia 15/12/2026, às 14h00, sala 12, devendo as partes comparecer acompanhadas de suas testemunhas. Adv.: Camila Ferraz (OAB/SP 312.908).",
+     "cnjNumber":"00102345520265020031","cnjFormatted":"0010234-55.2026.5.02.0031","status":"RECEIVED",
+     "matterId":"m-3","matter":{"id":"m-3","recordNumber":"0402","label":"Jorge Batista x Transportes Veloz Ltda.","sublabel":"0010234-55.2026.5.02.0031"},
+     "activitiesCount":0,"hasAiAnalysis":false,"createdAt":"2026-12-02T06:12:00.000Z"},
+    {"id":"pub-3","searchId":"ps-2","source":"DJEN","publishedAt":"2026-12-01T03:00:00.000Z","journal":"DJEN – TJSP",
+     "content":"Processo 1021789-04.2026.8.26.0100. Cite-se a ré para, querendo, apresentar contestação no prazo legal, sob pena de revelia. Adv.: Rafael Monteiro (OAB/SP 287.115).",
+     "cnjNumber":"10217890420268260100","cnjFormatted":"1021789-04.2026.8.26.0100","status":"RECEIVED",
+     "matterSuggestion":{"id":"m-4","recordNumber":"0415","label":"Marcos Vieira x Seguradora Atlântica S.A.","sublabel":"1021789-04.2026.8.26.0100"},
+     "activitiesCount":0,"hasAiAnalysis":false,"createdAt":"2026-12-01T06:08:00.000Z"},
+    {"id":"pub-4","searchId":"ps-1","source":"DJEN","publishedAt":"2026-12-01T03:00:00.000Z","journal":"DJEN – TJSP",
+     "content":"Processo 1004567-89.2026.8.26.0114. Manifeste-se a parte autora sobre o laudo pericial juntado às fls. 412/436, no prazo de 15 dias. Adv.: Marina Duarte (OAB/SP 234.567).",
+     "cnjNumber":"10045678920268260114","cnjFormatted":"1004567-89.2026.8.26.0114","status":"RECEIVED",
+     "matterId":"m-2","matter":{"id":"m-2","recordNumber":"0377","label":"Construtora Horizonte Ltda. x Município de Campinas","sublabel":"1004567-89.2026.8.26.0114"},
+     "activitiesCount":0,"hasAiAnalysis":true,"createdAt":"2026-12-01T06:08:00.000Z"},
+    {"id":"pub-5","searchId":"ps-3","source":"DJEN","publishedAt":"2026-11-30T03:00:00.000Z","journal":"DJEN – TJSP",
+     "content":"Processo 1008899-31.2026.8.26.0405. Expeça-se formal de partilha. Intime-se a inventariante para recolhimento das custas finais em 10 dias. Adv.: Marina Duarte (OAB/SP 234.567).",
+     "cnjNumber":"10088993120268260405","cnjFormatted":"1008899-31.2026.8.26.0405","status":"RECEIVED",
+     "matterId":"m-5","matter":{"id":"m-5","recordNumber":"0359","label":"Inventário de Helena Castro","sublabel":"1008899-31.2026.8.26.0405"},
+     "activitiesCount":0,"hasAiAnalysis":false,"createdAt":"2026-11-30T06:05:00.000Z"}
+  ],
+  "nextCursor": null,
+  "total": 5
+}

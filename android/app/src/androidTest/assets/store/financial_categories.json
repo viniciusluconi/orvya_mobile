@@ -1,0 +1,16 @@
+{
+  "count": 7,
+  "items": [
+    {"id":"cat-hon","name":"Honorários","color":"#2E7D32","parentId":null,"allowsEntries":true,"isSystem":true,"defaultFor":"HONORARY","status":"ACTIVE","entriesCount":64,
+     "children":[
+       {"id":"cat-hon-cont","name":"Honorários contratuais","color":"#43A047","parentId":"cat-hon","allowsEntries":true,"status":"ACTIVE","entriesCount":41},
+       {"id":"cat-hon-exito","name":"Honorários de êxito","color":"#66BB6A","parentId":"cat-hon","allowsEntries":true,"status":"ACTIVE","entriesCount":9}
+     ]},
+    {"id":"cat-custas","name":"Custas e despesas processuais","color":"#F9A825","parentId":null,"allowsEntries":true,"isSystem":true,"defaultFor":"CLIENT_EXPENSE","status":"ACTIVE","entriesCount":22,"children":[]},
+    {"id":"cat-adm","name":"Despesas administrativas","color":"#C62828","parentId":null,"allowsEntries":true,"status":"ACTIVE","entriesCount":35,
+     "children":[
+       {"id":"cat-aluguel","name":"Aluguel e condomínio","color":"#E53935","parentId":"cat-adm","allowsEntries":true,"status":"ACTIVE","entriesCount":11},
+       {"id":"cat-software","name":"Softwares e assinaturas","color":"#EF5350","parentId":"cat-adm","allowsEntries":true,"status":"ACTIVE","entriesCount":12}
+     ]}
+  ]
+}

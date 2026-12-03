@@ -1,0 +1,25 @@
+{
+  "items": [
+    {"id":"c-1","kind":"PERSON","isClient":true,"name":"Ana Paula Ribeiro","nickname":null,
+     "phones":[{"type":"MOBILE_PERSONAL","number":"(11) 98234-5617"}],"emails":[{"type":"PERSONAL","address":"anapaula.ribeiro@email.com.br"}],
+     "documents":{"cpf":"52998224725"},"createdAt":"2026-02-10T13:40:00.000Z","notificationsCount":2,"canEdit":true,"canDelete":true},
+    {"id":"c-2","kind":"COMPANY","isClient":true,"name":"Construtora Horizonte Ltda.","nickname":"Horizonte",
+     "phones":[{"type":"PHONE_BUSINESS","number":"(19) 3251-8800"}],"emails":[{"type":"BUSINESS","address":"juridico@construtorahorizonte.com.br"}],
+     "documents":{"cnpj":"11222333000181"},"createdAt":"2026-01-22T16:30:00.000Z","notificationsCount":1,"canEdit":true,"canDelete":true},
+    {"id":"c-5","kind":"PERSON","isClient":true,"name":"Eduardo Castro",
+     "phones":[{"type":"WHATSAPP","number":"(11) 99712-0034"}],"emails":[{"type":"PERSONAL","address":"eduardo.castro@email.com.br"}],
+     "documents":{"cpf":"15350946056"},"createdAt":"2025-09-12T12:40:00.000Z","notificationsCount":0,"canEdit":true,"canDelete":true},
+    {"id":"c-6","kind":"COMPANY","isClient":true,"name":"Grupo Solaris Participações S.A.","nickname":"Grupo Solaris",
+     "phones":[{"type":"PHONE_BUSINESS","number":"(11) 3045-7200"}],"emails":[{"type":"BUSINESS","address":"contato@gruposolaris.com.br"}],
+     "documents":{"cnpj":"45723174000110"},"createdAt":"2026-10-15T11:20:00.000Z","notificationsCount":0,"canEdit":true,"canDelete":true},
+    {"id":"c-3","kind":"PERSON","isClient":true,"name":"Jorge Batista",
+     "phones":[{"type":"MOBILE_PERSONAL","number":"(11) 97456-2281"}],"emails":[],
+     "documents":{"cpf":"86288366757"},"createdAt":"2026-03-04T12:00:00.000Z","notificationsCount":1,"canEdit":true,"canDelete":true},
+    {"id":"c-7","kind":"PERSON","isClient":false,"name":"Dr. Paulo Henrique Lacerda","nickname":"Perito contábil",
+     "phones":[{"type":"MOBILE_BUSINESS","number":"(11) 98877-4410"}],"emails":[{"type":"BUSINESS","address":"paulo@lacerdapericias.com.br"}],
+     "documents":{},"createdAt":"2026-06-18T14:10:00.000Z","notificationsCount":0,"canEdit":true,"canDelete":true}
+  ],
+  "nextCursor": null,
+  "total": 6,
+  "totalAll": 6
+}
