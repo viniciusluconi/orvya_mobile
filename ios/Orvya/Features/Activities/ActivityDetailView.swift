@@ -175,7 +175,7 @@ struct ActivityDetailView: View {
         }
     }
 
-    /// Só o título grande, com a barra na cor do tipo à esquerda, como o detalhe do evento no Calendário do iPhone. Sem
+    /// Só o título grande, com a barra fina no tom claro do tipo à esquerda, como o detalhe do evento no Calendário do iPhone. Sem
     /// a legenda do tipo, o ícone e o círculo de concluir (pedido do dono do produto em 30/11/2026): concluir e reabrir
     /// ficam nos botões fixos embaixo, e o tipo vai na leitura de tela.
     private func titleRow(_ a: Activity) -> some View {
