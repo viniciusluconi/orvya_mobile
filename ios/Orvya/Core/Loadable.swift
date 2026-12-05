@@ -56,7 +56,9 @@ final class PagedLoader<Item: Decodable & Sendable & Identifiable> {
     private(set) var error: Error?
     private(set) var loadedOnce = false
     private var cursor: String?
-    private var hasMore = false
+    private(set) var hasMore = false
+    /// Falha ao buscar a próxima página; a lista segue com `hasMore` e tenta de novo pelo "Tentar novamente".
+    private(set) var loadMoreError: Error?
     private var generation = 0
     private let fetch: (_ cursor: String?) async throws -> Page<Item>
 
@@ -76,6 +78,7 @@ final class PagedLoader<Item: Decodable & Sendable & Identifiable> {
             total = page.total
             cursor = page.nextCursor
             hasMore = page.nextCursor != nil
+            loadMoreError = nil
             error = nil
             loadedOnce = true
         } catch APIError.cancelled {
@@ -87,8 +90,18 @@ final class PagedLoader<Item: Decodable & Sendable & Identifiable> {
         }
     }
 
-    func loadMoreIfNeeded(current item: Item) async {
-        guard hasMore, !isLoadingMore, let last = items.last, last.id == item.id else { return }
+    /// Carrega a próxima página quando uma das últimas `prefetch` linhas aparece, para a rolagem seguir sem parar no
+    /// fim da página. Depois de uma falha, só `loadMore()` (o "Tentar novamente") ou `reload()` buscam de novo.
+    func loadMoreIfNeeded(current item: Item, prefetch: Int = 5) async {
+        guard hasMore, !isLoadingMore, loadMoreError == nil,
+              items.suffix(prefetch + 1).contains(where: { $0.id == item.id }) else { return }
+        // Fora do `.task` da linha: a linha sair da tela (ou a List reciclar a célula) cancelaria a busca, e a lista
+        // ficaria parada nesta página.
+        await Task { await self.loadMore() }.value
+    }
+
+    func loadMore() async {
+        guard hasMore, !isLoadingMore else { return }
         isLoadingMore = true
         let gen = generation
         defer { isLoadingMore = false }
@@ -99,8 +112,14 @@ final class PagedLoader<Item: Decodable & Sendable & Identifiable> {
             items += page.items.filter { !known.contains($0.id) }
             cursor = page.nextCursor
             hasMore = page.nextCursor != nil
+            loadMoreError = nil
+        } catch APIError.cancelled {
+            // Cancelada (nova sessão, nova consulta): não é o fim da lista.
+        } catch is CancellationError {
         } catch {
-            hasMore = false
+            // Falha passageira (rede, tempo esgotado): mantém `hasMore` para não travar a lista nesta página.
+            guard gen == generation else { return }
+            loadMoreError = error
         }
     }
 
@@ -140,6 +159,8 @@ struct PagedList<Item: Decodable & Sendable & Identifiable, Row: View>: View {
                         if loader.isLoadingMore {
                             HStack { Spacer(); ProgressView(); Spacer() }
                                 .listRowSeparator(.hidden)
+                        } else if loader.hasMore, loader.loadMoreError != nil {
+                            LoadMoreRetryRow { await loader.loadMore() }
                         }
                     }
                     .orvyaRowDividers()
@@ -149,6 +170,26 @@ struct PagedList<Item: Decodable & Sendable & Identifiable, Row: View>: View {
             }
         }
         .refreshable { await loader.reload() }
+    }
+}
+
+/// Rodapé da lista paginada quando a próxima página falhou: aviso e "Tentar novamente".
+struct LoadMoreRetryRow: View {
+    let retry: () async -> Void
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("Não foi possível carregar mais itens.")
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+            Button("Tentar novamente") { Task { await retry() } }
+                .font(.orvya(.footnote))
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("lista.carregarMais")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .listRowSeparator(.hidden)
     }
 }
 

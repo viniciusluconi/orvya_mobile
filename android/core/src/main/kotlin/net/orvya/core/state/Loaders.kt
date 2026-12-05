@@ -98,6 +98,9 @@ class PagedLoader<T : Any>(private val key: (T) -> Any, fetch: suspend (cursor: 
     private var cursor: String? = null
     var hasMore by mutableStateOf(false)
         private set
+    /** Falha ao buscar a próxima página; a lista segue com `hasMore` e tenta de novo na rolagem ou em [loadMore]. */
+    var loadMoreError by mutableStateOf<Throwable?>(null)
+        private set
     private var generation = 0
 
     suspend fun reload() {
@@ -112,6 +115,7 @@ class PagedLoader<T : Any>(private val key: (T) -> Any, fetch: suspend (cursor: 
             total = page.total
             cursor = page.nextCursor
             hasMore = page.nextCursor != null
+            loadMoreError = null
             error = null
             loadedOnce = true
         } catch (e: ApiError.Cancelled) {
@@ -126,12 +130,20 @@ class PagedLoader<T : Any>(private val key: (T) -> Any, fetch: suspend (cursor: 
         }
     }
 
-    /** Carrega a próxima página quando a última linha aparece. */
-    suspend fun loadMoreIfNeeded(current: T) {
-        if (!hasMore || isLoadingMore) return
-        val last = items.lastOrNull() ?: return
-        if (key(last) != key(current)) return
-        loadMore()
+    /**
+     * Carrega a próxima página quando uma das últimas [prefetch] linhas aparece, para a rolagem seguir sem parar no fim
+     * da página.
+     */
+    suspend fun loadMoreIfNeeded(current: T, prefetch: Int = PREFETCH) {
+        if (!hasMore || isLoadingMore || items.isEmpty()) return
+        val start = maxOf(0, items.size - 1 - prefetch)
+        val currentKey = key(current)
+        for (i in items.size - 1 downTo start) {
+            if (key(items[i]) == currentKey) {
+                loadMore()
+                return
+            }
+        }
     }
 
     suspend fun loadMore() {
@@ -145,13 +157,22 @@ class PagedLoader<T : Any>(private val key: (T) -> Any, fetch: suspend (cursor: 
             items.addAll(page.items.filter { key(it) !in known })
             cursor = page.nextCursor
             hasMore = page.nextCursor != null
+            loadMoreError = null
         } catch (e: CancellationException) {
             throw e
+        } catch (e: ApiError.Cancelled) {
+            // Cancelada (nova sessão, linha saiu da tela): não é o fim da lista; a próxima rolagem tenta de novo.
         } catch (e: Throwable) {
-            hasMore = false
+            // Falha passageira (rede, tempo esgotado): mantém `hasMore` para não travar a lista nesta página.
+            if (gen == generation) loadMoreError = e
         } finally {
             isLoadingMore = false
         }
+    }
+
+    companion object {
+        /** Linhas antes do fim em que a próxima página começa a carregar. */
+        const val PREFETCH = 5
     }
 
     fun remove(id: Any) {

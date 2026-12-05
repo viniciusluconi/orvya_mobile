@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
@@ -31,9 +32,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import net.orvya.core.state.LoadState
 import net.orvya.core.state.Loader
@@ -108,6 +112,20 @@ fun <T : Any> PagedList(
     footer: (LazyListScope.() -> Unit)? = null,
     row: @Composable (T) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
+    // Rolagem infinita pela posição da lista (não pela linha): a próxima página começa a vir [PagedLoader.PREFETCH]
+    // linhas antes do fim e não é cancelada quando a linha que a pediu sai da tela. Depois de uma falha, só o botão
+    // "Tentar novamente" (ou atualizar a lista) busca de novo, para não repetir a chamada sem parar sem rede.
+    LaunchedEffect(loader, state) {
+        snapshotFlow {
+            val info = state.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index
+            if (last == null || loader.items.isEmpty() || !loader.hasMore || loader.loadMoreError != null) null
+            else (info.totalItemsCount - 1 - last) to loader.items.size
+        }
+            .distinctUntilChanged()
+            .collect { near -> if (near != null && near.first <= PagedLoader.PREFETCH) loader.loadMore() }
+    }
     Box(modifier.fillMaxSize()) {
         when {
             !loader.loadedOnce && loader.isLoading -> LoadingStateView()
@@ -125,17 +143,31 @@ fun <T : Any> PagedList(
                             row(item)
                             if (dividers) RowDivider()
                         }
-                        LaunchedEffect(key(item)) { loader.loadMoreIfNeeded(item) }
                     }
                     if (loader.isLoadingMore) {
                         item(key = "__more") {
                             Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) { ProgressSpinner() }
                         }
+                    } else if (loader.hasMore && loader.loadMoreError != null) {
+                        item(key = "__retry") { LoadMoreRetryRow { scope.launch { loader.loadMore() } } }
                     }
                     footer?.invoke(this)
                 }
             }
         }
+    }
+}
+
+/** Rodapé da lista paginada quando a próxima página falhou: aviso e "Tentar novamente". */
+@Composable
+fun LoadMoreRetryRow(onRetry: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OrvyaLayout.margin, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Não foi possível carregar mais itens.", style = Orvya.type.footnote, color = Orvya.colors.graphite)
+        TextLinkButton("Tentar novamente", Modifier.testTag("lista.carregarMais"), style = Orvya.type.footnote, onClick = onRetry)
     }
 }
 

@@ -132,7 +132,7 @@ internal fun ContactsListScreen() {
     var selectingAll by remember { mutableStateOf(false) }
 
     val loader = rememberPagedLoader<Contact>(autoLoad = false, key = { it.id }) { cursor ->
-        val page = service.list(filters, cursor)
+        val page = service.list(filters, cursor, limit = 50)
         totalAll = page.totalAll
         page.page
     }

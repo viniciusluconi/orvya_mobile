@@ -13,7 +13,7 @@ private final class ContactsListModel {
     init() {
         loader = PagedLoader { [weak self] cursor in
             guard let self, let service = self.service else { throw APIError.cancelled }
-            let page = try await service.list(self.filters, cursor: cursor)
+            let page = try await service.list(self.filters, cursor: cursor, limit: 50)
             self.totalAll = page.totalAll
             return page.page
         }
@@ -199,6 +199,8 @@ struct ContactsListView: View {
                 }
                 if loader.isLoadingMore {
                     HStack { Spacer(); ProgressView(); Spacer() }.listRowSeparator(.hidden)
+                } else if loader.hasMore, loader.loadMoreError != nil {
+                    LoadMoreRetryRow { await loader.loadMore() }
                 }
             }
             .orvyaRowDividers()
