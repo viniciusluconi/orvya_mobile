@@ -94,7 +94,7 @@ struct PlatformOnlyView: View {
     @State private var confirmLogout = false
 
     /// Quem só tem acesso à plataforma (sem escritório) abre direto no Super Admin do iPhone: consulta do painel e o
-    /// Atendimento completo. Links e pushes do Atendimento abrem em folha, como no app do escritório.
+    /// Atendimento completo. Links e pushes do Atendimento abrem em tela inteira, como no app do escritório.
     var body: some View {
         @Bindable var router = router
         NavigationStack {
@@ -106,7 +106,10 @@ struct PlatformOnlyView: View {
                     }.orvyaHeaderTint() }
                 }
         }
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
+            RouteSheetView(sheet: sheet)
+        }
+        .fullScreenCover(item: $router.fullScreen) { sheet in
             RouteSheetView(sheet: sheet)
         }
         .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {

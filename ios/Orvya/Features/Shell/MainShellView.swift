@@ -35,10 +35,10 @@ struct MainShellView: View {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
         }
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
         }
-        // A Pesquisa global abre em tela inteira, com a mesma pilha e o mesmo botão de voltar das folhas.
+        // A Pesquisa global e o Atendimento abrem em tela inteira, com a mesma pilha e o mesmo botão de voltar das folhas.
         .fullScreenCover(item: $router.fullScreen) { sheet in
             RouteSheetView(sheet: sheet)
         }

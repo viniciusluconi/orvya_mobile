@@ -6,7 +6,9 @@ import SwiftUI
 /// 02/12/2026). O Atendimento é o único módulo completo, com o chat no padrão do WhatsApp e as cores do app.
 struct SuperAdminHomeView: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.routePresentation) private var presentation
     @State private var counts: SupportCounts?
+    @State private var supportFullScreen = false
 
     init() {}
 
@@ -19,11 +21,9 @@ struct SuperAdminHomeView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if showsSupport {
-                    NavigationLink { SupportInboxView() } label: {
-                        SuperAdminRow(title: "Atendimento", systemImage: "bubble.left.and.text.bubble.right", badge: counts?.attention)
-                    }
-                    .buttonStyle(RowPressStyle())
-                    .accessibilityIdentifier("superadmin.atendimento")
+                    supportRow
+                        .buttonStyle(RowPressStyle())
+                        .accessibilityIdentifier("superadmin.atendimento")
                 }
                 NavigationLink { SADashboardView() } label: {
                     SuperAdminRow(title: "Painel", systemImage: "rectangle.3.group")
@@ -65,6 +65,49 @@ struct SuperAdminHomeView: View {
             if showsSupport { counts = try? await SupportInboxService(client: session.client).counts() }
         }
         .accessibilityIdentifier("superadmin.lista")
+        .fullScreenCover(isPresented: $supportFullScreen, onDismiss: { refreshCounts() }) {
+            SupportFullScreenView()
+        }
+    }
+
+    /// O Atendimento abre em tela inteira (pedido do dono do produto em 05/12/2026). Dentro da Conta, que é uma folha,
+    /// sobe por cima dela; na tela de quem só tem acesso à plataforma, que já ocupa a tela, é empilhado.
+    @ViewBuilder
+    private var supportRow: some View {
+        let label = SuperAdminRow(title: "Atendimento", systemImage: "bubble.left.and.text.bubble.right", badge: counts?.attention)
+        if presentation == .sheet {
+            NavigationLink { SupportInboxView() } label: { label }
+        } else {
+            Button { supportFullScreen = true } label: { label }
+        }
+    }
+
+    private func refreshCounts() {
+        guard showsSupport else { return }
+        Task { counts = try? await SupportInboxService(client: session.client).counts() }
+    }
+}
+
+/// Atendimento em tela inteira, com a própria pilha (lista e conversas) e o botão de voltar das telas do app.
+private struct SupportFullScreenView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            SupportInboxView()
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Group {
+                        Button { dismiss() } label: {
+                            Image(systemName: "chevron.left")
+                                .fontWeight(.semibold)
+                        }
+                        .accessibilityLabel("Voltar")
+                        .accessibilityIdentifier("superadmin.atendimento.fechar")
+                    }.orvyaHeaderTint() }
+                }
+        }
+        .environment(\.routePresentation, .pushView)
     }
 }
 

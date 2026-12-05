@@ -124,6 +124,12 @@ enum AppRoute: Hashable {
     /// Conversa do Atendimento do Super Admin (push de mensagem nova e link `/superadmin/support?conversation=`).
     case supportConversation(id: String)
     case module(String)
+
+    /// Rotas que abrem em tela inteira, e não em folha: a conversa do Atendimento.
+    var opensFullScreen: Bool {
+        if case .supportConversation = self { return true }
+        return false
+    }
 }
 
 /// Folha aberta sobre as abas (um módulo do Menu ou um registro), com a própria pilha.
@@ -160,6 +166,9 @@ final class AppRouter {
     /// folhas (`sheetPath`); nunca fica aberta junto com uma folha.
     var fullScreen: RouteSheet?
     var sheetPath = NavigationPath()
+    /// Rota em tela inteira à espera de a folha aberta terminar de fechar (`sheetDismissed()`): fechar a folha e abrir a
+    /// tela inteira na mesma transação pode ser descartado pelo SwiftUI.
+    private var pendingFullScreen: AppRoute?
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
@@ -172,6 +181,7 @@ final class AppRouter {
         tab = .agenda
         sheet = nil
         fullScreen = nil
+        pendingFullScreen = nil
         sheetPath = NavigationPath()
     }
 
@@ -199,12 +209,30 @@ final class AppRouter {
                 sheetPath = NavigationPath()
                 fullScreen = RouteSheet(route: route)
             }
+        } else if route.opensFullScreen, fullScreen == nil {
+            // O Atendimento abre em tela inteira (pedido do dono do produto em 05/12/2026); com uma folha aberta, ela
+            // fecha antes e a conversa sobe quando ela terminar de sair.
+            if sheet != nil {
+                pendingFullScreen = route
+                sheet = nil
+            } else {
+                sheetPath = NavigationPath()
+                fullScreen = RouteSheet(route: route)
+            }
         } else if fullScreen != nil {
             sheetPath.append(route)
         } else {
             sheetPath = NavigationPath()
             sheet = RouteSheet(route: route)
         }
+    }
+
+    /// A folha terminou de fechar (`onDismiss`): abre a tela inteira que esperava por ela.
+    func sheetDismissed() {
+        guard let route = pendingFullScreen else { return }
+        pendingFullScreen = nil
+        sheetPath = NavigationPath()
+        fullScreen = RouteSheet(route: route)
     }
 
     /// Empilha a rota na folha (ou na Pesquisa em tela inteira) aberta; sem nenhuma, abre a rota em folha.
