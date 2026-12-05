@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="orvya_logo">#FF006ED5</color>
-    <color name="orvya_brand">#FF006ED5</color>
+    <color name="orvya_brand">#FF2781F6</color>
     <color name="orvya_canvas">#FFFFFFFF</color>
 </resources>

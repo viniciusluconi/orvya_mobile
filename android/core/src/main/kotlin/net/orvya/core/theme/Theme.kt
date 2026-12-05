@@ -16,8 +16,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * Paleta do Orvya (tokens do web e do `Theme.swift` do iOS): Azul Profundo nos botões e na marca, Céu como destaque no tema
- * escuro, neutros do web nas superfícies. Use `Orvya.colors.<token>` nas telas.
+ * Paleta do Orvya (a mesma do `Theme.swift` do iOS): o azul primário #2781F6 nos botões, nos links e na marca, no tema
+ * claro e no escuro (pedido do dono do produto em 05/12/2026, no lugar do Azul Profundo #006ED5), e os neutros do web nas
+ * superfícies. Use `Orvya.colors.<token>` nas telas.
  */
 @Immutable
 data class OrvyaColors(
@@ -66,7 +67,7 @@ data class OrvyaColors(
 private fun hex(v: Long) = Color(0xFF000000 or v)
 
 val LightOrvyaColors = OrvyaColors(
-    brandPrimary = hex(0x006ED5), buttonPrimary = hex(0x006ED5), brandNavy = hex(0x2B2B2B),
+    brandPrimary = hex(0x2781F6), buttonPrimary = hex(0x2781F6), brandNavy = hex(0x2B2B2B),
     statusSuccess = hex(0x067D4D), statusWarning = hex(0xA24E00), statusDanger = hex(0xBA3630),
     aiViolet = hex(0x7C3AED), graphite = hex(0x747474),
     canvas = hex(0xFFFFFF), card = hex(0xFFFFFF), soft = hex(0xF3F3F3), blue50 = hex(0xECF4FC), blue100 = hex(0xD9E9F8),
@@ -79,7 +80,7 @@ val LightOrvyaColors = OrvyaColors(
 )
 
 val DarkOrvyaColors = OrvyaColors(
-    brandPrimary = hex(0x79B0E7), buttonPrimary = hex(0x006ED5), brandNavy = hex(0x2B2B2B),
+    brandPrimary = hex(0x2781F6), buttonPrimary = hex(0x2781F6), brandNavy = hex(0x2B2B2B),
     statusSuccess = hex(0x4CC38A), statusWarning = hex(0xF0A35E), statusDanger = hex(0xF2827C),
     aiViolet = hex(0xA78BFA), graphite = hex(0xA3A3A3),
     canvas = hex(0x000000), card = hex(0x1C1C1E), soft = hex(0x1C1C1E), blue50 = hex(0x101418), blue100 = hex(0x1E2A37),

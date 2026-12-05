@@ -1,8 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// Paleta do Orvya (docs/identidade-visual e os tokens do web): Azul Profundo nos botões e na marca, Céu como destaque no
-/// tema escuro, neutros do web nas superfícies.
+/// Paleta do Orvya: o azul primário #2781F6 nos botões, nos links e na marca, no tema claro e no escuro (pedido do dono do
+/// produto em 05/12/2026, no lugar do Azul Profundo #006ED5), e os neutros do web nas superfícies.
 extension Color {
     static let brandPrimary = Color("BrandPrimary")
     static let buttonPrimary = Color("ButtonPrimary")
@@ -285,7 +285,7 @@ private struct GlassPillStyle: ButtonStyle {
     }
 }
 
-/// Pílula preenchida: principal em Azul Profundo e destrutivo em vermelho, com texto branco em seminegrito (5,0:1);
+/// Pílula preenchida: principal no azul primário e destrutivo em vermelho, com texto branco em seminegrito;
 /// secundário no cinza névoa com texto azul. Desabilitado: cinza com texto escuro (cerca de 6:1).
 private struct FilledPillStyle: ButtonStyle {
     let kind: OrvyaPillKind

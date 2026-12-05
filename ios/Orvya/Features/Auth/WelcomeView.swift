@@ -138,7 +138,7 @@ private struct WelcomeBackground: View {
                     stops: [
                         .init(color: Color(rgb: 0x00539F), location: 0.03),
                         .init(color: Color(rgb: 0x0062BD), location: 0.60),
-                        .init(color: Color(rgb: 0x006ED5), location: 1),
+                        .init(color: Color(rgb: 0x2781F6), location: 1),
                     ],
                     startPoint: UnitPoint(x: 0.05, y: 0.27), endPoint: UnitPoint(x: 0.95, y: 0.73))
                 RadialGradient(colors: [Color(rgb: 0x58AAFF).opacity(0.55), .clear], center: UnitPoint(x: 0.88, y: 0.45),
@@ -231,11 +231,11 @@ private struct AgendaCard: View {
     private static let rows = [
         Row(title: "Prazo · Contestação", detail: "Vence hoje às 23h59", color: Color(rgb: 0xD93025)),
         Row(title: "Audiência de conciliação", detail: "14h30 · 2ª Vara Cível", color: Color(rgb: 0xF2A100)),
-        Row(title: "Reunião com cliente", detail: "17h00 · Escritório", color: Color(rgb: 0x006ED5)),
+        Row(title: "Reunião com cliente", detail: "17h00 · Escritório", color: Color(rgb: 0x2781F6)),
     ]
 
     private let ink = Color(rgb: 0x2B2B2B)
-    private let blue = Color(rgb: 0x006ED5)
+    private let blue = Color(rgb: 0x2781F6)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {

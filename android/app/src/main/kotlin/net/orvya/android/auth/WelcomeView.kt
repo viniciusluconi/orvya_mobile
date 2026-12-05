@@ -75,7 +75,7 @@ import kotlin.math.sin
 private object Welcome {
     val blueDeep = Color(0xFF00539F)
     val blueMid = Color(0xFF0062BD)
-    val blue = Color(0xFF006ED5)
+    val blue = Color(0xFF2781F6)
     val glow = Color(0x8C58AAFF) // rgba(88,170,255,.55)
     val shade = Color(0x8C00285C) // rgba(0,40,92,.55)
     val accent = Color(0xFFBFE0FF)
