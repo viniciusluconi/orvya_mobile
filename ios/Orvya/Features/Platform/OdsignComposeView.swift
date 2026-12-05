@@ -103,7 +103,7 @@ struct OdsignComposeView: View {
     @State private var prefilled = false
     @State private var prefillNote: String?
     @State private var pickingDocuments = false
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
     @State private var dirty = false
 
     private var service: OdsignService { OdsignService(client: session.client) }

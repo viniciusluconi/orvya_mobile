@@ -20,13 +20,24 @@ struct CountBadge: View {
 }
 
 /// Cartão de filtro do Astrea: ícone em cima, rótulo embaixo (até duas linhas) e o contador no canto do ícone. O
-/// escolhido fica no Azul Profundo com texto branco; os demais, no cinza névoa.
+/// escolhido fica no azul primário com texto branco; os demais, no cinza névoa.
 struct FilterCard: View {
     let title: String
     let systemImage: String
     var badge = 0
     let selected: Bool
     let action: () -> Void
+    /// Largura e altura acompanham o tamanho do texto (Dynamic Type), para o rótulo não ser cortado nos tamanhos grandes.
+    @ScaledMetric(relativeTo: .subheadline) private var width: CGFloat = 116
+    @ScaledMetric(relativeTo: .subheadline) private var minHeight: CGFloat = 92
+
+    init(title: String, systemImage: String, badge: Int = 0, selected: Bool, action: @escaping () -> Void) {
+        self.title = title
+        self.systemImage = systemImage
+        self.badge = badge
+        self.selected = selected
+        self.action = action
+    }
 
     var body: some View {
         Button(action: action) {
@@ -50,8 +61,8 @@ struct FilterCard: View {
             }
             .foregroundStyle(selected ? Color.white : Color.orvyaInk)
             .padding(14)
-            .frame(width: 116, alignment: .topLeading)
-            .frame(minHeight: 92, alignment: .topLeading)
+            .frame(width: min(width, 200), alignment: .topLeading)
+            .frame(minHeight: min(minHeight, 160), alignment: .topLeading)
             .background(selected ? Color.buttonPrimary : Color.orvyaSoft,
                         in: RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: OrvyaRadius.card, style: .continuous))
@@ -397,6 +408,42 @@ struct SheetCloseButton: View {
                 .fontWeight(.semibold)
         }
         .accessibilityLabel(label)
+    }
+}
+
+extension View {
+    /// Protege a folha com alterações não salvas: o arrastar para baixo fica bloqueado enquanto há mudanças (ou enquanto
+    /// salva) e o X pergunta antes de descartar. Cada formulário liga `isPresented` ao X:
+    /// `SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }`.
+    func orvyaDiscardGuard(isDirty: Bool, isBusy: Bool = false, isPresented: Binding<Bool>,
+                           discard: @escaping () -> Void) -> some View {
+        confirmationDialog("Descartar alterações?", isPresented: isPresented, titleVisibility: .visible) {
+            Button("Descartar", role: .destructive, action: discard)
+            Button("Continuar editando", role: .cancel) {}
+        } message: {
+            Text("As informações preenchidas serão perdidas.")
+        }
+        .interactiveDismissDisabled(isDirty || isBusy)
+    }
+}
+
+/// Retrato dos campos de um formulário para saber se houve mudança: guarda o primeiro valor depois que o formulário fica
+/// pronto (carregado ou pré-preenchido) e compara com o atual. Antes de pronto, nada conta como alteração. Guarda o
+/// retrato sem o tipo (o `Snapshot` privado de cada formulário), para o `@State var baseline` poder ser interno e não
+/// tornar privado o inicializador automático das telas que não declaram um.
+struct FormBaseline {
+    private var value: (any Equatable)?
+
+    init() {}
+
+    /// Guarda o retrato atual como ponto de partida (uma vez; `force` para refazer depois de salvar ou recarregar).
+    mutating func capture<Value: Equatable>(_ current: Value, force: Bool = false) {
+        if value == nil || force { value = current }
+    }
+
+    func isDirty<Value: Equatable>(_ current: Value) -> Bool {
+        guard let value = value as? Value else { return false }
+        return value != current
     }
 }
 

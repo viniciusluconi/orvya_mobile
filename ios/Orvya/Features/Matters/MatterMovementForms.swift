@@ -29,6 +29,23 @@ struct MatterMovementFormView: View {
     @State var share: Bool
     @State var runner = ActionRunner()
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let pickedId: String?
+        let texts: [String]
+        let responsibleId: String?
+        let dates: [Date]
+        let flags: [Bool]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(pickedId: picked?.id, texts: [text, instanceId], responsibleId: responsibleId, dates: [day, time], flags: [hasTime, share])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(matter: MatterChoice?, movement: MatterMovement?, instances: [MatterInstanceRow], onSaved: @escaping (MatterMovement) -> Void) {
         self.matter = matter
@@ -116,7 +133,9 @@ struct MatterMovementFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, sempre à mão (sobe com o teclado).
             .orvyaBottomAction(movement == nil ? "Adicionar andamento" : "Salvar", isLoading: runner.isRunning,
@@ -125,7 +144,9 @@ struct MatterMovementFormView: View {
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

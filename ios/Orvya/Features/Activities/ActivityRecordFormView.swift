@@ -23,7 +23,7 @@ struct ActivityRecordFormView: View {
     @State private var errors: [String: String] = [:]
     @State private var ready = false
     @State private var seedSnapshot: String?
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
 
     /// O que foi preenchido desde a abertura (texto, processo, responsável, data, hora e anexos).
     private var snapshot: String {

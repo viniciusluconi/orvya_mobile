@@ -211,8 +211,27 @@ struct MatterActivityFormView: View {
     @State var loadError: Error? = nil
     @State var localErrors: [String: String] = [:]
     @State var prepared = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
 
     private var typeLabel: String { MatterActivityLabels.type(type) }
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let responsibleId: String?
+        let priority: Int
+        let dates: [Date]
+        let taskDue: LocalDate?
+        let allDay: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [titleItemId, newTitle, modality, location, courthouse, courtRoom, meetingUrl, description],
+                 responsibleId: responsible?.id, priority: priority, dates: [due, start, end], taskDue: taskDue, allDay: allDay)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -222,7 +241,7 @@ struct MatterActivityFormView: View {
                         Section { FieldErrorText(message: error.userMessage) }
                     }
                     if let loadError {
-                        Section { ErrorStateView(error: loadError) { await prepare(force: true) } }
+                        Section { ErrorStateView(error: loadError) { await retryPrepare() } }
                     }
                     Section {
                         LabeledContent("Processo", value: matter.title)
@@ -272,16 +291,23 @@ struct MatterActivityFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, com o mesmo texto do título ("Adicionar prazo", "Adicionar audiência"...).
             .orvyaBottomAction("Adicionar \(typeLabel.lowercased())", isLoading: runner.isRunning, identifier: "matters.atividade.salvar") {
                 Task { await save() }
             }
-            .task { await prepare(force: false) }
+            .task {
+                await prepare(force: false)
+                // Depois do responsável padrão e da sugestão do tribunal: o preenchimento automático não conta como alteração.
+                baseline.capture(snapshot)
+            }
             .onChange(of: titleItemId) { _, id in
                 if description.isEmpty, let d = titleItems.first(where: { $0.id == id })?.defaultDescription { description = d }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -343,6 +369,14 @@ struct MatterActivityFormView: View {
             loadError = error
         }
         if let s = suggestion { applySuggestion(s) }
+    }
+
+    /// Nova tentativa depois de um erro de carga: se a pessoa ainda não mexeu em nada, o retrato passa a incluir o que a
+    /// carga preencheu (sugestão do tribunal), para isso não contar como alteração.
+    private func retryPrepare() async {
+        let clean = !dirty
+        await prepare(force: true)
+        if clean { baseline.capture(snapshot, force: true) }
     }
 
     /// Formulário preenchido com o que o andamento trouxe (data, hora, modalidade, local, link).
@@ -434,6 +468,22 @@ struct MatterRecordFormView: View {
     @State var time = Date()
     @State var runner = ActionRunner()
     @State var emptyError: String? = nil
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let text: String
+        let responsibleId: String?
+        let dates: [Date]
+        let hasTime: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(text: text, responsibleId: responsibleId, dates: [day, time], hasTime: hasTime)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -465,12 +515,18 @@ struct MatterRecordFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Adicionar registro", isLoading: runner.isRunning, identifier: "matters.registro.salvar") {
                 Task { await save() }
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

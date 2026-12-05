@@ -21,6 +21,21 @@ struct MatterInstanceFormView: View {
     @State var rootInstance: String? = nil
     @State var runner = ActionRunner()
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let courtId: String?
+        let monitor: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [mode, parentId, instance, searchType, cnj], courtId: court?.id, monitor: monitor)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var title: String { kind == "APPEAL" ? "Adicionar recurso" : "Adicionar desdobramento" }
 
@@ -104,18 +119,23 @@ struct MatterInstanceFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             // "Adicionar recurso" ou "Adicionar desdobramento", como o título.
             .orvyaBottomAction(title, isLoading: runner.isRunning, identifier: "matters.instancia.salvar") {
                 Task { await save() }
             }
             .task {
+                // A carga só traz as opções de origem (nenhum campo é preenchido): o retrato vale desde a abertura.
+                baseline.capture(snapshot)
                 if let r = try? await MattersService(client: session.client).instances(matter.id) {
                     origins = r.items
                     rootInstance = r.root.instance
                 }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -161,6 +181,21 @@ struct MatterConsultationFormView: View {
     @State var responsibleId: String? = nil
     @State var runner = ActionRunner()
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let clientIds: Set<String>
+        let texts: [String]
+        let responsibleId: String?
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(clientIds: clientIds, texts: [subject, note], responsibleId: responsibleId)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(matter: MatterDetail, onSaved: @escaping () -> Void) {
         self.matter = matter
@@ -212,7 +247,9 @@ struct MatterConsultationFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Adicionar atendimento", isLoading: runner.isRunning, identifier: "matters.atendimento.salvar") {
                 Task { await save() }
@@ -223,7 +260,11 @@ struct MatterConsultationFormView: View {
                 clientIds.insert(option.id)
                 adding = nil
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

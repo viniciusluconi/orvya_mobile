@@ -30,6 +30,24 @@ struct FinEntryFormView: View {
     @State private var saved: FinEntry?
     @State private var chargeError: APIError?
     @State private var charge: FinChargeResult?
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let flags: [Bool]
+        let dates: [LocalDate]
+        let options: [String?]
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(flags: [settled, recurring], dates: [dueDate, settledAt], options: [counterpart?.id, matter?.id],
+                 texts: [kind, descriptionText, value, documentNumber, categoryId, costCenterId, accountId, scope])
+    }
+
+    /// Depois de salvo (cobrança pendente), o lançamento já não se perde ao fechar.
+    private var dirty: Bool { saved == nil && baseline.isDirty(snapshot) }
 
     private var isIn: Bool { direction == "IN" }
     private var kinds: [FinOption] { isIn ? FinEntry.inKinds : FinEntry.outKinds }
@@ -58,7 +76,9 @@ struct FinEntryFormView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
-                    SheetCloseButton(saved != nil ? "Fechar" : "Cancelar") { dismiss() }.disabled(runner.isRunning)
+                    SheetCloseButton(saved != nil ? "Fechar" : "Cancelar") {
+                        if dirty { confirmDiscard = true } else { dismiss() }
+                    }.disabled(runner.isRunning)
                 }.orvyaHeaderTint() }
             }
             // A ação principal fica fixa embaixo: salvar o lançamento ou, salvo com a cobrança pendente, tentar emiti-la.
@@ -70,8 +90,11 @@ struct FinEntryFormView: View {
                     if saved != nil { await emit() } else { await save(withCharge: false) }
                 }
             }
-            .interactiveDismissDisabled(runner.isRunning)
-            .onAppear(perform: hydrate)
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
+            .onAppear {
+                hydrate()
+                baseline.capture(snapshot)
+            }
             .sheet(item: $charge, onDismiss: { dismiss() }) { FinChargeResultSheet(charge: $0) }
         }
     }
@@ -265,6 +288,20 @@ struct FinTransferFormView: View {
     @State private var descriptionText = ""
     @State private var documentNumber = ""
     @State private var responsibleId = ""
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let date: LocalDate
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(date: date, texts: [fromAccountId, toAccountId, value, descriptionText, documentNumber, responsibleId])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -304,7 +341,9 @@ struct FinTransferFormView: View {
             .navigationTitle("Adicionar transferência")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Adicionar transferência", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save(another: false) }
@@ -312,7 +351,9 @@ struct FinTransferFormView: View {
             .onAppear {
                 if responsibleId.isEmpty { responsibleId = session.finAccess.userId }
                 date = session.finAccess.today
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -330,6 +371,8 @@ struct FinTransferFormView: View {
             descriptionText = ""
             documentNumber = ""
             date = session.finAccess.today
+            // A transferência já foi registrada: o formulário limpo vira o novo ponto de partida.
+            baseline.capture(snapshot, force: true)
         } else {
             dismiss()
         }

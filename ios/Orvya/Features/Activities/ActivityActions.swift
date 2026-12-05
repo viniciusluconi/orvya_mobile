@@ -254,7 +254,7 @@ struct ActivityCloseSheet: View {
     @State private var result = ""
     @State private var files: [PickedFile] = []
     @State private var runner = ActionRunner()
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
 
     private static let maxResult = 5000
 

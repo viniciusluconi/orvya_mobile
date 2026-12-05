@@ -354,6 +354,22 @@ struct MatterDemandFormView: View {
     @State var provisionPct: String
     @State var runner = ActionRunner()
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let numbers: [Int?]
+        let baseDate: Date
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [subject, original, indexCode, interestPct, penaltyPct, provisionPct],
+                 numbers: [interestType, penaltyType, risk], baseDate: baseDate)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(matterId: String, demand: MatterDemand?, types: MatterDemandTypes?, onSaved: @escaping () -> Void) {
         self.matterId = matterId
@@ -426,11 +442,15 @@ struct MatterDemandFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(demand == nil ? "Adicionar valor" : "Salvar", isLoading: runner.isRunning, identifier: "matters.valor.salvar") {
                 Task { await save() }
             }
+            .onAppear { baseline.capture(snapshot) }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -642,6 +662,22 @@ struct MatterHonoraryFormView: View {
     @State var localError: String? = nil
     /// Cliente e responsável do lançamento novo (sem eles, o lançamento não teria como ser enviado).
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let flags: [Bool]
+        let due: Date
+        let responsibleId: String?
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [kind, value, description, pct, clientId], flags: [monthly, alertOnClose], due: due, responsibleId: responsibleId)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(matter: MatterDetail, honorary: MatterHonoraryRow?, onSaved: @escaping () -> Void) {
         self.matter = matter
@@ -708,12 +744,18 @@ struct MatterHonoraryFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(honorary == nil ? "Adicionar honorário" : "Salvar", isLoading: runner.isRunning, identifier: "matters.honorario.salvar") {
                 Task { await save() }
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -766,6 +808,21 @@ struct MatterExpenseFormView: View {
     @State var localError: String? = nil
     /// Cliente e responsável do lançamento novo (sem eles, o lançamento não teria como ser enviado).
     @State var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let date: Date
+        let responsibleId: String?
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [kind, value, description, clientId], date: date, responsibleId: responsibleId)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(matter: MatterDetail, expense: MatterExpenseRow?, onSaved: @escaping () -> Void) {
         self.matter = matter
@@ -816,12 +873,18 @@ struct MatterExpenseFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(expense == nil ? "Adicionar despesa" : "Salvar", isLoading: runner.isRunning, identifier: "matters.despesa.salvar") {
                 Task { await save() }
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

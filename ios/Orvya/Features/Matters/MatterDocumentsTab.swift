@@ -286,6 +286,22 @@ struct MatterUploadFormView: View {
     @State var share = false
     @State var runner = ActionRunner()
     @State var localError: String? = nil
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar (os arquivos pelo id, sem comparar o conteúdo).
+    private struct Snapshot: Equatable {
+        let fileIds: [UUID]
+        let description: String
+        let responsibleId: String?
+        let share: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(fileIds: files.map(\.id), description: description, responsibleId: responsibleId, share: share)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -317,14 +333,20 @@ struct MatterUploadFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, no plural com vários arquivos.
             .orvyaBottomAction(files.count > 1 ? "Enviar documentos" : "Enviar documento", isLoading: runner.isRunning,
                                identifier: "matters.documento.enviar") {
                 Task { await save() }
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -359,6 +381,21 @@ struct MatterLinkFormView: View {
     @State var responsibleId: String? = nil
     @State var share = false
     @State var runner = ActionRunner()
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let responsibleId: String?
+        let share: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [url, description], responsibleId: responsibleId, share: share)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -391,14 +428,20 @@ struct MatterLinkFormView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Adicionar link",
                                isEnabled: !(url.trimmingCharacters(in: .whitespaces).isEmpty || description.trimmingCharacters(in: .whitespaces).isEmpty),
                                isLoading: runner.isRunning, identifier: "matters.link.salvar") {
                 Task { await save() }
             }
-            .task { if responsibleId == nil { responsibleId = session.me?.user.id } }
+            .task {
+                if responsibleId == nil { responsibleId = session.me?.user.id }
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -435,8 +478,23 @@ struct MatterGenerateDocumentView: View {
     @State var runner = ActionRunner()
     @State var loadError: Error? = nil
     @State var previewer = FilePreviewer()
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
 
     private var template: MatterDocumentTemplate? { templates.first { $0.id == templateId } }
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar (variáveis apagadas contam como vazias).
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let values: [String: String]
+        let responsibleId: String?
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(texts: [templateId, title, format], values: values.filter { !$0.value.isEmpty }, responsibleId: responsibleId)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -487,13 +545,18 @@ struct MatterGenerateDocumentView: View {
             .scrollDismissesKeyboard(.interactively)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Gerar documento", isEnabled: !(templateId.isEmpty || responsibleId == nil),
                                isLoading: runner.isRunning, identifier: "matters.gerar.salvar") {
                 Task { await save() }
             }
-            .task { await load() }
+            .task {
+                await load()
+                baseline.capture(snapshot)
+            }
             .onChange(of: templateId) { _, _ in
                 if let t = template { title = t.fileName?.nilIfBlank ?? t.title }
             }
@@ -501,6 +564,7 @@ struct MatterGenerateDocumentView: View {
             .onChange(of: previewer.previewURL) { old, new in
                 if old != nil, new == nil { dismiss() }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

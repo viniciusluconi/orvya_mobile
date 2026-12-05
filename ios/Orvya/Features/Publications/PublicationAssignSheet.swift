@@ -40,7 +40,7 @@ struct PublicationAssignSheet: View {
     @State private var matterError: String?
     @State private var saving = false
     @State private var showContent = false
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
     @State private var initialSnapshot: String?
 
     init(publication: Publication, title: String = "Adicionar atividade", dismissOnDone: Bool = true, onDone: @escaping (PublicationAssignResult) -> Void) {

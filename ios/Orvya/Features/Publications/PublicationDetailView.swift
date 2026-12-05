@@ -38,7 +38,7 @@ struct PublicationDetailView: View {
     @State private var showAssign = false
     @State private var addType: PubActivityTypeItem?
     @State private var confirmComplete = false
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
     @State private var confirmExclude = false
     @State private var highlight = true
     @State private var changingMatter = false

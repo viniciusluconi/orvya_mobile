@@ -593,7 +593,7 @@ private struct PortalProfileForm: View {
     @State private var addresses: [PortalAddress] = []
     @State private var runner = ActionRunner()
     @State private var loaded = false
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
 
     private var dirty: Bool { phones != profile.phones || emails != profile.emails || addresses != profile.addresses }
 

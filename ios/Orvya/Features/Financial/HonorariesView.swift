@@ -496,6 +496,25 @@ struct FinHonoraryFormView: View {
     @State private var alertOnClose = false
     @State private var successDescription = ""
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário (vínculos, êxito e o conteúdo das linhas), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let options: [String?]
+        let texts: [String]
+        let alertOnClose: Bool
+        let rowDates: [LocalDate]
+        let rowTexts: [[String]]
+        let rowFlags: [Bool]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(options: [link?.id, client?.id], texts: [responsibleId, pct, successDescription], alertOnClose: alertOnClose,
+                 rowDates: rows.map(\.dueDate), rowTexts: rows.map { [$0.value, $0.description] }, rowFlags: rows.map(\.recurring))
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var success: Bool { kind == "SUCCESS_PERCENTAGE" }
     private var locked: Bool { editing.map { !$0.isEditable } ?? false }
@@ -556,15 +575,19 @@ struct FinHonoraryFormView: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(saveTitle, isEnabled: !locked && !session.finAccess.readOnly, isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save() }
             }
             .task {
                 hydrate()
+                baseline.capture(snapshot)
                 if members.isEmpty { members = (try? await LookupService(client: session.client).members()) ?? [] }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -667,6 +690,24 @@ struct FinExpenseFormView: View {
     @State private var removing: FinAttachment?
     @State private var previewer = FilePreviewer()
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário (tipo, vínculos, linhas e anexos escolhidos), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let options: [String?]
+        let texts: [String]
+        let rowDates: [LocalDate]
+        let rowTexts: [[String]]
+        let rowFiles: [[UUID]]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(options: [link?.id, client?.id], texts: [kind, responsibleId], rowDates: rows.map(\.date),
+                 rowTexts: rows.map { [$0.value, $0.description] }, rowFiles: rows.map { $0.files.map(\.id) })
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var locked: Bool { editing.map { !$0.isEditable } ?? false }
 
@@ -736,7 +777,9 @@ struct FinExpenseFormView: View {
             .navigationTitle(editing == nil ? "Adicionar despesa" : "Editar despesa")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(editing != nil ? "Salvar" : (kind == "ADVANCE" ? "Adicionar adiantamento" : "Adicionar despesa"),
                                isEnabled: !locked && !session.finAccess.readOnly, isLoading: runner.isRunning, identifier: "financial.salvar") {
@@ -749,8 +792,10 @@ struct FinExpenseFormView: View {
             } message: { a in Text(a.name) }
             .task {
                 hydrate()
+                baseline.capture(snapshot)
                 if members.isEmpty { members = (try? await LookupService(client: session.client).members()) ?? [] }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

@@ -39,6 +39,22 @@ struct MatterFormView: View {
     @State var lookingUp = false
     @State var askCase = false
     @State var prefilled = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let input: MatterInput
+        let options: [String?]
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(input: input, options: [court?.id, team?.id, responsible?.id, actionType?.id],
+                 texts: [cnjText, claimText, convictionText, urlText, divisionText])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(mode: Mode, onSaved: @escaping (MatterDetail) -> Void) {
         self.mode = mode
@@ -115,7 +131,9 @@ struct MatterFormView: View {
             .environment(\.locale, BR.locale)
             .disabled(runner.isRunning)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, sempre à mão (sobe com o teclado); bloqueado enquanto a busca no tribunal preenche os campos.
             .orvyaBottomAction(isEditing ? "Salvar" : "Adicionar processo", isEnabled: !lookingUp, isLoading: runner.isRunning,
@@ -128,8 +146,11 @@ struct MatterFormView: View {
             } message: {
                 Text("Ao salvar, o número CNJ, o link no tribunal, a distribuição e os valores judiciais serão removidos. As partes, atividades e documentos serão mantidos.")
             }
-            .task { await prefill() }
-            .interactiveDismissDisabled(runner.isRunning)
+            .task {
+                await prefill()
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

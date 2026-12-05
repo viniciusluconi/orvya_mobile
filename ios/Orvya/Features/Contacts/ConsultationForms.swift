@@ -18,6 +18,22 @@ struct ConsultationFormSheet: View {
     @State private var loadError: Error?
     @State private var runner = ActionRunner()
     @State private var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let clientIds: [String]
+        let matterId: String?
+        let subject: String
+        let note: String
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(clientIds: clients.map(\.id), matterId: matter?.id, subject: subject, note: note)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(editId: String? = nil, clients: [SuggestOption] = [], matter: SuggestOption? = nil, onSaved: @escaping (Consultation) -> Void) {
         self.editId = editId
@@ -81,9 +97,16 @@ struct ConsultationFormSheet: View {
             .navigationTitle(editId == nil ? "Adicionar atendimento" : "Editar atendimento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                        .disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
-            .task { await load() }
+            .task {
+                await load()
+                if loadError == nil { baseline.capture(snapshot) }
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -99,6 +122,8 @@ struct ConsultationFormSheet: View {
             subject = c.subject
             matter = c.matter.map { SuggestOption(id: $0.id, label: $0.title, kind: "MATTER") }
             loadError = nil
+            // Retrato depois de preencher (também quando o "Tentar novamente" recarrega).
+            baseline.capture(snapshot, force: true)
         } catch {
             loadError = error
         }
@@ -158,6 +183,25 @@ struct ContactsMatterSheet: View {
     @State private var loading: Bool
     @State private var loadError: Error?
     @State private var runner = ActionRunner()
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let roleIds: [String: String]
+        let type: String
+        let cnj: String
+        let responsibleId: String?
+        let visibility: String
+        let notes: String
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(roleIds: roles.mapValues(\.id), type: type, cnj: cnj, responsibleId: responsibleId,
+                 visibility: visibility, notes: notes)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(clients: [Client], fromConsultationId: String? = nil, onCreated: @escaping (String) -> Void) {
         self.fromConsultationId = fromConsultationId
@@ -182,12 +226,17 @@ struct ContactsMatterSheet: View {
             .navigationTitle("Adicionar processo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                        .disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
                 await load()
+                if loadError == nil { baseline.capture(snapshot) }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -259,6 +308,7 @@ struct ContactsMatterSheet: View {
             notes = c.notes ?? ""
             if let r = c.responsibleId { responsibleId = r }
             loadError = nil
+            baseline.capture(snapshot, force: true)
         } catch {
             loadError = error
         }

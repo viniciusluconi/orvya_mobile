@@ -92,7 +92,7 @@ private struct ActivityFormContent: View {
     @State private var seeded = false
     @State private var seededVersion = 0
     @State private var lastGeneratedDescription = ""
-    @State private var confirmDiscard = false
+    @State var confirmDiscard = false
     @State private var conflict = false
 
     private var timed: Bool { type == .event || type == .hearing }

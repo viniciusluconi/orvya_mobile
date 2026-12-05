@@ -194,6 +194,23 @@ struct FinAccountForm: View {
     @State private var isDefault = false
     @State private var isActive = true
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let startDate: LocalDate
+        let managerId: String?
+        let flags: [Bool]
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(startDate: startDate, managerId: manager?.id, flags: [hasStart, isDefault, isActive],
+                 texts: [kind, name, opening, bankCode, agency, accountNumber])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -252,12 +269,18 @@ struct FinAccountForm: View {
             .navigationTitle(account == nil ? "Adicionar conta" : "Editar conta")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(account == nil ? "Adicionar conta" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save(credential: false) }
             }
-            .onAppear(perform: hydrate)
+            .onAppear {
+                hydrate()
+                baseline.capture(snapshot)
+            }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -387,6 +410,18 @@ struct FinCategoryForm: View {
     @State private var allowsEntries = true
     @State private var active = true
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário (a cor como "#RRGGBB"), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let texts: [String]
+        let flags: [Bool]
+    }
+
+    private var snapshot: Snapshot { Snapshot(texts: [name, color.finHex, parentId], flags: [allowsEntries, active]) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var hasChildren: Bool { !(category?.children ?? []).isEmpty }
     private var roots: [FinCategory] { (lookups.categories?.items ?? []).filter { $0.id != category?.id && $0.parentId == nil } }
@@ -426,7 +461,9 @@ struct FinCategoryForm: View {
             .navigationTitle(category == nil ? "Adicionar categoria" : "Editar categoria")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(category == nil ? "Adicionar categoria" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save() }
@@ -441,7 +478,9 @@ struct FinCategoryForm: View {
                     allowsEntries = c.allowsEntries
                     active = c.isActive
                 }
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -535,6 +574,18 @@ struct FinCostCenterForm: View {
     @State private var runner = ActionRunner()
     @State private var name = ""
     @State private var active = true
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let name: String
+        let active: Bool
+    }
+
+    private var snapshot: Snapshot { Snapshot(name: name, active: active) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -554,14 +605,18 @@ struct FinCostCenterForm: View {
             .navigationTitle(center == nil ? "Adicionar centro de custo" : "Editar centro de custo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(center == nil ? "Adicionar centro de custo" : "Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save() }
             }
             .onAppear {
                 if let c = center, name.isEmpty { name = c.name; active = c.isActive }
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
         // Também em tela cheia: com o texto grande do sistema, a metade da tela cortava o formulário.
         .presentationDetents([.medium, .large])
@@ -650,6 +705,19 @@ struct FinBillingSettingsForm: View {
     @State private var next = ""
     @State private var taxes: [TaxRow] = []
     @State private var simples = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário (o conteúdo de cada retenção), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let next: String
+        let taxes: [[String]]
+        let simples: Bool
+    }
+
+    private var snapshot: Snapshot { Snapshot(next: next, taxes: taxes.map { [$0.name, $0.pct, $0.min] }, simples: simples) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -694,7 +762,9 @@ struct FinBillingSettingsForm: View {
             .navigationTitle("Faturamento")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Salvar", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save() }
@@ -704,7 +774,9 @@ struct FinBillingSettingsForm: View {
                 next = String(settings.nextInvoiceNumber)
                 taxes = settings.taxes.map { TaxRow(name: $0.name, pct: FinFormat.numberInput($0.pct.double), min: FinFormat.input($0.minRetention.raw)) }
                 simples = settings.simplesNacional
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

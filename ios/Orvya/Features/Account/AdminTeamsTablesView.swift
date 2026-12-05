@@ -159,6 +159,18 @@ struct AdminTeamFormSheet: View {
     @State private var names: [String: String] = [:]
     @State private var runner = ActionRunner()
     @State private var filled = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let name: String
+        let memberIds: Set<String>
+    }
+
+    private var snapshot: Snapshot { Snapshot(name: name, memberIds: memberIds) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -191,7 +203,9 @@ struct AdminTeamFormSheet: View {
             .navigationTitle(team == nil ? "Adicionar equipe" : "Editar equipe")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(team == nil ? "Adicionar equipe" : "Salvar",
                                isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && !memberIds.isEmpty,
@@ -205,10 +219,12 @@ struct AdminTeamFormSheet: View {
                     memberIds = Set(team.members.map(\.userId))
                     for m in team.members { names[m.userId] = m.name }
                 }
+                baseline.capture(snapshot)
                 if let all = try? await LookupService(client: session.client).members() {
                     for m in all { names[m.userId] = m.name }
                 }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -392,6 +408,18 @@ struct AdminTitleItemSheet: View {
     @State private var description = ""
     @State private var runner = ActionRunner()
     @State private var filled = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let name: String
+        let description: String
+    }
+
+    private var snapshot: Snapshot { Snapshot(name: name, description: description) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -423,7 +451,9 @@ struct AdminTitleItemSheet: View {
             .navigationTitle(item == nil ? "Cadastrar item" : "Editar item")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(item == nil ? "Cadastrar item" : "Salvar",
                                isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty && name.count <= 500 && description.count <= 10000,
@@ -435,7 +465,9 @@ struct AdminTitleItemSheet: View {
                 filled = true
                 name = item?.name ?? ""
                 description = item?.defaultDescription ?? ""
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -565,6 +597,18 @@ struct AdminHolidaySheet: View {
     @State private var name = ""
     @State private var date = Date()
     @State private var runner = ActionRunner()
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let date: Date
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot { Snapshot(date: date, texts: [name, scope, uf, city]) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -595,7 +639,9 @@ struct AdminHolidaySheet: View {
             .navigationTitle("Adicionar feriado")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
+                }.orvyaHeaderTint() }
             }
             .orvyaBottomAction("Adicionar feriado", isEnabled: !name.trimmingCharacters(in: .whitespaces).isEmpty,
                                isLoading: runner.isRunning, identifier: "account.salvar") {
@@ -604,7 +650,9 @@ struct AdminHolidaySheet: View {
             .onAppear {
                 if year != Calendar(identifier: .gregorian).component(.year, from: Date()),
                    let d = Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: 1, day: 1)) { date = d }
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 

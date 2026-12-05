@@ -43,6 +43,23 @@ struct DocumentFormSheet: View {
     @State private var loadError: Error?
     @State private var runner = ActionRunner()
     @State private var localErrors: [String: String] = [:]
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário (arquivos escolhidos, textos e vínculos), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let files: [UUID]
+        let texts: [String]
+        let options: [String?]
+        let shareWithClient: Bool
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(files: files.map(\.id), texts: [description, url], options: [link?.id, person?.id, responsibleId],
+                 shareWithClient: shareWithClient)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(mode: Mode, context: DocumentsContext = DocumentsContext(), onSaved: @escaping () -> Void) {
         self.mode = mode
@@ -90,12 +107,17 @@ struct DocumentFormSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             .task {
                 if responsibleId == nil, editId == nil { responsibleId = session.me?.user.id }
                 await load()
+                // Na edição, só depois de carregar o documento (se falhar, `load` guarda o retrato ao tentar de novo).
+                if loadError == nil { baseline.capture(snapshot) }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -213,6 +235,7 @@ struct DocumentFormSheet: View {
             person = d.contact.map { SuggestOption(id: $0.id, label: $0.name) }
             responsibleId = d.responsibleId
             loadError = nil
+            baseline.capture(snapshot)
         } catch {
             loadError = error
         }
@@ -282,6 +305,21 @@ struct DocumentGenerateSheet: View {
     @State private var customValues: [String: String] = [:]
     @State private var runner = ActionRunner()
     @State private var previewer = FilePreviewer()
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa escolhe e preenche (modelo, vínculos, título, formato e variáveis), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let options: [String?]
+        let format: DocumentGenerateInput.Format
+        let customValues: [String: String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(options: [templateId, link?.id, person?.id, responsibleId, customTitle], format: format, customValues: customValues)
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     init(context: DocumentsContext = DocumentsContext(), onGenerated: @escaping (DocumentRecord) -> Void) {
         self.context = context
@@ -324,7 +362,7 @@ struct DocumentGenerateSheet: View {
                         .accessibilityLabel("Voltar")
                         .disabled(runner.isRunning)
                     } else {
-                        SheetCloseButton("Cancelar") { dismiss() }
+                        SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
                             .disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
@@ -332,9 +370,11 @@ struct DocumentGenerateSheet: View {
             .task {
                 if responsibleId == nil { responsibleId = session.me?.user.id }
                 await loadTemplates()
+                baseline.capture(snapshot)
             }
             .task(id: TitleKey(templateId: templateId, link: link?.id, person: person?.id, responsible: responsibleId)) { await refreshTitle() }
             .filePreview(previewer)
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -486,5 +526,7 @@ struct DocumentGenerateSheet: View {
             toasts.info("O documento foi salvo, mas o download não foi concluído. Use Abrir na lista para tentar novamente.")
         }
         askingVariables = false
+        // O documento já foi gerado e salvo: fechar agora não perde nada.
+        baseline.capture(snapshot, force: true)
     }
 }

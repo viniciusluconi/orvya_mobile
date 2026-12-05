@@ -42,6 +42,24 @@ struct FinChargeFormView: View {
     @State private var printAfter = false
     @State private var postal = false
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let clientId: String?
+        let dueDate: LocalDate
+        let numbers: [Int]
+        let flags: [Bool]
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(clientId: client?.id, dueDate: dueDate, numbers: [installments, discountDays], flags: [printAfter, postal],
+                 texts: [billingType, value, interest, fineType, fine, discountType, discount, descriptionText])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var caps: FinChargeCapabilities { provider?.capabilities ?? .full }
     private var providerName: String { FinChargeLabels.provider(provider?.provider) }
@@ -176,15 +194,18 @@ struct FinChargeFormView: View {
                     if reviewLabel != nil {
                         Button("Pular cobrança") { dismiss() }.disabled(runner.isRunning)
                     } else {
-                        SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning)
+                        SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
             }
             .orvyaBottomAction(isEditing ? "Salvar" : "Adicionar cobrança", isLoading: runner.isRunning, identifier: "financial.salvar") {
                 Task { await save() }
             }
-            .interactiveDismissDisabled(runner.isRunning)
-            .onAppear(perform: hydrate)
+            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
+            .onAppear {
+                hydrate()
+                baseline.capture(snapshot)
+            }
             .task(id: client?.id) { await checkDocument() }
             .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
             .onChange(of: billingType) { _, _ in if !isEditing && !parcelable { installments = 1 } }
@@ -288,6 +309,24 @@ struct FinChargeInvoiceSheet: View {
     @State private var retainIss = false
     @State private var taxes: [String: String] = [:]
     @State private var hydrated = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no formulário de emissão, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let service: FinMunicipalService?
+        let effectiveDate: LocalDate
+        let retainIss: Bool
+        let taxes: [String: String]
+        let texts: [String]
+    }
+
+    private var snapshot: Snapshot {
+        Snapshot(service: service, effectiveDate: effectiveDate, retainIss: retainIss, taxes: taxes,
+                 texts: [serviceDescription, value, deductions, observations])
+    }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
         NavigationStack {
@@ -318,7 +357,7 @@ struct FinChargeInvoiceSheet: View {
                     if reviewLabel != nil {
                         Button("Pular cobrança") { dismiss() }.disabled(runner.isRunning)
                     } else {
-                        SheetCloseButton("Fechar") { dismiss() }.disabled(runner.isRunning)
+                        SheetCloseButton("Fechar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
                     }
                 }.orvyaHeaderTint() }
             }
@@ -346,6 +385,7 @@ struct FinChargeInvoiceSheet: View {
                     if let iss = s.issTax { taxes["iss"] = FinFormat.numberInput(iss) }
                 }
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -407,6 +447,8 @@ struct FinChargeInvoiceSheet: View {
             serviceDescription = v.defaults.serviceDescription
             value = FinFormat.input(v.defaults.value)
             effectiveDate = LocalDate(iso: v.defaults.effectiveDate) ?? session.finAccess.today
+            // Só depois de carregar e preencher com os padrões da nota (também quando carrega de novo após um erro).
+            baseline.capture(snapshot)
         }
     }
 
@@ -756,6 +798,19 @@ struct FinChargeActionSheet: View {
     @State private var note = ""
     @State private var running = false
     @State private var progress = ""
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche na ação, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let dueDate: LocalDate
+        let email: String
+        let note: String
+    }
+
+    private var snapshot: Snapshot { Snapshot(dueDate: dueDate, email: email, note: note) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var invalid: Bool {
         switch action {
@@ -809,7 +864,9 @@ struct FinChargeActionSheet: View {
             .navigationTitle(action.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(running)
+                }.orvyaHeaderTint() }
             }
             // A ação fixa embaixo.
             .orvyaBottomInset {
@@ -829,7 +886,9 @@ struct FinChargeActionSheet: View {
             .onAppear {
                 dueDate = session.finAccess.today.adding(days: 1)
                 if email.isEmpty { email = initialEmail ?? (rows.count == 1 ? rows[0].customerEmail ?? "" : "") }
+                baseline.capture(snapshot)
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
         // Também em tela cheia: com o teclado da anotação ou do e-mail e o texto grande, a metade da tela cortava o
         // formulário.

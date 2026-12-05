@@ -64,6 +64,14 @@ struct ToastOverlay: View {
             }
         }
         .animation(.spring(duration: 0.3), value: toasts.current)
+        // Retorno tátil do resultado (sucesso ou erro), como os apps do sistema; o aviso informativo fica sem vibração.
+        .sensoryFeedback(trigger: toasts.current) { _, toast in
+            switch toast?.kind {
+            case .success: .success
+            case .error: .error
+            default: nil
+            }
+        }
         .allowsHitTesting(toasts.current != nil)
     }
 

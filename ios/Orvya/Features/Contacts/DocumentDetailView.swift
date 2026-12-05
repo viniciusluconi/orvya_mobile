@@ -371,6 +371,20 @@ private struct DocxTemplateSheet: View {
     @State private var runner = ActionRunner()
     @State private var previewer = FilePreviewer()
     @State private var didInit = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no modelo (o arquivo novo pelo nome), para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let title: String
+        let fileName: String
+        let newFile: String?
+        let variables: [DocumentTemplate.CustomVariable]
+    }
+
+    private var snapshot: Snapshot { Snapshot(title: title, fileName: fileName, newFile: file?.fileName, variables: variables) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var service: DocumentsService { DocumentsService(client: session.client) }
     private static let docxType = UTType(filenameExtension: "docx") ?? .data
@@ -443,7 +457,9 @@ private struct DocxTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, sempre à mão (sobe com o teclado).
             .orvyaBottomAction(template == nil ? "Adicionar modelo" : "Salvar",
@@ -469,9 +485,11 @@ private struct DocxTemplateSheet: View {
                 title = template?.title ?? ""
                 fileName = template?.fileName?.nilIfBlank ?? template?.title ?? ""
                 variables = template?.customVariables ?? []
+                baseline.capture(snapshot)
                 groups = (try? await service.docxVariables()) ?? []
             }
             .filePreview(previewer)
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
@@ -539,6 +557,18 @@ private struct HTMLTemplateSheet: View {
     @State private var groups: [DocumentTemplateVariableGroup] = []
     @State private var runner = ActionRunner()
     @State private var didInit = false
+    @State var baseline = FormBaseline()
+    @State var confirmDiscard = false
+
+    /// O que a pessoa preenche no modelo, para perguntar antes de descartar.
+    private struct Snapshot: Equatable {
+        let title: String
+        let text: String
+    }
+
+    private var snapshot: Snapshot { Snapshot(title: title, text: text) }
+
+    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     private var keepsRichContent: Bool { template.map { ConsultationHTML.hasRichFormatting($0.contentHtml ?? "") } ?? false }
 
@@ -592,7 +622,9 @@ private struct HTMLTemplateSheet: View {
             .navigationTitle(template == nil ? "Adicionar modelo" : "Editar modelo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+                ToolbarItem(placement: .cancellationAction) { Group {
+                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }.disabled(runner.isRunning)
+                }.orvyaHeaderTint() }
             }
             // Fixo embaixo, sempre à mão (sobe com o teclado).
             .orvyaBottomAction(template == nil ? "Adicionar modelo" : "Salvar",
@@ -606,8 +638,10 @@ private struct HTMLTemplateSheet: View {
                 didInit = true
                 title = template?.title ?? ""
                 text = template.map { ConsultationHTML.plainText($0.contentHtml ?? "") } ?? ""
+                baseline.capture(snapshot)
                 groups = (try? await DocumentsService(client: session.client).templateVariables()) ?? []
             }
+            .orvyaDiscardGuard(isDirty: dirty, isPresented: $confirmDiscard) { dismiss() }
         }
     }
 
