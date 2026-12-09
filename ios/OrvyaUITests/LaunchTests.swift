@@ -112,7 +112,8 @@ final class LaunchTests: XCTestCase {
             problems.add("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
             return true
         }
-        XCTAssertTrue(problems.all.isEmpty, "\(screen):\n" + problems.all.joined(separator: "\n"))
+        // Numa linha só: o log do CI mostra só a linha do erro.
+        XCTAssertTrue(problems.all.isEmpty, "\(screen): " + problems.all.joined(separator: " ‖ "))
     }
 
     func testDarkModeAndLargestText() {
@@ -123,7 +124,9 @@ final class LaunchTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15))
         attach(app, "boas-vindas-escuro-texto-maximo")
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
+        let opened = app.openEmailLogin(timeout: 15)
+        let buttons = opened ? "" : app.buttons.allElementsBoundByIndex.prefix(25).map { "\($0.identifier)=\($0.label)" }.joined(separator: ", ")
+        XCTAssertTrue(opened, "Sem a entrada por e-mail. Botões: \(buttons)")
         attach(app, "entrada-escuro-texto-maximo")
     }
 
