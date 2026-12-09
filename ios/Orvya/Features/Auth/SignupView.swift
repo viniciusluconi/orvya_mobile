@@ -2,9 +2,9 @@ import OrvyaKit
 import SwiftUI
 
 /// Cadastro do escritório por e-mail ("Crie uma conta nova", no rodapé da entrada por e-mail), como no web: e-mail →
-/// nome, celular e senha → código de seis dígitos enviado ao e-mail → sessão aberta. O cadastro voltou ao iPhone a
-/// pedido do dono do produto (30/11/2026). Nada é vendido no app (diretriz 3.1.1): as telas não falam em preço, plano
-/// nem teste grátis.
+/// nome, celular (opcional) e senha → código de seis dígitos enviado ao e-mail → sessão aberta. O cadastro voltou ao
+/// iPhone a pedido do dono do produto (30/11/2026). Nada é vendido no app (diretriz 3.1.1): as telas não falam em
+/// preço, plano nem teste grátis.
 struct SignupView: View {
     let onSignIn: () -> Void
 
@@ -108,7 +108,8 @@ private struct SignupEmailStep: View {
     }
 }
 
-/// Etapa 2: nome, celular (obrigatório, não confirmado) e senha. O e-mail recusado pelo servidor volta à etapa 1.
+/// Etapa 2: nome, celular (opcional e, quando informado, não confirmado) e senha. O e-mail recusado pelo servidor volta
+/// à etapa 1.
 private struct SignupDetailsStep: View {
     @Bindable var model: SignupModel
     let onEmailRejected: () -> Void
@@ -135,7 +136,7 @@ private struct SignupDetailsStep: View {
                 }
                 LabeledField(label: "Seu nome", text: $model.name, contentType: .name, capitalization: .words,
                              error: runner.message(for: "name"), identifier: "signup.name")
-                LabeledField(label: "Celular com DDD", text: $model.phone, placeholder: "(45) 99999-9999", contentType: .telephoneNumber,
+                LabeledField(label: "Celular com DDD (opcional)", text: $model.phone, placeholder: "(45) 99999-9999", contentType: .telephoneNumber,
                              keyboard: .phonePad, error: runner.message(for: "phone"), identifier: "signup.phone")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Crie uma senha")
@@ -179,7 +180,7 @@ private struct SignupDetailsStep: View {
 
     private var canSubmit: Bool {
         model.name.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
-            && ProfileRules.mobileDigits(model.phone).count >= 10
+            && SignupRequest.isAcceptablePhone(model.phone)
             && model.password.count >= SignupRequest.minimumPasswordLength
     }
 

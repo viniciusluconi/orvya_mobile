@@ -2,8 +2,8 @@ import OrvyaKit
 import SwiftUI
 
 /// Última etapa do cadastro com o Google ou a Apple, como a segunda etapa do web: o e-mail confirmado pelo provedor, o
-/// nome (trazido dele) e o celular. O escritório é criado na hora, sem senha nem código, e a sessão abre. A tela avisa
-/// que ainda não havia conta ligada (ela abre da folha Entrar).
+/// nome (trazido dele) e o celular, opcional. O escritório é criado na hora, sem senha nem código, e a sessão abre. A
+/// tela avisa que ainda não havia conta ligada (ela abre da folha Entrar).
 struct ProviderSignupView: View {
     let signup: ProviderSignup
 
@@ -39,7 +39,7 @@ struct ProviderSignupView: View {
                     }
                     LabeledField(label: "Seu nome", text: $name, contentType: .name, capitalization: .words,
                                  error: runner.message(for: "name"), identifier: "providerSignup.name")
-                    LabeledField(label: "Celular com DDD", text: $phone, placeholder: "(45) 99999-9999", contentType: .telephoneNumber,
+                    LabeledField(label: "Celular com DDD (opcional)", text: $phone, placeholder: "(45) 99999-9999", contentType: .telephoneNumber,
                                  keyboard: .phonePad, error: runner.message(for: "phone"), identifier: "providerSignup.phone")
                     if let error = runner.error, error.fieldMessages.isEmpty {
                         BannerView(text: error.userMessage, tone: .danger)
@@ -76,7 +76,7 @@ struct ProviderSignupView: View {
     }
 
     private var canSubmit: Bool {
-        name.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && ProfileRules.mobileDigits(phone).count >= 10
+        name.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 && SignupRequest.isAcceptablePhone(phone)
     }
 
     private func submit() async {

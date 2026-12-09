@@ -3,9 +3,9 @@ import OrvyaKit
 import SwiftUI
 
 /// Folha Entrar, que sobe do "Já tenho uma conta" das boas-vindas: Google, Apple e e-mail, como no web. Pelo Google e
-/// pela Apple, a conta já ligada entra direto; sem conta, segue para a última etapa do cadastro (nome e celular), como o
-/// web faz no login pelo Google. O e-mail abre a entrada por e-mail e senha, que tem o cadastro por e-mail no rodapé. A
-/// forma usada da última vez aparece marcada com "Último acesso".
+/// pela Apple, a conta já ligada entra direto; sem conta, segue para a última etapa do cadastro (nome e celular
+/// opcional), como o web faz no login pelo Google. O e-mail abre a entrada por e-mail e senha, que tem o cadastro por
+/// e-mail no rodapé. A forma usada da última vez aparece marcada com "Último acesso".
 /// No modo `.signup` ("Primeiros passos", das boas-vindas, como o do ODSign), as mesmas opções levam ao cadastro: o
 /// Google e a Apple seguem para a última etapa (a conta já ligada entra direto) e o e-mail abre o cadastro por e-mail.
 struct AuthOptionsSheet: View {

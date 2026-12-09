@@ -5,7 +5,7 @@ import FoundationNetworking
 #endif
 @testable import OrvyaKit
 
-/// Cadastro do escritório pelo app (e-mail, celular e senha, com o código enviado ao e-mail).
+/// Cadastro do escritório pelo app (e-mail, celular opcional e senha, com o código enviado ao e-mail).
 final class AuthSignupTests: XCTestCase {
     private func transportWithCsrf() -> MockTransport {
         let t = MockTransport()
@@ -37,6 +37,33 @@ final class AuthSignupTests: XCTestCase {
         XCTAssertEqual(body["password"] as? String, "segredo1")
         XCTAssertEqual((body["origin"] as? [String: String])?["utm_source"], "ios-app")
         XCTAssertNil(body["officeName"], "sem escritório informado, o campo não vai")
+    }
+
+    /// Celular opcional (12/2026): sem dígitos, a chave `phone` não vai no corpo (vazia ou nula o servidor recusa).
+    func testSignupWithoutPhoneOmitsTheKey() async throws {
+        let t = transportWithCsrf()
+        t.on("POST", "/auth/signup") { _ in
+            .init(status: 201, body: #"{"token":"abc","email":"ana@silva.adv.br","phone":null,"expiresAt":"2026-12-09T20:15:00.000Z","resendAt":"2026-12-09T20:01:00.000Z"}"#)
+        }
+        for typed in ["", "   ", "()-"] {
+            let request = SignupRequest(name: "Ana Silva", email: "ana@silva.adv.br", phone: typed, password: "segredo1")
+            XCTAssertNil(request.phone)
+            let challenge = try await AuthService(client: makeClient(t)).signup(request)
+            XCTAssertNil(challenge.phone)
+            let body = try json(t.sent.last)
+            XCTAssertFalse(body.keys.contains("phone"), "sem celular, a chave não vai (digitado: \"\(typed)\")")
+            XCTAssertEqual(Set(body.keys), ["name", "email", "password", "origin"])
+        }
+    }
+
+    func testPhoneGateOnlyAppliesWhenFilled() {
+        XCTAssertTrue(SignupRequest.isAcceptablePhone(""))
+        XCTAssertTrue(SignupRequest.isAcceptablePhone("  "))
+        XCTAssertTrue(SignupRequest.isAcceptablePhone("(45) 99999-1234"))
+        XCTAssertTrue(SignupRequest.isAcceptablePhone("4533334444"), "10 dígitos passam, como antes; o servidor confere o formato")
+        XCTAssertFalse(SignupRequest.isAcceptablePhone("(45) 9999"))
+        XCTAssertEqual(SignupRequest.optionalPhone("+55 (45) 99999-1234"), "45999991234")
+        XCTAssertNil(SignupRequest.optionalPhone(" "))
     }
 
     func testSignupFieldErrorComesBackOnTheField() async throws {
@@ -114,6 +141,22 @@ final class AuthSignupTests: XCTestCase {
 
         _ = try await auth.completeProviderSignup(.apple, request)
         XCTAssertEqual(t.sent.last?.url?.path, "/api/v1/auth/apple/app/signup")
+    }
+
+    func testCompleteProviderSignupWithoutPhoneOmitsTheKey() async throws {
+        let t = transportWithCsrf()
+        t.on("POST", "/auth/google/app/signup") { _ in .init(status: 201, body: #"{"redirectTo":"/app/workspace"}"#) }
+        t.on("POST", "/auth/apple/app/signup") { _ in .init(status: 201, body: #"{"redirectTo":"/app/workspace"}"#) }
+        let auth = AuthService(client: makeClient(t))
+
+        let request = ProviderSignupRequest(signupToken: "cifrado", name: "Ana Silva", phone: "")
+        XCTAssertNil(request.phone)
+        for provider in [SignupProvider.google, .apple] {
+            _ = try await auth.completeProviderSignup(provider, request)
+            let body = try json(t.sent.last)
+            XCTAssertFalse(body.keys.contains("phone"), "sem celular, a chave não vai (\(provider.rawValue))")
+            XCTAssertEqual(Set(body.keys), ["signupToken", "name", "origin"])
+        }
     }
 
     func testPlausibleEmail() {

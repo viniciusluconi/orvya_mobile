@@ -32,12 +32,13 @@ public struct SignupChallenge: Decodable, Sendable, Equatable, Hashable {
     public let resendAt: Date?
 }
 
-/// Cadastro do escritório pelo app (`POST /auth/signup`): nome, e-mail, celular e senha. A origem marca o canal, para o
-/// cadastro feito no iPhone aparecer como tal nos relatórios de aquisição.
+/// Cadastro do escritório pelo app (`POST /auth/signup`): nome, e-mail, celular (opcional) e senha. A origem marca o
+/// canal, para o cadastro feito no iPhone aparecer como tal nos relatórios de aquisição.
 public struct SignupRequest: Encodable, Sendable, Equatable {
     public let name: String
     public let email: String
-    public let phone: String
+    /// Só os dígitos; `nil` sem celular, e então a chave não vai no corpo (`phone` vazio ou nulo o servidor recusa).
+    public let phone: String?
     public let password: String
     public let officeName: String?
     public let origin: [String: String]
@@ -45,7 +46,7 @@ public struct SignupRequest: Encodable, Sendable, Equatable {
     public init(name: String, email: String, phone: String, password: String, officeName: String? = nil) {
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         self.email = Self.normalizedEmail(email)
-        self.phone = ProfileRules.mobileDigits(phone)
+        self.phone = Self.optionalPhone(phone)
         self.password = password
         let office = officeName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         self.officeName = office.isEmpty ? nil : office
@@ -54,6 +55,19 @@ public struct SignupRequest: Encodable, Sendable, Equatable {
 
     /// Senha mínima do servidor (`Password::PASSWORD_MIN_LENGTH`).
     public static let minimumPasswordLength = 6
+
+    /// Celular opcional no cadastro (12/2026): os dígitos digitados, ou `nil` quando não há nenhum.
+    public static func optionalPhone(_ value: String) -> String? {
+        let digits = ProfileRules.mobileDigits(value)
+        return digits.isEmpty ? nil : digits
+    }
+
+    /// O celular só segura o envio quando foi preenchido: vazio passa; preenchido, pede ao menos os 10 dígitos de antes
+    /// (o formato completo, com DDD e nono dígito, o servidor confere e responde no campo `phone`).
+    public static func isAcceptablePhone(_ value: String) -> Bool {
+        guard let digits = optionalPhone(value) else { return true }
+        return digits.count >= 10
+    }
 
     public static func normalizedEmail(_ value: String) -> String {
         value.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -91,17 +105,19 @@ public struct ProviderSignupStart: Decodable, Sendable, Equatable {
     public let signup: Pending?
 }
 
-/// Última etapa do cadastro com o Google ou a Apple no app: nome e celular, com a identidade de `ProviderSignupStart`.
+/// Última etapa do cadastro com o Google ou a Apple no app: nome e celular (opcional), com a identidade de
+/// `ProviderSignupStart`.
 public struct ProviderSignupRequest: Encodable, Sendable, Equatable {
     public let signupToken: String
     public let name: String
-    public let phone: String
+    /// Só os dígitos; `nil` sem celular, e então a chave não vai no corpo.
+    public let phone: String?
     public let origin: [String: String]
 
     public init(signupToken: String, name: String, phone: String) {
         self.signupToken = signupToken
         self.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        self.phone = ProfileRules.mobileDigits(phone)
+        self.phone = SignupRequest.optionalPhone(phone)
         origin = ["utm_source": "ios-app"]
     }
 }
