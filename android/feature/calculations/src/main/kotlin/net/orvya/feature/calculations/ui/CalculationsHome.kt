@@ -264,7 +264,7 @@ internal fun DebtCalculationsListView(matterId: String? = null, contactId: Strin
                     }
                 }
             }
-            if (failed > 0) toasts.error("$failed PDF não puderam ser gerados. Tente de novo em instantes.")
+            if (failed > 0) toasts.error(if (failed == 1) "1 PDF não pôde ser gerado. Tente de novo em instantes." else "$failed PDFs não puderam ser gerados. Tente de novo em instantes.")
             if (files.isEmpty()) return@launch
             shareFilesList = files
             selection = emptySet()
@@ -389,7 +389,7 @@ internal fun DebtCalculationsListView(matterId: String? = null, contactId: Strin
         bulk(ids, "Cálculo excluído.") { service.delete(it) }
     }
     ConfirmDeleteDialog(
-        confirmBulkDelete, { confirmBulkDelete = false }, "Excluir ${selection.size} cálculos?", "As parcelas e os resultados salvos serão excluídos.",
+        confirmBulkDelete, { confirmBulkDelete = false }, if (selection.size == 1) "Excluir 1 cálculo?" else "Excluir ${selection.size} cálculos?", "As parcelas e os resultados salvos serão excluídos.",
     ) {
         confirmBulkDelete = false
         bulk(selection.toList(), "Cálculos excluídos.") { service.delete(it) }

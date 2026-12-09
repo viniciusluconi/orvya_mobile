@@ -161,6 +161,8 @@ struct ChargesListView: View {
                     summaryGrid
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
+                    // O toque num indicador filtra a lista; sem os filtros no topo, a etiqueta mostra o filtro e o remove.
+                    if filters.activeCount > 0 { filterChip }
                 }
                 .selectionDisabled()
 
@@ -242,6 +244,27 @@ struct ChargesListView: View {
             }
         }
         .accessibilityIdentifier("financial.cobrancas.resumo")
+    }
+
+    private var filterLabel: String {
+        let parts = [FinChargeLabels.groupLabels[filters.status] ?? "", FinChargeLabels.billingTypes[filters.billingType] ?? "",
+                     filters.period == .all ? "" : filters.period.label]
+        let text = parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        return text.isEmpty ? "Filtros" : text
+    }
+
+    private var filterChip: some View {
+        let label = filterLabel
+        return Button { filters = FinChargeListFilters() } label: {
+            Label(label, systemImage: "xmark.circle.fill")
+                .font(.orvya(.caption))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 32)
+                .background(Color(.secondarySystemFill), in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(Color.clear)
+        .accessibilityLabel("Remover filtro \(label)")
     }
 
     @ViewBuilder

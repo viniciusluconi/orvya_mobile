@@ -115,22 +115,22 @@ struct FinCashFlowSection: View {
     @ViewBuilder
     private func monthContent(_ cf: FinCashFlow, index: Int) -> some View {
         let kind = cf.months.first { $0.index == index }?.kind ?? "past"
-        Section("Saldo inicial") { cells(cf.openingBalance[index], kind: kind, bold: true) }
+        Section("Saldo inicial") { cells(at(cf.openingBalance, index), kind: kind, bold: true) }
         Section("Entradas") {
             if cf.inflows.isEmpty { Text("Sem entradas").foregroundStyle(.secondary) }
             ForEach(cf.inflows) { r in categoryRow(r, index: index, kind: kind) }
-            totalRow("Total de entradas", cf.inflowTotal[index], kind: kind)
+            totalRow("Total de entradas", at(cf.inflowTotal, index), kind: kind)
         }
         Section("Saídas") {
             if cf.outflows.isEmpty { Text("Sem saídas").foregroundStyle(.secondary) }
             ForEach(cf.outflows) { r in categoryRow(r, index: index, kind: kind) }
-            totalRow("Total de saídas", cf.outflowTotal[index], kind: kind)
+            totalRow("Total de saídas", at(cf.outflowTotal, index), kind: kind)
         }
         if let t = cf.transfers, index < t.count {
             Section("Transferências") { cells(t[index], kind: kind, bold: false) }
         }
-        Section("Saldo do período") { cells(cf.periodBalance[index], kind: kind, bold: true) }
-        Section("Saldo final") { cells(cf.closingBalance[index], kind: kind, bold: true) }
+        Section("Saldo do período") { cells(at(cf.periodBalance, index), kind: kind, bold: true) }
+        Section("Saldo final") { cells(at(cf.closingBalance, index), kind: kind, bold: true) }
     }
 
     private func categoryRow(_ r: FinCashRow, index: Int, kind: String) -> some View {
@@ -139,24 +139,29 @@ struct FinCashFlowSection: View {
                 Circle().fill(Color(finHex: r.color)).frame(width: 10, height: 10).accessibilityHidden(true)
                 Text(r.parentName.map { "\($0) › \(r.name)" } ?? r.name)
             }
-            cells(r.values[index], kind: kind, bold: false)
+            cells(at(r.values, index), kind: kind, bold: false)
         }
     }
 
-    private func totalRow(_ label: String, _ cell: FinCashCell, kind: String) -> some View {
+    private func totalRow(_ label: String, _ cell: FinCashCell?, kind: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.orvya(.body, weight: .semibold))
             cells(cell, kind: kind, bold: true)
         }
     }
 
+    /// Célula do mês sem estourar o índice quando a série vier mais curta.
+    private func at(_ list: [FinCashCell], _ i: Int) -> FinCashCell? { list.indices.contains(i) ? list[i] : nil }
+
     @ViewBuilder
-    private func cells(_ cell: FinCashCell, kind: String, bold: Bool) -> some View {
+    private func cells(_ cell: FinCashCell?, kind: String, bold: Bool) -> some View {
+        let realized = cell?.realized ?? "0"
+        let forecast = cell?.forecast ?? "0"
         if kind == "current" {
-            value("Realizado", cell.realized, bold: bold)
-            value("Previsto", cell.forecast, bold: bold)
+            value("Realizado", realized, bold: bold)
+            value("Previsto", forecast, bold: bold)
         } else {
-            value(kind == "past" ? "Realizado" : "Previsto", kind == "past" ? cell.realized : cell.forecast, bold: bold)
+            value(kind == "past" ? "Realizado" : "Previsto", kind == "past" ? realized : forecast, bold: bold)
         }
     }
 

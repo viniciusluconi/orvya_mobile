@@ -219,7 +219,10 @@ struct FinChargeProviderView: View {
             FinPercentField(title: "Multa por atraso", text: $fine, error: runner.message(for: "finePct") ?? runner.message(for: "settings.finePct"))
             FinPercentField(title: "Juros ao mês", text: $interest, error: runner.message(for: "interestPct") ?? runner.message(for: "settings.interestPct"))
             if efi {
-                TextField("Dias para pagar após o vencimento", text: $daysToWriteOff, prompt: Text("Vazio usa o padrão da Efí")).keyboardType(.numberPad)
+                // Com o rótulo ao lado, como no Android: preenchido, o campo mostrava só o número.
+                LabeledContent("Dias para pagar após o vencimento") {
+                    TextField("Padrão da Efí", text: $daysToWriteOff).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                }
                 FieldErrorText(message: runner.message(for: "daysToWriteOff"))
             }
             Toggle("Desconto para pagamento antecipado", isOn: $hasDiscount)
@@ -233,7 +236,9 @@ struct FinChargeProviderView: View {
                 } else {
                     FinPercentField(title: "Valor do desconto", text: $discountValue)
                 }
-                TextField("Dias antes do vencimento", text: $discountDays).keyboardType(.numberPad)
+                LabeledContent("Dias antes do vencimento") {
+                    TextField("0", text: $discountDays).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                }
             }
             TextField(efi ? "Instruções (vão na descrição e nas linhas do boleto)" : "Instruções (vão na descrição da cobrança)", text: $instructions, axis: .vertical)
                 .lineLimit(2...5)

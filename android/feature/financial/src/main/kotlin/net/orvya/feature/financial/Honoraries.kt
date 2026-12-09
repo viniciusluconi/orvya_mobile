@@ -102,6 +102,7 @@ import net.orvya.feature.financial.data.FinHonoraryRowInput
 import net.orvya.feature.financial.data.FinHonoraryUpdateInput
 import net.orvya.feature.financial.data.FinRef
 import net.orvya.feature.financial.data.FinUpload
+import net.orvya.kit.ApiError
 import net.orvya.kit.BR
 import net.orvya.kit.MemberLookup
 import net.orvya.kit.SuggestOption
@@ -227,7 +228,13 @@ private fun FinHonorariesList(
             }
         }
         val fe = firstError
-        if (fe != null && ok == 0) toasts.error(fe) else toasts.success(if (ok == 1) "O honorário foi excluído." else "$ok honorários excluídos.")
+        if (fe != null && ok == 0) {
+            toasts.error(fe)
+        } else if (ok < targets.size) {
+            toasts.error("$ok de ${targets.size} honorários excluídos. ${(fe as? ApiError)?.userMessage ?: ""}")
+        } else {
+            toasts.success(if (ok == 1) "O honorário foi excluído." else "$ok honorários excluídos.")
+        }
         selecting = false
         selection = emptySet()
         onChange()

@@ -250,7 +250,13 @@ struct FinHonorariesList: View {
                 firstError = firstError ?? error
             }
         }
-        if let firstError, ok == 0 { toasts.error(firstError) } else { toasts.success(ok == 1 ? "O honorário foi excluído." : "\(ok) honorários excluídos.") }
+        if let firstError, ok == 0 {
+            toasts.error(firstError)
+        } else if ok < targets.count {
+            toasts.error("\(ok) de \(targets.count) honorários excluídos. \((firstError as? APIError)?.userMessage ?? "")")
+        } else {
+            toasts.success(ok == 1 ? "O honorário foi excluído." : "\(ok) honorários excluídos.")
+        }
         editMode = .inactive
         selection = []
         onChange()

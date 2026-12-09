@@ -311,7 +311,7 @@ private fun PeriodRow(p: JsonElement, index: Int, modifier: Modifier = Modifier)
             listOfNotNull(
                 "${CalcMoney.date(p["dataInicial"].stringValue)} a ${CalcMoney.date(p["dataFinal"].stringValue)}",
                 RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"].stringValue),
-                if (salaries > 0) "$salaries salários" else null,
+                if (salaries == 1) "1 salário" else if (salaries > 1) "$salaries salários" else null,
             ).joinToString(" · "),
             style = Orvya.type.caption, color = Orvya.colors.graphite,
         )
@@ -349,7 +349,7 @@ private fun RgpsPeriodEditor(model: RgpsEditorModel, index: Int, editable: Boole
             }
             FormSection {
                 val n = model.array(p("salarios")).size
-                FormNavRow("Salários de contribuição", Modifier.testTag("calculations.rgps.periodo.salarios"), value = if (n == 0) "Incluir" else "$n salários") {
+                FormNavRow("Salários de contribuição", Modifier.testTag("calculations.rgps.periodo.salarios"), value = if (n == 0) "Incluir" else if (n == 1) "1 salário" else "$n salários") {
                     salariesText = RgpsSalaries.text(model.array(p("salarios")))
                     salaryErrors = emptyList()
                     editingSalaries = true

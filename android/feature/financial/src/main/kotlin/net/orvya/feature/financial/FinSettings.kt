@@ -458,7 +458,10 @@ internal fun FinCostCentersScreen(lookups: FinLookups) {
     ) {
         RefreshBox(onRefresh = { lookups.load(session, force = true) }) {
             LazyColumn(Modifier.fillMaxSize().background(Orvya.colors.canvas).testTag("financial.centros")) {
-                if (lookups.costCenters.isEmpty() && lookups.loaded) {
+                val error = lookups.error
+                if (error != null && lookups.costCenters.isEmpty()) {
+                    item(key = "error") { ErrorStateView(error) { lookups.load(session, force = true) } }
+                } else if (lookups.costCenters.isEmpty() && lookups.loaded) {
                     item(key = "empty") { EmptyStateView("Nenhum centro de custo cadastrado", icon = "square.stack.3d.up") }
                 }
                 items(lookups.costCenters, key = { it.id }) { c ->

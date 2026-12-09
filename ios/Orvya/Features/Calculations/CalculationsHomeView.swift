@@ -174,7 +174,7 @@ struct DebtCalculationsListView: View {
                 let ids = confirmDeleteIds
                 Task { await bulk("Excluindo…", ids: ids, success: "Cálculo excluído.") { try await service.delete($0) } }
             }
-            .confirmDelete("Excluir \(selection.count) cálculos?", message: "As parcelas e os resultados salvos serão excluídos.", isPresented: $confirmBulkDelete) {
+            .confirmDelete(selection.count == 1 ? "Excluir 1 cálculo?" : "Excluir \(selection.count) cálculos?", message: "As parcelas e os resultados salvos serão excluídos.", isPresented: $confirmBulkDelete) {
                 let ids = Array(selection)
                 Task { await bulk("Excluindo…", ids: ids, success: "Cálculos excluídos.") { try await service.delete($0) } }
             }
@@ -402,7 +402,7 @@ struct DebtCalculationsListView: View {
                 do { urls.append(try TemporaryFiles.write(try await service.pdf(item.id))) } catch { failed += 1 }
             }
         }
-        if failed > 0 { toasts.error("\(failed) PDF não puderam ser gerados. Tente de novo em instantes.") }
+        if failed > 0 { toasts.error(failed == 1 ? "1 PDF não pôde ser gerado. Tente de novo em instantes." : "\(failed) PDFs não puderam ser gerados. Tente de novo em instantes.") }
         guard !urls.isEmpty else { return }
         shareURLs = urls
         showShare = true

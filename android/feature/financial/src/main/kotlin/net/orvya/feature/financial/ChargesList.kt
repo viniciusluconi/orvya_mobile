@@ -551,6 +551,17 @@ internal fun ChargesListScreen() {
                             Modifier.testTag("financial.cobrancas.resumo"),
                         )
                     }
+                    // O toque num indicador filtra a lista; sem os filtros no topo, a etiqueta mostra o filtro e o remove.
+                    if (filters.activeCount > 0) {
+                        item(key = "filters") {
+                            val label = listOf(
+                                FinChargeLabels.groupLabels[filters.status] ?: "",
+                                FinChargeLabels.billingTypes[filters.billingType] ?: "",
+                                if (filters.period == FinChargePeriod.ALL) "" else filters.period.label,
+                            ).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "Filtros" }
+                            FinChipsRow { FinFilterChip(label) { filters = FinChargeListFilters() } }
+                        }
+                    }
                     val err = listError
                     when {
                         !loadedOnce && loading -> item(key = "loading") { FinLoadingRow() }

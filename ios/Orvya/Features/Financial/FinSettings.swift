@@ -512,7 +512,10 @@ struct FinCostCentersView: View {
     var body: some View {
         List {
             Group {
-                if lookups.costCenters.isEmpty && lookups.loaded {
+                if let error = lookups.error, lookups.costCenters.isEmpty {
+                    ErrorStateView(error: error) { await lookups.load(session, force: true) }
+                        .listRowBackground(Color.clear)
+                } else if lookups.costCenters.isEmpty && lookups.loaded {
                     EmptyStateView(title: "Nenhum centro de custo cadastrado", systemImage: "square.stack.3d.up")
                         .listRowBackground(Color.clear)
                 }

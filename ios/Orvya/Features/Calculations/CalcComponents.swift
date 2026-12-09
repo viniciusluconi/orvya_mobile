@@ -140,7 +140,8 @@ struct CalcIntegerField: View {
         }
         .onAppear { text = value.map(String.init) ?? "" }
         .onChange(of: text) { _, t in
-            let digits = t.filter(\.isNumber)
+            // Até 9 dígitos, como no Android: com mais, as contas em dias (anos × 360) estouravam o Int.
+            let digits = String(t.filter(\.isNumber).prefix(9))
             if digits != t { text = digits; return }
             let v = Int(digits)
             if v != value { value = v }

@@ -218,13 +218,15 @@ struct RgpsBenefitsView: View {
     }
 
     private func periodRow(_ p: JSONValue, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let salaryCount = p["salarios"]?.arrayValue?.count ?? 0
+        let salaryText: String? = salaryCount == 0 ? nil : (salaryCount == 1 ? "1 salário" : "\(salaryCount) salários")
+        return VStack(alignment: .leading, spacing: 2) {
             Text("\(index + 1). \(p["descricao"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 } ?? "Período")")
                 .foregroundStyle(p["excluido"]?.boolValue == true ? Color.secondary : Color.orvyaInk)
             Text([
                 "\(CalcMoney.date(p["dataInicial"]?.stringValue)) a \(CalcMoney.date(p["dataFinal"]?.stringValue))",
                 RgpsLabels.label(RgpsLabels.formaContagem, p["formaContagem"]?.stringValue),
-                (p["salarios"]?.arrayValue?.count ?? 0) > 0 ? "\(p["salarios"]?.arrayValue?.count ?? 0) salários" : nil,
+                salaryText,
             ].compactMap { $0 }.joined(separator: " · "))
             .font(.orvya(.caption))
             .foregroundStyle(.secondary)
@@ -347,7 +349,7 @@ struct RgpsPeriodEditor: View {
                     } label: {
                         LabeledContent("Salários de contribuição") {
                             let n = model.array(p("salarios")).count
-                            Text(n == 0 ? "Incluir" : "\(n) salários")
+                            Text(n == 0 ? "Incluir" : (n == 1 ? "1 salário" : "\(n) salários"))
                         }
                     }
                     // Linha de valor, como as demais do formulário: o rótulo em cinza escuro, sem o azul de botão.
