@@ -3,16 +3,16 @@ import SwiftUI
 
 /// Linha de atividade das listas (agenda e outras listas de atividades), no padrão do Astrea: a legenda do tipo na cor dele, o
 /// título em seminegrito e, em grafite, o vínculo, a data (ou o horário) e, fora da agenda, o responsável,
-/// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone, sem fundo e sem
-/// cantos arredondados: a barra na cor do tipo à esquerda, só o título numa linha (sem o tipo, que a barra já mostra), as
-/// partes (ou o assunto do atendimento) na linha de baixo, as duas com "..." quando não cabem, e o horário (início e fim) à
-/// direita (pedido do dono do produto em 30/11/2026).
+/// com os selos de situação e o resultado. Na lista por dia da agenda vira o bloco do Calendário do iPhone, só com o texto
+/// (sem fundo, sem cantos arredondados e sem a barra do tipo, pedido do dono do produto em 09/12/2026): só o título numa
+/// linha, as partes (ou o assunto do atendimento) na linha de baixo, as duas com "..." quando não cabem, e o horário (início
+/// e fim) à direita (pedido do dono do produto em 30/11/2026).
 /// Sem o círculo de concluir na linha (decisão do dono do produto, 28/11/2026): concluir fica no deslizar e no detalhe.
 struct ActivityRow: View {
     let activity: Activity
     let center: ActivityActionCenter
     var showsDate = true
-    /// Bloco com a barra do tipo (lista por dia da agenda) no lugar da linha entre divisórias.
+    /// Bloco da lista por dia da agenda (título, partes e horário) no lugar da linha entre divisórias.
     var bordered = false
     /// Responsável na linha da data (a agenda não mostra, por decisão do dono do produto em 29/11/2026).
     var showsResponsible = true
@@ -38,22 +38,14 @@ struct ActivityRow: View {
 
     @ViewBuilder private var label: some View {
         if bordered {
-            // Como os eventos do Calendário do iPhone: sem fundo e sem recorte (que cortava a barra), a barra no tom claro
-            // do tipo à esquerda (2 pt, quase da altura do bloco) e o horário à direita, sem negrito.
+            // Como os eventos do Calendário do iPhone, mas só o texto: sem fundo, sem recorte e sem a barra do tipo, com o
+            // horário à direita, sem negrito.
             HStack(alignment: .top, spacing: 12) {
                 blockDetails
                 timeColumn
             }
             .padding(.vertical, 8)
-            .padding(.leading, 14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .overlay(alignment: .leading) {
-                Capsule()
-                    .fill(activity.type.lightTint)
-                    .frame(width: ActivityTypeBar.width)
-                    .padding(.vertical, ActivityTypeBar.inset)
-                    .accessibilityHidden(true)
-            }
         } else {
             details
         }
@@ -192,7 +184,7 @@ struct ActivityRow: View {
 }
 
 private extension View {
-    /// Prévia do menu de contexto do bloco da agenda em retângulo reto, sem recorte arredondado (que cortava a barra do tipo).
+    /// Prévia do menu de contexto do bloco da agenda em retângulo reto, sem recorte arredondado.
     @ViewBuilder func cardShape(_ enabled: Bool) -> some View {
         if enabled {
             contentShape(.contextMenuPreview, Rectangle())

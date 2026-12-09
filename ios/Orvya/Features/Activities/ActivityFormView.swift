@@ -212,15 +212,8 @@ private struct ActivityFormContent: View {
                         .fill(message == nil ? Color.orvyaLine : Color.statusDanger)
                         .frame(height: OrvyaDivider.thickness)
                 }
-                // A barra fina no tom claro do tipo à esquerda do título, como nas listas, passando um pouco do texto.
+                // Só o texto, sem a barra do tipo à esquerda (como nas listas).
                 .padding(.vertical, ActivityTypeBar.inset)
-                .padding(.leading, 14)
-                .overlay(alignment: .leading) {
-                    Capsule()
-                        .fill(type.lightTint)
-                        .frame(width: ActivityTypeBar.width)
-                        .accessibilityHidden(true)
-                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressDimStyle())

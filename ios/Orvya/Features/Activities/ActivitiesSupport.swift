@@ -176,13 +176,14 @@ extension ActivityType {
         }
     }
 
-    /// Tom claro da cor do tipo, para a barra à esquerda dos blocos da lista de atividades (pedido do dono do produto em
+    /// Tom claro da cor do tipo, para a barra à esquerda do título no detalhe da atividade (pedido do dono do produto em
     /// 02/12/2026): a mesma cor, mais suave sobre o fundo, nos dois temas.
     var lightTint: Color { tint.opacity(0.45) }
 }
 
-/// Medidas da barra do tipo nas listas de atividades: fina (2 pt) e quase da altura do bloco (recuo de 4 pt em cima e
-/// embaixo), no tom claro do tipo (pedido do dono do produto em 03/12/2026).
+/// Medidas da barra do tipo no detalhe da atividade: fina (2 pt), passando um pouco do título (recuo de 4 pt em cima e
+/// embaixo), no tom claro do tipo (pedido do dono do produto em 03/12/2026). A lista e o formulário mostram só o texto, sem
+/// a barra (pedido do dono do produto em 09/12/2026).
 enum ActivityTypeBar {
     static let width: CGFloat = 2
     static let inset: CGFloat = 4
