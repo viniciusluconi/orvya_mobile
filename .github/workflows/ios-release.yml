@@ -24,6 +24,10 @@ on:
         description: 'Enviar também à revisão da App Store (envia ao TestFlight, espera o processamento e submete)'
         type: boolean
         default: false
+      review_only:
+        description: 'Só enviar à revisão o build do Base.xcconfig já carregado no TestFlight (sem compilar de novo)'
+        type: boolean
+        default: false
       whats_new:
         description: 'Novidades desta versão (pt-BR)'
         required: false
@@ -39,6 +43,7 @@ concurrency:
 jobs:
   archive:
     name: Archive assinado (App Store)
+    if: ${{ !inputs.review_only }}
     runs-on: macos-26
     timeout-minutes: 45
     env:
@@ -136,7 +141,7 @@ jobs:
   submit:
     name: Envio à revisão da App Store
     needs: archive
-    if: ${{ inputs.submit }}
+    if: ${{ !cancelled() && (inputs.submit || inputs.review_only) && (needs.archive.result == 'success' || needs.archive.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
