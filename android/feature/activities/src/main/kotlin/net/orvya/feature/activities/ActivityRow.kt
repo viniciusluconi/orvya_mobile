@@ -1,19 +1,14 @@
 package net.orvya.feature.activities
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -57,7 +52,7 @@ import net.orvya.kit.nilIfBlank
 /**
  * Linha de atividade das listas, no padrão do Astrea: a legenda do tipo na cor dele, o título em seminegrito e, em grafite,
  * o vínculo, a data (ou o horário) e, fora da agenda, o responsável, com os selos de situação e o resultado. Na lista por
- * dia da agenda (`bordered`) vira o bloco do Calendário do iPhone: a barra na cor do tipo à esquerda, só o título numa
+ * dia da agenda (`bordered`) vira o bloco do Calendário do iPhone, só com o texto (sem a barra do tipo): o título numa
  * linha, as partes (ou o assunto do atendimento) embaixo e o horário (início e fim) à direita. O toque longo abre as ações
  * (no iPhone, o deslizar e o menu de contexto).
  */
@@ -89,7 +84,7 @@ internal fun ActivityRow(
     }
 }
 
-/** Bloco da agenda: sem fundo, a barra fina no tom claro do tipo à esquerda, quase da altura do bloco, e o horário à direita. */
+/** Bloco da agenda: só o texto, sem fundo e sem a barra do tipo à esquerda, com o horário à direita. */
 @Composable
 private fun BlockLabel(a: Activity, zone: ZoneId) {
     val c = Orvya.colors
@@ -100,13 +95,9 @@ private fun BlockLabel(a: Activity, zone: ZoneId) {
         if (a.isLate) "Atrasada" else null,
         if (a.isRecurring) "Recorrente" else null,
     ).joinToString(", ")
-    // Como o iOS: a barra fina no tom claro do tipo, quase da altura do bloco (recuo de 4 dp), e o texto a 14 dp dela.
-    Box(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
-        Box(
-            Modifier.align(Alignment.CenterStart).padding(vertical = ActivityTypeBar.inset).width(ActivityTypeBar.width)
-                .fillMaxHeight().background(a.type.lightTint, CircleShape),
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp, start = 14.dp)) {
+    // Como o iOS: só o texto, alinhado à margem, sem a barra do tipo.
+    Box(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
             Column(Modifier.weight(1f).semantics { stateDescription = status }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     a.title,

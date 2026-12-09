@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
@@ -577,13 +574,11 @@ private fun TitleField(type: ActivityType, item: ActivityTitleCatalogItem?, lega
     val label = "Título d${type.article} ${type.noun}*"
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(IntrinsicSize.Min).testTag("activities.titulo")
+            Modifier.fillMaxWidth().testTag("activities.titulo")
                 .semantics { contentDescription = "$label ${text ?: "Selecione um título"}" }
                 .pressDim(onClick = onClick),
         ) {
-            // A barra fina no tom claro do tipo à esquerda do título, como nas listas, passando um pouco do texto.
-            Box(Modifier.width(ActivityTypeBar.width).fillMaxHeight().background(type.lightTint, CircleShape))
-            Spacer(Modifier.width(14.dp))
+            // Só o texto, sem a barra do tipo à esquerda (como nas listas).
             Column(Modifier.weight(1f).padding(vertical = ActivityTypeBar.inset), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(label, style = Orvya.type.subheadline, color = c.graphite)
                 Row(verticalAlignment = Alignment.CenterVertically) {

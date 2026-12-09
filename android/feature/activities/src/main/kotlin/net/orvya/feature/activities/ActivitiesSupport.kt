@@ -231,14 +231,14 @@ internal val ActivityType.tint: Color
         }
     }
 
-/** Tom claro do tipo, para a barra das listas de atividades (como `lightTint` do iOS). */
+/** Tom claro do tipo, para a barra do título no detalhe da atividade (como `lightTint` do iOS). */
 internal val ActivityType.lightTint: Color
     @Composable @ReadOnlyComposable
     get() = tint.copy(alpha = 0.45f)
 
 /**
- * Medidas da barra do tipo nas listas de atividades: fina (2 dp) e quase da altura do bloco (recuo de 4 dp em cima e
- * embaixo), no tom claro do tipo, como no iOS.
+ * Medidas da barra do tipo no detalhe da atividade: fina (2 dp), passando um pouco do título (recuo de 4 dp em cima e
+ * embaixo), no tom claro do tipo, como no iOS. A lista e o formulário mostram só o texto, sem a barra.
  */
 internal object ActivityTypeBar {
     val width = 2.dp
