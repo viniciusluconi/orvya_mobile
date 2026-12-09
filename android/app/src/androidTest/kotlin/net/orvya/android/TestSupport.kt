@@ -2,6 +2,9 @@ package net.orvya.android
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -36,12 +39,29 @@ fun ComposeTestRule.screenshot(name: String) {
 }
 
 fun ComposeTestRule.waitForTag(tag: String, timeoutMs: Long = 15_000) {
-    waitUntil(timeoutMs) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    waitOrExplain("a tag \"$tag\"", timeoutMs) { onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 }
 
 fun ComposeTestRule.waitForText(text: String, timeoutMs: Long = 15_000) {
-    waitUntil(timeoutMs) { onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    waitOrExplain("o texto \"$text\"", timeoutMs) {
+        onAllNodesWithText(text, substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+    }
 }
+
+/** Espera a condição; se o tempo acabar, a falha diz o que se esperava e os textos que estavam na tela. */
+private fun ComposeTestRule.waitOrExplain(what: String, timeoutMs: Long, condition: () -> Boolean) {
+    try {
+        waitUntil(timeoutMs, condition)
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("Sem $what depois de $timeoutMs ms. Na tela: ${screenTexts()}", e)
+    }
+}
+
+private fun ComposeTestRule.screenTexts(): String = runCatching {
+    onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Text), useUnmergedTree = true).fetchSemanticsNodes()
+        .flatMap { node -> node.config[SemanticsProperties.Text].map { it.text } }
+        .filter { it.isNotBlank() }.take(40).joinToString(" | ")
+}.getOrElse { "(não foi possível ler: ${it.message})" }
 
 fun SemanticsNodeInteractionsProvider.exists(tag: String): Boolean =
     onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
