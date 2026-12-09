@@ -251,7 +251,7 @@ fun TopBarTextButton(
     color: Color = Orvya.colors.brandPrimary,
     onClick: () -> Unit,
 ) {
-    Box(modifier.heightIn(min = 44.dp).padding(horizontal = 10.dp).pressDim(enabled, onClick = onClick), contentAlignment = Alignment.Center) {
+    Box(modifier.heightIn(min = 44.dp).pressDim(enabled, onClick = onClick).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
         Text(
             title,
             style = if (bold) Orvya.type.headline else Orvya.type.body,
@@ -364,7 +364,7 @@ fun OrvyaSearchBar(
             )
             if (text.isNotEmpty()) {
                 Box(
-                    Modifier.size(36.dp).semantics { contentDescription = "Limpar pesquisa" }.pressDim { onTextChange("") },
+                    Modifier.size(44.dp).semantics { contentDescription = "Limpar pesquisa" }.pressDim { onTextChange("") },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(sfIcon("xmark.circle.fill"), contentDescription = null, tint = Orvya.colors.icon, modifier = Modifier.size(20.dp))

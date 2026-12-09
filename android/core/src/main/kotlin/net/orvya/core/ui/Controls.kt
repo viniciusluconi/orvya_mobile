@@ -334,7 +334,8 @@ fun OrvyaTextInput(
             keyboardType = if (secure) KeyboardType.Password else keyboardType,
             imeAction = imeAction,
         ),
-        keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() }),
+        // Sem ação própria, a tecla segue o padrão do sistema (Próximo move o foco, Concluído fecha o teclado).
+        keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() ?: defaultKeyboardAction(imeAction) }),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
                 if (value.isEmpty()) Text(placeholder, style = style, color = c.graphite, maxLines = if (singleLine) 1 else 3)

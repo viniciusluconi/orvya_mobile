@@ -25,6 +25,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -164,13 +168,23 @@ fun ErrorStateView(error: Throwable, modifier: Modifier = Modifier, retry: (susp
         else -> api.userMessage
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
+    // Nova tentativa em curso: o botão mostra o indicador e não aceita outro toque.
+    var retrying by remember { mutableStateOf(false) }
     StateMessageView(title, message, icon, modifier.testTag("state.error")) {
         if (retry != null && api?.isForbidden != true && api?.isNotFound != true) {
             PillButton(
                 "Tentar novamente",
                 kind = PillKind.SECONDARY,
+                loading = retrying,
                 modifier = Modifier.widthIn(max = 260.dp).padding(top = 6.dp).testTag("state.retry"),
-            ) { scope.launch { retry() } }
+            ) {
+                if (!retrying) {
+                    retrying = true
+                    scope.launch {
+                        try { retry() } finally { retrying = false }
+                    }
+                }
+            }
         }
     }
 }

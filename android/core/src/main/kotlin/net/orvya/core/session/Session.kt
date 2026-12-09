@@ -106,6 +106,8 @@ class SessionStore(val client: ApiClient, private val purgeFiles: () -> Unit = {
 
     suspend fun logout() {
         purgeFiles()
+        // Como no iOS: o bloqueio do aparelho não passa para a próxima conta que entrar.
+        AppLock.reset()
         onSignedOut?.invoke()
         auth.logout()
         contextVersion += 1

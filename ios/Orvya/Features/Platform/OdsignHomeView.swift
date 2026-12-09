@@ -493,6 +493,7 @@ struct OdsignNotConnectedView: View {
                     .frame(maxWidth: 280)
                 if !connection.oauthAvailable {
                     Text("A conexão com o ODSign não está disponível no momento. Fale com o suporte do Orvya.").font(.orvya(.footnote)).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
             }
         }

@@ -286,7 +286,7 @@ private struct GlassPillStyle: ButtonStyle {
 }
 
 /// Pílula preenchida: principal no azul primário e destrutivo em vermelho, com texto branco em seminegrito;
-/// secundário no cinza névoa com texto azul. Desabilitado: cinza com texto escuro (cerca de 6:1).
+/// secundário no cinza névoa com texto azul. Desabilitado: cinza com texto escuro (cerca de 6:1); o secundário, texto grafite.
 private struct FilledPillStyle: ButtonStyle {
     let kind: OrvyaPillKind
     @Environment(\.isEnabled) private var isEnabled
@@ -301,7 +301,7 @@ private struct FilledPillStyle: ButtonStyle {
     }
 
     private var foreground: Color {
-        if kind == .secondary { return Color.brandPrimary }
+        if kind == .secondary { return isEnabled ? Color.brandPrimary : Color.graphite }
         return isEnabled ? Color.white : Self.disabledText
     }
 

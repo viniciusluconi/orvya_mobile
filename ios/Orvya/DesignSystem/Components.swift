@@ -95,16 +95,37 @@ struct LoadingStateView: View {
 struct ErrorStateView: View {
     let error: Error
     var retry: (() async -> Void)?
+    /// Nova tentativa em curso: o botão mostra o indicador e não aceita outro toque.
+    @State private var retrying = false
+
+    init(error: Error, retry: (() async -> Void)? = nil) {
+        self.error = error
+        self.retry = retry
+    }
 
     var body: some View {
         let api = error as? APIError
         StateMessageView(title: title(api), message: message(api), systemImage: icon(api)) {
             if let retry, api?.isForbidden != true, api?.isNotFound != true {
-                Button("Tentar novamente") { Task { await retry() } }
-                    .buttonStyle(.orvyaSecondary)
-                    .frame(maxWidth: 260)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier("state.retry")
+                Button {
+                    guard !retrying else { return }
+                    retrying = true
+                    Task {
+                        await retry()
+                        retrying = false
+                    }
+                } label: {
+                    if retrying {
+                        ProgressView().accessibilityLabel("Tentar novamente")
+                    } else {
+                        Text("Tentar novamente")
+                    }
+                }
+                .buttonStyle(.orvyaSecondary)
+                .disabled(retrying)
+                .frame(maxWidth: 260)
+                .padding(.top, 6)
+                .accessibilityIdentifier("state.retry")
             }
         }
         .accessibilityIdentifier("state.error")

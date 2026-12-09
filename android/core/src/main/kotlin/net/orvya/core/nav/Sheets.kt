@@ -341,6 +341,8 @@ private fun ActionSheetLayer(entry: ActionSheetEntry, onRemoved: () -> Unit) {
         }
     }
     fun close(action: SheetAction?) {
+        // Já fechando: um segundo toque (na mesma ação ou em outra) durante a saída não troca nem repete a ação.
+        if (!entry.visible) return
         pending = action
         entry.visible = false
         entry.onDismiss()
