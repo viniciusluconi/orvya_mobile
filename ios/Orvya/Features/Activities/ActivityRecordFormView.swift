@@ -20,6 +20,8 @@ struct ActivityRecordFormView: View {
     @State private var time = Date()
     @State private var pendingFiles: [PickedFile] = []
     @State private var runner = ActionRunner()
+    /// Envio dos anexos depois de criar: a folha segue bloqueada, para um segundo toque não criar outro registro.
+    @State private var uploading = false
     @State private var errors: [String: String] = [:]
     @State private var ready = false
     @State private var seedSnapshot: String?
@@ -84,10 +86,10 @@ struct ActivityRecordFormView: View {
                     .orvyaCanvas()
                     .environment(\.timeZone, tz)
                     .scrollDismissesKeyboard(.interactively)
-                    .disabled(runner.isRunning)
+                    .disabled(runner.isRunning || uploading)
                     // A ação principal fixa embaixo, só com o formulário na tela (carregando ou com erro, fica só o fechar).
                     .orvyaBottomAction(request.editId == nil ? "Adicionar registro" : "Salvar",
-                                       isEnabled: !(request.editId != nil && existing == nil), isLoading: runner.isRunning,
+                                       isEnabled: !(request.editId != nil && existing == nil), isLoading: runner.isRunning || uploading,
                                        identifier: "activities.salvar") {
                         Task { await save() }
                     }
@@ -98,11 +100,11 @@ struct ActivityRecordFormView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Group {
                     SheetCloseButton("Cancelar") { if isDirty { confirmDiscard = true } else { dismiss() } }
-                        .disabled(runner.isRunning)
+                        .disabled(runner.isRunning || uploading)
                 }.orvyaHeaderTint() }
             }
             // Como no formulário da atividade: o texto do registro não se perde num toque no X nem ao arrastar a folha.
-            .interactiveDismissDisabled(runner.isRunning || isDirty)
+            .interactiveDismissDisabled(runner.isRunning || uploading || isDirty)
             .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Descartar", role: .destructive) { dismiss() }
                 Button("Continuar editando", role: .cancel) {}
@@ -171,6 +173,8 @@ struct ActivityRecordFormView: View {
         }
         toasts.success(existing == nil ? "O registro foi adicionado." : "O registro foi atualizado.")
         if existing == nil, !pendingFiles.isEmpty {
+            uploading = true
+            defer { uploading = false }
             do {
                 _ = try await ActivitiesService(client: session.client).uploadAttachments(id: saved.id, files: pendingFiles.map { ActivityUploadFile(name: $0.name, data: $0.data, mimeType: $0.mimeType) })
                 toasts.success(pendingFiles.count > 1 ? "Anexos enviados." : "Anexo enviado.")

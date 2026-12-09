@@ -230,11 +230,13 @@ private fun ActivityFormContent(
     var askScope by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var conflict by remember { mutableStateOf(false) }
+    // Envio dos anexos depois de criar: a folha segue bloqueada, para um segundo toque não criar outra atividade.
+    var uploading by remember { mutableStateOf(false) }
 
     fun error(field: String): String? = localErrors[field] ?: runner.message(field)
     fun payload(): ActivityInput = buildPayload(st, type, context, existing, legacyTitle, zone)
     val dirty = payload() != st.seededPayload || st.pendingFiles.isNotEmpty()
-    DiscardGuard(dirty, runner.isRunning, onLock, onClose, confirmDiscard, { confirmDiscard = it }, "Descartar as alterações?")
+    DiscardGuard(dirty, runner.isRunning || uploading, onLock, onClose, confirmDiscard, { confirmDiscard = it }, "Descartar as alterações?")
 
     LaunchedEffect(Unit) {
         ActivityDirectory.ensure(session)
@@ -310,6 +312,7 @@ private fun ActivityFormContent(
             toasts.success("$noun ${if (existing == null) "adicionad" else "atualizad"}${type.article}.")
             if (existing == null && st.pendingFiles.isNotEmpty()) {
                 val files = st.pendingFiles.map { ActivityUploadFile(it.name, it.data, it.mimeType) }
+                uploading = true
                 try {
                     ActivitiesService(session.client).uploadAttachments(s.id, files)
                     toasts.success(if (files.size > 1) "Anexos enviados." else "Anexo enviado.")
@@ -318,6 +321,8 @@ private fun ActivityFormContent(
                 } catch (e: Throwable) {
                     // A atividade já existe: os anexos podem ser reenviados no detalhe.
                     toasts.error("$noun adicionad${type.article}, mas os anexos não foram enviados: ${e.userMessage}")
+                } finally {
+                    uploading = false
                 }
             }
             ActivityEvents.changed()
@@ -342,9 +347,9 @@ private fun ActivityFormContent(
 
     OrvyaScreen(
         title = screenTitle,
-        navigationIcon = NavIcon.Close("Fechar") { if (runner.isRunning) Unit else if (dirty) confirmDiscard = true else onClose() },
+        navigationIcon = NavIcon.Close("Fechar") { if (runner.isRunning || uploading) Unit else if (dirty) confirmDiscard = true else onClose() },
         bottomBar = {
-            BottomAction(if (existing == null) type.addTitle else "Salvar", loading = runner.isRunning, testTag = "activities.salvar") { submit() }
+            BottomAction(if (existing == null) type.addTitle else "Salvar", loading = runner.isRunning || uploading, testTag = "activities.salvar") { submit() }
         },
     ) {
         // Como os formulários do Astrea: o título grande no alto, os campos preenchidos com o rótulo em cima e a ação

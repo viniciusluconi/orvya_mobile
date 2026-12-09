@@ -156,7 +156,7 @@ internal fun PublicationAssignSheet(
         }
         val chosen = rows.filter { it.checked }
         if (chosen.any { !it.isValid }) {
-            toasts.error("Preencha título e data das atividades selecionadas")
+            toasts.error("Preencha título e data das atividades selecionadas.")
             return
         }
         val activities = chosen.map { r ->

@@ -133,7 +133,7 @@ struct PublicationImportSheet: View {
         let raw: String
         if mode == .file {
             guard let fileText else {
-                toasts.error("Selecione um arquivo .csv ou .json")
+                toasts.error("Selecione um arquivo .csv ou .json.")
                 return
             }
             raw = fileText
@@ -144,10 +144,10 @@ struct PublicationImportSheet: View {
         do {
             payload = try PublicationImportPayload.parse(raw)
         } catch PublicationImportPayload.ParseError.invalidJSON {
-            toasts.error("JSON inválido")
+            toasts.error("JSON inválido.")
             return
         } catch {
-            toasts.error("Informe o conteúdo a importar")
+            toasts.error("Informe o conteúdo a importar.")
             return
         }
         running = true

@@ -122,7 +122,7 @@ internal fun PublicationImportSheet(onLockChange: (Boolean) -> Unit = {}, onClos
         if (mode == ImportMode.FILE) {
             val f = fileText
             if (f == null) {
-                toasts.error("Selecione um arquivo .csv ou .json")
+                toasts.error("Selecione um arquivo .csv ou .json.")
                 return
             }
             raw = f
@@ -132,7 +132,7 @@ internal fun PublicationImportSheet(onLockChange: (Boolean) -> Unit = {}, onClos
         val payload = try {
             PublicationImportPayload.parse(raw)
         } catch (e: PublicationImportPayload.ParseError) {
-            toasts.error(if (e.kind == PublicationImportPayload.ParseError.Kind.INVALID_JSON) "JSON inválido" else "Informe o conteúdo a importar")
+            toasts.error(if (e.kind == PublicationImportPayload.ParseError.Kind.INVALID_JSON) "JSON inválido." else "Informe o conteúdo a importar.")
             return
         }
         running = true

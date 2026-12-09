@@ -74,11 +74,13 @@ internal fun ActivityRecordFormView(request: RecordFormRequest, onLock: (Boolean
     var seedSnapshot by remember { mutableStateOf<String?>(null) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var attempt by remember { mutableStateOf(0) }
+    // Envio dos anexos depois de criar: a folha segue bloqueada, para um segundo toque não criar outro registro.
+    var uploading by remember { mutableStateOf(false) }
 
     /** O que foi preenchido desde a abertura (texto, processo, responsável, data, hora e anexos). */
     val snapshot = listOf(matter?.id ?: "", text, responsibleId, day.toString(), if (hasTime) time.toString() else "-1", "${pendingFiles.size}").joinToString("|")
     val dirty = seedSnapshot != null && snapshot != seedSnapshot
-    DiscardGuard(dirty, runner.isRunning, onLock, onClose, confirmDiscard, { confirmDiscard = it }, "Descartar as alterações?")
+    DiscardGuard(dirty, runner.isRunning || uploading, onLock, onClose, confirmDiscard, { confirmDiscard = it }, "Descartar as alterações?")
 
     LaunchedEffect(attempt) {
         // O registro novo se preenche antes de esperar a lista de pessoas (que só dá os nomes do seletor).
@@ -140,6 +142,7 @@ internal fun ActivityRecordFormView(request: RecordFormRequest, onLock: (Boolean
             }
             toasts.success(if (existing == null) "O registro foi adicionado." else "O registro foi atualizado.")
             if (existing == null && pendingFiles.isNotEmpty()) {
+                uploading = true
                 try {
                     ActivitiesService(session.client).uploadAttachments(s.id, pendingFiles.map { ActivityUploadFile(it.name, it.data, it.mimeType) })
                     toasts.success(if (pendingFiles.size > 1) "Anexos enviados." else "Anexo enviado.")
@@ -147,6 +150,8 @@ internal fun ActivityRecordFormView(request: RecordFormRequest, onLock: (Boolean
                     throw ex
                 } catch (ex: Throwable) {
                     toasts.error("O registro foi adicionado, mas os anexos não foram enviados: ${ex.userMessage}")
+                } finally {
+                    uploading = false
                 }
             }
             ActivityEvents.changed()
@@ -158,10 +163,10 @@ internal fun ActivityRecordFormView(request: RecordFormRequest, onLock: (Boolean
     val loadingExisting = request.editId != null && existing == null
     OrvyaScreen(
         title = if (request.editId == null) "Adicionar registro" else "Editar registro",
-        navigationIcon = NavIcon.Close("Cancelar") { if (runner.isRunning) Unit else if (dirty) confirmDiscard = true else onClose() },
+        navigationIcon = NavIcon.Close("Cancelar") { if (runner.isRunning || uploading) Unit else if (dirty) confirmDiscard = true else onClose() },
         // A ação principal fixa embaixo, só com o formulário na tela (carregando ou com erro, fica só o fechar).
         bottomBar = if (loadingExisting) null else ({
-            BottomAction(if (request.editId == null) "Adicionar registro" else "Salvar", loading = runner.isRunning, testTag = "activities.salvar") { save() }
+            BottomAction(if (request.editId == null) "Adicionar registro" else "Salvar", loading = runner.isRunning || uploading, testTag = "activities.salvar") { save() }
         }),
     ) {
         if (loadingExisting) {
@@ -169,7 +174,7 @@ internal fun ActivityRecordFormView(request: RecordFormRequest, onLock: (Boolean
             if (err != null) ErrorStateView(err) { attempt++ } else LoadingStateView()
             return@OrvyaScreen
         }
-        OrvyaForm(enabled = !runner.isRunning) {
+        OrvyaForm(enabled = !runner.isRunning && !uploading) {
             if (existing?.activity?.matterId == null && request.matter == null) {
                 FormSection {
                     EntityPicker("Processo", SuggestType.MATTER, matter, { matter = it })

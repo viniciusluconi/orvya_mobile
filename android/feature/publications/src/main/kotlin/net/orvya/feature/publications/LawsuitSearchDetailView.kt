@@ -304,7 +304,7 @@ internal fun LawsuitSearchDetailView(id: String, canCreate: Boolean) {
                 job = current
                 val done = current.result?.done
                 if (done != null && current.state != "completed") {
-                    batchProgress = "Importando ${started.total} processos… $done de ${started.total}"
+                    batchProgress = "Importando ${started.total} ${if (started.total == 1) "processo" else "processos"}… $done de ${started.total}"
                 }
                 if (current.isFinished) break
             }

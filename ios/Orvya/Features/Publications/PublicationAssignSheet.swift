@@ -201,7 +201,7 @@ struct PublicationAssignSheet: View {
         }
         let chosen = rows.filter(\.checked)
         if chosen.contains(where: { !$0.isValid }) {
-            toasts.error("Preencha título e data das atividades selecionadas")
+            toasts.error("Preencha título e data das atividades selecionadas.")
             return
         }
         let activities = chosen.map { r in

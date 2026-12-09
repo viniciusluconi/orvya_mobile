@@ -89,6 +89,8 @@ private struct ActivityFormContent: View {
     @State private var askScope = false
     @State private var localErrors: [String: String] = [:]
     @State private var runner = ActionRunner()
+    /// Envio dos anexos depois de criar: a folha segue bloqueada, para um segundo toque não criar outra atividade.
+    @State private var uploading = false
     @State private var seeded = false
     @State private var seededVersion = 0
     @State private var lastGeneratedDescription = ""
@@ -126,17 +128,17 @@ private struct ActivityFormContent: View {
         .orvyaCanvas()
         .environment(\.timeZone, tz)
         .scrollDismissesKeyboard(.interactively)
-        .disabled(runner.isRunning)
-        .orvyaBottomAction(existing == nil ? type.addTitle : "Salvar", isLoading: runner.isRunning, identifier: "activities.salvar") {
+        .disabled(runner.isRunning || uploading)
+        .orvyaBottomAction(existing == nil ? type.addTitle : "Salvar", isLoading: runner.isRunning || uploading, identifier: "activities.salvar") {
             Task { await submit() }
         }
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Group {
                 SheetCloseButton("Fechar") { if isDirty { confirmDiscard = true } else { dismiss() } }
-                    .disabled(runner.isRunning)
+                    .disabled(runner.isRunning || uploading)
             }.orvyaHeaderTint() }
         }
-        .interactiveDismissDisabled(runner.isRunning || isDirty)
+        .interactiveDismissDisabled(runner.isRunning || uploading || isDirty)
         .confirmationDialog("Descartar as alterações?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Descartar", role: .destructive) { dismiss() }
             Button("Continuar editando", role: .cancel) {}
@@ -784,6 +786,8 @@ private struct ActivityFormContent: View {
         let noun = type.noun.capitalizedFirst
         toasts.success("\(noun) \(existing == nil ? "adicionad" : "atualizad")\(type.article).")
         if existing == nil, !pendingFiles.isEmpty {
+            uploading = true
+            defer { uploading = false }
             let files = pendingFiles.map { ActivityUploadFile(name: $0.name, data: $0.data, mimeType: $0.mimeType) }
             do {
                 _ = try await ActivitiesService(client: session.client).uploadAttachments(id: saved.id, files: files)

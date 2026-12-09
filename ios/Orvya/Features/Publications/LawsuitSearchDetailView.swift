@@ -265,6 +265,8 @@ struct LawsuitSearchDetailView: View {
                 if selecting, canImport, !r.isImported {
                     Button { togglePick(r.resultIndex) } label: {
                         Image(systemName: isPicked(r) ? "checkmark.circle.fill" : "circle").imageScale(.large)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityLabel(isPicked(r) ? "Desmarcar \(r.cnjFormatted ?? "")" : "Selecionar \(r.cnjFormatted ?? "")")
@@ -509,7 +511,7 @@ struct LawsuitSearchDetailView: View {
                 guard let current = try? await service.job(id: started.jobId) else { continue }
                 job = current
                 if let done = current.result?.done, current.state != "completed" {
-                    batchProgress = "Importando \(started.total) processos… \(done) de \(started.total)"
+                    batchProgress = "Importando \(started.total) \(started.total == 1 ? "processo" : "processos")… \(done) de \(started.total)"
                 }
                 if current.isFinished { break }
             }

@@ -123,7 +123,7 @@ private fun TimeColumn(a: Activity, zone: ZoneId) {
     val start = a.startAt
     if (a.hasScheduledTime && start != null) {
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(BR.time(start, zone), style = Orvya.type.subheadline.w(FontWeight.SemiBold).monospacedDigits(), color = c.ink, maxLines = 1)
+            Text(BR.time(start, zone), style = Orvya.type.subheadline.monospacedDigits(), color = c.ink, maxLines = 1)
             a.endAt?.let { Text(BR.time(it, zone), style = Orvya.type.footnote.monospacedDigits(), color = c.graphite, maxLines = 1) }
         }
     } else if (!a.isRecord) {
