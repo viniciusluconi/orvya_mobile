@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
@@ -81,7 +82,8 @@ class LaunchTest {
         rule.onNodeWithTag("signup.email").performTextInput("ana@")
         rule.onNodeWithTag("signup.next").performClick()
         rule.waitForText("Confira o e-mail digitado.")
-        rule.onNodeWithTag("signup.email").performTextInput("escritorio.com.br")
+        // O e-mail inteiro de novo, sem depender de onde o cursor fica ao voltar ao campo.
+        rule.onNodeWithTag("signup.email").performTextReplacement("ana@escritorio.com.br")
         rule.onNodeWithTag("signup.next").performClick()
 
         rule.waitForTag("signup.volume.FROM_51_TO_150")
