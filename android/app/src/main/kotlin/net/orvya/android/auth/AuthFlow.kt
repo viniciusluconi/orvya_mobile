@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.time.Instant
@@ -216,7 +217,9 @@ fun LoginView(google: GoogleAuthState, onForgot: () -> Unit, onInvite: (String) 
                     pill = true,
                     error = runner.message("password") != null,
                     secure = !showPassword,
-                    keyboardType = if (showPassword) KeyboardType.Text else KeyboardType.Password,
+                    // Senha à mostra: sem maiúscula automática nem correção (o teclado de senha, como no iOS).
+                    keyboardType = KeyboardType.Password,
+                    capitalization = KeyboardCapitalization.None,
                     imeAction = ImeAction.Go,
                     onImeAction = { if (email.isNotEmpty() && password.isNotEmpty()) submit() },
                     trailing = {
@@ -401,7 +404,7 @@ fun AcceptInviteView(token: String) {
                         )
                     } else {
                         FieldBlock("Seu nome", error = runner.message("name")) {
-                            FilledTextField("", name, { name = it }, pill = true)
+                            FilledTextField("", name, { name = it }, pill = true, capitalization = KeyboardCapitalization.Words)
                         }
                         FieldBlock(if (invite.hasPassword) "Sua senha" else "Crie uma senha", error = runner.message("password")) {
                             FilledTextField("", password, { password = it }, pill = true, secure = true)

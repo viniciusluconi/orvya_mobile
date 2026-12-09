@@ -159,7 +159,12 @@ enum AccountImagePrep {
             let size = CGSize(width: max(1, image.size.width * scale), height: max(1, image.size.height * scale))
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
-            let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+            // Fundo branco: o JPEG não tem transparência, e o PNG transparente (logotipo) ficava com o fundo preto.
+            let resized = UIGraphicsImageRenderer(size: size, format: format).image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                image.draw(in: CGRect(origin: .zero, size: size))
+            }
             for quality in [0.85, 0.7, 0.55] {
                 if let d = resized.jpegData(compressionQuality: quality), d.count <= maxBytes { return d }
             }

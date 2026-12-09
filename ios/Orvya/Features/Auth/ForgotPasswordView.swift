@@ -53,6 +53,11 @@ struct ForgotPasswordView: View {
         .background(Color.orvyaCanvas)
         .navigationTitle("Recuperar senha")
         .navigationBarTitleDisplayMode(.inline)
+        // Só os seis dígitos (o código colado com espaço ou traço também vale).
+        .onChange(of: code) { _, value in
+            let digits = String(value.filter(\.isNumber).prefix(6))
+            if digits != value { code = digits }
+        }
         .task(id: challenge?.token) {
             while challenge != nil, !Task.isCancelled {
                 now = Date()

@@ -262,6 +262,11 @@ private struct SignupVerifyStep: View {
         .scrollDismissesKeyboard(.interactively)
         .background(Color.orvyaCanvas)
         .navigationBarTitleDisplayMode(.inline)
+        // Só os seis dígitos (o código colado com espaço ou traço também vale).
+        .onChange(of: model.code) { _, value in
+            let digits = String(value.filter(\.isNumber).prefix(6))
+            if digits != value { model.code = digits }
+        }
         .task(id: model.challenge?.token) {
             while model.challenge != nil, !Task.isCancelled {
                 now = Date()

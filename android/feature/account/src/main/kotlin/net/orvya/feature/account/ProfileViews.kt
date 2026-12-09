@@ -718,7 +718,7 @@ internal fun ProfileSecurityView() {
                         } else {
                             // O vínculo com o Google usa o cookie da sessão no navegador: só pelo Orvya no navegador.
                             FormText(
-                                "Para conectar a conta Google usada no \"Entrar com Google\", acesse Meu perfil › Segurança no Orvya pelo navegador.",
+                                "Para conectar a conta Google usada no \"Entrar com o Google\", acesse Meu perfil › Segurança no Orvya pelo navegador.",
                                 style = Orvya.type.footnote,
                                 color = Orvya.colors.graphite,
                             )

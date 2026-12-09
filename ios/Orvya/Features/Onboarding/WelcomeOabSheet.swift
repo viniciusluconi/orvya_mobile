@@ -107,7 +107,7 @@ struct WelcomeOabSheet: View {
 
                     VStack(spacing: 4) {
                         Button { Task { await start() } } label: {
-                            if busy == .start { ProgressView().tint(.white) } else { Text("Buscar meus processos") }
+                            if busy == .start { ProgressView() } else { Text("Buscar meus processos") }
                         }
                         .buttonStyle(.orvyaPrimary)
                         .disabled(busy != nil)

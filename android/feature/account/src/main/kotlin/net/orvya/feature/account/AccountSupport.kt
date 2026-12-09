@@ -205,7 +205,13 @@ internal suspend fun jpegFromUri(context: Context, uri: Uri, maxBytes: Int, maxS
         val scale = minOf(1f, side / maxOf(bitmap.width, bitmap.height))
         val w = maxOf(1, (bitmap.width * scale).toInt())
         val h = maxOf(1, (bitmap.height * scale).toInt())
-        val resized = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, w, h, true) else bitmap
+        val scaled = if (scale < 1f) Bitmap.createScaledBitmap(bitmap, w, h, true) else bitmap
+        // Fundo branco: o JPEG não tem transparência, e o PNG transparente (logotipo) ficava com o fundo preto.
+        val resized = if (!scaled.hasAlpha()) scaled else Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888).also {
+            val canvas = android.graphics.Canvas(it)
+            canvas.drawColor(android.graphics.Color.WHITE)
+            canvas.drawBitmap(scaled, 0f, 0f, null)
+        }
         for (quality in listOf(85, 70, 55)) {
             val out = java.io.ByteArrayOutputStream()
             resized.compress(Bitmap.CompressFormat.JPEG, quality, out)

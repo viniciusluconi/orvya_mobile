@@ -786,7 +786,7 @@ struct ProfileSecurityView: View {
                     Button("Desconectar", role: .destructive) { showUnlink = true }
                         .accessibilityIdentifier("profile.googleUnlink")
                 } else {
-                    Text("Para conectar a conta Google usada no \"Entrar com Google\", acesse Meu perfil › Segurança no Orvya pelo navegador do computador.")
+                    Text("Para conectar a conta Google usada no \"Continuar com o Google\", acesse Meu perfil › Segurança no Orvya pelo navegador do computador.")
                         .font(.orvya(.footnote))
                         .foregroundStyle(Color.graphite)
                 }
@@ -816,6 +816,7 @@ struct ProfileSecurityView: View {
             if !s.current {
                 Button("Encerrar") { Task { await revoke([s.id]) } }
                     .buttonStyle(.borderless)
+                    .disabled(runner.isRunning)
                     .font(.orvya(.subheadline))
             }
         }

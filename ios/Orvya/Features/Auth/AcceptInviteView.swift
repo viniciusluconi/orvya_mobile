@@ -28,7 +28,7 @@ struct AcceptInviteView: View {
                             .font(.orvya(.body))
                             .foregroundStyle(Color.graphite)
                         if invite.requiresGoogle {
-                            BannerView(text: "Esta conta entra com o Google. No iPhone, use \"Esqueceu a senha? Recupere aqui.\" na tela de entrada para criar uma senha e depois aceite o convite.", tone: .info)
+                            BannerView(text: "Esta conta entra com o Google. No iPhone, use \"Esqueceu a senha?\" na tela de entrada para criar uma senha e depois aceite o convite.", tone: .info)
                         } else {
                             LabeledField(label: "Seu nome", text: $name, contentType: .name, capitalization: .words, error: runner.message(for: "name"))
                             LabeledField(label: invite.hasPassword ? "Sua senha" : "Crie uma senha", text: $password, secure: true,
