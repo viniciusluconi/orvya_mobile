@@ -235,13 +235,17 @@ private fun VolumeStep(selected: String?, onBack: () -> Unit, onPick: (String) -
     }
 }
 
-/** 3: celular com DDD (obrigatório, sem confirmação) e "Como conheceu o Orvya?" (opcional). */
+/** 3: celular com DDD (opcional e, quando informado, sem confirmação) e "Como conheceu o Orvya?" (opcional). */
 @Composable
 private fun PhoneStep(draft: SignupDraft, problems: Map<String, String>, onChange: (SignupDraft) -> Unit, onBack: () -> Unit, onNext: () -> Unit) {
     val navigator = LocalNavigator.current
     SignupScaffold(close = false, progress = SignupStep.PHONE.progress, onBack = onBack) {
-        SignupHeading("Qual é o seu celular?", "Sem propaganda: pelo WhatsApp, enviamos só os avisos da sua conta.", symbol = false)
-        FieldBlock("Celular com DDD", required = true, error = problems["phone"]) {
+        SignupHeading(
+            "Qual é o seu celular?",
+            "Opcional: você pode informar depois, em Meu perfil. Sem propaganda: pelo WhatsApp, enviamos só os avisos da sua conta.",
+            symbol = false,
+        )
+        FieldBlock("Celular com DDD (opcional)", error = problems["phone"]) {
             FilledTextField(
                 "(00) 00000-0000", draft.phone, { onChange(draft.copy(phone = Signup.phoneDigits(it).take(11))) },
                 inputTag = "signup.phone", pill = true, error = problems["phone"] != null,
@@ -267,7 +271,7 @@ private fun PhoneStep(draft: SignupDraft, problems: Map<String, String>, onChang
                 FilledTextField("", draft.otherSource, { onChange(draft.copy(otherSource = it.take(300))) }, inputTag = "signup.other", pill = true)
             }
         }
-        PillButton("Continuar", Modifier.padding(top = 4.dp).testTag("signup.next"), enabled = draft.phone.isNotEmpty(), onClick = onNext)
+        PillButton("Continuar", Modifier.padding(top = 4.dp).testTag("signup.next"), onClick = onNext)
     }
 }
 
@@ -316,10 +320,15 @@ private fun PasswordStep(
             Modifier.padding(top = 4.dp).testTag("signup.submit"),
             enabled = draft.password.isNotEmpty(), loading = runner.isRunning, onClick = ::send,
         )
+        // O aceite dos avisos pelo WhatsApp só aparece quando há um celular informado (ele é opcional desde 12/2026).
         LegalText(
             legal(
                 "Ao criar a conta, você aceita os ",
-                " e concorda em receber pelo WhatsApp, no celular informado, os avisos da sua conta e da assinatura. Para parar, é só responder PARAR.",
+                if (draft.phone.isNotEmpty()) {
+                    " e concorda em receber pelo WhatsApp, no celular informado, os avisos da sua conta e da assinatura. Para parar, é só responder PARAR."
+                } else {
+                    "."
+                },
             ),
         )
     }

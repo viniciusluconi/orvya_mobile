@@ -53,9 +53,10 @@ class SignupTest {
     }
 
     @Test
-    fun phoneNeedsValidDddAndNinthDigit() {
+    fun phoneIsOptionalButNeedsValidDddAndNinthDigitWhenFilled() {
         assertNull(Signup.phoneProblem("(45) 99999-8888"))
-        assertEquals("Informe seu celular.", Signup.phoneProblem(" "))
+        assertNull(Signup.phoneProblem("")) // opcional desde 12/2026
+        assertNull(Signup.phoneProblem(" "))
         assertNotNull(Signup.phoneProblem("(45) 3333-4444")) // fixo, sem o nono dígito
         assertNotNull(Signup.phoneProblem("(20) 99999-8888")) // DDD inexistente
     }
@@ -102,6 +103,21 @@ class SignupTest {
         )
         assertEquals("ana@escritorio.com.br", pending.email)
         assertNotNull(pending.resendAt)
+    }
+
+    @Test
+    fun signupWithoutPhoneOmitsTheKey() = runBlocking {
+        // Celular opcional (12/2026): a chave ausente é aceita; vazia ou nula, o servidor recusa com 422.
+        assertFalse(Signup.body(SignupDraft(name = "Ana", email = "a@b.co", phone = "", password = "123456")).containsKey("phone"))
+        assertFalse(Signup.body(SignupDraft(name = "Ana", email = "a@b.co", phone = " ", password = "123456")).containsKey("phone"))
+        routes["POST /auth/signup"] = { req ->
+            val body = Json.parseToJsonElement(req.body.readUtf8()).jsonObject
+            assertFalse("sem celular, a chave não vai", body.containsKey("phone"))
+            assertEquals(setOf("name", "email", "password"), body.keys)
+            json(201, """{"token":"${"t".repeat(40)}","email":"a@b.co","phone":null,"expiresAt":"2026-12-09T10:15:00.000Z","resendAt":"2026-12-09T10:01:00.000Z"}""")
+        }
+        val pending = auth().signup(SignupDraft(name = "Ana", email = "a@b.co", password = "123456"))
+        assertNull(pending.phone)
     }
 
     @Test

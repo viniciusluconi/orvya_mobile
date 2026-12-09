@@ -57,7 +57,7 @@ data class PendingSignup(
     val resendAt: Instant? = null,
 )
 
-/** Dados do cadastro por e-mail, nas etapas do web (`SignupPage`): nome, e-mail, carteira, celular, origem e senha. */
+/** Dados do cadastro por e-mail, nas etapas do web (`SignupPage`): nome, e-mail, carteira, celular (opcional), origem e senha. */
 data class SignupDraft(
     val name: String = "",
     val email: String = "",
@@ -118,8 +118,9 @@ object Signup {
         else -> null
     }
 
+    /** Celular opcional no cadastro (12/2026): vazio não é problema; preenchido, vale o formato com DDD e nono dígito. */
     fun phoneProblem(phone: String): String? = when {
-        phone.isBlank() -> "Informe seu celular."
+        phoneDigits(phone).isEmpty() -> null
         !MOBILE.matches(phoneDigits(phone)) -> "Informe um celular válido com DDD, como (45) 99999-9999."
         else -> null
     }
@@ -140,11 +141,15 @@ object Signup {
         else -> "São ${offer.trialDays} dias grátis para conhecer tudo, sem informar cartão de crédito."
     }
 
-    /** Corpo de `POST /auth/signup` (a origem "Como conheceu" só vai respondida). */
+    /**
+     * Corpo de `POST /auth/signup` (a origem "Como conheceu" só vai respondida). Sem celular, a chave `phone` não vai: o
+     * servidor aceita a ausência, mas recusa `phone` vazio ou nulo (422).
+     */
     fun body(d: SignupDraft): Map<String, Any?> = buildMap {
         put("name", d.name.trim())
         put("email", d.email.trim().lowercase())
-        put("phone", phoneDigits(d.phone))
+        val digits = phoneDigits(d.phone)
+        if (digits.isNotEmpty()) put("phone", digits)
         put("password", d.password)
         d.source?.let { put("attribution", mapOf("sources" to listOf(it), "other" to if (it == "OTHER") d.otherSource.trim() else "")) }
         d.processVolume?.let { put("processVolume", it) }
