@@ -1,0 +1,113 @@
+# Envio do app Android ao Google Play: compila o AAB de Release assinado com a chave de upload e o envia pela API do
+# Play (Google Play Developer API) para a faixa escolhida. Disparo manual: Actions › Android release › Run workflow.
+# Segredos:
+#   ORVYA_UPLOAD_KEYSTORE_B64, ORVYA_UPLOAD_PASSWORD   chave de upload (os mesmos do workflow Android)
+#   PLAY_SERVICE_ACCOUNT_JSON                         JSON da conta de serviço com acesso ao app no Play Console
+#                                                     (Play Console › Usuários e permissões › convidar a conta de serviço
+#                                                     com "Lançar apps em faixas de teste e produção")
+name: Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Faixa do Google Play'
+        type: choice
+        options: [production, beta, alpha, internal]
+        default: production
+      version_name:
+        description: 'versionName (vazio mantém o padrão do build.gradle.kts)'
+        required: false
+        default: ''
+      release_notes:
+        description: 'Novidades desta versão (pt-BR, até 500 caracteres)'
+        required: false
+        default: 'Melhorias de usabilidade, correções e mais estabilidade.'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: android
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" -Dkotlin.daemon.jvmargs=-Xmx3g -Dorg.gradle.workers.max=4
+
+jobs:
+  release:
+    name: AAB assinado e envio ao Google Play
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Segredos presentes
+        env:
+          KEYSTORE_B64: ${{ secrets.ORVYA_UPLOAD_KEYSTORE_B64 }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::Falta o segredo ORVYA_UPLOAD_KEYSTORE_B64 (chave de upload)."; exit 1; fi
+          if [ -z "$PLAY_JSON" ]; then
+            echo "::error::Falta o segredo PLAY_SERVICE_ACCOUNT_JSON (conta de serviço com acesso ao app no Play Console)."; exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "ORVYA_UPLOAD_STORE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: android
+      - name: Testes de unidade (kit e módulos)
+        run: ./gradlew :kit:test testDebugUnitTest --console=plain
+      - name: AAB de Release (R8)
+        env:
+          ORVYA_UPLOAD_PASSWORD: ${{ secrets.ORVYA_UPLOAD_PASSWORD }}
+          ORVYA_FCM_APP_ID: ${{ vars.ORVYA_FCM_APP_ID }}
+          ORVYA_FCM_SENDER_ID: ${{ vars.ORVYA_FCM_SENDER_ID }}
+          ORVYA_FCM_PROJECT_ID: ${{ vars.ORVYA_FCM_PROJECT_ID }}
+          ORVYA_FCM_API_KEY: ${{ secrets.ORVYA_FCM_API_KEY }}
+          VERSION_NAME: ${{ inputs.version_name }}
+        # versionCode = minutos desde 01/01/2026 (UTC): sempre maior que o anterior e acima dos builds do workflow
+        # Android (execução + 100), que já foram enviados pelo navegador.
+        run: |
+          CODE=$(( ($(date -u +%s) - 1767225600) / 60 ))
+          ARGS="-Porvya.versionCode=$CODE"
+          if [ -n "$VERSION_NAME" ]; then ARGS="$ARGS -Porvya.versionName=$VERSION_NAME"; fi
+          echo "versionCode $CODE ${VERSION_NAME:+versionName $VERSION_NAME}"
+          ./gradlew :app:bundleRelease --console=plain $ARGS
+          jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+      - name: Novidades
+        env:
+          NOTES: ${{ inputs.release_notes }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/whatsnew"
+          printf '%s' "${NOTES:0:500}" > "$RUNNER_TEMP/whatsnew/whatsnew-pt-BR"
+          echo "WHATSNEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
+      - name: Envio ao Google Play
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: net.orvya.android
+          releaseFiles: android/app/build/outputs/bundle/release/app-release.aab
+          mappingFile: android/app/build/outputs/mapping/release/mapping.txt
+          whatsNewDirectory: ${{ env.WHATSNEW_DIR }}
+          track: ${{ inputs.track }}
+          status: completed
+      - name: Artefato (AAB e mapa do R8)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-${{ github.run_number }}
+          retention-days: 30
+          path: |
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/mapping/release/mapping.txt
+      - name: Remove a chave
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"
