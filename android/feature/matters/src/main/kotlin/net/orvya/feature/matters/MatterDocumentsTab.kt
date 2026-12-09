@@ -284,7 +284,7 @@ internal fun MatterDocumentsTab(matter: MatterDetail, refreshToken: Int, open: (
         visible = askDelete.isNotEmpty(),
         onDismiss = { askDelete = emptyList() },
         title = if (askDelete.size == 1) "Excluir documento?" else "Excluir ${askDelete.size} documentos?",
-        message = "Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.",
+        message = if (askDelete.size == 1) "O documento será excluído. Esta ação não pode ser desfeita." else "Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.",
     ) {
         val targets = askDelete
         delete(targets)

@@ -266,7 +266,7 @@ private fun MatterDetailContent(id: String, initialTab: String?, movementId: Str
                                 refresh()
                             }
                             MatterAsk.DELETE -> {
-                                if (matterPerform(toasts, "O processo foi excluído") { svc.delete(m.id) }) {
+                                if (matterPerform(toasts, "O processo foi excluído.") { svc.delete(m.id) }) {
                                     // A lista por baixo da folha tira o processo excluído.
                                     MatterEvents.changed()
                                     dismiss()

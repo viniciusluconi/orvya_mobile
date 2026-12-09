@@ -484,7 +484,7 @@ private struct MattersListContent: View {
     }
 
     private func deleteRow(_ item: MatterListItem) async {
-        if await matterPerform(toasts, success: "O processo foi excluído", { try await model.service.delete(item.id) }) {
+        if await matterPerform(toasts, success: "O processo foi excluído.", { try await model.service.delete(item.id) }) {
             loader.remove(id: item.id)
         }
     }

@@ -502,7 +502,7 @@ private struct MatterDetailContent: View {
             await session.refresh()
             await refresh()
         case .delete:
-            if await matterPerform(toasts, success: "O processo foi excluído", { try await svc.delete(m.id) }) {
+            if await matterPerform(toasts, success: "O processo foi excluído.", { try await svc.delete(m.id) }) {
                 // A lista por baixo da folha tira o processo excluído.
                 MatterEvents.shared.changed()
                 dismiss()

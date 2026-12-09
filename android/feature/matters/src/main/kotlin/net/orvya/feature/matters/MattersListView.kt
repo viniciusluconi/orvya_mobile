@@ -299,7 +299,7 @@ private fun MattersListContent() {
     ) {
         val item = rowDelete ?: return@ConfirmDeleteDialog
         scope.launch {
-            if (matterPerform(toasts, "O processo foi excluído") { service.delete(item.id) }) loader.remove(item.id)
+            if (matterPerform(toasts, "O processo foi excluído.") { service.delete(item.id) }) loader.remove(item.id)
         }
     }
 }

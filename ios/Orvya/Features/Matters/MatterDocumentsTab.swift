@@ -138,7 +138,7 @@ struct MatterDocumentsTab: View {
             }
         }
         .confirmDelete(askDelete.count == 1 ? "Excluir documento?" : "Excluir \(askDelete.count) documentos?",
-                       message: "Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.",
+                       message: askDelete.count == 1 ? "O documento será excluído. Esta ação não pode ser desfeita." : "Os documentos selecionados serão excluídos. Esta ação não pode ser desfeita.",
                        isPresented: Binding(get: { !askDelete.isEmpty }, set: { if !$0 { askDelete = [] } })) {
             let targets = askDelete
             Task { await delete(targets) }
