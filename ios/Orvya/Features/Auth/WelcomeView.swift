@@ -24,6 +24,7 @@ struct WelcomeView: View {
                     .frame(minHeight: geo.size.height, idealHeight: geo.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .welcomeHidesScrollEdgeEffect()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { WelcomeBackground().ignoresSafeArea() }
@@ -368,6 +369,17 @@ private struct GlassNote: View {
                 .overlay(shape.fill(Color.white.opacity(0.16)))
                 .overlay(shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
                 .shadow(color: Color(rgb: 0x001E46).opacity(0.30), radius: 16, x: 0, y: 16)
+        }
+    }
+}
+
+private extension View {
+    /// Sem o efeito de borda da rolagem do iOS 26 no alto: ele clareava o fundo azul atrás do título e tirava o contraste.
+    @ViewBuilder func welcomeHidesScrollEdgeEffect() -> some View {
+        if #available(iOS 26.0, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
         }
     }
 }
