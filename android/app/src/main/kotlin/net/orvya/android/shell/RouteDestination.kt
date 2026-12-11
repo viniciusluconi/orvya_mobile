@@ -13,10 +13,10 @@ import net.orvya.feature.account.ProfileView
 import net.orvya.feature.account.SupportView
 import net.orvya.feature.account.SwitchTenantView
 import net.orvya.feature.activities.ActivityDetailView
+import net.orvya.feature.activities.ActivityDraftView
+import net.orvya.feature.captain.CaptainView
 import net.orvya.feature.activities.AgendaView
 import net.orvya.feature.activities.AlertsView
-import net.orvya.feature.calculations.AIAnalysisDetailView
-import net.orvya.feature.calculations.AIAnalysisListView
 import net.orvya.feature.calculations.CalculationDetailView
 import net.orvya.feature.calculations.CalculationsHomeView
 import net.orvya.feature.calculations.DashboardsView
@@ -50,7 +50,8 @@ fun RouteDestination(route: AppRoute) {
         is AppRoute.Consultation -> ConsultationDetailView(route.id)
         is AppRoute.Charge -> ChargeDetailView(route.id)
         is AppRoute.Calculation -> CalculationDetailView(route.id)
-        is AppRoute.AIAnalysis -> AIAnalysisDetailView(route.id)
+        is AppRoute.Captain -> CaptainView(route)
+        is AppRoute.ActivityDraft -> ActivityDraftView(route)
         is AppRoute.Invoice -> InvoiceDetailView(route.id)
         is AppRoute.Module -> ModuleView(route.name)
     }
@@ -76,7 +77,7 @@ fun ModuleView(name: String) {
         "honoraries" -> HonorariesView()
         "charges" -> ChargesListView()
         "calculations" -> CalculationsHomeView()
-        "aiAnalysis", "ai-analysis" -> AIAnalysisListView()
+        "captain", "aiAnalysis", "ai-analysis" -> CaptainView()
         "reports" -> ReportsView()
         "dashboards" -> DashboardsView()
         "admin" -> AdminHomeView()

@@ -92,7 +92,7 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
-    listOf("activities", "matters", "contacts", "publications", "financial", "calculations", "account", "platform").forEach {
+    listOf("activities", "matters", "contacts", "publications", "financial", "calculations", "account", "platform", "captain").forEach {
         implementation(project(":feature:$it"))
     }
     implementation(libs.lifecycle.process)

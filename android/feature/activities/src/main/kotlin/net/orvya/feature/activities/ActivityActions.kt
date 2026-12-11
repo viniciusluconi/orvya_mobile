@@ -100,6 +100,10 @@ internal data class ActivityFormContext(
     val publicationId: String? = null,
     val movementId: String? = null,
     val hearingSuggestion: HearingSuggestion? = null,
+    /** Título do catálogo já escolhido (propostas do Captain): id e nome. */
+    val titleItem: Pair<String, String>? = null,
+    /** Descrição inicial (propostas do Captain). */
+    val description: String? = null,
     val onSaved: ((ActivityDetail) -> Unit)? = null,
 )
 

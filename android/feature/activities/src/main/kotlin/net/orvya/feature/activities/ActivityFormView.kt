@@ -482,8 +482,9 @@ private fun seed(st: ActivityFormState, type: ActivityType, context: ActivityFor
         st.courtRoom = s?.courtRoom ?: ""
         st.meetingUrl = s?.meetingUrl ?: ""
         st.alertUnit = if (type == ActivityType.DEADLINE) "DAYS" else "HOURS"
-        st.description = s?.excerpt?.let { "Andamento do tribunal:\n$it" } ?: ""
+        st.description = s?.excerpt?.let { "Andamento do tribunal:\n$it" } ?: context.description ?: ""
         st.lastGeneratedDescription = st.description
+        context.titleItem?.let { (id, name) -> st.titleItem = ActivityTitleCatalogItem(id, type.raw, name, null) }
     }
     // Remarcação sugerida pelo andamento: data, hora e local detectados no lugar dos atuais.
     if (existing != null && s != null) {

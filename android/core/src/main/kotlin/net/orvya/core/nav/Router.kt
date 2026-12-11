@@ -92,6 +92,17 @@ sealed class AppRoute {
         val newChat: Boolean = false,
     ) : AppRoute()
     data class Invoice(val id: String) : AppRoute()
+    /** Formulário de atividade já preenchido (propostas do Captain): `type` DEADLINE, TASK, HEARING ou EVENT. */
+    data class ActivityDraft(
+        val type: String,
+        val title: String,
+        val titleItemId: String? = null,
+        val date: String? = null,
+        val time: String? = null,
+        val matterId: String? = null,
+        val matterTitle: String? = null,
+        val description: String? = null,
+    ) : AppRoute()
     /** Um módulo (`matters`, `contacts`, `profile`, `search`, `accountDeletion`...). */
     data class Module(val name: String) : AppRoute()
 }

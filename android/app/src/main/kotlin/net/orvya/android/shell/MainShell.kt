@@ -47,6 +47,7 @@ import kotlinx.coroutines.launch
 import net.orvya.android.AppEnvironment
 import net.orvya.core.R as CoreR
 import net.orvya.core.ui.MenuRow
+import net.orvya.core.captain.rememberCaptainStatus
 import net.orvya.core.ui.accountLine
 import net.orvya.core.nav.AppDestination
 import net.orvya.core.nav.AppRoute
@@ -210,6 +211,7 @@ fun OfficeMenuView() {
     val me = session.me
     val member = session.member
     val tabItems = AppTab.entries.filter { it != AppTab.MENU && it in router.availableTabs }
+    val captain = rememberCaptainStatus()
     val items = buildList {
         add(AppDestination.CONTACTS)
         add(AppDestination.DOCUMENTS)
@@ -221,7 +223,8 @@ fun OfficeMenuView() {
         } else if (member?.can(OfficeAction.HONORARIES_ACCESS) == true && me?.feature("billing") == true) {
             add(AppDestination.HONORARIES)
         }
-        if (me?.feature("aiAnalysis") == true) add(AppDestination.AI_ANALYSIS)
+        // O Captain fica no lugar da antiga Análise com IA (saiu do servidor em 01/12/2026), com o Captain liberado.
+        if (captain?.usable == true) add(AppDestination.CAPTAIN)
         if (member?.can(OfficeAction.ADMIN_ACCESS) == true) add(AppDestination.ADMIN)
     }
     OrvyaScreen(

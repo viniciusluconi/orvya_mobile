@@ -205,3 +205,60 @@ class CaptainTest {
         assertEquals("done", (ev.single() as CaptainEvent.Approval).approval.state)
     }
 }
+
+class CaptainMarkdownTest {
+    @Test
+    fun blocks() {
+        val md = """
+            Você tem **2 prazos** hoje.
+
+            ### Prazos
+            - Réplica em [Silva x Souza](/app/matters/m1)
+            - Contestação
+            1. Primeiro
+            2. Segundo
+
+            | Mês | Valor |
+            | --- | ---: |
+            | Dez | R$ 10 |
+
+            ```orvya
+            Prazo: [Réplica](?activity=a1)
+            Quando: **Hoje, 17h40**
+            Responsável: !!ninguém definido!!
+
+            Processo: [Silva x Souza](/app/matters/m1)
+            ```
+            **Próximo passo:** criar o prazo.
+        """.trimIndent()
+        val b = CaptainMarkdown.parse(md)
+        assertEquals(CaptainMarkdown.Block.Paragraph("Você tem **2 prazos** hoje."), b[0])
+        assertEquals(CaptainMarkdown.Block.Heading(3, "Prazos"), b[1])
+        assertEquals(2, (b[2] as CaptainMarkdown.Block.Bullets).items.size)
+        assertEquals(listOf("Primeiro", "Segundo"), (b[3] as CaptainMarkdown.Block.Numbered).items)
+        val t = b[4] as CaptainMarkdown.Block.Table
+        assertEquals(listOf("Mês", "Valor"), t.header)
+        assertEquals(listOf(listOf("Dez", "R$ 10")), t.rows)
+        val cards = (b[5] as CaptainMarkdown.Block.Cards).cards
+        assertEquals(2, cards.size)
+        assertEquals("Prazo: [Réplica](?activity=a1)", cards[0].title)
+        assertEquals("Quando" to "**Hoje, 17h40**", cards[0].rows[0])
+        assertTrue(b[6] is CaptainMarkdown.Block.Paragraph)
+    }
+
+    @Test
+    fun inlineStyles() {
+        val s = CaptainMarkdown.inline("Vence **hoje** em [Silva](/app/matters/m1), !!atrasado!! e ++pago++; arquivo_nome_x e `cod`")
+        assertEquals("Vence ", s[0].text)
+        assertTrue(s[1].bold && s[1].text == "hoje")
+        val link = s.first { it.link != null }
+        assertEquals("/app/matters/m1", link.link)
+        assertEquals("Silva", link.text)
+        assertEquals(CaptainMarkdown.Tone.RED, s.first { it.text == "atrasado" }.tone)
+        assertEquals(CaptainMarkdown.Tone.GREEN, s.first { it.text == "pago" }.tone)
+        assertTrue(s.any { it.text.contains("arquivo_nome_x") })
+        assertTrue(s.last().code)
+        assertEquals(listOf(CaptainMarkdown.Span("2 * 3")), CaptainMarkdown.inline("2 * 3"))
+        assertEquals("Vence hoje.\n\n• A\n• B", CaptainMarkdown.plain("Vence **hoje**.\n\n- A\n- [B](/x)"))
+    }
+}

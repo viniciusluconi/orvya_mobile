@@ -476,8 +476,8 @@ internal fun MatterFormView(mode: MatterFormMode, onSaved: (MatterDetail) -> Uni
                         MatterFieldError(err("teamId"))
                     }
                     FormToggle("Processo em segredo de justiça", input.judicialSecrecy, { input = input.copy(judicialSecrecy = it) })
-                    if (input.judicialSecrecy && session.me?.feature("aiAnalysis") == true) {
-                        MatterNote("A análise com IA fica desligada para este processo.")
+                    if (input.judicialSecrecy && net.orvya.core.captain.CaptainAccess.usable) {
+                        MatterNote("O Captain não lê processos em segredo de justiça.")
                     }
                 }
             }
