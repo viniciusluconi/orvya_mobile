@@ -61,9 +61,14 @@ final class LayoutPreviewTests: XCTestCase {
                 sleep(1)
                 shot(app, "\(prefix)-24-captain-mais")
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+                sleep(1)
             }
-            Shell.closeSheets(app)
-            sleep(1)
+            // O Captain abre em tela inteira (sem a barra de abas): sai pelo voltar do topo.
+            let back = app.buttons["sheet.close"].firstMatch
+            if back.waitForExistence(timeout: 5) {
+                back.tap()
+                sleep(1)
+            }
         }
 
         app.swipeUp()
