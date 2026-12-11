@@ -449,7 +449,7 @@ struct ActivityDetailView: View {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if CaptainStore.shared.status?.canChat == true {
                 Button { router.push(.captain(CaptainDraft.activity(id: a.id, title: a.title))) } label: {
-                    Label("Perguntar ao Captain", systemImage: "sparkles")
+                    Label("Perguntar ao Captain", systemImage: "text.bubble")
                 }
                 .accessibilityIdentifier("captain.atividade.perguntar")
             }

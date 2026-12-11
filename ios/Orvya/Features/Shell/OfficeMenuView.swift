@@ -24,8 +24,9 @@ struct OfficeMenuView: View {
                         .accessibilityIdentifier("more.\(tab.rawValue)")
                 }
                 // Captain, a IA do Orvya (o chat abre em tela inteira): com o Captain no plano e a pessoa liberada.
+                // Como o item do menu lateral do web: a marca e "Experimente o Captain" em degradê.
                 if CaptainStore.shared.isVisible {
-                    MenuRow(title: "Captain", icon: .symbol("sparkles")) { router.present(.captain(nil)) }
+                    CaptainMenuRow { router.present(.captain(nil)) }
                         .accessibilityIdentifier("more.captain")
                 }
                 ForEach(items, id: \.self) { d in
@@ -107,7 +108,7 @@ struct OfficeMenuView: View {
 
     /// As abas da barra (Agenda, Processos, Publicações quando a pessoa tem acesso, Notificações), repetidas no topo do Menu.
     private var tabItems: [AppTab] {
-        AppTab.allCases.filter { $0 != .menu && router.availableTabs.contains($0) }
+        AppTab.allCases.filter { $0 != .menu && $0 != .captain && router.availableTabs.contains($0) }
     }
 
     /// Os demais módulos do Menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões).
@@ -196,6 +197,8 @@ struct MenuIconView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 22, height: 22)
+            case .captain:
+                CaptainMark(size: 22)
             }
         }
         .frame(width: 28, height: 28)

@@ -38,6 +38,12 @@ struct CaptainConversationView: View {
         }
         .navigationTitle(model?.chat?.title ?? "Nova conversa")
         .navigationBarTitleDisplayMode(.inline)
+        // Conversa nova: o logotipo do Captain no título, com o selo Beta, como a página do chat do web.
+        .toolbar {
+            if model?.chat == nil {
+                ToolbarItem(placement: .principal) { CaptainLogo(beta: true) }
+            }
+        }
         .task {
             if model == nil {
                 let m = CaptainChatModel(client: session.client, chat: initialChat)
@@ -80,7 +86,7 @@ struct CaptainConversationView: View {
             if scenePhase != .active {
                 ZStack {
                     Color.orvyaCanvas
-                    Image(systemName: "sparkles").font(.largeTitle).foregroundStyle(Color.orvyaIcon)
+                    CaptainMark(size: 44)
                 }
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
@@ -142,21 +148,30 @@ struct CaptainConversationView: View {
         .accessibilityIdentifier("captain.conversa.tela")
     }
 
+    /// Primeiro nome de quem usa, para o convite da conversa vazia.
+    private var firstName: String? {
+        session.me?.user.name.split(separator: " ").first.map(String.init)
+    }
+
+    /// Conversa vazia, como a do web: o emblema animado do Captain, o convite com o primeiro nome e a explicação.
     private var intro: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "sparkles")
-                .font(.orvya(.title2))
-                .foregroundStyle(Color.aiViolet)
-                .frame(width: 56, height: 56)
-                .background(Color.orvyaSoft, in: Circle())
-                .accessibilityHidden(true)
-            Text("Como posso ajudar?")
-                .font(.orvya(.title3, weight: .semibold))
-                .foregroundStyle(Color.orvyaInk)
-            Text("Pergunte sobre prazos, processos e publicações do escritório, ou escolha uma habilidade abaixo. Cite itens com @. O Captain pode errar: confira antes de usar.")
-                .font(.orvya(.subheadline))
-                .foregroundStyle(Color.graphite)
-                .multilineTextAlignment(.center)
+        VStack(spacing: 12) {
+            CaptainEmblem(size: 56)
+            VStack(spacing: 4) {
+                Text("Comece a usar o Captain\(firstName.map { ", \($0)" } ?? "")")
+                    .font(.orvya(.callout, weight: .medium))
+                    .foregroundStyle(Color.orvyaInk)
+                    .multilineTextAlignment(.center)
+                Text("Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta?")
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(Color.graphite)
+                    .multilineTextAlignment(.center)
+                Text("Escolha uma habilidade abaixo ou cite itens com @. O Captain pode errar: confira antes de usar.")
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 32)
@@ -373,9 +388,13 @@ private struct CaptainAnswerView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // A marca, o nome e o horário em cima da resposta, como no web.
             HStack(spacing: 6) {
-                Image(systemName: "sparkles").foregroundStyle(Color.aiViolet)
-                Text("Captain").font(.orvya(.caption, weight: .semibold)).foregroundStyle(Color.graphite)
+                CaptainMark(size: 14)
+                Text("Captain").font(.orvya(.caption, weight: .medium)).foregroundStyle(Color.orvyaInk)
+                if let at = message.createdAt {
+                    Text(BR.time(at)).font(.orvya(.caption).monospacedDigit()).foregroundStyle(Color.graphite)
+                }
             }
             .accessibilityHidden(true)
             ForEach(Array(message.parts.enumerated()), id: \.offset) { _, part in
@@ -385,8 +404,8 @@ private struct CaptainAnswerView: View {
                 CaptainMarkdownView(text: message.content)
             }
             if live && message.content.isEmpty && !message.parts.contains(where: { $0.type == "tool" && $0.summary == nil }) {
-                HStack(spacing: 8) {
-                    ProgressView()
+                HStack(spacing: 10) {
+                    CaptainEmblem(size: 22, working: true)
                     Text("Pensando…").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
                 .accessibilityElement(children: .combine)

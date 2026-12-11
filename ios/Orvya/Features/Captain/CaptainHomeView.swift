@@ -36,6 +36,8 @@ struct CaptainHomeView: View {
             .navigationTitle("Captain")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // O logotipo do Captain com o selo Beta no título, como a página do chat do web.
+                ToolbarItem(placement: .principal) { CaptainLogo(beta: true) }
                 ToolbarItem(placement: .topBarTrailing) { Group {
                     Button { target = CaptainChatTarget(chat: nil, draft: nil) } label: {
                         Label("Nova conversa", systemImage: "square.and.pencil")
@@ -117,7 +119,7 @@ struct CaptainHomeView: View {
                     Section {
                         EmptyStateView(title: query.isEmpty ? "Nenhuma conversa ainda" : "Nenhuma conversa encontrada",
                                        message: query.isEmpty ? "Pergunte sobre prazos, processos e publicações, ou peça uma minuta. Cite itens com @." : nil,
-                                       systemImage: "sparkles")
+                                       systemImage: "bubble.left.and.text.bubble.right")
                             .listRowSeparator(.hidden)
                         if query.isEmpty {
                             Button("Nova conversa") { target = CaptainChatTarget(chat: nil, draft: nil) }

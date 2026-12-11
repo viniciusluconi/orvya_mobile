@@ -31,9 +31,22 @@ struct MainShellView: View {
                 stack(.alerts) { AlertsView().captainToolbarButton() }
             } label: { TabLabel(tab: .alerts) }
             .badge(AlertsBadge.shared.unread)
+            // Captain antes do Menu, como aba comum, até o iOS 18 (no iOS 26 ele é o círculo de vidro abaixo).
+            if showsCaptain && !Self.glassTabBar {
+                Tab(value: AppTab.captain) {
+                    CaptainTabRoot()
+                } label: { CaptainTabLabel(white: false) }
+            }
             Tab(value: AppTab.menu) {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
+            // No iOS 26, o Captain fica no círculo de vidro separado ao lado da cápsula (a posição da busca do sistema),
+            // com a marca em branco, e abre a conversa direto.
+            if showsCaptain && Self.glassTabBar {
+                Tab(value: AppTab.captain, role: .search) {
+                    CaptainTabRoot()
+                } label: { CaptainTabLabel(white: true) }
+            }
         }
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
@@ -63,10 +76,25 @@ struct MainShellView: View {
                 Task { await CaptainStore.shared.refresh(client: session.client) }
             }
         }
-        .onChange(of: showsPublications, initial: true) { _, shows in
-            router.availableTabs = shows ? Set(AppTab.allCases) : Set(AppTab.allCases).subtracting([.publications])
-            if !shows && router.tab == .publications { router.tab = .agenda }
-        }
+        .onChange(of: showsPublications, initial: true) { _, _ in updateTabs() }
+        .onChange(of: showsCaptain) { _, _ in updateTabs() }
+    }
+
+    /// Abas mostradas: Publicações com o recurso e a permissão; Captain com o Captain no plano e a pessoa liberada.
+    private func updateTabs() {
+        var tabs = Set(AppTab.allCases)
+        if !showsPublications { tabs.remove(.publications) }
+        if !showsCaptain { tabs.remove(.captain) }
+        router.availableTabs = tabs
+        if !tabs.contains(router.tab) { router.tab = .agenda }
+    }
+
+    private var showsCaptain: Bool { CaptainStore.shared.isVisible }
+
+    /// iOS 26: a barra de abas é a cápsula de vidro, com o círculo separado para a aba de papel `.search`.
+    private static var glassTabBar: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
     }
 
     /// Publicações tem aba só com o recurso no plano e a permissão de acesso (as mesmas regras do menu da web).

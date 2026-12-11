@@ -82,8 +82,9 @@ private struct CaptainToolbarButton: ViewModifier {
         content.toolbar {
             if CaptainStore.shared.isVisible {
                 ToolbarItem(placement: .topBarTrailing) {
+                    // Só a marca do Captain, como o botão do cabeçalho do web.
                     Button { router.present(.captain(nil)) } label: {
-                        Image(systemName: "sparkles")
+                        CaptainMark(size: 22)
                     }
                     .orvyaHeaderTint()
                     .accessibilityLabel("Captain")
@@ -103,8 +104,13 @@ struct CaptainDetailMenu<Items: View>: View {
         Menu {
             items()
         } label: {
-            Label("Captain", systemImage: "sparkles")
+            Label {
+                Text("Captain")
+            } icon: {
+                CaptainMark(size: 22)
+            }
         }
+        .accessibilityLabel("Captain")
         .accessibilityIdentifier("captain.detalhe")
     }
 }

@@ -42,7 +42,8 @@ struct PublicationCaptainSection: View {
                 Section {
                     content(status)
                 } header: {
-                    Label("Captain", systemImage: "sparkles")
+                    CaptainLogo(font: .orvya(.subheadline, weight: .semibold))
+                        .textCase(nil)
                 } footer: {
                     if triage != nil {
                         Text("Sugestão da IA: confira o texto da publicação antes de agendar.")
@@ -264,6 +265,13 @@ struct MatterCaptainSummarySheet: View {
         let r = s.result
         return List {
             Group {
+                // Cabeçalho dos cartões do Captain, como no web: a marca e o nome em degradê.
+                Section {
+                    EmptyView()
+                } header: {
+                    CaptainLogo(font: .orvya(.subheadline, weight: .semibold))
+                        .textCase(nil)
+                }
                 if !r.current.isEmpty {
                     Section("Situação atual") { Text(r.current).textSelection(.enabled) }
                 }

@@ -584,13 +584,16 @@ struct PublicationRow: View {
             }
             if let t = triage, !t.summary.isEmpty {
                 // Resumo do Captain no lugar do trecho: o que a publicação pede, numa linha, e o vencimento sugerido.
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Image(systemName: "sparkles").font(.orvya(.caption)).foregroundStyle(Color.aiViolet).accessibilityLabel("Resumo do Captain:")
+                HStack(alignment: .top, spacing: 6) {
+                    CaptainMark(size: 14)
+                        .padding(.top, 3)
                     Text(t.summary)
                         .font(.orvya(.subheadline))
                         .foregroundStyle(Color.orvyaInk)
                         .lineLimit(2)
                 }
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Resumo do Captain: \(t.summary)")
                 if let due = t.deadline?.dueDate, p.statusValue == .received {
                     Text("\(t.deadline?.title.nilIfBlank ?? "Prazo") · vence em \(BR.date(due))")
                         .font(.orvya(.caption).monospacedDigit())
