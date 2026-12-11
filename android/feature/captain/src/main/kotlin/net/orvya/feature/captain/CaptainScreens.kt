@@ -8,6 +8,9 @@ import android.net.NetworkCapabilities
 import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -44,11 +47,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -239,9 +245,23 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
             runCatching { focus.requestFocus() }
         }
     }
+    // A conversa só desce sozinha enquanto a pessoa está no fim; se ela subir, aparece o botão que leva ao fim.
+    var stick by remember(target) { mutableStateOf(true) }
+    var userScrolling by remember(target) { mutableStateOf(false) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { if (it is DragInteraction.Start) userScrolling = true }
+    }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling && userScrolling) {
+                userScrolling = false
+                stick = !listState.canScrollForward
+            }
+        }
+    }
     val count = model.messages.size + (if (model.live != null && model.liveId == CaptainChatModel.LIVE_ID) 1 else 0)
-    LaunchedEffect(count, model.live?.parts?.size, model.live?.content?.length) {
-        if (count > 0) runCatching { listState.animateScrollToItem(count - 1) }
+    LaunchedEffect(count, model.live?.parts?.size, model.live?.content?.length, model.live?.proposals?.size) {
+        if (count > 0 && stick) runCatching { listState.scrollToEnd(count) }
     }
 
     val status = config?.status ?: CaptainAccess.status
@@ -270,6 +290,7 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
         }
         if (draft.isBlank() && skill == null) return
         if (model.send(draft, skill, mentions)) {
+            stick = true
             draft = ""
             skill = null
             mentions = emptyList()
@@ -317,26 +338,20 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
         },
     ) {
         Column(Modifier.fillMaxSize().background(Orvya.colors.canvas)) {
+            val empty = !model.loading && model.loadError == null && model.messages.isEmpty() && model.live == null
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     model.loading -> LoadingStateView("Carregando conversa…")
                     model.loadError != null -> ErrorStateView(model.loadError!!) { model.load() }
-                    model.messages.isEmpty() && model.live == null -> {
+                    empty -> {
                         val first = session.me?.user?.let { u -> u.nickname?.ifBlank { null } ?: u.name.trim().substringBefore(' ') }?.ifBlank { null }
-                        val suggestions = if (canSend) suggestedSkills(skills) else emptyList()
-                        CaptainIntro(
-                            firstName = first,
-                            suggestions = suggestions,
-                            moreSkills = skills.size > suggestions.size,
-                            onSkill = { chooseSkill(it) },
-                            onAllSkills = { choosingSkill = true },
-                        )
+                        CaptainIntro(first)
                     }
                     else -> LazyColumn(
                         Modifier.fillMaxSize().testTag("captain.mensagens"),
                         state = listState,
-                        contentPadding = PaddingValues(OrvyaLayout.margin),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 12.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp),
                     ) {
                         items(model.messages, key = { it.id }) { m ->
                             val shown = if (model.liveId == m.id) model.live ?: m else m
@@ -359,8 +374,24 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                         }
                     }
                 }
+                // Botão que leva ao fim da conversa, quando a pessoa subiu.
+                if (!empty && !stick && count > 0) {
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(40.dp)
+                            .shadow(4.dp, CircleShape).clip(CircleShape).background(Orvya.colors.card)
+                            .border(1.dp, Orvya.colors.line, CircleShape)
+                            .semantics { contentDescription = "Ir para o fim da conversa" }
+                            .pressDim {
+                                stick = true
+                                scope.launch { runCatching { listState.scrollToEnd(count) } }
+                            }
+                            .testTag("captain.fim"),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(sfIcon("arrow.down"), contentDescription = null, tint = Orvya.colors.ink, modifier = Modifier.size(20.dp))
+                    }
+                }
             }
-            OrvyaDivider()
             model.error?.let {
                 Text(
                     it, style = Orvya.type.footnote, color = Orvya.colors.statusDanger,
@@ -377,73 +408,59 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                         modifier = Modifier.fillMaxWidth().padding(horizontal = OrvyaLayout.margin).padding(top = 6.dp),
                     )
                 }
-                // A habilidade escolhida e os itens citados, removíveis, acima do campo.
-                if (chosenSkill != null || mentions.isNotEmpty()) {
-                    LazyRow(
-                        Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
+                // Sugestões (o `Suggestion` do web) logo acima do campo, só na conversa vazia; a última abre todas.
+                if (empty && canSend && skills.isNotEmpty()) {
+                    SuggestionsRow(suggestedSkills(skills), onSkill = { chooseSkill(it) }, onAll = { choosingSkill = true })
+                }
+                PromptInput(
+                    draft = draft,
+                    onDraftChange = { v ->
+                        when {
+                            // "@" digitado no fim abre a escolha do item (como no web), sem deixar o @ no texto.
+                            v.length == draft.length + 1 && v.endsWith("@") && mentions.size < MAX_MENTIONS -> {
+                                draft = v.dropLast(1)
+                                picking = true
+                            }
+                            // "/" como primeiro caractere abre as habilidades (e não fica no texto).
+                            draft.isEmpty() && v == "/" && skills.isNotEmpty() -> choosingSkill = true
+                            else -> draft = v
+                        }
+                    },
+                    placeholder = chosenSkill?.placeholder?.ifBlank { null } ?: "Pergunte ao Captain",
+                    focus = focus,
+                    chips = {
                         chosenSkill?.let { s ->
-                            item(key = "skill") {
-                                SelectedChip("/ ${s.label}", Orvya.colors.aiViolet, "Remover a habilidade ${s.label}", Modifier.testTag("captain.habilidade.escolhida")) { skill = null }
+                            SelectedChip("/${s.label}", Orvya.colors.aiViolet, "Remover a habilidade ${s.label}", Modifier.testTag("captain.habilidade.escolhida")) { skill = null }
+                        }
+                        mentions.forEach { m ->
+                            SelectedChip("@${m.label}", Orvya.colors.brandPrimary, "Remover ${m.label}", Modifier.testTag("captain.citado")) { mentions = mentions - m }
+                        }
+                    },
+                    hasChips = chosenSkill != null || mentions.isNotEmpty(),
+                    menu = {
+                        ComposerMenu(
+                            canCite = mentions.size < MAX_MENTIONS && !model.streaming,
+                            canSkills = skills.isNotEmpty() && !model.streaming,
+                            onCite = { picking = true },
+                            onSkills = { choosingSkill = true },
+                        )
+                    },
+                    action = {
+                        if (model.streaming) {
+                            ComposerCircle("Interromper a resposta", Orvya.colors.ink, Modifier.testTag("captain.parar"), onClick = { model.stop() }) {
+                                Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Orvya.colors.canvas))
+                            }
+                        } else {
+                            val ready = canSend && (draft.isNotBlank() || chosenSkill != null)
+                            ComposerCircle(
+                                "Enviar", if (ready) Orvya.colors.buttonPrimary else Orvya.colors.graphite.copy(alpha = 0.35f),
+                                Modifier.testTag("captain.enviar"), enabled = ready, onClick = { submit() },
+                            ) {
+                                Icon(sfIcon("arrow.up"), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
                             }
                         }
-                        items(mentions, key = { "${it.type}:${it.id}" }) { m ->
-                            SelectedChip("@ ${m.label}", Orvya.colors.brandPrimary, "Remover ${m.label}", Modifier.testTag("captain.citado")) { mentions = mentions - m }
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth().padding(start = OrvyaLayout.margin - 4.dp, end = OrvyaLayout.margin - 4.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    ComposerMenu(
-                        canCite = mentions.size < MAX_MENTIONS && !model.streaming,
-                        canSkills = skills.isNotEmpty() && !model.streaming,
-                        onCite = { picking = true },
-                        onSkills = { choosingSkill = true },
-                    )
-                    Row(
-                        Modifier.weight(1f).padding(vertical = 2.dp).heightIn(min = 40.dp)
-                            .clip(RoundedCornerShape(18.dp)).background(Orvya.colors.soft)
-                            .padding(horizontal = 14.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OrvyaTextInput(
-                            draft,
-                            { v ->
-                                when {
-                                    // "@" digitado no fim abre a escolha do item (como no web), sem deixar o @ no texto.
-                                    v.length == draft.length + 1 && v.endsWith("@") && mentions.size < MAX_MENTIONS -> {
-                                        draft = v.dropLast(1)
-                                        picking = true
-                                    }
-                                    // "/" como primeiro caractere abre as habilidades (e não fica no texto).
-                                    draft.isEmpty() && v == "/" && skills.isNotEmpty() -> choosingSkill = true
-                                    else -> draft = v
-                                }
-                            },
-                            chosenSkill?.placeholder?.ifBlank { null } ?: "Pergunte ao Captain",
-                            Modifier.weight(1f).focusRequester(focus).testTag("captain.mensagem"),
-                            singleLine = false,
-                            maxLines = 6,
-                        )
-                    }
-                    if (model.streaming) {
-                        ComposerCircle("Interromper a resposta", Orvya.colors.ink, Modifier.testTag("captain.parar"), onClick = { model.stop() }) {
-                            Box(Modifier.size(12.dp).clip(RoundedCornerShape(2.dp)).background(Orvya.colors.canvas))
-                        }
-                    } else {
-                        val ready = canSend && (draft.isNotBlank() || chosenSkill != null)
-                        ComposerCircle(
-                            "Enviar", if (ready) Orvya.colors.buttonPrimary else Orvya.colors.graphite.copy(alpha = 0.4f),
-                            Modifier.testTag("captain.enviar"), enabled = ready, onClick = { submit() },
-                        ) {
-                            Icon(sfIcon("arrow.up"), contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-                        }
-                    }
-                }
+                    },
+                )
             }
         }
     }
@@ -487,22 +504,16 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
 }
 
 /**
- * Conversa vazia: o emblema animado, o convite com o primeiro nome, até 4 habilidades sugeridas em cartões (ícone, nome e
- * descrição), "Ver todas as habilidades" e o aviso de que o Captain pode errar e de que cada resposta conta na franquia.
+ * Conversa vazia (o `ConversationEmptyState` do web): no meio, o emblema animado, o convite com o primeiro nome, a linha
+ * explicativa e o aviso de que o Captain pode errar. As sugestões ficam logo acima do campo.
  */
 @Composable
-private fun CaptainIntro(
-    firstName: String?,
-    suggestions: List<CaptainSkill>,
-    moreSkills: Boolean,
-    onSkill: (CaptainSkill) -> Unit,
-    onAllSkills: () -> Unit,
-) {
+private fun CaptainIntro(firstName: String?) {
     val c = Orvya.colors
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight)
-                .padding(horizontal = OrvyaLayout.margin, vertical = 24.dp).testTag("captain.vazia"),
+                .padding(horizontal = 32.dp, vertical = 24.dp).testTag("captain.vazia"),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -521,16 +532,7 @@ private fun CaptainIntro(
                 color = c.graphite,
                 textAlign = TextAlign.Center,
             )
-            if (suggestions.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
-                Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    suggestions.forEach { s -> SuggestionCard(s) { onSkill(s) } }
-                }
-                if (moreSkills) {
-                    TextLinkButton("Ver todas as habilidades", Modifier.testTag("captain.habilidades.todas"), style = Orvya.type.subheadline) { onAllSkills() }
-                }
-            }
-            Spacer(Modifier.height(if (suggestions.isNotEmpty() && moreSkills) 4.dp else 16.dp))
+            Spacer(Modifier.height(12.dp))
             Text(
                 "O Captain pode errar: confira antes de usar. Cada resposta conta na franquia do mês.",
                 style = Orvya.type.caption,
@@ -541,22 +543,83 @@ private fun CaptainIntro(
     }
 }
 
-/** Cartão de uma habilidade sugerida: o ícone no quadrado violeta, o nome e a descrição (até 2 linhas). */
+/**
+ * Sugestões (o `Suggestion` do web) numa fileira rolável logo acima do campo: cartões de 220 dp com o nome da habilidade e
+ * a descrição; o último, "Ver todas", abre a folha das habilidades.
+ */
 @Composable
-private fun SuggestionCard(s: CaptainSkill, onClick: () -> Unit) {
-    val c = Orvya.colors
-    Row(
-        Modifier.fillMaxWidth().clip(CaptainCardShape).background(c.card, CaptainCardShape).border(1.dp, c.line, CaptainCardShape)
-            .pressDim(onClick = onClick).padding(12.dp).testTag("captain.sugestao.${s.id}"),
-        verticalAlignment = Alignment.CenterVertically,
+private fun SuggestionsRow(suggestions: List<CaptainSkill>, onSkill: (CaptainSkill) -> Unit, onAll: () -> Unit) {
+    LazyRow(
+        Modifier.fillMaxWidth().testTag("captain.sugestoes"),
+        contentPadding = PaddingValues(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 4.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        SkillIcon(s.id)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(s.label, style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (s.description.isNotBlank()) {
-                Text(s.description, style = Orvya.type.footnote, color = c.graphite, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            }
+        items(suggestions, key = { it.id }) { s ->
+            SuggestionCard(s.label, s.description, Modifier.testTag("captain.sugestao.${s.id}")) { onSkill(s) }
+        }
+        item(key = "todas") {
+            SuggestionCard("Ver todas", "Todas as habilidades do Captain, por assunto.", Modifier.testTag("captain.habilidades.todas")) { onAll() }
+        }
+    }
+}
+
+@Composable
+private fun SuggestionCard(title: String, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val c = Orvya.colors
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        modifier.width(220.dp).clip(shape).background(c.soft, shape).pressDim(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(title, style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(description, style = Orvya.type.footnote, color = c.graphite, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Campo de mensagem (o `PromptInput` do web): uma moldura arredondada sobre o fundo da tela, com a borda azul no foco, que
+ * contém as pílulas da habilidade e dos itens citados, o texto e, embaixo, o "+" à esquerda e o enviar (ou parar) à direita.
+ */
+@Composable
+private fun PromptInput(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    placeholder: String,
+    focus: FocusRequester,
+    chips: @Composable () -> Unit,
+    hasChips: Boolean,
+    menu: @Composable () -> Unit,
+    action: @Composable () -> Unit,
+) {
+    val c = Orvya.colors
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 4.dp, bottom = 10.dp)
+            .clip(shape).background(c.card, shape).border(1.dp, if (focused) c.brandPrimary else c.line, shape)
+            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)
+            .testTag("captain.campo"),
+    ) {
+        if (hasChips) {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) { chips() }
+        }
+        OrvyaTextInput(
+            draft,
+            onDraftChange,
+            placeholder,
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 24.dp).focusRequester(focus)
+                .onFocusChanged { focused = it.isFocused }.testTag("captain.mensagem"),
+            singleLine = false,
+            maxLines = 6,
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            menu()
+            Spacer(Modifier.weight(1f))
+            action()
         }
     }
 }
@@ -570,7 +633,7 @@ private fun SkillIcon(id: String) {
     }
 }
 
-/** Círculo de 36 dp do campo de mensagem ([+], enviar, parar), com 44 dp de toque. */
+/** Círculo de 32 dp do campo de mensagem ("+", enviar, parar), com 40 dp de toque. */
 @Composable
 private fun ComposerCircle(
     contentDescription: String,
@@ -581,10 +644,10 @@ private fun ComposerCircle(
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
-        modifier.size(44.dp).semantics { this.contentDescription = contentDescription }.pressDim(enabled, onClick = onClick),
+        modifier.size(40.dp).semantics { this.contentDescription = contentDescription }.pressDim(enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(36.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center, content = content)
+        Box(Modifier.size(32.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center, content = content)
     }
 }
 
@@ -597,25 +660,25 @@ private fun ComposerMenu(canCite: Boolean, canSkills: Boolean, onCite: () -> Uni
             MenuItem("Usar uma habilidade", icon = "wand.and.stars", enabled = canSkills, testTag = "captain.habilidades") { onSkills() },
         ),
     ) { openMenu ->
-        ComposerCircle("Citar um item ou usar uma habilidade", Orvya.colors.soft, Modifier.testTag("captain.mais"), onClick = openMenu) {
-            Icon(sfIcon("plus"), contentDescription = null, tint = Orvya.colors.icon, modifier = Modifier.size(20.dp))
+        ComposerCircle("Citar um item ou usar uma habilidade", Color.Transparent, Modifier.testTag("captain.mais"), onClick = openMenu) {
+            Icon(sfIcon("plus"), contentDescription = null, tint = Orvya.colors.icon, modifier = Modifier.size(22.dp))
         }
     }
 }
 
-/** Pílula removível acima do campo: a habilidade escolhida (violeta) ou um item citado (azul). */
+/** Pílula removível dentro do campo: a habilidade escolhida (violeta) ou um item citado (azul). */
 @Composable
 private fun SelectedChip(text: String, tint: Color, removeLabel: String, modifier: Modifier = Modifier, onRemove: () -> Unit) {
     Row(
-        modifier.clip(CircleShape).background(tint.copy(alpha = 0.12f)).heightIn(min = 32.dp).padding(start = 12.dp),
+        modifier.clip(CircleShape).background(tint.copy(alpha = 0.12f)).heightIn(min = 28.dp).padding(start = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text, style = Orvya.type.footnote.w(FontWeight.Medium), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 220.dp),
+            modifier = Modifier.widthIn(max = 200.dp),
         )
-        Box(Modifier.size(32.dp).semantics { contentDescription = removeLabel }.pressDim(onClick = onRemove), contentAlignment = Alignment.Center) {
-            Icon(sfIcon("xmark"), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Box(Modifier.size(28.dp).semantics { contentDescription = removeLabel }.pressDim(onClick = onRemove), contentAlignment = Alignment.Center) {
+            Icon(sfIcon("xmark"), contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
         }
     }
 }
@@ -935,4 +998,11 @@ private fun MentionPicker(service: CaptainService, types: List<String>, preferre
             }
         }
     }
+}
+
+/** Leva a conversa ao fim: até a última mensagem e, dela, até a última linha (respostas mais altas que a tela). */
+private suspend fun LazyListState.scrollToEnd(count: Int) {
+    if (count <= 0) return
+    scrollToItem(count - 1)
+    scroll { scrollBy(100_000f) }
 }

@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import net.orvya.core.nav.AppRoute
 import net.orvya.core.nav.rememberRouteOpener
 import net.orvya.core.session.LocalSession
+import net.orvya.core.theme.Orvya
 import net.orvya.core.ui.CaptainMark
 import net.orvya.core.ui.pressDim
 import net.orvya.core.session.SessionStore
@@ -72,16 +73,19 @@ fun rememberCaptainStatus(): CaptainStatus? {
     return CaptainAccess.status
 }
 
-/** Botão do Captain no topo das abas principais (o chat não é uma sexta aba). Some quando o Captain não está liberado. */
+/**
+ * Botão do Captain no topo das abas principais: abre direto uma conversa nova. Some quando o Captain não está liberado.
+ * Só a marca, 22 dp, na mesma cor dos outros botões do topo (o azul do app), como os demais botões da barra.
+ */
 @Composable
 fun CaptainTopBarButton() {
     val status = rememberCaptainStatus()
     val open = rememberRouteOpener()
     if (status?.usable == true) {
-        // Só a marca do Captain, 22 dp, como o botão do cabeçalho do web (CaptainHeaderButton).
         Box(
-            Modifier.size(44.dp).semantics { contentDescription = "Captain" }.testTag("captain.open").pressDim { open(AppRoute.Captain()) },
+            Modifier.size(44.dp).semantics { contentDescription = "Captain" }.testTag("captain.open")
+                .pressDim { open(AppRoute.Captain(newChat = true)) },
             contentAlignment = Alignment.Center,
-        ) { CaptainMark(22.dp) }
+        ) { CaptainMark(22.dp, color = Orvya.colors.brandPrimary) }
     }
 }

@@ -6,14 +6,11 @@ import net.orvya.core.nav.AppRoute
 // Pontos de entrada do módulo usados pelo :app (RouteDestination e o Menu).
 
 /**
- * Captain: a lista de conversas ou, com `chatId` ou pedido de conversa nova (os botões "Perguntar ao Captain" e "Explicar
- * ao cliente" dos detalhes), a conversa.
+ * Captain: a conversa, nova e em branco por padrão (com o item citado, a habilidade e o rascunho quando vem de "Perguntar ao
+ * Captain" ou "Explicar ao cliente" dos detalhes), ou a guardada (`chatId`). As conversas guardadas ficam a um toque, em
+ * "Conversas", no topo da conversa.
  */
 @Composable
 fun CaptainView(route: AppRoute.Captain = AppRoute.Captain()) {
-    if (route.chatId != null || route.newChat || route.skill != null || route.mention != null || route.draft != null) {
-        CaptainConversationScreen(route)
-    } else {
-        CaptainHomeScreen()
-    }
+    CaptainConversationScreen(route)
 }

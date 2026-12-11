@@ -271,7 +271,7 @@ struct CaptainConversationView: View {
     private var suggestions: [CaptainSkill] {
         let preferred = ["agenda", "resumo", "publicacoes", "minuta"].compactMap { id in skills.first { $0.id == id } }
         let rest = skills.filter { s in !preferred.contains(where: { $0.id == s.id }) }
-        return Array((preferred + rest).prefix(6))
+        return Array((preferred + rest).prefix(4))
     }
 
     /// Conversa vazia, como a do web (ConversationEmptyState): o emblema animado do Captain, o convite com o primeiro

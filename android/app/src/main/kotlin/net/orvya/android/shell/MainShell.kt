@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,8 +30,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -190,6 +187,8 @@ private fun TabBar(
         OrvyaDivider()
         Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { tab ->
+                // O Captain antes do Menu, como no iPhone (no lugar que era das Notificações).
+                if (tab == AppTab.MENU && onCaptain != null) CaptainTabItem(onCaptain)
                 val isSelected = tab == selected
                 val tint = if (isSelected) c.brandPrimary else c.graphite
                 Column(
@@ -213,23 +212,28 @@ private fun TabBar(
                     Text(tab.title, style = Orvya.type.caption2.w(FontWeight.Medium), color = tint, maxLines = 1)
                 }
             }
-            // Botão redondo à direita das abas (como o do iOS 26, ao lado da cápsula): a marca do Captain em branco sobre
-            // o degradê do emblema (#4F46E5 → #8B5CF6).
-            if (onCaptain != null) {
-                Box(
-                    Modifier.padding(start = 4.dp, end = 12.dp).size(44.dp).clip(CircleShape)
-                        .background(
-                            androidx.compose.ui.graphics.Brush.linearGradient(
-                                listOf(net.orvya.core.ui.CaptainColors.c600, net.orvya.core.ui.CaptainColors.violet),
-                            ),
-                        )
-                        .semantics { contentDescription = "Captain" }
-                        .testTag("tab.captain")
-                        .pressDim { onCaptain() },
-                    contentAlignment = Alignment.Center,
-                ) { net.orvya.core.ui.CaptainMark(24.dp, color = Color.White) }
-            }
         }
+    }
+}
+
+/**
+ * O Captain na barra, como item comum antes do Menu (igual ao iPhone): a marca no estilo dos outros ícones e o nome. Abre
+ * direto uma conversa nova, em branco; nunca fica como a aba escolhida.
+ */
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.CaptainTabItem(onClick: () -> Unit) {
+    val c = Orvya.colors
+    Column(
+        Modifier.weight(1f).height(56.dp)
+            .semantics(mergeDescendants = true) { contentDescription = "Captain" }
+            .testTag("tab.captain")
+            .pressDim { onClick() },
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+    ) {
+        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { net.orvya.core.ui.CaptainMark(24.dp, color = c.graphite) }
+        Spacer(Modifier.height(3.dp))
+        Text("Captain", style = Orvya.type.caption2.w(FontWeight.Medium), color = c.graphite, maxLines = 1)
     }
 }
 

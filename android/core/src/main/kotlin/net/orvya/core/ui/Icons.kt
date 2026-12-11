@@ -258,6 +258,7 @@ private val SF_ICONS: Map<String, ImageVector> = mapOf(
     "person.fill.xmark" to Icons.Outlined.PersonOff,
     "person.fill.checkmark" to Icons.Outlined.HowToReg,
     "person.2" to Icons.Outlined.People,
+    "person.wave.2" to Icons.Outlined.RecordVoiceOver,
     "person.2.fill" to Icons.Outlined.People,
     "person.3" to Icons.Outlined.Groups,
     "person.3.fill" to Icons.Outlined.Groups,

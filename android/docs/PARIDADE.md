@@ -14,7 +14,7 @@ folha sobre as abas, formulários em folha com o X à esquerda e a ação princi
 | Financial | `:feature:financial` | Lançamentos, fluxo de caixa, faturas, configurações, cobranças (Asaas/Efí), honorários e despesas | unidade e integração |
 | Calculations | `:feature:calculations` | Cálculos (débitos, memória, RGPS e utilidades), Relatórios, Painéis | unidade e integração |
 | Account, AccountDeletion | `:feature:account` | Conta (perfil, notificações, fuso, segurança, privacidade), Configurações do escritório, Pesquisa global, Plano, Suporte, Fatura, Excluir conta | unidade e integração |
-| Captain | `:feature:captain` (chat), `:kit` (`CaptainService`, eventos SSE, Markdown), `:core` (`CaptainAccess`) | Conversas, conversa com resposta em tempo real, habilidades, @, cartões de confirmação e propostas; triagem nas Publicações, "Resumir processo" e "Perguntar ao Captain" nos detalhes | unidade |
+| Captain | `:feature:captain` (chat), `:kit` (`CaptainService`, eventos SSE, Markdown), `:core` (`CaptainAccess`, marca, emblema e brilho) | Conversa nova direto de todas as entradas, "Conversas" numa folha, resposta em tempo real, habilidades, @, cartões de confirmação e propostas; triagem nas Publicações, "Resumir processo" e "Perguntar ao Captain" nos detalhes | unidade |
 | Platform | `:feature:platform` | Portal do Cliente (abas próprias), Assinaturas eletrônicas (ODSign) | unidade e integração |
 
 Os testes de integração rodam contra um backend de testes com seed sintético (`scripts/check.sh <módulo> it`, padrão
@@ -41,12 +41,34 @@ Os testes de integração rodam contra um backend de testes com seed sintético 
 
 ## Captain
 
-O Captain entra pelo botão do topo das abas (Agenda, Processos, Publicações e Notificações), pelo item do Menu (no lugar da
-antiga Análise com IA, que saiu do servidor em 01/12/2026) e pelos detalhes de processo e publicação. Aparece só com
-`GET /captain/status` disponível e liberado para a pessoa. A triagem guardada (`captain/publications/triage`) é lida sem
-gastar resposta; "Resumir e sugerir prazo", "Resumir processo", cada mensagem e "Gerar de novo" gastam uma resposta, e o app
-diz isso antes. Uma resposta por vez, nada é reenviado sozinho e, sem internet, nada fica guardado para enviar depois. A
-compra de respostas extras fica no web (regra da Google Play). Processo em segredo de justiça não mostra os botões.
+O Captain entra pelo item "Captain" no fim da barra inferior (no iPhone com iOS 26, o círculo ao lado da cápsula), pelo
+botão do topo das abas (só a marca, no azul dos outros botões do topo), pelo item do Menu (no lugar da antiga Análise com
+IA, que saiu do servidor em 01/12/2026) e pelos detalhes de processo e publicação. Todas as entradas abrem direto uma
+conversa nova, em branco; "Perguntar ao Captain" e "Explicar ao cliente" já trazem o item citado (e a habilidade), sem
+enviar. Aparece só com `GET /captain/status` disponível e liberado para a pessoa.
+
+Layout revisto em 11/12/2026 (iOS e Android iguais), no padrão dos componentes de IA do chat do web (AI Elements):
+
+- **Topo:** uma barra só, com os botões padrão do app: o voltar, "Conversas" (as guardadas, numa folha, com busca, Fixar,
+  Renomear e Excluir, o consumo do mês e "Configurar o Captain no computador" para administradores) e "Nova conversa"
+  (quando há o que recomeçar). No centro, o logotipo com o selo Beta na conversa nova e o título na guardada.
+- **Conversa vazia:** o emblema animado, o convite com o primeiro nome e a explicação no meio; as sugestões numa fileira de
+  cartões logo acima do campo, a última "Ver todas" (a folha das habilidades, agrupadas, com ícone e descrição).
+- **Campo (PromptInput):** uma moldura arredondada com as pílulas da habilidade e dos itens citados, o texto e, embaixo, o "+"
+  ("Citar um item" e "Usar uma habilidade") e o enviar, que vira parar enquanto a resposta chega. "@" e "/" digitados abrem
+  as escolhas.
+- **Mensagens:** a da pessoa num balão cinza à direita, com as pílulas dentro; a do Captain sem balão, com a marca, o nome
+  e a hora, as consultas no ponto em que aconteceram (recolhidas, com os passos ligados por uma linha), o cursor "▍"
+  enquanto o texto chega, o cartão de progresso (emblema, etapa atual com brilho e tempo) e, concluída, as ações só com
+  ícones (copiar, compartilhar e, na última, gerar de novo). A conversa só desce sozinha enquanto a pessoa está no fim; se
+  ela sobe, um botão leva ao fim.
+
+A triagem guardada (`captain/publications/triage`) é lida sem gastar resposta; no cartão da publicação, o vencimento
+sugerido aparece em destaque com "Adicionar prazo" (botão com borda), e "Perguntar ao Captain" e "Explicar ao cliente"
+ficam lado a lado nas pílulas secundárias do app. "Resumir e sugerir prazo", "Resumir processo", cada mensagem e "Gerar de
+novo" gastam uma resposta, e o app diz isso antes. Uma resposta por vez, nada é reenviado sozinho e, sem internet, nada
+fica guardado para enviar depois. A compra de respostas extras fica no web (regra da Google Play). Processo em segredo de
+justiça não mostra os botões.
 
 ## Telas que o iOS mantém no código sem entrada
 

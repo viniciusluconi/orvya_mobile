@@ -126,6 +126,16 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
         }
     }
 
+    /** A conversa saiu da tela (ou deu lugar a outra): fecha a resposta em andamento, sem reler; o servidor guarda o que chegou. */
+    fun dispose() {
+        job?.cancel()
+    }
+
+    /** Título novo (a conversa foi renomeada na folha "Conversas"). */
+    fun updateChat(c: CaptainChat) {
+        if (c.id == chatId) chat = c
+    }
+
     private fun run(id: String, start: CaptainMessage, flow: Flow<CaptainEvent>) {
         error = null
         interrupted = false

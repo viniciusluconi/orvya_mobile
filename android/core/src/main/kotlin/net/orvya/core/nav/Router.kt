@@ -80,9 +80,9 @@ sealed class AppRoute {
     data class Charge(val id: String) : AppRoute()
     data class Calculation(val id: String) : AppRoute()
     /**
-     * Chat do Captain: a lista de conversas (`chatId` nulo e sem pedido) ou uma conversa. `skill`, `mention` e `draft`
-     * abrem uma conversa nova já preparada ("Perguntar ao Captain" e "Explicar ao cliente" dos detalhes); nada é enviado
-     * sem a pessoa tocar em Enviar.
+     * Chat do Captain: a conversa guardada (`chatId`) ou, sem ele, uma conversa nova, em branco (as guardadas ficam em
+     * "Conversas", no topo dela). `skill`, `mention` e `draft` preparam a conversa nova ("Perguntar ao Captain" e "Explicar
+     * ao cliente" dos detalhes); nada é enviado sem a pessoa tocar em Enviar.
      */
     data class Captain(
         val chatId: String? = null,
