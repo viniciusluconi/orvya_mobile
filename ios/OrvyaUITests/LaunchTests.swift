@@ -101,18 +101,14 @@ final class LaunchTests: XCTestCase {
     func testAccessibilityAuditOnWelcomeAndLogin() throws {
         let app = launch()
         XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15))
-        // Boas-vindas sem o Dynamic Type na auditoria: a Agenda de exemplo é uma ilustração em escala fixa, fora do
-        // VoiceOver, e o título tem tamanho calculado pela largura da tela. O texto máximo nesta tela é conferido em
-        // testDarkModeAndLargestText.
-        try audit(app, screen: "boas-vindas", types: [.contrast, .elementDetection, .hitRegion, .sufficientElementDescription])
+        try audit(app, screen: "boas-vindas")
         XCTAssertTrue(app.openEmailLogin(timeout: 15))
         try audit(app, screen: "entrada por e-mail")
     }
 
-    private func audit(_ app: XCUIApplication, screen: String,
-                       types: XCUIAccessibilityAuditType = [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) throws {
+    private func audit(_ app: XCUIApplication, screen: String) throws {
         let problems = AuditProblems()
-        try app.performAccessibilityAudit(for: types) { issue in
+        try app.performAccessibilityAudit(for: [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) { issue in
             problems.add("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
             return true
         }
