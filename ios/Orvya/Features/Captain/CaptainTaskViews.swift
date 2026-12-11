@@ -318,7 +318,7 @@ struct MatterCaptainSummarySheet: View {
                 }
                 if !r.timeline.isEmpty {
                     CaptainBlock(showsHeader: false) {
-                        title("Linha do tempo")
+                        sectionTitle("Linha do tempo")
                         ForEach(Array(r.timeline.enumerated()), id: \.offset) { _, e in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(e.date.map { BR.date($0) } ?? "—")
@@ -333,13 +333,13 @@ struct MatterCaptainSummarySheet: View {
                 }
                 if !r.nextSteps.isEmpty {
                     CaptainBlock(showsHeader: false) {
-                        title("Próximos passos")
+                        sectionTitle("Próximos passos")
                         bullets(r.nextSteps)
                     }
                 }
                 if !r.attention.isEmpty {
                     CaptainBlock(showsHeader: false) {
-                        title("Pontos de atenção")
+                        sectionTitle("Pontos de atenção")
                         bullets(r.attention)
                     }
                 }
@@ -361,14 +361,14 @@ struct MatterCaptainSummarySheet: View {
     /// Parte do primeiro bloco: o título pequeno no roxo do Captain e o texto.
     private func part(_ heading: String, @ViewBuilder _ body: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            title(heading)
+            sectionTitle(heading)
             body()
                 .font(.orvya(.body))
                 .foregroundStyle(Color.orvyaInk)
         }
     }
 
-    private func title(_ text: String) -> some View {
+    private func sectionTitle(_ text: String) -> some View {
         Text(text)
             .font(.orvya(.footnote, weight: .semibold))
             .foregroundStyle(Color.captainAccent)
