@@ -9,6 +9,9 @@ on:
   # (`git push -f origin HEAD:ci/ios-macos`), com a URL do túnel na variável de repositório ORVYA_E2E_URL.
   push:
     branches: [ci/ios-macos]
+  # Pull requests que mudam o app iOS: compilação, testes de unidade, testes de interface sem servidor e Release.
+  pull_request:
+    paths: ['ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
     inputs:
       backend_url:
