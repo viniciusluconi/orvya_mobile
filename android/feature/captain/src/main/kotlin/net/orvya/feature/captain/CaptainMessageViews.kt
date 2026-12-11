@@ -216,10 +216,15 @@ internal fun CaptainAssistantMessage(
     val c = Orvya.colors
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(end = 16.dp).testTag("captain.resposta"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // A marca e o horário em cima da resposta, como no web (MessageView).
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(sfIcon("sparkles"), contentDescription = null, tint = c.aiViolet, modifier = Modifier.size(16.dp))
+            net.orvya.core.ui.CaptainMark(14.dp)
             Spacer(Modifier.width(6.dp))
-            Text("Captain", style = Orvya.type.caption.w(FontWeight.SemiBold), color = c.aiViolet)
+            Text("Captain", style = Orvya.type.caption.w(FontWeight.Medium), color = c.ink)
+            m.createdAt?.let {
+                Spacer(Modifier.width(6.dp))
+                Text(BR.time(it, net.orvya.core.session.LocalSession.current.me?.timeZone ?: net.orvya.kit.SaoPaulo), style = Orvya.type.caption, color = c.graphite)
+            }
         }
         m.parts.forEachIndexed { i, p ->
             when (p.type) {
@@ -250,7 +255,8 @@ internal fun CaptainAssistantMessage(
 private fun ToolStep(label: String, summary: String?, running: Boolean) {
     val c = Orvya.colors
     Row(verticalAlignment = Alignment.CenterVertically) {
-        if (running) ProgressSpinner(size = 14.dp, color = c.aiViolet)
+        // Enquanto o Captain responde, o emblema animado no ritmo de 2 s (o `CaptainEmblem working` do web).
+        if (running) net.orvya.core.ui.CaptainEmblem(22.dp, working = true)
         else Icon(sfIcon("checkmark"), contentDescription = null, tint = c.graphite, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(8.dp))
         Text(

@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -641,13 +643,19 @@ internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = M
             val line = listOfNotNull(t.actLabel.nilIfBlank, t.summary.nilIfBlank).joinToString(": ")
             val due = t.deadline?.date?.let { " Prazo sugerido: ${BR.date(it)}." } ?: ""
             if (line.isNotEmpty() || due.isNotEmpty()) {
-                Text(
-                    "Captain · $line$due",
-                    style = Orvya.type.footnote,
-                    color = c.aiViolet,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                // Como na lista do web: a marca do Captain antes do resumo da triagem.
+                Row(verticalAlignment = Alignment.Top) {
+                    net.orvya.core.ui.CaptainMark(14.dp, Modifier.padding(top = 2.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "$line$due".trim(),
+                        style = Orvya.type.footnote,
+                        color = c.ink,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.semantics { contentDescription = "Captain: $line$due" },
+                    )
+                }
             }
         }
         val excerpt = PubText.excerpt(p.content)

@@ -97,7 +97,11 @@ internal fun PublicationCaptainSection(
     val chatOn = status.feature("copilot")
     val t = triage
     FormSection(
-        "Captain",
+        null,
+        // O cabeçalho dos cartões do Captain no web: a marca e o nome em degradê, no lugar do título em caixa alta.
+        headerTrailing = {
+            net.orvya.core.ui.CaptainLogo(Modifier.weight(1f).padding(end = OrvyaLayout.margin), markSize = 18.dp, style = Orvya.type.subheadline)
+        },
         footer = when {
             t != null -> (if (t.automatic) "Triagem automática do Captain" else "Análise do Captain") +
                 (t.at?.let { " em ${BR.dateTime(it, zone)}" } ?: "") + ". Confira no texto antes de usar."

@@ -1,17 +1,24 @@
 package net.orvya.core.captain
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.testTag
 import kotlinx.coroutines.CancellationException
 import net.orvya.core.nav.AppRoute
-import net.orvya.core.nav.TopBarIconButton
 import net.orvya.core.nav.rememberRouteOpener
 import net.orvya.core.session.LocalSession
+import net.orvya.core.ui.CaptainMark
+import net.orvya.core.ui.pressDim
 import net.orvya.core.session.SessionStore
 import net.orvya.kit.CaptainService
 import net.orvya.kit.CaptainStatus
@@ -71,6 +78,10 @@ fun CaptainTopBarButton() {
     val status = rememberCaptainStatus()
     val open = rememberRouteOpener()
     if (status?.usable == true) {
-        TopBarIconButton("sparkles", "Perguntar ao Captain", Modifier.testTag("captain.open")) { open(AppRoute.Captain()) }
+        // Só a marca do Captain, 22 dp, como o botão do cabeçalho do web (CaptainHeaderButton).
+        Box(
+            Modifier.size(44.dp).semantics { contentDescription = "Captain" }.testTag("captain.open").pressDim { open(AppRoute.Captain()) },
+            contentAlignment = Alignment.Center,
+        ) { CaptainMark(22.dp) }
     }
 }

@@ -127,6 +127,7 @@ fun OrvyaScreen(
     bottomBar: (@Composable RowScope.() -> Unit)? = null,
     floating: (@Composable BoxScope.() -> Unit)? = null,
     background: Color = Orvya.colors.canvas,
+    titleContent: (@Composable () -> Unit)? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var searchOpen by remember { mutableStateOf(false) }
@@ -154,6 +155,7 @@ fun OrvyaScreen(
                 title = title,
                 navigationIcon = navigationIcon,
                 leading = leading,
+                titleContent = titleContent,
                 actions = {
                     if (search != null) TopBarIconButton("magnifyingglass", "Pesquisar", Modifier.testTag("search.open")) { searchOpen = true }
                     actions?.invoke(this)
@@ -178,6 +180,7 @@ fun OrvyaTopBar(
     navigationIcon: NavIcon = NavIcon.Auto,
     leading: (@Composable RowScope.() -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
 ) {
     val stack = LocalNavigator.current
     val depth = LocalStackDepth.current
@@ -204,15 +207,20 @@ fun OrvyaTopBar(
                 } else Modifier,
             ),
     ) {
-        Text(
-            title,
-            style = Orvya.type.barTitle,
-            color = Orvya.colors.ink,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).padding(horizontal = 104.dp).semantics { heading() },
-        )
+        // `titleContent`: título desenhado (o logotipo do Captain), no lugar do texto.
+        if (titleContent != null) {
+            Box(Modifier.align(Alignment.Center).padding(horizontal = 104.dp).semantics { heading() }) { titleContent() }
+        } else {
+            Text(
+                title,
+                style = Orvya.type.barTitle,
+                color = Orvya.colors.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 104.dp).semantics { heading() },
+            )
+        }
         Row(Modifier.align(Alignment.CenterStart).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             nav?.invoke()
             leading?.invoke(this)

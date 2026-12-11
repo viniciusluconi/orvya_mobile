@@ -70,21 +70,32 @@ fun accountLine(email: String?, office: String?): String = listOfNotNull(email?.
 
 /** Linha do Menu: ícone cinza de 28 dp e o nome do módulo em peso médio, 52 dp de altura, com a divisória de 3 dp embaixo. */
 @Composable
-fun MenuRow(title: String, icon: String, modifier: Modifier = Modifier, drawable: Int? = null, onClick: () -> Unit) {
+fun MenuRow(
+    title: String,
+    icon: String,
+    modifier: Modifier = Modifier,
+    drawable: Int? = null,
+    iconContent: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+) {
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().height(52.dp).rowPress(onClick = onClick),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-                if (drawable != null) {
+                if (iconContent != null) {
+                    iconContent()
+                } else if (drawable != null) {
                     Image(painterResource(drawable), contentDescription = null, modifier = Modifier.size(22.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Orvya.colors.icon))
                 } else {
                     Icon(sfIcon(icon), contentDescription = null, tint = Orvya.colors.icon, modifier = Modifier.size(25.dp))
                 }
             }
             Spacer(Modifier.width(20.dp))
-            Text(title, style = Orvya.type.body.w(FontWeight.Medium), color = Orvya.colors.ink, maxLines = 1)
+            if (titleContent != null) titleContent()
+            else Text(title, style = Orvya.type.body.w(FontWeight.Medium), color = Orvya.colors.ink, maxLines = 1)
         }
         OrvyaDivider()
     }

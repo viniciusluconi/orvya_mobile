@@ -31,6 +31,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -132,7 +134,14 @@ fun MainShell() {
                 }
             }
         }
-        if (!chrome.tabBarHidden) TabBar(tabs, router.tab, unread = AlertsBadge.unread, publications = publicationsBadgeCount) { router.select(it) }
+        val captainStatus = rememberCaptainStatus()
+        if (!chrome.tabBarHidden) {
+            TabBar(
+                tabs, router.tab, unread = AlertsBadge.unread, publications = publicationsBadgeCount,
+                // O Captain na barra de abas: abre direto numa conversa nova (as conversas ficam a um toque no chat).
+                onCaptain = if (captainStatus?.usable == true) ({ router.present(AppRoute.Captain(newChat = true)) }) else null,
+            ) { router.select(it) }
+        }
     }
 
     // Registro ou módulo aberto sobre as abas, com a própria pilha.
@@ -165,11 +174,18 @@ private fun TabRoot(tab: AppTab) {
  * e o contador vermelho de não lidas nas Notificações.
  */
 @Composable
-private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, publications: Int, onSelect: (AppTab) -> Unit) {
+private fun TabBar(
+    tabs: List<AppTab>,
+    selected: AppTab,
+    unread: Int,
+    publications: Int,
+    onCaptain: (() -> Unit)? = null,
+    onSelect: (AppTab) -> Unit,
+) {
     val c = Orvya.colors
     Column(Modifier.fillMaxWidth().background(c.canvas).windowInsetsPadding(WindowInsets.navigationBars)) {
         OrvyaDivider()
-        Row(Modifier.fillMaxWidth().height(56.dp)) {
+        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { tab ->
                 val isSelected = tab == selected
                 val tint = if (isSelected) c.brandPrimary else c.graphite
@@ -193,6 +209,22 @@ private fun TabBar(tabs: List<AppTab>, selected: AppTab, unread: Int, publicatio
                     Spacer(Modifier.height(3.dp))
                     Text(tab.title, style = Orvya.type.caption2.w(FontWeight.Medium), color = tint, maxLines = 1)
                 }
+            }
+            // Botão redondo à direita das abas (como o do iOS 26, ao lado da cápsula): a marca do Captain em branco sobre
+            // o degradê do emblema (#4F46E5 → #8B5CF6).
+            if (onCaptain != null) {
+                Box(
+                    Modifier.padding(start = 4.dp, end = 12.dp).size(44.dp).clip(CircleShape)
+                        .background(
+                            androidx.compose.ui.graphics.Brush.linearGradient(
+                                listOf(net.orvya.core.ui.CaptainColors.c600, net.orvya.core.ui.CaptainColors.violet),
+                            ),
+                        )
+                        .semantics { contentDescription = "Captain" }
+                        .testTag("tab.captain")
+                        .pressDim { onCaptain() },
+                    contentAlignment = Alignment.Center,
+                ) { net.orvya.core.ui.CaptainMark(24.dp, color = Color.White) }
             }
         }
     }
@@ -256,8 +288,17 @@ fun OfficeMenuView() {
             }
             items.forEach { d ->
                 item(key = d.module) {
-                    MenuRow(d.title, d.icon, Modifier.testTag("more.${d.module}"), drawable = if (d == AppDestination.CALCULATIONS) CoreR.drawable.icon_calculator else null) {
-                        router.present(AppRoute.Module(d.module))
+                    if (d == AppDestination.CAPTAIN) {
+                        // Como o item do menu lateral do web: a marca do Captain e "Experimente o Captain" em degradê.
+                        MenuRow(
+                            "Experimente o Captain", d.icon, Modifier.testTag("more.${d.module}"),
+                            iconContent = { net.orvya.core.ui.CaptainMark(26.dp) },
+                            titleContent = { net.orvya.core.ui.CaptainWordmark("Experimente o Captain", Orvya.type.body) },
+                        ) { router.present(AppRoute.Module(d.module)) }
+                    } else {
+                        MenuRow(d.title, d.icon, Modifier.testTag("more.${d.module}"), drawable = if (d == AppDestination.CALCULATIONS) CoreR.drawable.icon_calculator else null) {
+                            router.present(AppRoute.Module(d.module))
+                        }
                     }
                 }
             }

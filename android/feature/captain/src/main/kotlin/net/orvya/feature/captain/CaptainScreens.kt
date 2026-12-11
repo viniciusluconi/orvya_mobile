@@ -180,6 +180,7 @@ internal fun CaptainHomeScreen() {
     val status = config?.status ?: CaptainAccess.status
     OrvyaScreen(
         title = "Captain",
+        titleContent = { net.orvya.core.ui.CaptainLogo(style = Orvya.type.barTitle, beta = true) },
         search = ScreenSearch(search, { search = it }, "Buscar nas conversas"),
         actions = {
             if (isAdmin) TopBarIconButton("gearshape", "Configurar o Captain", Modifier.testTag("captain.configurar")) { showSetup = true }
@@ -399,9 +400,15 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain, onChanged: () ->
     }
 
     val chosenSkill = skill?.let { skillById[it] }
+    val chatTitle = model.chat?.title?.ifBlank { null }
     OrvyaScreen(
-        title = model.chat?.title?.ifBlank { null } ?: "Captain",
+        title = chatTitle ?: "Captain",
+        // Conversa nova (sem título ainda): o logotipo do Captain com o selo Beta, como no cabeçalho do chat do web.
+        titleContent = if (chatTitle == null) ({ net.orvya.core.ui.CaptainLogo(style = Orvya.type.barTitle, beta = true) }) else null,
         actions = {
+            // Aberta direto (botão do Captain na barra de abas, links): as conversas guardadas ficam a um toque.
+            val stack = LocalNavigator.current
+            if (!stack.canPop) TopBarIconButton("list.bullet", "Conversas", Modifier.testTag("captain.conversas.abrir")) { stack.push { CaptainHomeScreen() } }
             val lastAssistant = model.messages.lastOrNull()?.takeIf { !it.isUser }
             if (model.chatId != null && lastAssistant != null && !model.streaming) {
                 TopBarMenuButton(
@@ -422,12 +429,19 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain, onChanged: () ->
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(sfIcon("sparkles"), contentDescription = null, tint = Orvya.colors.aiViolet, modifier = Modifier.size(40.dp))
-                        Spacer(Modifier.size(12.dp))
-                        Text("Como posso ajudar?", style = Orvya.type.title3, color = Orvya.colors.ink)
-                        Spacer(Modifier.size(6.dp))
+                        // A conversa vazia do web: o emblema animado e "Comece a usar o Captain, <nome>".
+                        net.orvya.core.ui.CaptainEmblem(56.dp)
+                        Spacer(Modifier.size(16.dp))
+                        val first = session.me?.user?.let { u -> u.nickname?.ifBlank { null } ?: u.name.trim().substringBefore(' ') }?.ifBlank { null }
                         Text(
-                            "Escolha uma habilidade abaixo ou escreva. Cite processos, contatos e publicações com @. Cada resposta usa 1 resposta do Captain do mês.",
+                            "Comece a usar o Captain" + (first?.let { ", $it" } ?: ""),
+                            style = Orvya.type.body.w(FontWeight.Medium),
+                            color = Orvya.colors.ink,
+                            textAlign = TextAlign.Center,
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            "Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta? Cite processos, contatos e publicações com @. Cada resposta usa 1 resposta do Captain do mês.",
                             style = Orvya.type.footnote,
                             color = Orvya.colors.graphite,
                             textAlign = TextAlign.Center,

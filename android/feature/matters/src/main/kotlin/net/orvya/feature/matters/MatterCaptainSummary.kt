@@ -73,6 +73,8 @@ internal fun MatterCaptainSummaryView(matterId: String, title: String) {
         }) else null,
     ) {
         ScrollPage(Modifier.testTag("matters.captain.resumo")) {
+            // O cabeçalho dos cartões do Captain no web: a marca e o nome em degradê.
+            net.orvya.core.ui.CaptainLogo(markSize = 18.dp, style = Orvya.type.subheadline)
             Text(title, style = Orvya.type.headline, color = Orvya.colors.ink)
             if (s == null) {
                 Text(
