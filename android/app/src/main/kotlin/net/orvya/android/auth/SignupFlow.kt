@@ -126,24 +126,32 @@ fun SignupFlowView(onClose: () -> Unit, onLogin: (email: String) -> Unit, onForg
         }
         return
     }
+    // Só uma mudança de verdade apaga os erros: ao tocar em "Continuar", o campo perde o foco e o teclado devolve o mesmo
+    // texto (no Android 15 isso chega depois do toque), o que apagava o erro recém-mostrado.
+    fun edit(next: SignupDraft) {
+        if (next != draft) {
+            draft = next
+            problems = emptyMap()
+        }
+    }
     val offer = loaded?.offer
     when (step) {
         SignupStep.IDENTITY -> IdentityStep(
             draft, problems, offerLine = Signup.offerLine(offer), trialNote = offer?.trialEnabled == true && !offer.cardRequiredForTrial,
-            onChange = { draft = it; problems = emptyMap() }, onClose = onClose, onLogin = { onLogin(draft.email.trim()) },
+            onChange = ::edit, onClose = onClose, onLogin = { onLogin(draft.email.trim()) },
             onNext = {
                 val found = listOfNotNull(Signup.nameProblem(draft.name)?.let { "name" to it }, Signup.emailProblem(draft.email)?.let { "email" to it }).toMap()
                 if (found.isEmpty()) go(SignupStep.VOLUME) else problems = found
             },
         )
         SignupStep.VOLUME -> VolumeStep(draft.processVolume, onBack = ::back) { draft = draft.copy(processVolume = it); go(SignupStep.PHONE) }
-        SignupStep.PHONE -> PhoneStep(draft, problems, onChange = { draft = it; problems = emptyMap() }, onBack = ::back) {
+        SignupStep.PHONE -> PhoneStep(draft, problems, onChange = ::edit, onBack = ::back) {
             val found = listOfNotNull(Signup.phoneProblem(draft.phone)?.let { "phone" to it }, Signup.otherProblem(draft)?.let { "attribution.other" to it }).toMap()
             if (found.isEmpty()) go(SignupStep.PASSWORD) else problems = found
         }
         SignupStep.PASSWORD -> PasswordStep(
             draft, problems, trial = offer?.trialEnabled == true,
-            onChange = { draft = it; problems = emptyMap() }, onBack = ::back,
+            onChange = ::edit, onBack = ::back,
             onSent = { pending = it; go(SignupStep.CODE) },
             onRejected = { fields ->
                 when {
