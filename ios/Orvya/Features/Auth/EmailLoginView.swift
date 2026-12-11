@@ -120,7 +120,7 @@ struct EmailLoginView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .foregroundStyle(Color.brandPrimary)
+        .foregroundStyle(Color.brandLink)
         .accessibilityIdentifier(identifier)
     }
 

@@ -194,8 +194,8 @@ private struct WelcomeBackground: View {
 }
 
 /// A Agenda de exemplo com os dois avisos em vidro, desenhada no tamanho do layout aprovado (372 × 396) e reduzida para
-/// caber no espaço que sobra entre o título e os botões. Ilustração: desenhada num Canvas, vira imagem, e os textos de
-/// exemplo ficam fora da acessibilidade (VoiceOver e Dynamic Type), como uma figura.
+/// caber no espaço que sobra entre o título e os botões. Desenhada num Canvas, vira imagem: para o VoiceOver é uma figura
+/// com descrição, e os textos de exemplo não contam como texto da tela (Dynamic Type).
 private struct AgendaIllustration: View {
     static let stage = CGSize(width: 372, height: 396)
     /// Folga em volta do palco para as sombras não serem cortadas pelo Canvas.
@@ -218,7 +218,10 @@ private struct AgendaIllustration: View {
             .scaleEffect(scale)
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .accessibilityHidden(true)
+        // Uma figura descrita para o VoiceOver: escondida, a auditoria acusava o texto desenhado sem elemento acessível.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Exemplo da Agenda do Orvya: um prazo, uma audiência e uma reunião hoje, com os avisos de publicação nova e de prazo cumprido")
+        .accessibilityAddTraits(.isImage)
     }
 }
 

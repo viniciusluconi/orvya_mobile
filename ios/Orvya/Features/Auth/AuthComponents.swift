@@ -143,7 +143,7 @@ struct AuthFooterLink: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(Color.brandPrimary)
+            .foregroundStyle(Color.brandLink)
             .accessibilityIdentifier(identifier)
         }
         .background(Color.orvyaCanvas)
