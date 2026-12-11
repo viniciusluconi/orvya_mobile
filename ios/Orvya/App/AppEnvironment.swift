@@ -26,7 +26,13 @@ final class AppEnvironment {
             SignInMethod.last = nil
         }
         credentialStore = store
-        client = APIClient(configuration: APIConfiguration(baseURL: baseURL, userAgent: Self.userAgent), store: store)
+        #if DEBUG
+        // Prévia do layout sem servidor: o Captain responde com dados fictícios (o resto segue "Sem conexão").
+        let transport: HTTPTransport = args.contains("-ui-layout-preview") ? CaptainPreviewTransport() : URLSessionTransport()
+        #else
+        let transport: HTTPTransport = URLSessionTransport()
+        #endif
+        client = APIClient(configuration: APIConfiguration(baseURL: baseURL, userAgent: Self.userAgent), transport: transport, store: store)
     }
 
     static var appVersion: String {

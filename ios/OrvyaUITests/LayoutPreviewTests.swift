@@ -36,6 +36,36 @@ final class LayoutPreviewTests: XCTestCase {
         }
         guard style == "light" else { return }
 
+        // Captain (dados fictícios do modo de prévia): o item da barra abre direto uma conversa nova, em tela inteira,
+        // com uma barra só no topo; "Conversas" abre a folha das guardadas, e tocar numa delas a abre no chat.
+        let captain = app.tabBars.buttons["Captain"]
+        if captain.waitForExistence(timeout: 5) {
+            captain.tap()
+            sleep(3)
+            shot(app, "\(prefix)-20-captain-nova")
+            if tapIfExists(app, "captain.historico") {
+                sleep(2)
+                shot(app, "\(prefix)-21-captain-conversas")
+                let first = app.buttons["captain.conversa"].firstMatch
+                if first.waitForExistence(timeout: 5) {
+                    first.tap()
+                    sleep(3)
+                    shot(app, "\(prefix)-22-captain-conversa")
+                    if tapIfExists(app, "captain.etapas") {
+                        sleep(1)
+                        shot(app, "\(prefix)-23-captain-etapas")
+                    }
+                }
+            }
+            if tapIfExists(app, "captain.mais") {
+                sleep(1)
+                shot(app, "\(prefix)-24-captain-mais")
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+            }
+            Shell.closeSheets(app)
+            sleep(1)
+        }
+
         app.swipeUp()
         sleep(1)
         shot(app, "\(prefix)-05-menu-fim")

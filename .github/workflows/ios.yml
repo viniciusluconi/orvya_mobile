@@ -74,6 +74,23 @@ jobs:
             -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
             -only-testing:OrvyaUITests/LaunchTests -resultBundlePath build/LaunchTests.xcresult \
             | grep -E "Test Case|error|\*\*" 
+      # Capturas do layout sem servidor (modo de prévia, só em Debug, com o Captain em dados fictícios), para conferir o
+      # visual: ficam no artefato, em layout-preview/. Não segura o resto do job.
+      - name: Prévia do layout (simulador, sem servidor)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ios
+        env:
+          TEST_RUNNER_ORVYA_LAYOUT_PREVIEW: '1'
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,name=${SIMULATOR}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LayoutPreviewTests/testLayoutPreviewLight -resultBundlePath build/LayoutPreview.xcresult \
+            | grep -E "Test Case|error|\*\*" || true
+          mkdir -p build/layout-preview
+          xcrun xcresulttool export attachments --path build/LayoutPreview.xcresult --output-path build/layout-preview
+          ls -la build/layout-preview | head -60
       - name: Backend de integração
         id: backend
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.backend_url != '' || vars.ORVYA_E2E_URL != '') }}
@@ -132,3 +149,4 @@ jobs:
             ios/build/build.log
             ios/build/release.log
             ios/build/screenshots/
+            ios/build/layout-preview/
