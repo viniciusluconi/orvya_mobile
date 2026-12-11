@@ -26,8 +26,10 @@ struct PublicationDetailView: View {
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppRouter.self) private var router
 
     @State private var currentId: String?
+    @State private var captainActivity: ActivityFormRequest?
     @State private var publication: Publication?
     @State private var loadError: Error?
     @State private var neighbors: PublicationNeighbors?
@@ -92,6 +94,9 @@ struct PublicationDetailView: View {
                 }
             }
         }
+        .sheet(item: $captainActivity, onDismiss: { Task { await refreshQuietly() } }) { request in
+            ActivityFormView(request: request)
+        }
         .sheet(item: $addType) { item in
             if let p = publication {
                 PublicationActivitySheet(publication: p, type: item.type) {
@@ -126,6 +131,7 @@ struct PublicationDetailView: View {
             Group {
                 headerSection(p)
                 if let treated { treatedSection(treated) }
+                PublicationCaptainSection(publication: p, addActivity: { captainActivity = $0 }, ask: { router.push(.captain($0)) })
                 matterSection(p)
                 activitiesSection(p)
                 textSection(p)

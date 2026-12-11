@@ -265,14 +265,19 @@ extension View {
     /// navegador.
     func captainLinks(_ router: AppRouter) -> some View {
         environment(\.openURL, OpenURLAction { url in
-            if url.scheme == nil || url.host?.hasSuffix("orvya.net") == true {
-                if let route = AppRouter.route(fromPath: url.path, query: url.query) {
-                    router.push(route)
-                    return .handled
-                }
-                return .discarded
-            }
-            return .systemAction
+            MainActor.assumeIsolated { captainOpen(url, router: router) }
         })
     }
+}
+
+@MainActor
+private func captainOpen(_ url: URL, router: AppRouter) -> OpenURLAction.Result {
+    if url.scheme == nil || url.host?.hasSuffix("orvya.net") == true {
+        if let route = AppRouter.route(fromPath: url.path, query: url.query) {
+            router.push(route)
+            return .handled
+        }
+        return .discarded
+    }
+    return .systemAction
 }

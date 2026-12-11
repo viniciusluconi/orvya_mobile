@@ -63,6 +63,8 @@ struct PublicationsListView: View {
     @State private var rowConfirm: RowConfirm?
     @State private var activitiesQueue: PublicationQueue?
     @State private var showSettings = false
+    /// Triagem guardada do Captain por publicação (lida sem gastar resposta).
+    @State private var triage: [String: CaptainTriageSummary] = [:]
 
     init() {}
 
@@ -145,6 +147,8 @@ struct PublicationsListView: View {
             let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed != query { query = trimmed }
         }
+        // Urgência e resumo da triagem do Captain para as publicações carregadas (as novas páginas também).
+        .task(id: triageKey) { await loadTriage() }
         .onChange(of: status) { _, _ in
             // Concluídas não têm seleção: sai do modo de seleção (a barra de baixo sumia e a de abas ficava escondida).
             if !selectable, editMode.isEditing { editMode = .inactive }
@@ -270,7 +274,7 @@ struct PublicationsListView: View {
                         PublicationDetailView(id: p.id, context: context)
                             .environment(\.routePresentation, .pushView)
                     } label: {
-                        PublicationRow(publication: p, timeZone: session.me?.timeZone ?? .saoPaulo)
+                        PublicationRow(publication: p, timeZone: session.me?.timeZone ?? .saoPaulo, triage: triage[p.id])
                     }
                     .accessibilityIdentifier("publications.item")
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) { swipe(p) }
@@ -434,6 +438,19 @@ struct PublicationsListView: View {
 
     // MARK: Dados
 
+    private var triageKey: String {
+        guard CaptainStore.shared.isVisible else { return "" }
+        return (loader?.items.map(\.id) ?? []).joined(separator: ",")
+    }
+
+    private func loadTriage() async {
+        guard CaptainStore.shared.isVisible, let ids = loader?.items.map(\.id) else { return }
+        let missing = ids.filter { triage[$0] == nil }
+        guard !missing.isEmpty else { return }
+        guard let loaded = try? await CaptainService(client: session.client).triageList(ids: missing) else { return }
+        triage.merge(loaded) { _, new in new }
+    }
+
     private func loadCounts() async {
         do {
             let loaded = try await service.counts()
@@ -539,6 +556,8 @@ struct PublicationsListView: View {
 struct PublicationRow: View {
     let publication: Publication
     let timeZone: TimeZone
+    /// Triagem guardada do Captain (urgência e resumo), quando houver.
+    var triage: CaptainTriageSummary? = nil
 
     var body: some View {
         let p = publication
@@ -547,6 +566,7 @@ struct PublicationRow: View {
                 Text(BR.date(p.publishedAt, timeZone: timeZone)).font(.orvya(.subheadline, weight: .semibold))
                 if let j = p.journal, !j.isEmpty { Text(j).font(.orvya(.subheadline)).foregroundStyle(Color.graphite).lineLimit(1) }
                 Spacer(minLength: 0)
+                if let t = triage, p.statusValue == .received { CaptainUrgencyTag(urgency: t.urgencyValue) }
                 if let s = p.statusValue, s != .received { StatusBadge(text: s.label, tone: s.tone) }
             }
             if let number = p.processNumber {
@@ -562,11 +582,27 @@ struct PublicationRow: View {
             } else if let m = p.matter {
                 Text(m.fullTitle()).font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary).lineLimit(2)
             }
-            let excerpt = PubText.excerpt(p.content)
-            Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
-                .font(.orvya(.subheadline))
-                .foregroundStyle(excerpt.isEmpty ? Color.graphite : Color.orvyaInk)
-                .lineLimit(3)
+            if let t = triage, !t.summary.isEmpty {
+                // Resumo do Captain no lugar do trecho: o que a publicação pede, numa linha, e o vencimento sugerido.
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Image(systemName: "sparkles").font(.orvya(.caption)).foregroundStyle(Color.aiViolet).accessibilityLabel("Resumo do Captain:")
+                    Text(t.summary)
+                        .font(.orvya(.subheadline))
+                        .foregroundStyle(Color.orvyaInk)
+                        .lineLimit(2)
+                }
+                if let due = t.deadline?.dueDate, p.statusValue == .received {
+                    Text("\(t.deadline?.title.nilIfBlank ?? "Prazo") · vence em \(BR.date(due))")
+                        .font(.orvya(.caption).monospacedDigit())
+                        .foregroundStyle(Color.statusDanger)
+                }
+            } else {
+                let excerpt = PubText.excerpt(p.content)
+                Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
+                    .font(.orvya(.subheadline))
+                    .foregroundStyle(excerpt.isEmpty ? Color.graphite : Color.orvyaInk)
+                    .lineLimit(3)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 if p.matter != nil {
                     if p.activitiesCount > 0 {

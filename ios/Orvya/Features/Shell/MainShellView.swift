@@ -16,19 +16,19 @@ struct MainShellView: View {
         @Bindable var router = router
         TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
             Tab(value: AppTab.agenda) {
-                stack(.agenda) { AgendaView().orvyaLogoInBar() }
+                stack(.agenda) { AgendaView().orvyaLogoInBar().captainToolbarButton() }
             } label: { TabLabel(tab: .agenda) }
             Tab(value: AppTab.matters) {
-                stack(.matters) { MattersListView() }
+                stack(.matters) { MattersListView().captainToolbarButton() }
             } label: { TabLabel(tab: .matters) }
             if showsPublications {
                 Tab(value: AppTab.publications) {
-                    stack(.publications) { PublicationsListView() }
+                    stack(.publications) { PublicationsListView().captainToolbarButton() }
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
             Tab(value: AppTab.alerts) {
-                stack(.alerts) { AlertsView() }
+                stack(.alerts) { AlertsView().captainToolbarButton() }
             } label: { TabLabel(tab: .alerts) }
             .badge(AlertsBadge.shared.unread)
             Tab(value: AppTab.menu) {
@@ -50,13 +50,18 @@ struct MainShellView: View {
             if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
+        // Situação do Captain do escritório atual: decide o botão do topo, o item do Menu e os botões dos detalhes.
+        .task(id: session.contextVersion) { await CaptainStore.shared.load(client: session.client) }
         // Contador da aba Publicações: as recebidas a tratar, só enquanto a aba existe.
         .task(id: showsPublications) {
             guard showsPublications else { return }
             await PublicationsBadge.shared.start(client: session.client)
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await PublicationsBadge.shared.refresh() } }
+            if phase == .active {
+                Task { await PublicationsBadge.shared.refresh() }
+                Task { await CaptainStore.shared.refresh(client: session.client) }
+            }
         }
         .onChange(of: showsPublications, initial: true) { _, shows in
             router.availableTabs = shows ? Set(AppTab.allCases) : Set(AppTab.allCases).subtracting([.publications])

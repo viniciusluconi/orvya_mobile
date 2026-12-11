@@ -7,6 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		893113B35028B9E2D2B713E2 /* CaptainChatModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1BECA3CAA589D16E28BF8A63 /* CaptainChatModel.swift */; };
+		EB7B44E59DED997E8D531F04 /* CaptainConversationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42F18ED2B1C2743A1B34F82A /* CaptainConversationView.swift */; };
+		F4B273FFC285984A96E17DE3 /* CaptainHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1137797D892595117462DDF9 /* CaptainHomeView.swift */; };
+		E943862BB49719DA0B8190F5 /* CaptainMarkdown.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D3722F9AF0DF65CEC6C1B67 /* CaptainMarkdown.swift */; };
+		A9238CAD5606C254BDA4B706 /* CaptainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0565A3E90043D046184B409 /* CaptainStore.swift */; };
+		45E500D71D9236377F13A358 /* CaptainTaskViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = E24A9F8642DDE6BADDFB8F17 /* CaptainTaskViews.swift */; };
 		0335480AB2EE73237D9EDA26 /* SupportInboxView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3372A9F3DDB6DFA8FB8F72FA /* SupportInboxView.swift */; };
 		04CD3C418AB9637600DAB3F2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 96C31AA9B6BACFF4BC12C5AD /* PrivacyInfo.xcprivacy */; };
 		05BBCA4D74FC530AEF5E9C1E /* FinSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FD3250537876516F151DC3A /* FinSettings.swift */; };
@@ -167,6 +173,12 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		1BECA3CAA589D16E28BF8A63 /* CaptainChatModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainChatModel.swift; sourceTree = "<group>"; };
+		42F18ED2B1C2743A1B34F82A /* CaptainConversationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainConversationView.swift; sourceTree = "<group>"; };
+		1137797D892595117462DDF9 /* CaptainHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainHomeView.swift; sourceTree = "<group>"; };
+		8D3722F9AF0DF65CEC6C1B67 /* CaptainMarkdown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainMarkdown.swift; sourceTree = "<group>"; };
+		E0565A3E90043D046184B409 /* CaptainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainStore.swift; sourceTree = "<group>"; };
+		E24A9F8642DDE6BADDFB8F17 /* CaptainTaskViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptainTaskViews.swift; sourceTree = "<group>"; };
 		00B7BBF62D3218DE801CE2A8 /* ActivitiesUITestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitiesUITestSupport.swift; sourceTree = "<group>"; };
 		00D163DB5369519B0337DF25 /* PublicationSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PublicationSettingsView.swift; sourceTree = "<group>"; };
 		030DAA1C6F6471F5EAB77F72 /* ForgotPasswordView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForgotPasswordView.swift; sourceTree = "<group>"; };
@@ -334,6 +346,19 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		4EDE3020C6F0EE45FC220F51 /* Captain */ = {
+			isa = PBXGroup;
+			children = (
+				1BECA3CAA589D16E28BF8A63 /* CaptainChatModel.swift */,
+				42F18ED2B1C2743A1B34F82A /* CaptainConversationView.swift */,
+				1137797D892595117462DDF9 /* CaptainHomeView.swift */,
+				8D3722F9AF0DF65CEC6C1B67 /* CaptainMarkdown.swift */,
+				E0565A3E90043D046184B409 /* CaptainStore.swift */,
+				E24A9F8642DDE6BADDFB8F17 /* CaptainTaskViews.swift */,
+			);
+			path = Captain;
+			sourceTree = "<group>";
+		};
 		07ED0A6D192D13E93ECBFE59 /* Orvya */ = {
 			isa = PBXGroup;
 			children = (
@@ -544,6 +569,7 @@
 				B78FD0462628A2DD57A94552 /* Activities */,
 				363149AFCC2A066037B4017E /* Auth */,
 				82C505ACA0566E4A70505DF5 /* Calculations */,
+				4EDE3020C6F0EE45FC220F51 /* Captain */,
 				E30BD90E7DACCC11F4A16F80 /* Contacts */,
 				EF7B8793EB4A337D94A6610A /* Financial */,
 				E8B85A4E13526C43151BB454 /* Matters */,
@@ -806,6 +832,12 @@
 			buildActionMask = 2147483647;
 			files = (
 				51B806F27964B5BDA22B1C6C /* AcceptInviteView.swift in Sources */,
+				893113B35028B9E2D2B713E2 /* CaptainChatModel.swift in Sources */,
+				EB7B44E59DED997E8D531F04 /* CaptainConversationView.swift in Sources */,
+				F4B273FFC285984A96E17DE3 /* CaptainHomeView.swift in Sources */,
+				E943862BB49719DA0B8190F5 /* CaptainMarkdown.swift in Sources */,
+				A9238CAD5606C254BDA4B706 /* CaptainStore.swift in Sources */,
+				45E500D71D9236377F13A358 /* CaptainTaskViews.swift in Sources */,
 				5EE2E9285BB3057558B9C595 /* AccountDeletionView.swift in Sources */,
 				754C9FE0FAF7863B0B9574EB /* AccountSupportViews.swift in Sources */,
 				43439B83453DB812BD44FACB /* ActionSheet.swift in Sources */,

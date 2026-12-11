@@ -23,6 +23,11 @@ struct OfficeMenuView: View {
                     MenuRow(title: tab.title, icon: .symbol(tab.systemImage)) { router.present(.module(tab.rawValue)) }
                         .accessibilityIdentifier("more.\(tab.rawValue)")
                 }
+                // Captain, a IA do Orvya (o chat abre em tela inteira): com o Captain no plano e a pessoa liberada.
+                if CaptainStore.shared.isVisible {
+                    MenuRow(title: "Captain", icon: .symbol("sparkles")) { router.present(.captain(nil)) }
+                        .accessibilityIdentifier("more.captain")
+                }
                 ForEach(items, id: \.self) { d in
                     MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
                         .accessibilityIdentifier("more.\(d.module)")

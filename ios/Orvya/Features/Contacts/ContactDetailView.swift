@@ -195,6 +195,12 @@ struct ContactDetailView: View {
     @ToolbarContentBuilder
     private func toolbar(_ c: Contact) -> some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
+            if CaptainStore.shared.status?.canChat == true {
+                Button { router.push(.captain(CaptainDraft.contact(id: c.id, name: c.name))) } label: {
+                    Label("Perguntar ao Captain", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("captain.contato.perguntar")
+            }
             if !readOnly {
                 Menu {
                     Button { addSheet = .matter } label: { Label("Processo", systemImage: "briefcase") }

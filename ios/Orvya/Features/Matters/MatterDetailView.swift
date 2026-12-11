@@ -49,6 +49,8 @@ enum MatterSheet: Identifiable {
     case currentInstance
     case honorary(MatterHonoraryRow?)
     case expense(MatterExpenseRow?)
+    /// "Resumir processo" do Captain.
+    case captainSummary
 
     var id: String {
         switch self {
@@ -66,6 +68,7 @@ enum MatterSheet: Identifiable {
         case .currentInstance: "current-instance"
         case let .honorary(h): "honorary-\(h?.id ?? "new")"
         case let .expense(e): "expense-\(e?.id ?? "new")"
+        case .captainSummary: "captain-summary"
         }
     }
 }
@@ -109,6 +112,7 @@ private struct MatterDetailContent: View {
 
     @Environment(SessionStore.self) var session
     @Environment(ToastCenter.self) var toasts
+    @Environment(AppRouter.self) var router
     @Environment(\.dismiss) var dismiss
 
     @State var loader: Loader<MatterOverview>
@@ -301,6 +305,24 @@ private struct MatterDetailContent: View {
         let m = ov.matter
         let canChange = m.permissions.canEdit && !readOnly
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
+            // Captain: perguntar sobre o processo (abre o chat com ele citado) e o resumo de resposta única. Fora dos
+            // processos em segredo de justiça, que o Captain não lê.
+            if let status = CaptainStore.shared.status, status.isVisible, m.judicialSecrecy != true {
+                CaptainDetailMenu {
+                    if status.canChat {
+                        Button { router.push(.captain(CaptainDraft.matter(id: m.id, title: m.title))) } label: {
+                            Label("Perguntar ao Captain", systemImage: "bubble.left.and.text.bubble.right")
+                        }
+                        .accessibilityIdentifier("captain.processo.perguntar")
+                    }
+                    if status.canSummarizeMatters {
+                        Button { sheet = .captainSummary } label: {
+                            Label("Resumir processo (1 resposta)", systemImage: "text.alignleft")
+                        }
+                        .accessibilityIdentifier("captain.processo.resumir")
+                    }
+                }
+            }
             if !readOnly {
                 Menu {
                     let types = ["DEADLINE", "HEARING", "TASK", "EVENT"].filter { canCreate($0) }
@@ -424,6 +446,8 @@ private struct MatterDetailContent: View {
             MatterHonoraryFormView(matter: m, honorary: row) { Task { await refresh() } }
         case let .expense(row):
             MatterExpenseFormView(matter: m, expense: row) { Task { await refresh() } }
+        case .captainSummary:
+            MatterCaptainSummarySheet(matterId: m.id, title: m.title)
         }
     }
 

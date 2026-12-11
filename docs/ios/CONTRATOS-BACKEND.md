@@ -67,3 +67,25 @@ O app usa a rota de início na folha Entrar (a única das boas-vindas, por decis
 Implementação no backend: `GoogleAuthService::appSignupStart` e `AppleAuthService::appSignupStart`; a conclusão reaproveita o `signup` de cada serviço com o token no lugar do cookie, e `AuthService::completeProviderOfficeSignup` e `verifySignup` passaram a aceitar a sessão persistente. Esquema novo: `Schemas::appProviderSignup` (o do web mais `signupToken`).
 
 Testes: `GoogleAuthTest::test_app_do_iphone_cadastra_escritorio_com_o_google_e_a_conta_ligada_entra_direto`, `AppleAuthTest::test_app_do_iphone_cadastra_escritorio_com_a_apple_e_a_conta_ligada_entra_direto` e `SignupTest::test_app_do_iphone_pede_a_sessao_longa_ao_confirmar_o_cadastro`, executados no `review-checks` em 01/12/2026 com o restante de `GoogleAuthTest`, `AppleAuthTest` e `SignupTest` (52 aprovados; Pint e PHPStan sem erros). No app: `AuthSignupTests` (OrvyaKit).
+
+## Captain no app (11/12/2026)
+
+O app passou a usar as rotas do Captain que o web já usava (`backend/app/Modules/Captain/routes.php`), sem contrato novo além do aviso das publicações urgentes (abaixo):
+
+| Rota | Uso no app |
+| --- | --- |
+| `GET /captain/status` | lida a cada troca de conta ou escritório (`CaptainStore`): mostra o botão do Captain no topo das abas, o item do Menu e os botões dos detalhes só com `available` e `canUse` |
+| `GET /captain/publications/triage?ids=a,b` | urgência, resumo e vencimento sugerido na lista de Publicações, sem gastar resposta |
+| `GET /captain/publications/{id}/triage` | seção Captain da página da publicação (resumo, ato, providência, prazo calculado, pontos de atenção); `CAPTAIN_SECRECY` esconde o Captain |
+| `POST /captain/tasks/publications/{id}` | "Resumir e sugerir prazo" quando não há triagem (gasta 1 resposta, com confirmação) |
+| `POST /captain/tasks/matters/{id}` | "Resumir processo" (gasta 1 resposta, com confirmação) |
+| `GET /captain/chat/config`, `GET /captain/chat/mentions` | habilidades do `/` (atalhos acima do teclado) e a busca do `@` |
+| `GET/PATCH/DELETE /captain/chats[/{id}]` | lista de conversas (fixar, renomear, excluir) e a releitura ao voltar ao app |
+| `POST /captain/chat/messages`, `POST /captain/chat/messages/{id}/decide` | resposta em tempo real (SSE: `start`, `text`, `tool`, `tool_done`, `proposal`, `approval`, `done`, `error`), lida por `APIClient.lines` (`URLSession.bytes`) |
+| `GET /captain/account` | administradores: "N de M respostas do mês" na lista de conversas |
+
+Cuidados: o envio fica bloqueado enquanto a resposta chega; o "Parar" fecha a conexão e o servidor guarda a resposta até ali; queda de conexão não reenvia, relê a conversa; sem internet, a mensagem volta para o campo (sem fila); nada do chat vai para logs; a conversa fica coberta na troca de apps; créditos extras não são vendidos no app (só o aviso de que a contratação é no web).
+
+Push das publicações urgentes: quando a triagem automática marca urgência `ALTA`, o servidor cria um aviso da categoria Publicações com o `link` `/app/publications/{id}`, que o app já abre; o texto do push não traz o conteúdo da publicação.
+
+Testes: `CaptainTests` (OrvyaKit: decodificação, eventos SSE, erro antes da resposta).

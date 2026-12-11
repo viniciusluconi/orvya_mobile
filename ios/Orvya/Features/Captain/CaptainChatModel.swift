@@ -28,7 +28,7 @@ final class CaptainChatModel {
     var mentions: [CaptainMention] = []
     var skill: CaptainSkill?
 
-    @ObservationIgnored private let service: CaptainService
+    private let service: CaptainService
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var stoppedByUser = false
 

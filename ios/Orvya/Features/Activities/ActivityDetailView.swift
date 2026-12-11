@@ -13,6 +13,7 @@ struct ActivityDetailView: View {
 
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
+    @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
     @State private var state: LoadState<ActivityDetail> = .idle
     @State private var center = ActivityActionCenter()
@@ -446,6 +447,12 @@ struct ActivityDetailView: View {
         // Uma cápsula só, como a do Astrea: editar e o "…", que abre a folha com as demais ações. O compartilhar e o
         // lembrete por WhatsApp saíram a pedido do dono do produto (30/11/2026).
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
+            if CaptainStore.shared.status?.canChat == true {
+                Button { router.push(.captain(CaptainDraft.activity(id: a.id, title: a.title))) } label: {
+                    Label("Perguntar ao Captain", systemImage: "sparkles")
+                }
+                .accessibilityIdentifier("captain.atividade.perguntar")
+            }
             if p.canEdit {
                 Button {
                     center.edit(a)
