@@ -123,11 +123,10 @@ class ContactsDecodingTest {
         assertEquals("SSP/SP", docs["rg"]!!.jsonObject["issuer"]?.jsonPrimitive?.content)
         assertEquals("Vivo", json["phones"]!!.jsonArray.first().jsonObject["operator"]?.jsonPrimitive?.content)
         assertEquals("341", json["bankAccount"]!!.jsonObject["bank"]?.jsonPrimitive?.content)
-        assertEquals(JsonPrimitive(false), json["aiOptOut"])
+        assertNull("a coluna da IA antiga saiu do servidor", json["aiOptOut"])
 
         val empty = OrvyaJson.parseToJsonElement(ContactInput(name = "Novo").toJson().toString()).jsonObject
         assertTrue(empty["bankAccount"] is JsonNull)
-        assertNull("ausente mantém a escolha anterior", empty["aiOptOut"])
         assertEquals("PERSON", empty["kind"]?.jsonPrimitive?.content)
     }
 

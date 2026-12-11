@@ -13,7 +13,7 @@ import net.orvya.kit.InstantSerializer
 import net.orvya.kit.LocalDateSerializer
 import net.orvya.kit.nilIfBlank
 
-// Configurações do escritório (`backend/app/Modules/Office`, tabelas e feriados de `Activities`, IA de `AiAnalysis`).
+// Configurações do escritório (`backend/app/Modules/Office`, tabelas e feriados de `Activities`).
 
 @Serializable
 data class OfficeAddress(
@@ -297,87 +297,6 @@ data class OfficeHoliday(
         val scopeLabels = mapOf("NACIONAL" to "Nacional", "FORENSE" to "Forense", "MUNICIPAL" to "Municipal", "ESTADUAL" to "Estadual")
         /** Abrangências que o escritório cadastra. */
         val scopes = listOf("FORENSE" to "Forense (tribunal ou comarca)", "MUNICIPAL" to "Municipal", "ESTADUAL" to "Estadual")
-    }
-}
-
-/** `GET /office/ai-analysis`. */
-@Serializable
-data class OfficeAiSettings(val offered: Boolean = false, val providers: List<String>? = null) {
-    /** "o provedor de IA contratado pelo Orvya (Anthropic)" ou a lista com "e". */
-    val providerText: String
-        get() {
-            val list = providers?.takeIf { it.isNotEmpty() } ?: listOf("Anthropic")
-            if (list.size == 1) return "o provedor de IA contratado pelo Orvya (${list[0]})"
-            return "os provedores de IA contratados pelo Orvya (${list.dropLast(1).joinToString(", ")} e ${list.last()})"
-        }
-}
-
-/** `GET /office/ai-credits` (saldo, franquia, custos e extrato). A compra de pacotes não entra no app (regra das lojas). */
-@Serializable
-data class OfficeAiCredits(
-    val active: Boolean = false,
-    val balance: Int? = null,
-    val buckets: List<Bucket>? = null,
-    val monthly: Int? = null,
-    val planName: String? = null,
-    val renewsAt: Instant? = null,
-    val usedThisMonth: Int? = null,
-    val costs: List<Cost>? = null,
-    val movements: List<Movement>? = null,
-) {
-    @Serializable
-    data class Bucket(
-        val id: String,
-        val source: String = "",
-        val sourceLabel: String = "",
-        val amount: Int = 0,
-        val remaining: Int = 0,
-        val expiresAt: Instant? = null,
-        val note: String? = null,
-    )
-
-    @Serializable
-    data class Cost(
-        val kind: String = "",
-        val label: String = "",
-        val base: Int = 0,
-        val perStep: Int? = null,
-        val pageStep: Int? = null,
-        val includedPages: Int? = null,
-    ) {
-        val id: String get() = kind
-
-        /** "2 créditos" ou "2 créditos + 2 a cada 10 páginas além de 10". */
-        val text: String
-            get() {
-                var s = credits(base)
-                if (perStep != null && perStep > 0 && pageStep != null && pageStep > 0) {
-                    s += " + $perStep a cada $pageStep páginas"
-                    if (includedPages != null && includedPages > 0) s += " além de $includedPages"
-                }
-                return s
-            }
-    }
-
-    @Serializable
-    data class Movement(
-        val id: String,
-        val kind: String = "",
-        val amount: Int = 0,
-        val balanceAfter: Int? = null,
-        val source: String? = null,
-        val analysisKind: String? = null,
-        val taskLabel: String? = null,
-        val note: String? = null,
-        val userName: String? = null,
-        val createdAt: Instant? = null,
-    ) {
-        val kindLabel: String
-            get() = mapOf("GRANT" to "Crédito", "DEBIT" to "Uso", "REFUND" to "Devolução", "EXPIRE" to "Vencimento", "REVOKE" to "Estorno")[kind] ?: kind
-    }
-
-    companion object {
-        fun credits(n: Int): String = if (n == 1) "1 crédito" else "${BR.integer(n)} créditos"
     }
 }
 

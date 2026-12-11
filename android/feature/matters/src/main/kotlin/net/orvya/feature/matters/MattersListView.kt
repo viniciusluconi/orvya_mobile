@@ -1,5 +1,7 @@
 package net.orvya.feature.matters
 
+import net.orvya.core.captain.CaptainTopBarButton
+import net.orvya.core.nav.isTabRoot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -192,6 +194,7 @@ private fun MattersListContent() {
 
     OrvyaScreen(
         title = "Processos",
+        leading = if (isTabRoot()) ({ CaptainTopBarButton() }) else null,
         search = ScreenSearch(search, { search = it }, "Pesquisar processos"),
         actions = {
             val count = filters.activeCount

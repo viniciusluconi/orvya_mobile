@@ -1,5 +1,7 @@
 package net.orvya.feature.activities
 
+import net.orvya.core.captain.CaptainTopBarButton
+import net.orvya.core.nav.isTabRoot
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -325,6 +327,7 @@ internal fun AlertsScreen() {
     val items = loader.items.toList()
     OrvyaScreen(
         title = "Notificações",
+        leading = if (isTabRoot()) ({ CaptainTopBarButton() }) else null,
         actions = {
             if (!editing) {
                 // O "…" com marcar todas, selecionar e os comentários recentes.

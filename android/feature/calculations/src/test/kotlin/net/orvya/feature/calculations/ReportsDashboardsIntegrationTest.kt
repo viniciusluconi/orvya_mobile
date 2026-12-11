@@ -1,7 +1,5 @@
 package net.orvya.feature.calculations
 
-import net.orvya.feature.calculations.data.AIAnalysisService
-import net.orvya.feature.calculations.data.AIKind
 import net.orvya.feature.calculations.data.DashboardActivityType
 import net.orvya.feature.calculations.data.DashboardPeriod
 import net.orvya.feature.calculations.data.DashboardsService
@@ -11,73 +9,12 @@ import net.orvya.feature.calculations.data.ReportType
 import net.orvya.feature.calculations.data.ReportsService
 import net.orvya.kit.DownloadedFile
 import net.orvya.kit.LookupService
-import net.orvya.kit.OfficeAction
 import net.orvya.kit.SuggestType
-import net.orvya.kit.can
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
-
-/**
- * Porte de `AIAnalysisIntegrationTests.swift`. A análise com IA depende da integração da plataforma (chave do provedor):
- * sem ela, o servidor recusa com 403 `FEATURE_DISABLED`. Nenhum pedido novo é feito com a análise ligada (sem gastar
- * créditos).
- */
-class AIAnalysisIntegrationTest {
-    @Test
-    fun availabilityMatchesTheSessionFeatures() = integration {
-        val s = IT.login(IT.Account.COORDINATOR)
-        val svc = AIAnalysisService(s.client)
-        val enabled = s.me.flag("aiAnalysis")
-        assertEquals(enabled, svc.officeSettings().offered)
-        val matterId = firstMatterId(s.client)
-        if (enabled) {
-            svc.latest(AIKind.MATTER_SUMMARY, matterId).analysis?.let { a ->
-                val same = svc.get(a.id)
-                assertEquals(a.id, same.id)
-                assertEquals(AIKind.MATTER_SUMMARY, same.kind)
-            }
-            assertApiError(404) { svc.latest(AIKind.MATTER_SUMMARY, "nao-existe-${IT.uniqueSuffix()}") }
-        } else {
-            assertApiError(403, "FEATURE_DISABLED") { svc.request(AIKind.MATTER_SUMMARY, matterId) }
-            assertApiError(403, "FEATURE_DISABLED") { svc.latest(AIKind.MATTER_SUMMARY, matterId) }
-        }
-    }
-
-    @Test
-    fun creditsAreReadableByEveryMemberWithoutPurchaseData() = integration {
-        for (account in listOf(IT.Account.COORDINATOR, IT.Account.COLLABORATOR)) {
-            val s = IT.login(account)
-            val credits = AIAnalysisService(s.client).credits()
-            assertEquals(account.email, s.me.flag("aiCredits"), credits.active)
-            if (credits.active) assertTrue(credits.balance >= 0)
-        }
-    }
-
-    @Test
-    fun otherOfficeCannotAnalyseOrReadSilvaItems() = integration {
-        val matterId = firstMatterId(IT.login(IT.Account.COORDINATOR).client)
-        val oliveira = IT.login(IT.Account.OTHER_OFFICE)
-        val svc = AIAnalysisService(oliveira.client)
-        if (oliveira.me.flag("aiAnalysis")) {
-            assertApiError(404) { svc.latest(AIKind.MATTER_SUMMARY, matterId) }
-            assertApiError(404) { svc.request(AIKind.MATTER_SUMMARY, matterId) }
-        } else {
-            assertApiError(403, "FEATURE_DISABLED") { svc.latest(AIKind.MATTER_SUMMARY, matterId) }
-        }
-        // As buscas de itens para analisar não trazem nada do outro escritório.
-        assertTrue(svc.documents(null, matterId).isEmpty())
-    }
-
-    @Test
-    fun collaboratorCannotPickPublications() = integration {
-        val s = IT.login(IT.Account.COLLABORATOR)
-        assertFalse(s.me.membership?.can(OfficeAction.PUBLICATIONS_ACCESS) ?: true)
-        assertApiError(403) { AIAnalysisService(s.client).publications(null) }
-    }
-}
 
 /** Porte de `ReportsIntegrationTests.swift`. */
 class ReportsIntegrationTest {

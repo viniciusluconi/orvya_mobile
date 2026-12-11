@@ -1,5 +1,7 @@
 package net.orvya.feature.publications
 
+import net.orvya.core.captain.CaptainTopBarButton
+import net.orvya.core.nav.isTabRoot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -327,6 +329,7 @@ internal fun PublicationsListScreen() {
 
     OrvyaScreen(
         title = "Publicações",
+        leading = if (isTabRoot()) ({ CaptainTopBarButton() }) else null,
         search = if (allowed && counts?.isEmpty == false) ScreenSearch(searchText, { searchText = it }, "Buscar publicações", onSubmit = { query = searchText.trim() }) else null,
         actions = {
             if (allowed) {

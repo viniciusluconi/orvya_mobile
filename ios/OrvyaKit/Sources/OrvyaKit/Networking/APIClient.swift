@@ -111,6 +111,61 @@ public actor APIClient {
         return nil
     }
 
+    /// Resposta em linhas, à medida que chegam (eventos SSE do chat do Captain), com os mesmos cookies, CSRF e
+    /// identidade dos demais pedidos. Erro antes de a resposta começar (sem permissão, teto do mês) vem como `APIError`.
+    /// Cancelar quem lê encerra a conexão.
+    public nonisolated func lines(_ endpoint: Endpoint) -> AsyncThrowingStream<String, Error> {
+        AsyncThrowingStream { continuation in
+            let task = Task {
+                do {
+                    try await self.streamLines(endpoint) { continuation.yield($0) }
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in task.cancel() }
+        }
+    }
+
+    private func streamLines(_ endpoint: Endpoint, csrfRetried: Bool = false, onLine: @escaping @Sendable (String) -> Void) async throws {
+        if endpoint.method != .get { try await ensureCsrf() }
+        let startedGeneration = generation
+        let request = try buildRequest(endpoint)
+        let response: HTTPURLResponse
+        let body: Data
+        do {
+            (response, body) = try await transport.streamLines(request, onLine: onLine)
+        } catch is CancellationError {
+            throw APIError.cancelled
+        } catch let error as URLError where error.code == .cancelled {
+            throw APIError.cancelled
+        } catch {
+            throw APIError.network(message: String(describing: error))
+        }
+        guard startedGeneration == generation else { throw APIError.cancelled }
+        let hadSession = hasSession
+        absorbCookies(from: response)
+        if (200..<300).contains(response.statusCode) { return }
+        let error = Self.parseError(status: response.statusCode, data: body, response: response)
+        if error.code == "CSRF_INVALID", !csrfRetried {
+            credentials.csrfToken = nil
+            store.save(credentials)
+            return try await streamLines(endpoint, csrfRetried: true, onLine: onLine)
+        }
+        switch error.code {
+        case "SESSION_CONTEXT_CHANGED": eventHandler?(.contextChanged)
+        case "INSTALL_REQUIRED": eventHandler?(.installRequired)
+        default:
+            if error.isUnauthenticated, hadSession {
+                credentials.sessionToken = nil
+                store.save(credentials)
+                eventHandler?(.unauthenticated)
+            }
+        }
+        throw error
+    }
+
     private func perform(_ endpoint: Endpoint, csrfRetried: Bool = false) async throws -> (Data, HTTPURLResponse) {
         if case let .multipart(form) = endpoint.body, form.payloadBytes > MultipartForm.maxTotalBytes {
             throw APIError.server(status: 413, code: "PAYLOAD_TOO_LARGE", message: APIError.uploadTooLargeMessage, fieldErrors: [], requestId: nil)

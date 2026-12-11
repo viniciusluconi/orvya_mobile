@@ -43,7 +43,7 @@ enum class AppDestination(val module: String, val title: String, val icon: Strin
     CHARGES("charges", "Cobranças", "qrcode"),
     HONORARIES("honoraries", "Honorários e despesas", "dollarsign"),
     CALCULATIONS("calculations", "Cálculos", "function"),
-    AI_ANALYSIS("aiAnalysis", "Análise com IA", "sparkles"),
+    CAPTAIN("captain", "Captain", "sparkles"),
     REPORTS("reports", "Relatórios", "chart.bar.doc.horizontal"),
     DASHBOARDS("dashboards", "Painéis", "chart.line.uptrend.xyaxis"),
     ADMIN("admin", "Configurações", "gearshape"),
@@ -62,7 +62,8 @@ enum class AppDestination(val module: String, val title: String, val icon: Strin
             // A Área de trabalho (Início) saiu do app: os links dela abrem a Agenda.
             "workspace", "activities", "calendar" -> AGENDA
             "lawsuit-search" -> LAWSUIT_SEARCH
-            "ai-analysis", "analise-ia" -> AI_ANALYSIS
+            // A Análise com IA saiu do servidor em 01/12/2026: links antigos abrem o Captain, que ficou no lugar dela.
+            "ai-analysis", "analise-ia" -> CAPTAIN
             else -> entries.firstOrNull { it.module == module }
         }
     }
@@ -78,11 +79,25 @@ sealed class AppRoute {
     data class Consultation(val id: String) : AppRoute()
     data class Charge(val id: String) : AppRoute()
     data class Calculation(val id: String) : AppRoute()
-    data class AIAnalysis(val id: String) : AppRoute()
+    /**
+     * Chat do Captain: a lista de conversas (`chatId` nulo e sem pedido) ou uma conversa. `skill`, `mention` e `draft`
+     * abrem uma conversa nova já preparada ("Perguntar ao Captain" e "Explicar ao cliente" dos detalhes); nada é enviado
+     * sem a pessoa tocar em Enviar.
+     */
+    data class Captain(
+        val chatId: String? = null,
+        val skill: String? = null,
+        val mention: CaptainMention? = null,
+        val draft: String? = null,
+        val newChat: Boolean = false,
+    ) : AppRoute()
     data class Invoice(val id: String) : AppRoute()
     /** Um módulo (`matters`, `contacts`, `profile`, `search`, `accountDeletion`...). */
     data class Module(val name: String) : AppRoute()
 }
+
+/** Item do Orvya citado com @ numa conversa do Captain (`type`: matter, contact, activity, document, publication). */
+data class CaptainMention(val type: String, val id: String, val label: String)
 
 /** Como uma rota abre a partir da tela atual: nas raízes das abas, em folha; dentro de uma folha, empilhada nela. */
 enum class RoutePresentation { SHEET, PUSH }
@@ -209,7 +224,8 @@ class AppRouter {
                 "consultations" -> id?.let { AppRoute.Consultation(it) } ?: AppRoute.Module("consultations")
                 "charges" -> id?.let { AppRoute.Charge(it) } ?: AppRoute.Module("charges")
                 "calculations" -> id?.let { AppRoute.Calculation(it) } ?: AppRoute.Module("calculations")
-                "ai-analysis", "analise-ia" -> id?.let { AppRoute.AIAnalysis(it) } ?: AppRoute.Module("aiAnalysis")
+                "captain" -> AppRoute.Captain(chatId = id)
+                "ai-analysis", "analise-ia" -> AppRoute.Captain()
                 else -> AppRoute.Module(first)
             }
         }

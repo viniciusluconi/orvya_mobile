@@ -135,7 +135,7 @@ internal fun ContactFormSheet(
 private enum class DocKind { CPF, CNPJ }
 
 /** Seções do formulário, na ordem da tela (o erro abre a seção recolhida e a rolagem vai até a primeira com erro). */
-private enum class FormSection { HEADER, IDENTIFICATION, CONTACT_PERSON, PHONES, EMAILS, WEBSITES, ADDRESSES, COMPLEMENTARY, OTHER_DOCUMENTS, BANK, COMMENTS, AI }
+private enum class FormSection { HEADER, IDENTIFICATION, CONTACT_PERSON, PHONES, EMAILS, WEBSITES, ADDRESSES, COMPLEMENTARY, OTHER_DOCUMENTS, BANK, COMMENTS }
 
 private val cepLookup = ContactsCEPLookup()
 
@@ -261,7 +261,6 @@ internal fun ContactFormView(
             }
             "bankAccount" -> FormSection.BANK
             "comments" -> FormSection.COMMENTS
-            "aiOptOut" -> FormSection.AI
             else -> FormSection.HEADER
         }
     }
@@ -604,20 +603,6 @@ internal fun ContactFormView(
                         Modifier.testTag("contacts.form.comments"), multiline = true, error = err("comments") != null,
                     )
                     err("comments")?.let { net.orvya.core.ui.FieldErrorText(it) }
-                }
-
-                // "Não usar IA" (quando o escritório tem a análise com IA configurada).
-                if (session.me?.flag("aiAnalysisSetup") == true) {
-                    OrvyaDivider()
-                    FormBlock(Modifier.track(FormSection.AI), spacing = 16) {
-                        ContactSectionHeader("Análise com IA", "sparkles")
-                        ContactToggle("O cliente pediu para não usar IA nos dados dele", input.aiOptOut ?: false) { input = input.copy(aiOptOut = it) }
-                        Text(
-                            "Marcado, a análise com IA fica desligada nos processos, publicações, andamentos e documentos deste cliente.",
-                            style = Orvya.type.footnote,
-                            color = Orvya.colors.graphite,
-                        )
-                    }
                 }
             }
         }

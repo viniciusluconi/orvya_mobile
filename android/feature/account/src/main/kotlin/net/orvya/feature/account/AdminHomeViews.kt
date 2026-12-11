@@ -84,8 +84,6 @@ import net.orvya.core.ui.sfIcon
 import net.orvya.feature.account.data.AccountUF
 import net.orvya.feature.account.data.OfficeAddress
 import net.orvya.feature.account.data.OfficeAdminService
-import net.orvya.feature.account.data.OfficeAiCredits
-import net.orvya.feature.account.data.OfficeAiSettings
 import net.orvya.feature.account.data.OfficeData
 import net.orvya.feature.account.data.OfficeUpdate
 import net.orvya.feature.account.data.ProfileRules
@@ -163,19 +161,7 @@ internal fun AdminOfficeView() {
     var danger by remember { mutableStateOf<Danger?>(null) }
     var confirmRemoveLogo by remember { mutableStateOf(false) }
     var logoVersion by remember { mutableIntStateOf(0) }
-    var ai by remember { mutableStateOf<OfficeAiSettings?>(null) }
     val loader = rememberLoader(Unit) { service.office() }
-    LaunchedEffect(Unit) {
-        if (session.me?.flag("aiAnalysisSetup") == true) {
-            ai = try {
-                service.aiSettings()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Throwable) {
-                null
-            }
-        }
-    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
@@ -247,19 +233,13 @@ internal fun AdminOfficeView() {
                         }
                     }
                 }
-                val aiSettings = ai
-                if (session.me?.flag("aiAnalysisSetup") == true && aiSettings != null) {
-                    FormSection("Análise com IA") {
-                        FormText(
-                            "Incluída no plano. Ao pedir uma análise, os dados são enviados para ${aiSettings.providerText}. Confira o resultado antes de usá-lo.",
-                            style = Orvya.type.footnote,
-                        )
-                    }
-                }
-                if (session.me?.flag("aiCredits") == true) {
-                    FormSection {
-                        FormNavRow("Créditos de IA", icon = "sparkles") { navigator.push { AdminAiCreditsView() } }
-                    }
+                // A Análise com IA saiu do servidor em 01/12/2026; as preferências do Captain (funcionalidades, quem usa, teto do
+                // mês, base de conhecimento e ferramentas) são de administrador e ficam no web.
+                FormSection(
+                    "Captain",
+                    footer = "Funcionalidades, quem usa, teto do mês, base de conhecimento, assistentes e ferramentas do Captain se configuram no Orvya pelo computador, em Configurações › Captain.",
+                ) {
+                    LabeledRow("Configurar o Captain", "No computador")
                 }
                 FormSection("Zona de perigo") {
                     DangerRow("Limpar dados do financeiro", "Exclui lançamentos, transferências e faturas. Contas e categorias ficam.", !readOnly && !runner.isRunning) {
@@ -414,82 +394,6 @@ internal fun AdminOfficeFormSheet(office: OfficeData, onSaved: (OfficeData) -> U
                 FormPicker("Estado", listOf(ChoiceOption("", "UF")) + AccountUF.all.map { ChoiceOption(it, it) }, state, { state = it })
                 runner.message("address.state")?.let { FormText(it, color = Orvya.colors.statusDanger, style = Orvya.type.footnote) }
                 FormTextField("País", country, { country = it }, error = runner.message("address.country"))
-            }
-        }
-    }
-}
-
-// MARK: - Créditos de IA (consulta)
-
-/** Saldo, origem dos créditos, custo de cada tarefa e extrato. A compra de pacotes não entra no app (regra das lojas). */
-@Composable
-internal fun AdminAiCreditsView() {
-    val session = LocalSession.current
-    val loader = rememberLoader(Unit) { OfficeAdminService(session.client).aiCredits() }
-    val tz = session.me?.timeZone ?: SaoPaulo
-    OrvyaScreen(title = "Créditos de IA") {
-        LoaderView(loader) { s ->
-            if (!s.active) {
-                OrvyaForm { EmptyStateView("Créditos de IA desligados", "A análise com IA do escritório não usa créditos.", icon = "sparkles") }
-            } else {
-                OrvyaForm {
-                    FormSection(footer = if ((s.balance ?: 0) == 0) "O escritório está sem créditos. A franquia do plano renova na data indicada." else null) {
-                        LabeledRow("Saldo", OfficeAiCredits.credits(s.balance ?: 0))
-                        LabeledRow(
-                            "Franquia do plano",
-                            s.monthly?.let { "${OfficeAiCredits.credits(it)} por mês${s.planName?.let { n -> " ($n)" } ?: ""}, renova em ${BR.date(s.renewsAt, tz)}" }
-                                ?: "Sem franquia mensal",
-                        )
-                        LabeledRow("Usados neste mês", OfficeAiCredits.credits(s.usedThisMonth ?: 0))
-                    }
-                    val buckets = s.buckets ?: emptyList()
-                    if (buckets.isNotEmpty()) {
-                        FormSection("De onde vêm os créditos", footer = "O uso começa pelos créditos que vencem antes. A franquia do mês não acumula.") {
-                            buckets.forEach { b ->
-                                FormRow {
-                                    Column(Modifier.weight(1f)) {
-                                        val note = b.note.nilIfBlank
-                                        Text(b.sourceLabel + if (note != null && b.source != "PLAN") " · $note" else "", style = Orvya.type.body, color = Orvya.colors.ink)
-                                        Text(
-                                            "${BR.integer(b.remaining)} de ${OfficeAiCredits.credits(b.amount)}${b.expiresAt?.let { " · vence em ${BR.dateTime(it, tz)}" } ?: ""}",
-                                            style = Orvya.type.caption,
-                                            color = Orvya.colors.graphite,
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    val costs = s.costs ?: emptyList()
-                    if (costs.isNotEmpty()) {
-                        FormSection(
-                            "Quanto cada tarefa usa",
-                            footer = "A análise reaproveitada (o mesmo item, sem mudança) não usa créditos de novo. A que não termina devolve os créditos.",
-                        ) {
-                            costs.forEach { c -> LabeledRow(c.label, c.text) }
-                        }
-                    }
-                    val movements = s.movements ?: emptyList()
-                    if (movements.isNotEmpty()) {
-                        FormSection("Extrato") {
-                            movements.forEach { m ->
-                                FormRow(Modifier.semantics(mergeDescendants = true) {}) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(m.kindLabel + (m.taskLabel?.let { " · $it" } ?: ""), style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = Orvya.colors.ink)
-                                        val sub = listOfNotNull(if (m.kind != "DEBIT") m.note.nilIfBlank else null, m.userName.nilIfBlank).joinToString(" · ")
-                                        if (sub.isNotEmpty()) Text(sub, style = Orvya.type.caption, color = Orvya.colors.graphite)
-                                        Text(BR.dateTime(m.createdAt, tz), style = Orvya.type.caption, color = Orvya.colors.graphite)
-                                    }
-                                    Text(
-                                        if (m.amount > 0) "+${m.amount}" else "${m.amount}",
-                                        style = Orvya.type.body.monospacedDigits(),
-                                        color = if (m.amount < 0) Orvya.colors.statusDanger else Orvya.colors.statusSuccess,
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }

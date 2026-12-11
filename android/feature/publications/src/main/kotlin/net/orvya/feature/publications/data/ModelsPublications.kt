@@ -115,7 +115,6 @@ data class Publication(
     val treatedByName: String? = null,
     val treatedAt: Instant? = null,
     val activitiesCount: Int = 0,
-    val hasAiAnalysis: Boolean? = null,
     val createdAt: Instant? = null,
     /** Só na página da publicação. */
     val search: PublicationSearchRef? = null,

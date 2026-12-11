@@ -267,13 +267,6 @@ class AccountOfficeIntegrationTest {
         val usage = svc.usage()
         assertTrue(usage.seats.max > 0)
         assertTrue(usage.usage.users >= 4)
-        try {
-            val credits = svc.aiCredits()
-            if (!credits.active) assertNull(credits.balance)
-        } catch (e: ApiError) {
-            assertEquals("${e.code}", 403, e.status)
-        }
-        if (s.me.flag("aiAnalysisSetup")) svc.aiSettings()
         Unit
     }
 

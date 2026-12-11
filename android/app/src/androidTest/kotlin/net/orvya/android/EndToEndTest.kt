@@ -51,7 +51,7 @@ class EndToEndTest {
             rule.screenshot("e2e-05-publicacoes")
             rule.onNodeWithTag("tab.menu").performClick()
         }
-        val modules = listOf("contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "aiAnalysis", "admin")
+        val modules = listOf("contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "captain", "admin")
         modules.forEachIndexed { i, m ->
             val found = runCatching { rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("more.$m")) }.isSuccess
             if (found && rule.exists("more.$m")) {

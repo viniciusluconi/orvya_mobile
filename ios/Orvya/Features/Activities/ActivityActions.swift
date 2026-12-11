@@ -13,6 +13,10 @@ struct ActivityFormContext {
     var publicationId: String?
     var movementId: String?
     var hearingSuggestion: HearingSuggestion?
+    /// Título já escolhido da tabela do escritório (proposta do Captain com o item cadastrado).
+    var titleItem: ActivityTitleCatalogItem?
+    /// Descrição inicial (sugestão do Captain com o motivo e o fundamento do prazo).
+    var description: String?
     var onSaved: (@MainActor (ActivityDetail) -> Void)?
 }
 

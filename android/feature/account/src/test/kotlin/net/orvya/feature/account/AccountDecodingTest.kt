@@ -26,8 +26,6 @@ import net.orvya.feature.account.data.MemberInvite
 import net.orvya.feature.account.data.MyProfile
 import net.orvya.feature.account.data.NotificationPreferences
 import net.orvya.feature.account.data.OfficeAdminService
-import net.orvya.feature.account.data.OfficeAiCredits
-import net.orvya.feature.account.data.OfficeAiSettings
 import net.orvya.feature.account.data.OfficeData
 import net.orvya.feature.account.data.OfficeHoliday
 import net.orvya.feature.account.data.OfficeMember
@@ -264,23 +262,6 @@ class AccountDecodingTest {
         assertEquals("Nacional", holidays[0].scopeLabel)
         assertEquals("Cascavel/PR", holidays[1].place)
         assertEquals("2026-03-14", holidays[1].date?.iso)
-
-        val ai = decode<OfficeAiSettings>("""{"offered":true,"providers":["Anthropic","OpenAI"]}""")
-        assertEquals("os provedores de IA contratados pelo Orvya (Anthropic e OpenAI)", ai.providerText)
-
-        val credits = decode<OfficeAiCredits>(
-            """
-            {"active":true,"balance":42,"buckets":[{"id":"b1","source":"PLAN","sourceLabel":"Franquia do plano","amount":50,"remaining":42,"expiresAt":"2026-12-01T03:00:00.000Z","note":null}],"monthly":50,"planName":"Profissional","renewsAt":"2026-12-01T03:00:00.000Z","usedThisMonth":8,
-             "costs":[{"kind":"PUBLICATION","label":"Publicação","base":1,"perStep":0,"pageStep":10,"includedPages":0},{"kind":"DOCUMENT","label":"Leitura de documento","base":2,"perStep":2,"pageStep":10,"includedPages":10}],
-             "packs":[{"id":"p100","credits":100,"price":"59.00","active":true}],"packValidityMonths":12,"openPurchases":[],
-             "movements":[{"id":"mv1","kind":"DEBIT","amount":-2,"balanceAfter":42,"source":"PLAN","analysisKind":"MATTER_SUMMARY","taskLabel":"Resumo do processo","note":null,"userName":"Carla Mendes","createdAt":"2026-11-28T10:00:00.000Z"}],"canBuy":true}
-            """,
-        )
-        assertEquals(42, credits.balance)
-        assertEquals("1 crédito", credits.costs?.get(0)?.text)
-        assertEquals("2 créditos + 2 a cada 10 páginas além de 10", credits.costs?.get(1)?.text)
-        assertEquals("Uso", credits.movements?.get(0)?.kindLabel)
-        assertFalse(decode<OfficeAiCredits>("""{"active":false}""").active)
     }
 
     // MARK: Plano de uso

@@ -276,7 +276,6 @@ internal data class Contact(
     val contactPerson: String? = null,
     val contactRole: String? = null,
     @Serializable(with = FlexBoolSerializer::class) val simplesNacional: Boolean = false,
-    val aiOptOut: Boolean? = null,
     val comments: String? = null,
     val websites: List<ContactWebsite> = emptyList(),
     val addresses: List<ContactAddress> = emptyList(),
@@ -332,8 +331,6 @@ internal data class ContactInput(
     val contactPerson: String? = null,
     val contactRole: String? = null,
     val simplesNacional: Boolean = false,
-    /** Ausente = mantém (só vai no corpo quando a IA é oferecida ao escritório). */
-    val aiOptOut: Boolean? = null,
     val comments: String? = null,
     val phones: List<ContactPhone> = emptyList(),
     val emails: List<ContactEmail> = emptyList(),
@@ -350,7 +347,7 @@ internal data class ContactInput(
             maritalStatus = c.maritalStatus, profession = c.profession, company = c.company, economicActivity = c.economicActivity,
             fatherName = c.fatherName, motherName = c.motherName, birthplaceCity = c.birthplaceCity, birthplaceCountry = c.birthplaceCountry,
             nationality = c.nationality, contactPerson = c.contactPerson, contactRole = c.contactRole, simplesNacional = c.simplesNacional,
-            aiOptOut = c.aiOptOut, comments = c.comments, phones = c.phones, emails = c.emails, websites = c.websites,
+            comments = c.comments, phones = c.phones, emails = c.emails, websites = c.websites,
             addresses = c.addresses, documents = c.documents, bankAccount = c.bankAccount ?: ContactBankAccount(),
         )
     }
@@ -373,7 +370,6 @@ internal data class ContactInput(
         out["deathDate"] = orNull(if (isDeceased) deathDate?.iso else null)
         out["isDeceased"] = JsonPrimitive(isDeceased)
         out["simplesNacional"] = JsonPrimitive(simplesNacional)
-        aiOptOut?.let { out["aiOptOut"] = JsonPrimitive(it) }
         out["comments"] = orNull(comments.nilIfBlank)
         out["phones"] = JsonArray(phones.map { it.toJson() })
         out["emails"] = JsonArray(

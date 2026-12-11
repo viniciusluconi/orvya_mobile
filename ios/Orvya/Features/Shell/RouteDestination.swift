@@ -17,6 +17,7 @@ struct RouteDestination: View {
         case let .calculation(id): CalculationDetailView(id: id)
         case let .invoice(id): InvoiceDetailView(id: id)
         case let .supportConversation(id): SupportConversationView(conversationId: id)
+        case let .captain(draft): CaptainHomeView(draft: draft)
         case let .module(name): ModuleView(name: name)
         }
     }
@@ -51,6 +52,7 @@ struct ModuleView: View {
         case "support": SupportView()
         case "superadmin": SuperAdminHomeView()
         case "superadminSupport": SupportInboxView()
+        case "captain": CaptainHomeView(draft: nil)
         default: EmptyStateView(title: "Página não encontrada", systemImage: "questionmark.folder")
         }
     }

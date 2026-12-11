@@ -628,8 +628,9 @@ private struct ActivityFormContent: View {
             courtRoom = s?.courtRoom ?? ""
             meetingUrl = s?.meetingUrl ?? ""
             alertUnit = type == .deadline ? "DAYS" : "HOURS"
-            description = s?.excerpt.map { "Andamento do tribunal:\n\($0)" } ?? ""
+            description = context.description ?? s?.excerpt.map { "Andamento do tribunal:\n\($0)" } ?? ""
             lastGeneratedDescription = description
+            if let item = context.titleItem { titleItem = item }
         }
         // Remarcação sugerida pelo andamento: data, hora e local detectados no lugar dos atuais.
         if existing != nil, let s {
@@ -670,7 +671,7 @@ private struct ActivityFormContent: View {
     private func selectTitle(_ item: ActivityTitleCatalogItem?) {
         guard existing == nil else { return }
         if description == lastGeneratedDescription {
-            let base = context.hearingSuggestion?.excerpt.map { "Andamento do tribunal:\n\($0)" } ?? ""
+            let base = context.description ?? context.hearingSuggestion?.excerpt.map { "Andamento do tribunal:\n\($0)" } ?? ""
             let next = [item?.defaultDescription, base.nilIfBlank].compactMap { $0?.nilIfBlank }.joined(separator: "\n\n")
             description = next
             lastGeneratedDescription = next

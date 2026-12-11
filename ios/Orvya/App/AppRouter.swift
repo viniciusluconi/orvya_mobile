@@ -123,12 +123,16 @@ enum AppRoute: Hashable {
     case invoice(id: String)
     /// Conversa do Atendimento do Super Admin (push de mensagem nova e link `/superadmin/support?conversation=`).
     case supportConversation(id: String)
+    /// Chat do Captain (botão do topo das abas, Menu e "Perguntar ao Captain" nos detalhes), com o rascunho do item.
+    case captain(CaptainDraft?)
     case module(String)
 
-    /// Rotas que abrem em tela inteira, e não em folha: a conversa do Atendimento.
+    /// Rotas que abrem em tela inteira, e não em folha: a conversa do Atendimento e o Captain.
     var opensFullScreen: Bool {
-        if case .supportConversation = self { return true }
-        return false
+        switch self {
+        case .supportConversation, .captain: true
+        default: false
+        }
     }
 }
 
@@ -209,6 +213,9 @@ final class AppRouter {
                 sheetPath = NavigationPath()
                 fullScreen = RouteSheet(route: route)
             }
+        } else if case .captain = route, sheet != nil {
+            // "Perguntar ao Captain" no detalhe aberto em folha: o chat entra na pilha dela, e o detalhe continua atrás.
+            sheetPath.append(route)
         } else if route.opensFullScreen, fullScreen == nil {
             // O Atendimento abre em tela inteira (pedido do dono do produto em 05/12/2026); com uma folha aberta, ela
             // fecha antes e a conversa sobe quando ela terminar de sair.
@@ -267,6 +274,10 @@ final class AppRouter {
 
     static func route(fromPath path: String, query: String?) -> AppRoute? {
         let parts = path.split(separator: "/").map(String.init)
+        // Links das respostas do Captain para atividades ("?activity=ID", relativo à página aberta).
+        if parts.isEmpty, let id = URLComponents(string: "x:/?\(query ?? "")")?.queryItems?.first(where: { $0.name == "activity" || $0.name == "activityId" })?.value, !id.isEmpty {
+            return .activity(id: id)
+        }
         // Super Admin no iPhone: só o Atendimento tem destino próprio; as demais páginas abrem o painel de consulta.
         if parts.first == "superadmin" {
             let items = URLComponents(string: "x:/?\(query ?? "")")?.queryItems ?? []
@@ -302,6 +313,7 @@ final class AppRouter {
         case "consultations": return id.map { .consultation(id: $0) } ?? .module("consultations")
         case "charges": return id.map { .charge(id: $0) } ?? .module("charges")
         case "calculations": return id.map { .calculation(id: $0) } ?? .module("calculations")
+        case "captain": return .captain(nil)
         default: return .module(first)
         }
     }

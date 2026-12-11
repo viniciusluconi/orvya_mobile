@@ -178,12 +178,6 @@ class OfficeAdminService(private val client: ApiClient) {
 
     suspend fun deleteHoliday(id: String) = client.execute(Endpoint.delete("/holidays/$id"))
 
-    // MARK: Análise com IA
-
-    suspend fun aiSettings(): OfficeAiSettings = client.send(Endpoint.get("/office/ai-analysis"))
-
-    suspend fun aiCredits(): OfficeAiCredits = client.send(Endpoint.get("/office/ai-credits"))
-
     companion object {
         fun holidayBody(date: java.time.LocalDate, name: String, scope: String, uf: String?, city: String?) = jsonObjectOf(
             "date" to date.iso,

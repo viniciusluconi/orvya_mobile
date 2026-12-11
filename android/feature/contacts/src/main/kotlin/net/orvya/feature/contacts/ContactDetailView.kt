@@ -465,15 +465,6 @@ private fun ContactDataSections(contact: Contact) {
             }
         }
     }
-    if (c.aiOptOut == true) {
-        TabSection {
-            FormRow {
-                Icon(sfIcon("sparkles"), contentDescription = null, tint = Orvya.colors.graphite, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(12.dp))
-                Text("O cliente pediu para não usar IA nos dados dele.", style = Orvya.type.body, color = Orvya.colors.graphite)
-            }
-        }
-    }
 }
 
 // MARK: - Documentos

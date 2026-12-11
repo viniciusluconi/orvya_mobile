@@ -5,6 +5,13 @@ import java.net.URLDecoder
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -168,6 +175,11 @@ class ApiClient(
             updateCredentials { it.copy(csrfToken = null) }
             return perform(endpoint, csrfRetried = true)
         }
+        throw sessionAware(error, hadSession)
+    }
+
+    /** Avisa a interface dos erros que mexem na sessão (contexto trocado, instalação, sessão recusada). */
+    private fun sessionAware(error: ApiError.Server, hadSession: Boolean): ApiError.Server {
         when (error.code) {
             "SESSION_CONTEXT_CHANGED" -> eventHandler?.invoke(SessionEvent.ContextChanged)
             "INSTALL_REQUIRED" -> eventHandler?.invoke(SessionEvent.InstallRequired)
@@ -176,7 +188,69 @@ class ApiClient(
                 eventHandler?.invoke(SessionEvent.Unauthenticated)
             }
         }
-        throw error
+        return error
+    }
+
+    // MARK: - Eventos em tempo real (SSE)
+
+    /** Cliente sem prazo de leitura: a resposta do Captain chega aos poucos e pode levar minutos entre o início e o fim. */
+    private val streamHttp: OkHttpClient by lazy { this.http.newBuilder().readTimeout(0, TimeUnit.SECONDS).build() }
+
+    /**
+     * Pedido cuja resposta vem em eventos (`text/event-stream`), como o chat do Captain. Os cabeçalhos, os cookies, o CSRF e
+     * o contexto são os de [send]; uma resposta fora de 2xx vira o [ApiError] de sempre, antes do primeiro evento.
+     * Cancelar quem coleta fecha a conexão (no Captain, a resposta fica guardada até ali, como interrompida). O conteúdo dos
+     * eventos nunca vai para o log.
+     */
+    fun events(endpoint: Endpoint): Flow<ServerSentEvent> = flow {
+        if (endpoint.method != HttpMethod.GET) ensureCsrf()
+        var csrfRetried = false
+        while (true) {
+            val startedGeneration = generation
+            val request = buildRequest(endpoint).newBuilder().header("Accept", "text/event-stream").build()
+            val call = streamHttp.newCall(request)
+            val job = currentCoroutineContext()[Job]
+            val cancelOnCompletion = job?.invokeOnCompletion { call.cancel() }
+            try {
+                val response = try {
+                    runInterruptible(Dispatchers.IO) { call.execute() }
+                } catch (e: IOException) {
+                    currentCoroutineContext().ensureActive()
+                    throw ApiError.Network(e.toString())
+                }
+                response.use { r ->
+                    if (startedGeneration != generation) throw ApiError.Cancelled()
+                    val hadSession = hasSession
+                    absorbCookies(r.headers, request.url)
+                    if (r.code !in 200..299) {
+                        val bytes = runInterruptible(Dispatchers.IO) { r.body?.bytes() ?: ByteArray(0) }
+                        val error = parseError(r.code, bytes, r.header("X-Request-Id"))
+                        if (error.code == "CSRF_INVALID" && !csrfRetried) {
+                            csrfRetried = true
+                            updateCredentials { it.copy(csrfToken = null) }
+                            ensureCsrf()
+                            return@use
+                        }
+                        throw sessionAware(error, hadSession)
+                    }
+                    val source = r.body?.source() ?: return@flow
+                    val parser = ServerSentEventParser()
+                    while (true) {
+                        val line = try {
+                            runInterruptible(Dispatchers.IO) { source.readUtf8Line() }
+                        } catch (e: IOException) {
+                            currentCoroutineContext().ensureActive()
+                            throw ApiError.Network(e.toString())
+                        } ?: break
+                        parser.feed(line)?.let { emit(it) }
+                    }
+                    parser.finish()?.let { emit(it) }
+                    return@flow
+                }
+            } finally {
+                cancelOnCompletion?.dispose()
+            }
+        }
     }
 
     private suspend fun call(request: Request): Result = suspendCancellableCoroutine { cont ->

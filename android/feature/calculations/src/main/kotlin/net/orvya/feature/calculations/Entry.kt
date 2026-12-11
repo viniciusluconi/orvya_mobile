@@ -1,8 +1,6 @@
 package net.orvya.feature.calculations
 
 import androidx.compose.runtime.Composable
-import net.orvya.feature.calculations.ui.AIAnalysisDetailScreen
-import net.orvya.feature.calculations.ui.AIAnalysisListScreen
 import net.orvya.feature.calculations.ui.CalculationsHomeScreen
 import net.orvya.feature.calculations.ui.DashboardsHomeScreen
 import net.orvya.feature.calculations.ui.DebtCalculationEditorView
@@ -17,14 +15,6 @@ fun CalculationsHomeView() = CalculationsHomeScreen()
 /** Rota `/app/calculations/{id}`: o cálculo de débitos salvo, aberto no editor. */
 @Composable
 fun CalculationDetailView(id: String) = DebtCalculationEditorView(id)
-
-/** Análise com IA (aba Menu): escolher o item e ver as tarefas. */
-@Composable
-fun AIAnalysisListView() = AIAnalysisListScreen()
-
-/** Rota `/app/ai-analysis/{id}`: uma análise específica, acompanhada até terminar. */
-@Composable
-fun AIAnalysisDetailView(id: String) = AIAnalysisDetailScreen(id)
 
 /** Central de relatórios. */
 @Composable

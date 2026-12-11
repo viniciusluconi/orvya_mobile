@@ -35,7 +35,7 @@ class LayoutPreviewTest {
          "tenant":{"id":"preview-tenant","name":"Duarte & Associados","status":"ACTIVE","readOnly":false},
          "membership":{"userId":"preview-user","profile":"COORDINATOR","isAdmin":true,"canAccessFinancial":true,"canAccessHonoraries":true,"teamIds":[]},
          "memberships":[{"tenantId":"preview-tenant","tenantName":"Duarte & Associados","tenantStatus":"ACTIVE"}],
-         "features":{"publications":true,"lawsuitSearch":true,"odsign":true,"aiAnalysis":true,"billing":true},"preferences":{"timezone":"America/Sao_Paulo"}}
+         "features":{"publications":true,"lawsuitSearch":true,"odsign":true,"billing":true},"preferences":{"timezone":"America/Sao_Paulo"}}
     """.trimIndent()
 
     private fun start() {
