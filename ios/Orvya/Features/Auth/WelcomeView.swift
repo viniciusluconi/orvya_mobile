@@ -10,12 +10,18 @@ struct WelcomeView: View {
     var onStart: (() -> Void)?
     let onSignIn: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
     var body: some View {
-        // Com o texto grande (ou o iPhone deitado), a ilustração sai e o conteúdo rola, sem cortar os botões.
-        ViewThatFits(in: .vertical) {
-            content(illustration: true)
+        // Uma montagem só, que rola quando não cabe: o título e os botões são sempre os mesmos elementos (a troca de
+        // montagem recriava os dois ao mudar o tamanho do texto). Com o texto nos tamanhos de acessibilidade (ou o iPhone
+        // deitado), só a ilustração sai.
+        GeometryReader { geo in
             ScrollView {
-                content(illustration: false)
+                content(illustration: !typeSize.isAccessibilitySize && verticalSizeClass != .compact)
+                    // A altura da tela como ideal: a ilustração ocupa o que sobra e, com o texto grande, o conteúdo cresce e rola.
+                    .frame(minHeight: geo.size.height, idealHeight: geo.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
@@ -48,7 +54,7 @@ struct WelcomeView: View {
                 .accessibilityAddTraits(.isHeader)
             if illustration {
                 AgendaIllustration()
-                    .frame(maxWidth: .infinity, minHeight: 220, maxHeight: .infinity)
+                    .frame(maxWidth: .infinity, minHeight: 160, maxHeight: .infinity)
                     .padding(.vertical, 12)
             } else {
                 Spacer(minLength: 32)
