@@ -7,6 +7,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -25,14 +26,31 @@ object E2E {
     val enabled: Boolean get() = url.isNotEmpty() && password.isNotEmpty()
 }
 
+/** Captura preta ou vazia (janela com FLAG_SECURE): confere uma grade de pontos. */
+private fun Bitmap.isBlank(): Boolean {
+    val first = getPixel(0, 0)
+    for (y in 0 until height step maxOf(1, height / 24)) {
+        for (x in 0 until width step maxOf(1, width / 12)) {
+            if (getPixel(x, y) != first) return false
+        }
+    }
+    return true
+}
+
 /** Captura da tela inteira, gravada pelo TestStorage (o CI publica como artefato). */
 fun ComposeTestRule.screenshot(name: String) {
     waitForIdle()
     // Dá tempo de o quadro chegar à tela (a captura do sistema lê o que já foi desenhado).
     Thread.sleep(1200)
     waitForIdle()
-    // A tela do aparelho inteira (com diálogos, folhas e a barra de status), pela automação de interface do sistema.
-    val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot() ?: return
+    // A tela do aparelho inteira (com diálogos, folhas e a barra de status), pela automação de interface do sistema. Telas
+    // com FLAG_SECURE (o Captain, por sigilo) não saem na captura do sistema: aí vai o desenho da camada de cima do app.
+    val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()?.takeUnless { it.isBlank() }
+        ?: runCatching {
+            val roots = onAllNodes(isRoot())
+            roots[roots.fetchSemanticsNodes().size - 1].captureToImage().asAndroidBitmap()
+        }.getOrNull()
+        ?: return
     runCatching {
         TestStorage().openOutputFile("screenshots/$name.png").use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
