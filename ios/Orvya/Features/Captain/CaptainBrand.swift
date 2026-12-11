@@ -343,21 +343,10 @@ struct CaptainEmblemEffect {
 /// o texto "Captain"; o nome fica na leitura de tela). Não é uma aba de verdade: o toque abre o chat numa conversa nova,
 /// em tela inteira (MainShellView).
 struct CaptainTabLabel: View {
-    /// Antes do iOS 26 a barra mostraria o nome embaixo do ícone: lá o item fica só com o emblema (o nome fica para o
-    /// VoiceOver), como pede o dono do produto (11/12/2026). No iOS 26, o círculo de vidro já mostra só o ícone.
-    var iconOnly = false
-
+    /// Só o emblema roxo, sem o nome embaixo (pedido do dono do produto em 11/12/2026); o nome fica para o VoiceOver.
     var body: some View {
-        if iconOnly {
-            Image(uiImage: CaptainTabIcon.image())
-                .accessibilityLabel("Captain")
-        } else {
-            Label {
-                Text("Captain")
-            } icon: {
-                Image(uiImage: CaptainTabIcon.image())
-            }
-        }
+        Image(uiImage: CaptainTabIcon.image())
+            .accessibilityLabel("Captain")
     }
 }
 

@@ -258,6 +258,8 @@ struct CaptainConversationView: View {
                     }
             }
         }
+        // Contêiner: o identificador da tela não cobre os dos botões e do campo (captain.mais, captain.campo…).
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("captain.conversa.tela")
     }
 

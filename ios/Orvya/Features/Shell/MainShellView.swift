@@ -35,25 +35,20 @@ struct MainShellView: View {
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
-            // O Captain na barra (a única entrada para abrir o chat, pedido do dono do produto em 11/12/2026): só o emblema
-            // roxo, sem texto. Antes do iOS 26, item antes do Menu, só com o ícone.
-            if showsCaptain && !Self.glassTabBar {
+            // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
+            // chat (pedido do dono do produto em 11/12/2026), só o emblema roxo, sem o nome embaixo (o nome fica para o
+            // VoiceOver). O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
+            // do iOS 26, que separaria um círculo fora da cápsula.
+            if showsCaptain {
                 Tab(value: AppTab.captain) {
                     Color.orvyaCanvas
-                } label: { CaptainTabLabel(iconOnly: true) }
+                } label: { CaptainTabLabel() }
             }
             Tab(value: AppTab.menu) {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
             // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
             .badge(AlertsBadge.shared.unread)
-            // No iOS 26, o círculo de vidro ao lado da cápsula, que mostra só o ícone. O toque nunca seleciona a aba (a
-            // seleção é interceptada acima): o chat abre em tela inteira, numa conversa nova.
-            if showsCaptain && Self.glassTabBar {
-                Tab(value: AppTab.captain, role: .search) {
-                    Color.orvyaCanvas
-                } label: { CaptainTabLabel() }
-            }
         }
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
@@ -100,12 +95,6 @@ struct MainShellView: View {
     }
 
     private var showsCaptain: Bool { CaptainStore.shared.isVisible }
-
-    /// iOS 26: a barra de abas é a cápsula de vidro, com o círculo separado (só o ícone) para a aba de papel `.search`.
-    private static var glassTabBar: Bool {
-        if #available(iOS 26.0, *) { return true }
-        return false
-    }
 
     /// Publicações tem aba só com o recurso no plano e a permissão de acesso (as mesmas regras do menu da web).
     private var showsPublications: Bool {
