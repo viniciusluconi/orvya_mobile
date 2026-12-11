@@ -1,6 +1,11 @@
 package net.orvya.feature.publications
 
 import net.orvya.core.captain.CaptainTopBarButton
+import net.orvya.kit.nilIfBlank
+import net.orvya.kit.CaptainUrgency
+import net.orvya.kit.CaptainTriageSummary
+import net.orvya.kit.CaptainService
+import net.orvya.core.captain.rememberCaptainStatus
 import net.orvya.core.nav.isTabRoot
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -207,6 +212,25 @@ internal fun PublicationsListScreen() {
     // Concluídas não têm seleção: sai do modo de seleção.
     LaunchedEffect(status) { if (!selectable && selecting) selecting = false }
     HideTabBar(selecting)
+
+    // Triagem guardada do Captain (urgência e resumo), lida sem gastar resposta para as publicações carregadas; falha ou
+    // Captain indisponível deixam a lista como sempre.
+    val captain = rememberCaptainStatus()
+    var triages by remember(session.contextVersion) { mutableStateOf<Map<String, CaptainTriageSummary>>(emptyMap()) }
+    var triageAsked by remember(session.contextVersion) { mutableStateOf<Set<String>>(emptySet()) }
+    val loadedIds = loader.items.map { it.id }
+    LaunchedEffect(loadedIds, captain?.usable) {
+        if (captain?.usable != true) return@LaunchedEffect
+        val missing = loadedIds.filter { it !in triageAsked }
+        if (missing.isEmpty()) return@LaunchedEffect
+        triageAsked = triageAsked + missing
+        try {
+            triages = triages + CaptainService(session.client).triageList(missing)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+        }
+    }
 
     fun orderedSelection(): List<String> {
         val ids = loader.items.map { it.id }
@@ -501,7 +525,7 @@ internal fun PublicationsListScreen() {
                                                 SelectionMark(p.id in selection)
                                                 Spacer(Modifier.width(12.dp))
                                             }
-                                            PublicationRow(p, zone, Modifier.weight(1f))
+                                            PublicationRow(p, zone, Modifier.weight(1f), triages[p.id])
                                         }
                                         RowDivider()
                                     }
@@ -580,7 +604,7 @@ private fun confirmMessage(action: PublicationBulkAction, count: Int): String {
 
 /** Linha da lista: data, diário, processo (vinculado ou sugerido), situação, trecho e atividades criadas. */
 @Composable
-internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = Modifier) {
+internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = Modifier, triage: CaptainTriageSummary? = null) {
     val c = Orvya.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -591,6 +615,10 @@ internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = M
             }
             Spacer(Modifier.weight(1f))
             val s = p.statusValue
+            if (triage != null && (s == null || s == PublicationStatus.RECEIVED)) {
+                Spacer(Modifier.width(8.dp))
+                StatusBadge(CaptainUrgency.label(triage.urgency), captainUrgencyTone(triage.urgency), filled = triage.urgency == "ALTA", modifier = Modifier.testTag("publications.item.urgencia"))
+            }
             if (s != null && s != PublicationStatus.RECEIVED) {
                 Spacer(Modifier.width(8.dp))
                 StatusBadge(s.label, s.tone)
@@ -608,6 +636,19 @@ internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = M
             )
         } else if (m != null) {
             Text(m.fullTitle(), style = Orvya.type.footnote, color = c.brandPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        triage?.let { t ->
+            val line = listOfNotNull(t.actLabel.nilIfBlank, t.summary.nilIfBlank).joinToString(": ")
+            val due = t.deadline?.date?.let { " Prazo sugerido: ${BR.date(it)}." } ?: ""
+            if (line.isNotEmpty() || due.isNotEmpty()) {
+                Text(
+                    "Captain · $line$due",
+                    style = Orvya.type.footnote,
+                    color = c.aiViolet,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         val excerpt = PubText.excerpt(p.content)
         Text(

@@ -39,7 +39,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import net.orvya.core.files.FilePreviewOverlay
 import net.orvya.core.files.rememberFilePreviewer
+import net.orvya.core.captain.rememberCaptainStatus
+import net.orvya.core.nav.AppRoute
+import net.orvya.core.nav.CaptainMention
 import net.orvya.core.nav.LocalNavigator
+import net.orvya.core.nav.rememberRouteOpener
 import net.orvya.core.nav.OrvyaScreen
 import net.orvya.core.nav.OrvyaSheet
 import net.orvya.core.nav.TopBarMenuButton
@@ -153,6 +157,7 @@ private fun MatterDetailContent(id: String, initialTab: String?, movementId: Str
     val readOnly = session.matterReadOnly
 
     val loader = rememberLoader(id) { svc.overview(id) }
+    val openRoute = rememberRouteOpener()
     var tab by remember { mutableStateOf(MatterTab.from(initialTab)) }
     var sheet by remember { mutableStateOf<MatterSheet?>(null) }
     var ask by remember { mutableStateOf<MatterAsk?>(null) }
@@ -292,7 +297,18 @@ private fun MatterDetailContent(id: String, initialTab: String?, movementId: Str
                 }
             }
 
+            // Captain: resumo (resposta única) e o chat com o processo citado; nunca em processo em segredo de justiça.
+            val captain = rememberCaptainStatus()
+            val captainOn = captain?.usable == true && m.judicialSecrecy != true
             val moreItems = buildList {
+                if (captainOn && captain?.feature("matters") == true) {
+                    add(MenuItem("Resumir processo", icon = "sparkles", testTag = "matters.detalhe.captain.resumir") { navigator.push { MatterCaptainSummaryView(m.id, m.title) } })
+                }
+                if (captainOn && captain?.feature("copilot") == true) {
+                    add(MenuItem("Perguntar ao Captain", icon = "bubble.left.and.text.bubble.right", testTag = "matters.detalhe.captain.perguntar") {
+                        openRoute(AppRoute.Captain(newChat = true, mention = CaptainMention("matter", m.id, m.title)))
+                    })
+                }
                 if (canChange) {
                     add(
                         MenuItem(

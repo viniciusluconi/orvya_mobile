@@ -106,7 +106,7 @@ internal fun PublicationDetailScreen(initialId: String, listContext: Publication
     var busy by remember { mutableStateOf<PublicationBulkAction?>(null) }
     var showAssign by remember { mutableStateOf(false) }
     var assignLocked by remember { mutableStateOf(false) }
-    var addType by remember { mutableStateOf<ActivityType?>(null) }
+    var addType by remember { mutableStateOf<PublicationActivityRequest?>(null) }
     var confirmComplete by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
     var confirmExclude by remember { mutableStateOf(false) }
@@ -316,6 +316,13 @@ internal fun PublicationDetailScreen(initialId: String, listContext: Publication
                             }
                         }
                     }
+                    PublicationCaptainSection(
+                        p = p,
+                        zone = zone,
+                        readOnly = readOnly,
+                        canCreate = { t -> session.member?.canCreateActivity(t) == true },
+                        onAdd = { type, prefill -> addType = PublicationActivityRequest(type, prefill) },
+                    )
                     MatterSection(
                         p = p,
                         readOnly = readOnly,
@@ -336,7 +343,7 @@ internal fun PublicationDetailScreen(initialId: String, listContext: Publication
                         suggestionsLoading = suggestionsLoading,
                         canCreate = { t -> session.member?.canCreateActivity(t) == true },
                         onAssign = { showAssign = true },
-                        onAdd = { addType = it },
+                        onAdd = { addType = PublicationActivityRequest(it) },
                     )
                     TextSection(p, zone, listContext?.query, highlight) { highlight = it }
                     ActionsSection(
@@ -370,9 +377,9 @@ internal fun PublicationDetailScreen(initialId: String, listContext: Publication
             }
         }
     }
-    OrvyaSheet(item = addType, onDismiss = { addType = null }) { type ->
+    OrvyaSheet(item = addType, onDismiss = { addType = null }) { request ->
         publication?.let { pub ->
-            PublicationActivitySheet(pub, type) { scope.launch { refreshQuietly() } }
+            PublicationActivitySheet(pub, request.type, request.prefill) { scope.launch { refreshQuietly() } }
         }
     }
     OrvyaDialog(

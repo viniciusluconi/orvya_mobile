@@ -1,0 +1,271 @@
+import Observation
+import OrvyaKit
+import SwiftUI
+
+/// Uma conversa com o Captain: as mensagens guardadas, a resposta que está chegando (eventos SSE), o campo de mensagem
+/// (texto, itens citados com @ e a habilidade do /) e as respostas aos cartões de confirmação.
+///
+/// Cuidados com as respostas (cada uma conta na franquia do escritório): o envio fica bloqueado enquanto uma resposta
+/// chega, nada é reenviado sozinho quando a conexão cai (a conversa é relida do servidor) e, sem internet, a mensagem
+/// volta para o campo, sem fila para enviar depois. O conteúdo da conversa nunca vai para logs.
+@MainActor
+@Observable
+final class CaptainChatModel {
+    private(set) var chat: CaptainChat?
+    private(set) var messages: [CaptainMessage] = []
+    private(set) var loading = false
+    private(set) var loadError: Error?
+    private(set) var streaming = false
+    /// Mensagem do Captain que está recebendo os eventos (nova ou a que continua depois de um cartão de confirmação).
+    private(set) var liveId: String?
+    /// Aviso acima do campo (sem conexão, teto do mês, falha do Captain).
+    var notice: String?
+    /// Escolhas nos cartões de confirmação ainda não enviadas (`callId` → confirmou).
+    private(set) var choices: [String: Bool] = [:]
+
+    // Campo de mensagem.
+    var text = ""
+    var mentions: [CaptainMention] = []
+    var skill: CaptainSkill?
+
+    @ObservationIgnored private let service: CaptainService
+    @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var stoppedByUser = false
+
+    static let liveKey = "captain-live"
+    static let maxMentions = 6
+
+    init(client: APIClient, chat: CaptainChat?) {
+        service = CaptainService(client: client)
+        self.chat = chat
+    }
+
+    var chatId: String? { chat?.id }
+    var canSend: Bool {
+        !streaming && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || skill != nil)
+    }
+
+    /// Última mensagem é do Captain e terminou: dá para gerar de novo.
+    var canRegenerate: Bool {
+        guard !streaming, chat != nil, let last = messages.last, !last.isUser else { return false }
+        return last.pendingApprovals.isEmpty
+    }
+
+    // MARK: - Carga
+
+    func load() async {
+        guard let id = chat?.id else { return }
+        loading = messages.isEmpty
+        defer { loading = false }
+        do {
+            let detail = try await service.chat(id: id)
+            chat = detail.chat
+            if !streaming { messages = detail.messages }
+            loadError = nil
+        } catch APIError.cancelled {
+        } catch {
+            if messages.isEmpty { loadError = error } else { notice = CaptainErrorText.message(error) }
+        }
+    }
+
+    func apply(draft: CaptainDraft?, skills: [CaptainSkill]) {
+        guard let draft else { return }
+        if let m = draft.mention, !mentions.contains(where: { $0.key == m.key }) { mentions.append(m) }
+        if let id = draft.skill { skill = skills.first { $0.id == id } }
+        if let t = draft.text, text.isEmpty { text = t }
+    }
+
+    func addMention(_ m: CaptainMention) {
+        guard mentions.count < Self.maxMentions, !mentions.contains(where: { $0.key == m.key }) else { return }
+        mentions.append(m)
+    }
+
+    func removeMention(_ m: CaptainMention) {
+        mentions.removeAll { $0.key == m.key }
+    }
+
+    // MARK: - Envio
+
+    func send() {
+        guard canSend else { return }
+        let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let sentMentions = mentions
+        let sentSkill = skill
+        let input = CaptainChatInput(chatId: chat?.id, content: content.isEmpty ? nil : content, mentions: sentMentions, skill: sentSkill?.id)
+        // A mensagem da pessoa aparece na hora; o servidor devolve a guardada no evento `start`.
+        let local = CaptainMessage(id: "local-\(UUID().uuidString)", role: "USER", content: content, mentions: sentMentions, skill: sentSkill?.id)
+        messages.append(local)
+        text = ""
+        mentions = []
+        skill = nil
+        startStream(service.send(input), liveFrom: nil, localUserId: local.id) { [weak self] in
+            // Falhou antes de começar (sem conexão, teto do mês): a mensagem volta para o campo, sem fila.
+            guard let self else { return }
+            self.messages.removeAll { $0.id == local.id }
+            if self.text.isEmpty {
+                self.text = content
+                self.mentions = sentMentions
+                self.skill = sentSkill
+            }
+        }
+    }
+
+    /// "Gerar de novo": refaz a última resposta (gasta outra resposta do Captain).
+    func regenerate() {
+        guard canRegenerate, let id = chat?.id else { return }
+        let removed = messages.last
+        if removed?.isUser == false { messages.removeLast() }
+        startStream(service.send(CaptainChatInput(chatId: id, content: nil, regenerate: true)), liveFrom: nil, localUserId: nil) { [weak self] in
+            if let removed { self?.messages.append(removed) }
+        }
+    }
+
+    /// Escolha num cartão de confirmação. Com todas as alterações da resposta escolhidas, a decisão vai ao servidor e a
+    /// mesma resposta continua (o que não foi confirmado conta como recusado).
+    func choose(_ approval: CaptainApproval, in message: CaptainMessage, approved: Bool) {
+        guard !streaming, let callId = approval.callId else { return }
+        choices[callId] = approved
+        let pending = message.pendingApprovals.compactMap(\.callId)
+        guard pending.allSatisfy({ choices[$0] != nil }) else { return }
+        let decisions = pending.map { CaptainDecision(callId: $0, approved: choices[$0] ?? false) }
+        for id in pending { choices[id] = nil }
+        startStream(service.decide(messageId: message.id, decisions: decisions), liveFrom: message.id, localUserId: nil, onEarlyFailure: nil)
+    }
+
+    func choice(for approval: CaptainApproval) -> Bool? {
+        approval.callId.flatMap { choices[$0] }
+    }
+
+    /// Parar: fecha a conexão; o servidor guarda a resposta até ali, como interrompida.
+    func stop() {
+        guard streaming else { return }
+        stoppedByUser = true
+        task?.cancel()
+    }
+
+    func cancelAll() {
+        task?.cancel()
+        task = nil
+    }
+
+    // MARK: - Eventos
+
+    private func startStream(_ stream: AsyncThrowingStream<CaptainStreamEvent, Error>, liveFrom existingId: String?, localUserId: String?,
+                             onEarlyFailure: (@MainActor @Sendable () -> Void)?) {
+        notice = nil
+        streaming = true
+        stoppedByUser = false
+        if let existingId {
+            liveId = existingId
+        } else {
+            liveId = Self.liveKey
+            messages.append(CaptainMessage(id: Self.liveKey, role: "ASSISTANT", content: "", status: "STREAMING"))
+        }
+        task = Task { [weak self] in
+            var started = existingId != nil
+            do {
+                for try await event in stream {
+                    guard let self else { return }
+                    if case .start = event { started = true }
+                    self.handle(event, localUserId: localUserId)
+                }
+                self?.finishStream()
+            } catch {
+                guard let self else { return }
+                let userStopped = self.stoppedByUser
+                if !started, !userStopped {
+                    self.messages.removeAll { $0.id == Self.liveKey }
+                    onEarlyFailure?()
+                    self.notice = CaptainErrorText.message(error)
+                    self.finishStream()
+                    return
+                }
+                self.finishStream()
+                if !userStopped {
+                    self.notice = Self.midStreamMessage(error)
+                }
+                // A resposta fica guardada no servidor (inteira ou até onde foi): relê sem pedir de novo.
+                try? await Task.sleep(for: .milliseconds(userStopped ? 1200 : 400))
+                await self.load()
+            }
+        }
+    }
+
+    private static func midStreamMessage(_ error: Error) -> String {
+        if let api = error as? APIError, case .network = api {
+            return "A conexão caiu. A conversa foi atualizada com o que o Captain já guardou."
+        }
+        return CaptainErrorText.message(error)
+    }
+
+    private func finishStream() {
+        streaming = false
+        if let liveId, liveId == Self.liveKey {
+            // Sem `done` (parada ou queda): a resposta parcial fica marcada como interrompida até a releitura.
+            if let i = messages.firstIndex(where: { $0.id == liveId }) {
+                if messages[i].content.isEmpty && messages[i].parts.isEmpty { messages.remove(at: i) } else { messages[i].status = "STOPPED" }
+            }
+        }
+        liveId = nil
+        task = nil
+    }
+
+    private func handle(_ event: CaptainStreamEvent, localUserId: String?) {
+        switch event {
+        case let .start(chat, message):
+            if let chat { self.chat = chat }
+            if let message, let localUserId, let i = messages.firstIndex(where: { $0.id == localUserId }) { messages[i] = message }
+        case let .text(chunk):
+            mutateLive { m in
+                if let last = m.parts.indices.last, m.parts[last].type == "text" {
+                    m.parts[last].text = (m.parts[last].text ?? "") + chunk
+                } else {
+                    m.parts.append(CaptainPart(type: "text", text: chunk))
+                }
+                m.content += chunk
+            }
+        case let .tool(index, name, label):
+            mutateLive { m in
+                let part = CaptainPart(type: "tool", name: name, label: label)
+                if index < m.parts.count { m.parts[index] = part } else { m.parts.append(part) }
+            }
+        case let .toolDone(index, summary):
+            mutateLive { m in
+                if index < m.parts.count { m.parts[index].summary = summary }
+            }
+        case let .proposal(p):
+            mutateLive { $0.proposals.append(p) }
+        case let .approval(index, summary, approval):
+            mutateLive { m in
+                if index < m.parts.count {
+                    m.parts[index].approval = approval
+                    m.parts[index].summary = summary
+                } else {
+                    m.parts.append(CaptainPart(type: "tool", label: approval.title, summary: summary, approval: approval))
+                }
+            }
+        case let .done(message, chat):
+            replaceLive(with: message)
+            if let chat { self.chat = chat }
+        case let .failed(message, _, assistant):
+            if let assistant { replaceLive(with: assistant) }
+            notice = message
+        }
+    }
+
+    private func mutateLive(_ change: (inout CaptainMessage) -> Void) {
+        guard let liveId, let i = messages.firstIndex(where: { $0.id == liveId }) else { return }
+        change(&messages[i])
+    }
+
+    private func replaceLive(with message: CaptainMessage) {
+        if let liveId, let i = messages.firstIndex(where: { $0.id == liveId }) {
+            messages[i] = message
+        } else if let i = messages.firstIndex(where: { $0.id == message.id }) {
+            messages[i] = message
+        } else {
+            messages.append(message)
+        }
+        liveId = message.id
+    }
+}
