@@ -51,7 +51,8 @@ class EndToEndTest {
             rule.screenshot("e2e-05-publicacoes")
             rule.onNodeWithTag("tab.menu").performClick()
         }
-        val modules = listOf("alerts", "contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "captain", "admin")
+        // O Captain não fica no Menu (abre pelo botão da barra de baixo, desde 11/12/2026).
+        val modules = listOf("alerts", "contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "admin")
         modules.forEachIndexed { i, m ->
             val found = runCatching { rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("more.$m")) }.isSuccess
             if (found && rule.exists("more.$m")) {

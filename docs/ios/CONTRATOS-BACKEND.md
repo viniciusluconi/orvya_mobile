@@ -74,18 +74,19 @@ O app passou a usar as rotas do Captain que o web já usava (`backend/app/Module
 
 | Rota | Uso no app |
 | --- | --- |
-| `GET /captain/status` | lida a cada troca de conta ou escritório (`CaptainStore`): mostra o botão do Captain no topo das abas, o item do Menu e os botões dos detalhes só com `available` e `canUse` |
-| `GET /captain/publications/triage?ids=a,b` | urgência, resumo e vencimento sugerido na lista de Publicações, sem gastar resposta |
+| `GET /captain/status` | lida a cada troca de conta ou escritório (`CaptainStore`): mostra o emblema do Captain na barra inferior e os botões dos detalhes com `available` e `canUse` (ou com os créditos acabados, `credits.blocked`, para o aviso); desde a 2.6.0 traz `credits {total, used, left, low, blocked}`: avisos de créditos acabando e acabados no chat e o consumo do mês na folha Conversas, para todos |
+| `GET /captain/publications/triage?ids=a,b` | urgência, ato, resumo e "prazo sugerido até" na lista de Publicações (numa caixa roxa clara), sem gastar créditos |
 | `GET /captain/publications/{id}/triage` | seção Captain da página da publicação (resumo, ato, providência, prazo calculado, pontos de atenção); `CAPTAIN_SECRECY` esconde o Captain |
-| `POST /captain/tasks/publications/{id}` | "Resumir e sugerir prazo" quando não há triagem (gasta 1 resposta, com confirmação) |
-| `POST /captain/tasks/matters/{id}` | "Resumir processo" (gasta 1 resposta, com confirmação) |
+| `POST /captain/tasks/publications/{id}` | "Resumir e sugerir prazo" quando não há triagem (usa créditos do mês, com confirmação) |
+| `POST /captain/tasks/matters/{id}` | "Resumir processo" (usa créditos do mês, com confirmação) |
 | `GET /captain/chat/config`, `GET /captain/chat/mentions` | habilidades do `/` (atalhos acima do teclado) e a busca do `@` |
 | `GET/PATCH/DELETE /captain/chats[/{id}]` | lista de conversas (fixar, renomear, excluir) e a releitura ao voltar ao app |
-| `POST /captain/chat/messages`, `POST /captain/chat/messages/{id}/decide` | resposta em tempo real (SSE: `start`, `text`, `tool`, `tool_done`, `proposal`, `approval`, `done`, `error`), lida por `APIClient.lines` (`URLSession.bytes`) |
-| `GET /captain/account` | administradores: "N de M respostas do mês" na lista de conversas |
+| `POST /captain/chat/messages`, `POST /captain/chat/messages/{id}/decide` | resposta em tempo real (SSE: `start`, `text`, `tool`, `tool_done`, `proposal`, `approval`, `done`, `chat` (o título automático da conversa nova, depois do `done`), `error`), lida por `APIClient.lines` (`URLSession.bytes`); o corpo leva `deep: true` com a análise profunda (o "+" do campo, a folha de habilidades ou "/analisar") |
 
-Cuidados: o envio fica bloqueado enquanto a resposta chega; o "Parar" fecha a conexão e o servidor guarda a resposta até ali; queda de conexão não reenvia, relê a conversa; sem internet, a mensagem volta para o campo (sem fila); nada do chat vai para logs; a conversa fica coberta na troca de apps; créditos extras não são vendidos no app (só o aviso de que a contratação é no web).
+Cuidados: o envio fica bloqueado enquanto a resposta chega; o "Parar" fecha a conexão e o servidor guarda a resposta até ali; queda de conexão não reenvia, relê a conversa; sem internet, a mensagem volta para o campo (sem fila); nada do chat vai para logs; a conversa fica coberta na troca de apps; o app não vende créditos (a 2.6.0 do web também não: o administrador só define um teto de créditos, no web); acabados os do mês, o Captain volta no dia 1º.
 
 Push das publicações urgentes: quando a triagem automática marca urgência `ALTA`, o servidor cria um aviso da categoria Publicações com o `link` `/app/publications/{id}`, que o app já abre; o texto do push não traz o conteúdo da publicação.
 
-Testes: `CaptainTests` (OrvyaKit: decodificação, eventos SSE, erro antes da resposta).
+O `GET /captain/account` (consumo do escritório em créditos, administradores) não é usado no app desde a 2.6.0: os créditos do mês vêm na situação, para todos.
+
+Testes: `CaptainTests` (OrvyaKit: decodificação, créditos, `deep`, eventos SSE com o `chat`, erro antes da resposta).

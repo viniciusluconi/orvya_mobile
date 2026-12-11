@@ -1,6 +1,5 @@
 package net.orvya.feature.activities
 
-import net.orvya.core.captain.CaptainTopBarButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -339,8 +338,7 @@ internal fun AgendaScreen(
         title = barTitle,
         leading = if (tabRoot) ({ BarLogo() }) else null,
         actions = {
-            // À direita: o Captain (na raiz da aba), filtros e adicionar.
-            if (tabRoot) CaptainTopBarButton()
+            // À direita: filtros e adicionar (o Captain abre pelo botão da barra de baixo).
             TopBarIconButton(
                 OrvyaIcon.filter,
                 if (filters.activeCount > 0) "Filtros da agenda (${filters.activeCount})" else "Filtros da agenda",

@@ -53,6 +53,8 @@ class CaptainTest {
         assertFalse(s.feature("triage"))
         val admins = decode<CaptainStatus>("""{"available":true,"ready":true,"canUse":false,"features":{},"reason":"Só os administradores do escritório usam o Captain."}""")
         assertFalse(admins.usable)
+        assertFalse("sem créditos no status: some como antes", admins.visible)
+        assertNull(admins.credits)
 
         val c = decode<CaptainChatConfig>(
             """{"status":{"available":true,"ready":true,"canUse":true,"features":{}},"skills":[{"id":"resumo","label":"Resumir processo","group":"Processos e agenda","description":"Situação atual.","mention":"matter","placeholder":"Cite o processo com @"},{"id":"agenda","label":"Minha semana","group":"Processos e agenda","description":"","mention":null,"placeholder":""}],"mentionTypes":["matter","contact"]}""",
@@ -61,6 +63,67 @@ class CaptainTest {
         assertEquals("matter", c.skills[0].mention)
         assertNull(c.skills[1].mention)
         assertEquals(listOf("matter", "contact"), c.mentionTypes)
+    }
+
+    @Test
+    fun creditsInStatusAndAccount() {
+        val low = decode<CaptainStatus>(
+            """{"available":true,"ready":true,"canUse":true,"features":{},"credits":{"total":500,"used":412.5,"left":87.5,"low":true,"blocked":false},"reason":null}""",
+        )
+        assertTrue(low.visible && low.usable && low.canRun("copilot"))
+        val c = low.credits!!
+        assertEquals(500.0, c.total, 0.0)
+        assertEquals(87.5, c.left, 0.0)
+        assertTrue(c.low)
+        assertFalse(low.blocked)
+        assertEquals(0.825f, c.usedFraction, 0.0001f)
+        assertEquals(
+            "Restam 87,5 dos 500 créditos do Captain neste mês. Quando acabarem, ele volta a responder no dia 1º.",
+            CaptainCreditsFormat.lowWarning(c),
+        )
+        assertEquals("412,5 de 500 créditos usados neste mês", CaptainCreditsFormat.usage(c))
+
+        // Sem créditos: canUse vem falso, mas o Captain continua à vista (com o aviso e o campo travado).
+        val blocked = decode<CaptainStatus>(
+            """{"available":true,"ready":true,"canUse":false,"features":{},"credits":{"total":500,"used":500.004,"left":0,"low":true,"blocked":true},"reason":"Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês."}""",
+        )
+        assertTrue(blocked.visible)
+        assertTrue(blocked.blocked)
+        assertFalse(blocked.usable)
+        assertFalse(blocked.canRun("copilot"))
+        assertEquals(1f, blocked.credits!!.usedFraction, 0f)
+        assertFalse(decode<CaptainStatus>("""{"available":false,"credits":{"blocked":true}}""").visible)
+
+        // Números como texto (servidor que manda decimal entre aspas) também entram.
+        assertEquals(12.25, decode<CaptainCredits>("""{"total":"20","used":"12.25","left":7.75}""").used, 0.0)
+
+        // `captain/account` novo (créditos) e o antigo (respostas): os dois decodificam.
+        val account = decode<CaptainAccountView>(
+            """{"available":true,"ready":true,"features":{},"members":"ALL","monthlyCreditLimit":300,"usage":{"month":"2026-12","actions":38,"planCredits":500,"total":300,"used":120.5,"left":179.5,"low":false,"blocked":false}}""",
+        )
+        assertEquals(300.0, account.monthlyCreditLimit!!, 0.0)
+        assertEquals(500.0, account.usage!!.planCredits, 0.0)
+        assertEquals(179.5, account.usage!!.credits.left, 0.0)
+        val old = decode<CaptainAccountView>("""{"available":true,"monthlyActionLimit":null,"usage":{"month":"2026-11","actions":38,"includedActions":100,"extraActions":0}}""")
+        assertEquals(38, old.usage!!.actions)
+        assertNull(old.monthlyCreditLimit)
+        assertEquals(0.0, old.usage!!.total, 0.0)
+    }
+
+    @Test
+    fun creditsFormat() {
+        assertEquals("12", CaptainCreditsFormat.number(12.0))
+        assertEquals("3,5", CaptainCreditsFormat.number(3.5))
+        assertEquals("3,5", CaptainCreditsFormat.number(3.59))
+        assertEquals("0,3", CaptainCreditsFormat.number(0.1 + 0.2))
+        assertEquals("2,3", CaptainCreditsFormat.number(2.3))
+        assertEquals("0", CaptainCreditsFormat.number(0.04))
+        assertEquals("1.250", CaptainCreditsFormat.number(1250.0))
+        assertEquals("1 crédito", CaptainCreditsFormat.credits(1.0))
+        assertEquals("1 crédito", CaptainCreditsFormat.credits(1.04))
+        assertEquals("1,5 créditos", CaptainCreditsFormat.credits(1.5))
+        assertEquals("0 créditos", CaptainCreditsFormat.credits(0.0))
+        assertEquals("87,5 créditos", CaptainCreditsFormat.credits(87.5))
     }
 
     @Test
@@ -142,9 +205,18 @@ class CaptainTest {
         assertNull(CaptainEvent.parse(ServerSentEvent("text", "não é json")))
         val e = CaptainEvent.parse(ServerSentEvent("error", """{"message":"Teto do mês.","code":"PLAN_LIMIT_REACHED","assistant":null}""")) as CaptainEvent.Error
         assertEquals("PLAN_LIMIT_REACHED", e.code)
-        assertTrue(e.message.contains("pelo computador"))
+        assertEquals("Teto do mês.", e.message)
         val ap = CaptainEvent.parse(ServerSentEvent("approval", """{"index":2,"summary":"Aguardando","approval":{"state":"requested","title":"Criar prazo","changes":[]}}""")) as CaptainEvent.Approval
         assertEquals(2, ap.index)
+        // O título automático da conversa nova (web 2.6.0), depois do `done`.
+        val titled = CaptainEvent.parse(ServerSentEvent("chat", """{"chat":{"id":"c1","title":"Prazos da semana","pinned":false}}""")) as CaptainEvent.Chat
+        assertEquals("c1", titled.chat.id)
+        assertEquals("Prazos da semana", titled.chat.title)
+        assertNull("sem a conversa, fica de fora", CaptainEvent.parse(ServerSentEvent("chat", """{"chat":null}""")))
+        assertNull(CaptainEvent.parse(ServerSentEvent("chat", """{}""")))
+        // Sem o texto do servidor, o motivo dos créditos que acabaram.
+        val noCredits = CaptainEvent.parse(ServerSentEvent("error", """{"code":"PLAN_LIMIT_REACHED"}""")) as CaptainEvent.Error
+        assertTrue(noCredits.message.startsWith(CaptainCreditsFormat.BLOCKED))
     }
 
     @Test
@@ -158,20 +230,38 @@ class CaptainTest {
             append("event: proposal\ndata: {\"proposal\":{\"type\":\"TASK\",\"title\":\"Ligar\"}}\n\n")
             append("event: keepalive\ndata: {}\n\n")
             append("event: done\ndata: {\"message\":{\"id\":\"m2\",\"role\":\"ASSISTANT\",\"content\":\"Olá, Carla.\",\"status\":\"OK\"},\"chat\":{\"id\":\"c1\",\"title\":\"Oi\"}}\n\n")
+            append("event: chat\ndata: {\"chat\":{\"id\":\"c1\",\"title\":\"Saudação à Carla\"}}\n\n")
         }
         routes["POST /captain/chat/messages"] = { req ->
             assertEquals("tok", req.getHeader("X-CSRF-Token"))
             assertTrue(req.getHeader("Cookie")!!.contains("orvya_sid=sid"))
             val sent = req.body.readUtf8()
             assertTrue(sent, sent.contains("\"content\":\"Oi\"") && sent.contains("\"skill\":\"agenda\"") && sent.contains("\"type\":\"matter\""))
+            assertFalse("Análise profunda desligada não vai no corpo: $sent", sent.contains("deep"))
             MockResponse().setResponseCode(200).addHeader("Content-Type", "text/event-stream").setBody(body)
         }
         val events = CaptainService(client()).send(CaptainSend(content = "Oi", skill = "agenda", mentions = listOf(CaptainMentionRef("matter", "mt1")))).toList()
-        assertEquals(7, events.size)
+        assertEquals(8, events.size)
         assertEquals("c1", (events[0] as CaptainEvent.Start).chat?.id)
         assertEquals("Olá, Carla.", events.filterIsInstance<CaptainEvent.Text>().joinToString("") { it.text })
         assertEquals("2 resultados", (events[2] as CaptainEvent.ToolDone).summary)
-        assertEquals("m2", (events.last() as CaptainEvent.Done).message?.id)
+        assertEquals("m2", (events[6] as CaptainEvent.Done).message?.id)
+        assertEquals("Saudação à Carla", (events.last() as CaptainEvent.Chat).chat.title)
+    }
+
+    @Test
+    fun deepAnalysisGoesInTheBodyOnlyWhenOn() = runBlocking {
+        val bodies = mutableListOf<String>()
+        routes["POST /captain/chat/messages"] = { req ->
+            bodies += req.body.readUtf8()
+            MockResponse().setResponseCode(200).addHeader("Content-Type", "text/event-stream").setBody("event: done\ndata: {}\n\n")
+        }
+        val svc = CaptainService(client())
+        svc.send(CaptainSend(chatId = "c1", content = "Analise o processo", deep = true)).toList()
+        svc.send(CaptainSend(chatId = "c1", content = "E agora?")).toList()
+        assertTrue(bodies[0], bodies[0].contains("\"deep\":true"))
+        assertFalse(bodies[1], bodies[1].contains("deep"))
+        assertEquals("""{"chatId":"c1","content":"Analise o processo","deep":true}""", OrvyaJson.encodeToString(CaptainSend.serializer(), CaptainSend(chatId = "c1", content = "Analise o processo", deep = true)))
     }
 
     @Test
@@ -242,7 +332,21 @@ class CaptainMarkdownTest {
         val cards = (b[5] as CaptainMarkdown.Block.Cards).cards
         assertEquals(2, cards.size)
         assertEquals("Prazo: [Réplica](?activity=a1)", cards[0].title)
+        assertEquals("Prazo", cards[0].kind)
+        assertEquals("[Réplica](?activity=a1)", cards[0].name)
+        assertEquals("Processo", cards[1].kind)
         assertEquals("Quando" to "**Hoje, 17h40**", cards[0].rows[0])
+        // Sem "Tipo:" na primeira linha (ou com link antes dos dois-pontos), o nome é a linha toda.
+        val plain = CaptainMarkdown.Card("[Silva x Souza](/app/matters/m1): ativo", emptyList())
+        assertEquals("", plain.kind)
+        assertEquals(plain.title, plain.name)
+        // Linhas como no `parseItemBlock` do web: marcador de lista sai; sem "Rótulo: " (dois-pontos e espaço), observação.
+        val item = (CaptainMarkdown.parse("```orvya\n- Contato: [Maria](/app/contacts/c1)\n- Telefone: (11) 99999-0000\nhttps://orvya.net/x\nHorário:14h\n```")[0]
+            as CaptainMarkdown.Block.Cards).cards.single()
+        assertEquals("Contato", item.kind)
+        assertEquals("Telefone" to "(11) 99999-0000", item.rows[0])
+        assertEquals("" to "https://orvya.net/x", item.rows[1])
+        assertEquals("" to "Horário:14h", item.rows[2])
         assertTrue(b[6] is CaptainMarkdown.Block.Paragraph)
     }
 

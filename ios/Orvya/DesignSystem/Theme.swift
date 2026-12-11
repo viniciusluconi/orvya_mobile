@@ -37,6 +37,16 @@ extension Color {
     static let orvyaIcon = Color(uiColor: .orvyaIcon)
     /// Estrela de importante (o `priority-gold` do web).
     static let orvyaGold = Color(uiColor: .orvyaGold)
+    /// Roxo do Captain nos textos, links e ícones.
+    static let captainAccent = Color(uiColor: .captainAccent)
+    /// Roxo do Captain no fundo das ações (enviar, botões principais do chat).
+    static let captainAction = Color(uiColor: .captainAction)
+    /// Fundo roxo suave dos blocos do Captain (triagem da publicação, resumo do processo).
+    static let captainBlock = Color(uiColor: .captainBlock)
+    /// Borda dos blocos e cartões do Captain.
+    static let captainBlockBorder = Color(uiColor: .captainBlockBorder)
+    /// Roxo claro das pílulas do Captain.
+    static let captainSoft = Color(uiColor: .captainSoft)
 }
 
 /// As mesmas cores para o UIKit (barras de navegação, de ferramentas e de abas), com o par do tema escuro.
@@ -52,6 +62,14 @@ extension UIColor {
     static var orvyaIcon: UIColor { orvyaDynamic(light: 0x565656, dark: 0xB4B4B4) }
     static var orvyaGold: UIColor { orvyaDynamic(light: 0xF5B000, dark: 0xFFC21A) }
     static var orvyaBrandLink: UIColor { orvyaDynamic(light: 0x1E6FD9, dark: 0x5AA2FF) }
+
+    // Captain (tokens identity.captain-*), como o `.captain-chat` e o `.captain-card` do web: o roxo dos textos e ícones,
+    // o das ações (fundo do enviar, botões principais), o fundo roxo suave dos blocos e a borda deles.
+    static var captainAccent: UIColor { orvyaDynamic(light: 0x4F46E5, dark: 0xA5B4FC) }
+    static var captainAction: UIColor { orvyaDynamic(light: 0x4F46E5, dark: 0x6366F1) }
+    static var captainBlock: UIColor { orvyaDynamic(light: 0xEEF2FF, dark: 0x272840) }
+    static var captainBlockBorder: UIColor { orvyaDynamic(light: 0xC7D2FE, dark: 0x4F5377) }
+    static var captainSoft: UIColor { orvyaDynamic(light: 0xE0E7FF, dark: 0x31325A) }
 
     private static func orvyaDynamic(light: UInt32, dark: UInt32) -> UIColor {
         UIColor { traits in

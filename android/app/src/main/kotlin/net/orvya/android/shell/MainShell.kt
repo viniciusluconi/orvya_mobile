@@ -138,8 +138,9 @@ fun MainShell() {
         if (!chrome.tabBarHidden) {
             TabBar(
                 tabs, router.tab, unread = AlertsBadge.unread, publications = publicationsBadgeCount,
-                // O Captain na barra de abas: abre direto numa conversa nova (as conversas ficam a um toque no chat).
-                onCaptain = if (captainStatus?.usable == true) ({ router.present(AppRoute.Captain(newChat = true)) }) else null,
+                // O Captain na barra de abas, a única entrada fora dos detalhes: abre direto numa conversa nova (as
+                // conversas ficam a um toque no chat). Aparece também sem créditos no mês (o chat mostra o aviso).
+                onCaptain = if (captainStatus?.visible == true) ({ router.present(AppRoute.Captain(newChat = true)) }) else null,
             ) { router.select(it) }
         }
     }
@@ -217,23 +218,20 @@ private fun TabBar(
 }
 
 /**
- * O Captain na barra, como item comum antes do Menu (igual ao iPhone): a marca no estilo dos outros ícones e o nome. Abre
- * direto uma conversa nova, em branco; nunca fica como a aba escolhida.
+ * O Captain na barra, antes do Menu (igual ao iPhone): só o emblema, sem o nome, no degradê roxo do Captain e sempre roxo
+ * (não muda com a aba escolhida), no meio da altura da barra. Abre direto uma conversa nova, em branco; nunca fica como a
+ * aba escolhida. Rótulo de acessibilidade "Captain".
  */
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.CaptainTabItem(onClick: () -> Unit) {
-    val c = Orvya.colors
-    Column(
+    Box(
         Modifier.weight(1f).height(56.dp)
             .semantics(mergeDescendants = true) { contentDescription = "Captain" }
             .testTag("tab.captain")
             .pressDim { onClick() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { net.orvya.core.ui.CaptainMark(24.dp, color = c.graphite) }
-        Spacer(Modifier.height(3.dp))
-        Text("Captain", style = Orvya.type.caption2.w(FontWeight.Medium), color = c.graphite, maxLines = 1)
+        net.orvya.core.ui.CaptainEmblemMark(30.dp)
     }
 }
 
@@ -250,7 +248,6 @@ fun OfficeMenuView() {
     val me = session.me
     val member = session.member
     val tabItems = AppTab.entries.filter { it != AppTab.MENU && it != AppTab.ALERTS && it in router.availableTabs }
-    val captain = rememberCaptainStatus()
     val items = buildList {
         add(AppDestination.CONTACTS)
         add(AppDestination.DOCUMENTS)
@@ -262,8 +259,6 @@ fun OfficeMenuView() {
         } else if (member?.can(OfficeAction.HONORARIES_ACCESS) == true && me?.feature("billing") == true) {
             add(AppDestination.HONORARIES)
         }
-        // O Captain fica no lugar da antiga Análise com IA (saiu do servidor em 01/12/2026), com o Captain liberado.
-        if (captain?.usable == true) add(AppDestination.CAPTAIN)
         if (member?.can(OfficeAction.ADMIN_ACCESS) == true) add(AppDestination.ADMIN)
     }
     OrvyaScreen(
@@ -301,17 +296,9 @@ fun OfficeMenuView() {
             }
             items.forEach { d ->
                 item(key = d.module) {
-                    if (d == AppDestination.CAPTAIN) {
-                        // Como o item do menu lateral do web: a marca do Captain e "Experimente o Captain" em degradê.
-                        MenuRow(
-                            "Experimente o Captain", d.icon, Modifier.testTag("more.${d.module}"),
-                            iconContent = { net.orvya.core.ui.CaptainMark(26.dp) },
-                            titleContent = { net.orvya.core.ui.CaptainWordmark("Experimente o Captain", Orvya.type.body) },
-                        ) { router.present(AppRoute.Module(d.module)) }
-                    } else {
-                        MenuRow(d.title, d.icon, Modifier.testTag("more.${d.module}"), drawable = if (d == AppDestination.CALCULATIONS) CoreR.drawable.icon_calculator else null) {
-                            router.present(AppRoute.Module(d.module))
-                        }
+                    // O Captain não fica no Menu (revisão 3, 11/12/2026): abre pelo botão da barra de baixo.
+                    MenuRow(d.title, d.icon, Modifier.testTag("more.${d.module}"), drawable = if (d == AppDestination.CALCULATIONS) CoreR.drawable.icon_calculator else null) {
+                        router.present(AppRoute.Module(d.module))
                     }
                 }
             }

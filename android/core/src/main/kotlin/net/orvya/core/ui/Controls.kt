@@ -117,7 +117,8 @@ fun Modifier.pressDim(enabled: Boolean = true, role: Role = Role.Button, onClick
 
 // MARK: - Botões em pílula
 
-enum class PillKind { PRIMARY, SECONDARY, DANGER }
+/** `CAPTAIN`: o principal no roxo do Captain (os botões dos cartões do chat do Captain). */
+enum class PillKind { PRIMARY, SECONDARY, DANGER, CAPTAIN }
 
 /**
  * Botão em pílula em largura total (`.orvyaPrimary`, `.orvyaSecondary`, `.orvyaDanger` do iOS): principal em Azul Profundo e
@@ -168,6 +169,7 @@ fun PillButton(
         PillKind.SECONDARY -> c.soft
         PillKind.PRIMARY -> if (enabled) c.buttonPrimary else c.disabled
         PillKind.DANGER -> if (enabled) c.statusDanger else c.disabled
+        PillKind.CAPTAIN -> if (enabled) CaptainColors.button() else c.disabled
     }
     val fg = when (kind) {
         PillKind.SECONDARY -> if (enabled) c.brandPrimary else c.graphite
@@ -315,6 +317,8 @@ fun OrvyaTextInput(
     autoCorrect: Boolean = !secure && keyboardType != KeyboardType.Email,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     textColor: Color = Orvya.colors.ink,
+    cursorColor: Color = Orvya.colors.brandPrimary,
+    placeholderMaxLines: Int? = null,
 ) {
     val c = Orvya.colors
     BasicTextField(
@@ -326,7 +330,7 @@ fun OrvyaTextInput(
         minLines = minLines,
         maxLines = maxLines,
         textStyle = style.copy(color = if (enabled) textColor else c.graphite),
-        cursorBrush = SolidColor(c.brandPrimary),
+        cursorBrush = SolidColor(cursorColor),
         visualTransformation = if (secure) PasswordVisualTransformation() else visualTransformation,
         keyboardOptions = KeyboardOptions(
             capitalization = if (keyboardType == KeyboardType.Email || secure) KeyboardCapitalization.None else capitalization,
@@ -338,7 +342,12 @@ fun OrvyaTextInput(
         keyboardActions = KeyboardActions(onAny = { onImeAction?.invoke() ?: defaultKeyboardAction(imeAction) }),
         decorationBox = { inner ->
             Box(contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) Text(placeholder, style = style, color = c.graphite, maxLines = if (singleLine) 1 else 3)
+                if (value.isEmpty()) {
+                    Text(
+                        placeholder, style = style, color = c.graphite, maxLines = placeholderMaxLines ?: if (singleLine) 1 else 3,
+                        overflow = if (placeholderMaxLines != null) TextOverflow.Ellipsis else TextOverflow.Clip,
+                    )
+                }
                 inner()
             }
         },

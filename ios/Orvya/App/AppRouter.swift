@@ -131,7 +131,7 @@ enum AppRoute: Hashable {
     case invoice(id: String)
     /// Conversa do Atendimento do Super Admin (push de mensagem nova e link `/superadmin/support?conversation=`).
     case supportConversation(id: String)
-    /// Chat do Captain (botão do topo das abas, Menu e "Perguntar ao Captain" nos detalhes), com o rascunho do item.
+    /// Chat do Captain (o emblema da barra inferior e "Perguntar ao Captain" nos detalhes), com o rascunho do item.
     case captain(CaptainDraft?)
     case module(String)
 

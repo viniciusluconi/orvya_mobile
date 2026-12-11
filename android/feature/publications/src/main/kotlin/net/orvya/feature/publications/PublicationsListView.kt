@@ -1,12 +1,11 @@
 package net.orvya.feature.publications
 
-import net.orvya.core.captain.CaptainTopBarButton
 import net.orvya.kit.nilIfBlank
 import net.orvya.kit.CaptainUrgency
 import net.orvya.kit.CaptainTriageSummary
 import net.orvya.kit.CaptainService
 import net.orvya.core.captain.rememberCaptainStatus
-import net.orvya.core.nav.isTabRoot
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,8 +33,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -215,14 +217,14 @@ internal fun PublicationsListScreen() {
     LaunchedEffect(status) { if (!selectable && selecting) selecting = false }
     HideTabBar(selecting)
 
-    // Triagem guardada do Captain (urgência e resumo), lida sem gastar resposta para as publicações carregadas; falha ou
-    // Captain indisponível deixam a lista como sempre.
+    // Triagem guardada do Captain (urgência e resumo), lida sem gastar créditos para as publicações carregadas (também sem
+    // créditos no mês); falha ou Captain indisponível deixam a lista como sempre.
     val captain = rememberCaptainStatus()
     var triages by remember(session.contextVersion) { mutableStateOf<Map<String, CaptainTriageSummary>>(emptyMap()) }
     var triageAsked by remember(session.contextVersion) { mutableStateOf<Set<String>>(emptySet()) }
     val loadedIds = loader.items.map { it.id }
-    LaunchedEffect(loadedIds, captain?.usable) {
-        if (captain?.usable != true) return@LaunchedEffect
+    LaunchedEffect(loadedIds, captain?.visible) {
+        if (captain?.visible != true) return@LaunchedEffect
         val missing = loadedIds.filter { it !in triageAsked }
         if (missing.isEmpty()) return@LaunchedEffect
         triageAsked = triageAsked + missing
@@ -355,7 +357,6 @@ internal fun PublicationsListScreen() {
 
     OrvyaScreen(
         title = "Publicações",
-        leading = if (isTabRoot()) ({ CaptainTopBarButton() }) else null,
         search = if (allowed && counts?.isEmpty == false) ScreenSearch(searchText, { searchText = it }, "Buscar publicações", onSubmit = { query = searchText.trim() }) else null,
         actions = {
             if (allowed) {
@@ -604,6 +605,48 @@ private fun confirmMessage(action: PublicationBulkAction, count: Int): String {
     return if (count > 1) "Elas ficarão na aba Dispensadas e poderão ser restauradas." else "Ela ficará na aba Dispensadas e poderá ser restaurada."
 }
 
+/**
+ * Resumo da triagem do Captain na linha da lista, numa caixinha roxa suave (cantos 8, respiro 8): a marca, o ato em peso
+ * médio, " · prazo sugerido até dd/mm" no roxo do Captain e o resumo em cinza (até 2 linhas).
+ */
+@Composable
+private fun CaptainTriageBox(t: CaptainTriageSummary) {
+    val c = Orvya.colors
+    val act = t.actLabel.nilIfBlank
+    val due = t.deadline?.date
+    val summary = t.summary.nilIfBlank
+    if (act == null && due == null && summary == null) return
+    val purple = net.orvya.core.ui.CaptainColors.accent()
+    val spoken = listOfNotNull(act, due?.let { "prazo sugerido até ${BR.date(it)}" }, summary).joinToString(". ")
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+    Row(
+        Modifier.fillMaxWidth().background(net.orvya.core.ui.CaptainColors.soft(), shape).padding(8.dp)
+            .clearAndSetSemantics { contentDescription = "Captain: $spoken" }.testTag("publications.item.captain"),
+        verticalAlignment = Alignment.Top,
+    ) {
+        net.orvya.core.ui.CaptainMark(14.dp, Modifier.padding(top = 2.dp))
+        Spacer(Modifier.width(6.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (act != null || due != null) {
+                Text(
+                    buildAnnotatedString {
+                        act?.let { withStyle(SpanStyle(fontWeight = FontWeight.Medium, color = c.ink)) { append(it) } }
+                        due?.let {
+                            withStyle(SpanStyle(color = purple)) {
+                                append((if (act != null) " · prazo sugerido até " else "Prazo sugerido até ") + BR.format(it, "dd/MM"))
+                            }
+                        }
+                    },
+                    style = Orvya.type.footnote,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            summary?.let { Text(it, style = Orvya.type.footnote, color = c.graphite, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+        }
+    }
+}
+
 /** Linha da lista: data, diário, processo (vinculado ou sugerido), situação, trecho e atividades criadas. */
 @Composable
 internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = Modifier, triage: CaptainTriageSummary? = null) {
@@ -639,25 +682,7 @@ internal fun PublicationRow(p: Publication, zone: ZoneId, modifier: Modifier = M
         } else if (m != null) {
             Text(m.fullTitle(), style = Orvya.type.footnote, color = c.brandPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        triage?.let { t ->
-            val line = listOfNotNull(t.actLabel.nilIfBlank, t.summary.nilIfBlank).joinToString(": ")
-            val due = t.deadline?.date?.let { " Prazo sugerido: ${BR.date(it)}." } ?: ""
-            if (line.isNotEmpty() || due.isNotEmpty()) {
-                // Como na lista do web: a marca do Captain antes do resumo da triagem.
-                Row(verticalAlignment = Alignment.Top) {
-                    net.orvya.core.ui.CaptainMark(14.dp, Modifier.padding(top = 2.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        "$line$due".trim(),
-                        style = Orvya.type.footnote,
-                        color = c.ink,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = "Captain: $line$due" },
-                    )
-                }
-            }
-        }
+        triage?.let { t -> CaptainTriageBox(t) }
         val excerpt = PubText.excerpt(p.content)
         Text(
             excerpt.ifEmpty { "Conteúdo da publicação não informado." },

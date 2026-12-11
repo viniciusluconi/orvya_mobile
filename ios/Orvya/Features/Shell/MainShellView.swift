@@ -24,20 +24,21 @@ struct MainShellView: View {
             }
         })) {
             Tab(value: AppTab.agenda) {
-                stack(.agenda) { AgendaView().orvyaLogoInBar().captainToolbarButton() }
+                stack(.agenda) { AgendaView().orvyaLogoInBar() }
             } label: { TabLabel(tab: .agenda) }
             Tab(value: AppTab.matters) {
-                stack(.matters) { MattersListView().captainToolbarButton() }
+                stack(.matters) { MattersListView() }
             } label: { TabLabel(tab: .matters) }
             if showsPublications {
                 Tab(value: AppTab.publications) {
-                    stack(.publications) { PublicationsListView().captainToolbarButton() }
+                    stack(.publications) { PublicationsListView() }
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
-            // Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): o toque abre direto uma conversa
-            // nova, em branco, em tela inteira. Item comum da barra, sem o papel de busca do iOS 26, que separava o círculo
-            // e abria o conteúdo sob uma segunda barra no topo.
+            // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
+            // chat (pedido do dono do produto em 11/12/2026), só o emblema roxo, sem o nome embaixo (o nome fica para o
+            // VoiceOver). O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
+            // do iOS 26, que separaria um círculo fora da cápsula.
             if showsCaptain {
                 Tab(value: AppTab.captain) {
                     Color.orvyaCanvas
@@ -64,7 +65,7 @@ struct MainShellView: View {
             if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
-        // Situação do Captain do escritório atual: decide o botão do topo, o item do Menu e os botões dos detalhes.
+        // Situação do Captain do escritório atual: decide o item do Captain na barra e os botões dos detalhes.
         .task(id: session.contextVersion) { await CaptainStore.shared.load(client: session.client) }
         // Contador da aba Publicações: as recebidas a tratar, só enquanto a aba existe.
         .task(id: showsPublications) {

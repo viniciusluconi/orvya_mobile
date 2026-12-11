@@ -476,7 +476,7 @@ internal fun MatterFormView(mode: MatterFormMode, onSaved: (MatterDetail) -> Uni
                         MatterFieldError(err("teamId"))
                     }
                     FormToggle("Processo em segredo de justiça", input.judicialSecrecy, { input = input.copy(judicialSecrecy = it) })
-                    if (input.judicialSecrecy && net.orvya.core.captain.CaptainAccess.usable) {
+                    if (input.judicialSecrecy && net.orvya.core.captain.CaptainAccess.visible) {
                         MatterNote("O Captain não lê processos em segredo de justiça.")
                     }
                 }

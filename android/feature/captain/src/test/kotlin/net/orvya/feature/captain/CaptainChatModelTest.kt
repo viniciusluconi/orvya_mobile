@@ -82,6 +82,37 @@ class CaptainChatModelTest {
     }
 
     @Test
+    fun deepGoesInTheBodyAndTheAutomaticTitleArrivesAfterDone() = runBlocking {
+        val bodies = mutableListOf<String>()
+        routes["POST /captain/chat/messages"] = { req ->
+            bodies += req.body.readUtf8()
+            val n = bodies.size
+            sse(
+                "start" to """{"chat":{"id":"c9","title":"Nova conversa"},"message":{"id":"u$n","role":"USER","content":"Pergunta $n"}}""",
+                "text" to """{"text":"Resposta $n."}""",
+                "done" to """{"message":{"id":"a$n","role":"ASSISTANT","content":"Resposta $n.","status":"OK"},"chat":{"id":"c9","title":"Nova conversa"}}""",
+                // O título automático (web 2.6.0) vem depois do `done`, com a conexão ainda aberta.
+                "chat" to """{"chat":{"id":"c9","title":"Análise do processo Silva"}}""",
+            )
+        }
+        val model = CaptainChatModel(service(), this, null)
+        assertTrue(model.send("Pergunta 1", null, emptyList(), deep = true))
+        assertTrue("a resposta está chegando", model.streaming)
+        withTimeout(5000) { while (model.streaming) kotlinx.coroutines.delay(10) }
+        assertEquals("c9", model.chatId)
+        assertEquals("o título que o Captain deu", "Análise do processo Silva", model.chat?.title)
+        assertEquals(1, model.finished)
+        assertTrue(bodies[0], bodies[0].contains("\"deep\":true"))
+
+        assertTrue(model.send("Pergunta 2", null, emptyList()))
+        withTimeout(5000) { while (model.streaming) kotlinx.coroutines.delay(10) }
+        assertFalse("Análise profunda só quando ligada: ${bodies[1]}", bodies[1].contains("deep"))
+        assertTrue(bodies[1].contains("\"chatId\":\"c9\""))
+        assertEquals(listOf("u1", "a1", "u2", "a2"), model.messages.map { it.id })
+        assertEquals(2, model.finished)
+    }
+
+    @Test
     fun refusedBeforeAnswerReturnsTheDraft() = runBlocking {
         routes["POST /captain/chat/messages"] = {
             MockResponse().setResponseCode(422).setBody("""{"error":{"code":"PLAN_LIMIT_REACHED","message":"O escritório chegou ao teto de 50 respostas do Captain neste mês."}}""")
@@ -92,5 +123,6 @@ class CaptainChatModelTest {
         assertTrue(model.messages.isEmpty())
         assertEquals("Oi", model.restoreDraft)
         assertTrue(model.error!!.contains("teto de 50"))
+        assertFalse("o envio volta a ficar livre", model.streaming)
     }
 }

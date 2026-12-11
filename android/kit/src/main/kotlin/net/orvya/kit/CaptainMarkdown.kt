@@ -20,7 +20,24 @@ object CaptainMarkdown {
     }
 
     /** Cartão de um item: a linha do título (com o link) e as linhas "Rótulo: valor". */
-    data class Card(val title: String, val rows: List<Pair<String, String>>)
+    data class Card(val title: String, val rows: List<Pair<String, String>>) {
+        private val head: MatchResult? get() = cardHead.matchEntire(title)
+
+        /** O tipo da primeira linha ("Tipo: nome", como o `parseItemBlock` do web), sem marcação nem link; vazio sem tipo. */
+        val kind: String get() = head?.groupValues?.get(1)?.trim() ?: ""
+
+        /** O nome do item (com o link e os destaques), sem o tipo. */
+        val name: String get() = head?.groupValues?.get(2)?.trim() ?: title
+    }
+
+    /** Primeira linha de cada item: "Tipo: nome". O tipo não leva marcação nem link (o `HEAD` do web). */
+    private val cardHead = Regex("^([^:\\[\\]*!+]{1,30}?):\\s*(.+)$")
+
+    /** Linhas seguintes: "Rótulo: valor" (o `ROW` do web); sem rótulo, a linha vira uma observação na largura do cartão. */
+    private val cardRow = Regex("^([^:\\[\\]*!+]{1,40}?):\\s+(.+)$")
+
+    /** Marcador de lista que o modelo às vezes põe dentro do bloco. */
+    private val cardBullet = Regex("^(?:[-*•]|\\d{1,2}[.)])\\s+")
 
     enum class Tone { RED, GREEN }
 
@@ -124,13 +141,13 @@ object CaptainMarkdown {
             if (l.isBlank()) {
                 if (groups.last().isNotEmpty()) groups += mutableListOf<String>()
             } else {
-                groups.last() += l.trim()
+                groups.last() += l.trim().replaceFirst(cardBullet, "")
             }
         }
         return groups.filter { it.isNotEmpty() }.map { g ->
             val rows = g.drop(1).map { l ->
-                val idx = l.indexOf(':')
-                if (idx > 0) l.substring(0, idx).trim() to l.substring(idx + 1).trim() else "" to l
+                val m = cardRow.matchEntire(l)
+                if (m != null) m.groupValues[1].trim() to m.groupValues[2].trim() else "" to l
             }
             Card(g.first(), rows)
         }

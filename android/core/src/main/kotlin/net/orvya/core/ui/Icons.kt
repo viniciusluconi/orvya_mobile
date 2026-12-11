@@ -223,6 +223,8 @@ private val SF_ICONS: Map<String, ImageVector> = mapOf(
     "checklist" to Icons.Outlined.Checklist,
     "tablecells" to Icons.Outlined.TableChart,
     "square.stack.3d.up" to Icons.Outlined.Layers,
+    // Análise profunda do Captain (o "layer-group" do web; no iPhone, square.3.layers.3d).
+    "square.3.layers.3d" to Icons.Outlined.Layers,
     "rectangle.on.rectangle" to Icons.Outlined.FilterNone,
     "plus.square.on.square" to Icons.Outlined.LibraryAdd,
     "square.and.pencil" to Icons.Outlined.EditNote,

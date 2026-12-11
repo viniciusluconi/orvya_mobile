@@ -38,23 +38,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import net.orvya.core.files.copyToClipboard
 import net.orvya.core.files.openUrl
@@ -64,6 +71,7 @@ import net.orvya.core.nav.AppRouter
 import net.orvya.core.session.LocalSession
 import net.orvya.core.theme.Orvya
 import net.orvya.core.theme.w
+import net.orvya.core.ui.CaptainColors
 import net.orvya.core.ui.CaptainEmblem
 import net.orvya.core.ui.CaptainMark
 import net.orvya.core.ui.PillButton
@@ -108,31 +116,51 @@ internal fun openCaptainLink(link: String, context: Context, open: (AppRoute) ->
     }
 }
 
-/** Texto com os estilos do Captain (negrito, itálico, código, vermelho, verde e links tocáveis). */
+/**
+ * Texto com os estilos do Captain (negrito, itálico, código, vermelho, verde e links tocáveis). Como no chat do web desde o
+ * 2.6.0, nenhum peso passa do médio (o negrito é médio) e os links ficam no roxo do Captain.
+ */
 @Composable
 internal fun captainAnnotated(text: String, open: (String) -> Unit): AnnotatedString {
     val c = Orvya.colors
+    val link = CaptainColors.accent()
     return buildAnnotatedString {
         for (s in CaptainMarkdown.inline(text)) {
             val style = SpanStyle(
-                fontWeight = if (s.bold) FontWeight.SemiBold else null,
+                fontWeight = if (s.bold || s.tone != null) FontWeight.Medium else null,
                 fontStyle = if (s.italic) FontStyle.Italic else null,
                 fontFamily = if (s.code) FontFamily.Monospace else null,
                 color = when (s.tone) {
                     CaptainMarkdown.Tone.RED -> c.statusDanger
                     CaptainMarkdown.Tone.GREEN -> c.statusSuccess
-                    null -> if (s.link != null) c.brandPrimary else Color.Unspecified
+                    null -> if (s.link != null) link else Color.Unspecified
                 },
                 background = if (s.code) c.soft else Color.Unspecified,
             )
-            val link = s.link
-            if (link != null) {
-                withLink(LinkAnnotation.Clickable(link, TextLinkStyles(style)) { open(link) }) { append(s.text) }
+            val target = s.link
+            if (target != null) {
+                withLink(LinkAnnotation.Clickable(target, TextLinkStyles(style)) { open(target) }) { append(s.text) }
             } else {
                 withStyle(style) { append(s.text) }
             }
         }
     }
+}
+
+/**
+ * Títulos das respostas (como no web desde 10/12/2026): com serifa, peso médio e menores, de 22 a 13,5 (níveis 1 a 6), com
+ * 1,3 de entrelinha.
+ */
+private fun headingStyle(level: Int): TextStyle {
+    val size = when (level) {
+        1 -> 22f
+        2 -> 19f
+        3 -> 17f
+        4 -> 15f
+        5 -> 14f
+        else -> 13.5f
+    }
+    return TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.Medium, fontSize = size.sp, lineHeight = (size * 1.3f).sp)
 }
 
 /** Resposta em Markdown, bloco a bloco. */
@@ -146,7 +174,10 @@ internal fun CaptainMarkdownView(markdown: String, modifier: Modifier = Modifier
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (b in CaptainMarkdown.parse(markdown)) {
                 when (b) {
-                    is CaptainMarkdown.Block.Heading -> Text(captainAnnotated(b.text, onLink), style = Orvya.type.headline, color = c.ink)
+                    is CaptainMarkdown.Block.Heading -> Text(
+                        captainAnnotated(b.text, onLink), style = headingStyle(b.level), color = c.ink,
+                        modifier = Modifier.padding(top = if (b.level <= 2) 4.dp else 2.dp).semantics { heading() },
+                    )
                     is CaptainMarkdown.Block.Paragraph -> Text(captainAnnotated(b.text, onLink), style = Orvya.type.body, color = c.ink)
                     is CaptainMarkdown.Block.Bullets -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         b.items.forEach { item ->
@@ -164,48 +195,186 @@ internal fun CaptainMarkdownView(markdown: String, modifier: Modifier = Modifier
                             }
                         }
                     }
-                    is CaptainMarkdown.Block.Table -> Column(
-                        Modifier.horizontalScroll(rememberScrollState()).border(1.dp, c.line, RoundedCornerShape(8.dp)),
-                    ) {
-                        (listOf(b.header) + b.rows).forEachIndexed { r, row ->
-                            Row(Modifier.background(if (r == 0) c.soft else Color.Transparent)) {
-                                row.forEach { cell ->
-                                    Text(
-                                        captainAnnotated(cell, onLink),
-                                        style = if (r == 0) Orvya.type.subheadline.w(FontWeight.SemiBold) else Orvya.type.subheadline,
-                                        color = c.ink,
-                                        modifier = Modifier.widthIn(min = 72.dp, max = 220.dp).padding(horizontal = 10.dp, vertical = 6.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    is CaptainMarkdown.Block.Table -> CompactTable(b, onLink)
                     is CaptainMarkdown.Block.Code -> Text(
                         b.text,
-                        style = Orvya.type.footnote.copy(fontFamily = FontFamily.Monospace),
+                        style = Orvya.type.caption.copy(fontFamily = FontFamily.Monospace),
                         color = c.ink,
-                        modifier = Modifier.fillMaxWidth().background(c.soft, RoundedCornerShape(8.dp)).padding(10.dp),
+                        modifier = Modifier.fillMaxWidth().background(c.soft, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
                     )
-                    is CaptainMarkdown.Block.Cards -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        b.cards.forEach { card ->
-                            Column(
-                                Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, c.line, CaptainCardShape)
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                            ) {
-                                Text(captainAnnotated(card.title, onLink), style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = c.ink)
-                                card.rows.forEach { (label, value) ->
-                                    Row {
-                                        if (label.isNotEmpty()) {
-                                            Text("$label: ", style = Orvya.type.subheadline, color = c.graphite)
-                                        }
-                                        Text(captainAnnotated(value, onLink), style = Orvya.type.subheadline, color = c.ink)
-                                    }
-                                }
-                            }
+                    is CaptainMarkdown.Block.Cards -> ItemCard(b.cards, onLink)
+                    CaptainMarkdown.Block.Rule -> Spacer(Modifier.fillMaxWidth().padding(vertical = 2.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Largura máxima de uma célula da tabela (texto maior termina em reticências; o texto inteiro vai no Copiar). */
+private val TableCellMax = 560.dp
+
+/**
+ * Tabela compacta das respostas (como no web desde 10/12/2026): letra 12, células numa linha só, com as colunas alinhadas
+ * entre as linhas (a largura da maior célula), o cabeçalho em peso médio num fundo suave e as linhas separadas por um fio,
+ * numa moldura cinza suave de cantos 8. Mais larga que a tela, rola de lado; mais estreita, as colunas se esticam.
+ */
+@Composable
+private fun CompactTable(b: CaptainMarkdown.Block.Table, onLink: (String) -> Unit) {
+    val c = Orvya.colors
+    val rows = listOf(b.header) + b.rows
+    val cols = rows.maxOf { it.size }.coerceAtLeast(1)
+    val cell = Orvya.type.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    // A moldura no cinza suave e a tabela no fundo da tela (branco; preto no escuro), com o cabeçalho num cinza mais leve.
+    BoxWithConstraints(Modifier.fillMaxWidth().background(c.soft, RoundedCornerShape(8.dp)).padding(5.dp).testTag("captain.tabela")) {
+        val minWidth = constraints.maxWidth
+        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.canvas).horizontalScroll(rememberScrollState())) {
+            Layout(
+                content = {
+                    // Os fundos primeiro (cabeçalho e fios), medidos depois das células.
+                    Box(Modifier.background(c.soft.copy(alpha = 0.6f)))
+                    repeat(rows.size - 1) { Box(Modifier.background(c.line)) }
+                    rows.forEachIndexed { r, row ->
+                        for (i in 0 until cols) {
+                            Text(
+                                captainAnnotated(row.getOrElse(i) { "" }, onLink),
+                                style = if (r == 0) cell.copy(fontWeight = FontWeight.Medium) else cell,
+                                color = c.ink,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
                         }
                     }
-                    CaptainMarkdown.Block.Rule -> Spacer(Modifier.fillMaxWidth().padding(vertical = 2.dp))
+                },
+            ) { measurables, _ ->
+                val backgrounds = rows.size
+                val cellMax = TableCellMax.roundToPx()
+                val cells = measurables.drop(backgrounds).map { it.measure(Constraints(maxWidth = cellMax)) }
+                val widths = IntArray(cols) { col -> rows.indices.maxOf { r -> cells[r * cols + col].width } }
+                val natural = widths.sum()
+                // Mais estreita que a moldura: a sobra vai igual para as colunas.
+                if (natural < minWidth) {
+                    val extra = minWidth - natural
+                    for (col in 0 until cols) widths[col] += extra / cols + if (col < extra % cols) 1 else 0
+                }
+                val width = widths.sum()
+                val heights = IntArray(rows.size) { r -> (0 until cols).maxOf { col -> cells[r * cols + col].height } }
+                val line = 1.dp.roundToPx().coerceAtLeast(1)
+                val height = heights.sum() + line * (rows.size - 1)
+                val header = measurables[0].measure(Constraints.fixed(width, heights[0]))
+                val rules = (1 until rows.size).map { measurables[it].measure(Constraints.fixed(width, line)) }
+                layout(width, height) {
+                    header.place(0, 0)
+                    var y = 0
+                    for (r in rows.indices) {
+                        if (r > 0) {
+                            rules[r - 1].place(0, y)
+                            y += line
+                        }
+                        var x = 0
+                        for (col in 0 until cols) {
+                            val p = cells[r * cols + col]
+                            p.place(x, y + (heights[r] - p.height) / 2)
+                            x += widths[col]
+                        }
+                        y += heights[r]
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Sem acento e em minúsculas, para reconhecer o tipo do item. */
+private fun fold(text: String): String =
+    java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase().trim()
+
+/** Ícone de cada tipo de item do bloco ```orvya (o `KIND_ICON` do web), com os ícones do app. */
+private val ItemKindIcons: List<Pair<Regex, String>> = listOf(
+    Regex("^(audiencia|sessao|pericia|julgamento)") to "building.columns",
+    Regex("^prazo") to "hourglass",
+    Regex("^tarefa") to "checklist",
+    Regex("^(evento|reuniao|compromisso|atendimento)") to "calendar",
+    Regex("^(atividade|agenda)") to "calendar",
+    Regex("^(processo|caso|acao|recurso|execucao|inventario)") to "folder",
+    Regex("^(contato|cliente|pessoa|empresa|parte|advogad)") to "person.2",
+    Regex("^(assinatura|envelope)") to "signature",
+    Regex("^(documento|minuta|contrato|peticao|procuracao|modelo|arquivo)") to "doc.on.doc",
+    Regex("^(publicacao|intimacao|citacao|diario)") to "doc.text",
+    Regex("^calculo") to "function",
+    Regex("^(cobranca|fatura|boleto|parcela)") to "qrcode",
+    Regex("^(lancamento|financeiro|pagamento|receita|despesa|honorario)") to "dollarsign",
+)
+
+internal fun itemKindIcon(kind: String): String {
+    val k = fold(kind)
+    return ItemKindIcons.firstOrNull { (re, _) -> re.containsMatchIn(k) }?.second ?: "doc.on.doc"
+}
+
+/**
+ * Bloco ```orvya como cartão compacto (o `ItemCard` do web): cada item com o ícone do tipo no roxo do Captain, "Tipo · nome"
+ * numa linha (o tipo some quando o nome já começa por ele; o nome em peso médio, com o link roxo) e as linhas "Rótulo  valor"
+ * em duas colunas (o rótulo em cinza, na largura do maior), letra footnote. Vários itens no mesmo cartão, com um fio entre eles.
+ */
+@Composable
+private fun ItemCard(cards: List<CaptainMarkdown.Card>, onLink: (String) -> Unit) {
+    val c = Orvya.colors
+    Column(
+        Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, c.line, CaptainCardShape).padding(horizontal = 12.dp)
+            .testTag("captain.itens"),
+    ) {
+        cards.forEachIndexed { i, card ->
+            if (i > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+            ItemSection(card, onLink)
+        }
+    }
+}
+
+@Composable
+private fun ItemSection(card: CaptainMarkdown.Card, onLink: (String) -> Unit) {
+    val c = Orvya.colors
+    val style = Orvya.type.footnote
+    val name = card.name
+    val plainName = CaptainMarkdown.inline(name).joinToString("") { it.text }
+    val showKind = card.kind.isNotEmpty() && !fold(plainName).startsWith(fold(card.kind))
+    val nameText = captainAnnotated(name, onLink)
+    // Os rótulos numa coluna da largura do maior (até 40% do cartão), como a grade do web.
+    val measurer = rememberTextMeasurer()
+    val labels = card.rows.map { it.first }.filter { it.isNotEmpty() }
+    val density = LocalDensity.current
+    val labelWidth = remember(labels, style, density) {
+        with(density) { labels.maxOfOrNull { measurer.measure(it, style, maxLines = 1).size.width }?.toDp() } ?: 0.dp
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val labelColumn = minOf(labelWidth, maxWidth * 0.4f)
+        Column(
+            Modifier.fillMaxWidth().padding(vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(sfIcon(itemKindIcon(card.kind)), contentDescription = null, tint = CaptainColors.accent(), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    buildAnnotatedString {
+                        if (showKind) withStyle(SpanStyle(color = c.graphite)) { append("${card.kind} · ") }
+                        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(nameText) }
+                    },
+                    style = style,
+                    color = c.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            card.rows.forEach { (label, value) ->
+                if (label.isEmpty()) {
+                    Text(captainAnnotated(value, onLink), style = style, color = c.graphite)
+                } else {
+                    Row {
+                        Text(label, style = style, color = c.graphite, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(labelColumn))
+                        Spacer(Modifier.width(10.dp))
+                        Text(captainAnnotated(value, onLink), style = style, color = c.ink, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -230,8 +399,9 @@ internal fun CaptainUserBubble(m: CaptainMessage, skillLabel: String?) {
                 val attachments = m.parts.filter { it.type == "attachment" }
                 if (skillLabel != null || m.mentions.isNotEmpty() || attachments.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        skillLabel?.let { MessageChip("/$it", c.aiViolet) }
-                        m.mentions.forEach { MessageChip("@${it.label}", c.brandPrimary) }
+                        val purple = CaptainColors.accent()
+                        skillLabel?.let { MessageChip("/$it", purple) }
+                        m.mentions.forEach { MessageChip("@${it.label}", purple) }
                         attachments.forEach { MessageChip(it.name ?: "Arquivo", c.graphite, icon = "paperclip") }
                     }
                 }
@@ -241,7 +411,7 @@ internal fun CaptainUserBubble(m: CaptainMessage, skillLabel: String?) {
     }
 }
 
-/** Pílula dentro do balão da pessoa: a habilidade (violeta), um item citado (azul) ou um anexo. */
+/** Pílula dentro do balão da pessoa: a habilidade ou um item citado (no roxo do Captain) ou um anexo. */
 @Composable
 private fun MessageChip(text: String, tint: Color, icon: String? = null) {
     Row(
@@ -310,8 +480,9 @@ private fun progressLabel(m: CaptainMessage): String {
 /**
  * Resposta do Captain (o `Message` "assistant" do chat do web): sem balão, na largura toda; em cima, a marca, o nome e a hora;
  * as consultas (`ChainOfThought`) no ponto em que aconteceram, o texto em Markdown com o cursor "▍" enquanto chega, os
- * cartões de confirmação e as propostas. Enquanto responde, o cartão de progresso no fim; concluída, as ações só com ícones
- * (copiar, compartilhar e, na última, gerar de novo). `onRegenerate`: só na última resposta, quando dá para refazer.
+ * cartões de confirmação e as propostas. Enquanto responde, o cartão de progresso no fim (com a pausa que para, `onStop`);
+ * concluída, as ações só com ícones (copiar, compartilhar e, na última, gerar de novo). `onRegenerate`: só na última
+ * resposta, quando dá para refazer.
  */
 @Composable
 internal fun CaptainAssistantMessage(
@@ -321,6 +492,7 @@ internal fun CaptainAssistantMessage(
     onDecide: (CaptainApproval, Boolean) -> Unit,
     onProposal: (CaptainProposal) -> Unit,
     onRegenerate: (() -> Unit)? = null,
+    onStop: (() -> Unit)? = null,
 ) {
     val c = Orvya.colors
     val zone = LocalSession.current.me?.timeZone ?: SaoPaulo
@@ -349,7 +521,7 @@ internal fun CaptainAssistantMessage(
         // Resposta guardada só com o texto (sem as partes): o texto inteiro.
         if (pieces.none { it is AnswerPiece.TextPiece } && m.content.isNotBlank()) CaptainMarkdownView(m.content)
         m.proposals.forEach { ProposalCard(it, onProposal) }
-        if (live) ProgressCard(progressLabel(m), startedAt)
+        if (live) ProgressCard(progressLabel(m), startedAt, onStop)
         when (m.status) {
             "STOPPED" -> Text("Resposta interrompida.", style = Orvya.type.footnote, color = c.graphite)
             "FAILED" -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -359,7 +531,10 @@ internal fun CaptainAssistantMessage(
                 )
                 if (onRegenerate != null) {
                     Spacer(Modifier.width(12.dp))
-                    TextLinkButton("Tentar de novo", Modifier.testTag("captain.tentarDeNovo"), style = Orvya.type.footnote.w(FontWeight.SemiBold)) { onRegenerate() }
+                    TextLinkButton(
+                        "Tentar de novo", Modifier.testTag("captain.tentarDeNovo"), color = CaptainColors.accent(),
+                        style = Orvya.type.footnote.w(FontWeight.Medium),
+                    ) { onRegenerate() }
                 }
             }
         }
@@ -414,7 +589,7 @@ private fun ChainStep(s: CaptainPart, last: Boolean, running: Boolean) {
     val c = Orvya.colors
     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
         Column(Modifier.width(14.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.padding(top = 5.dp).size(7.dp).clip(CircleShape).background(if (running) c.brandPrimary else c.graphite.copy(alpha = 0.6f)))
+            Box(Modifier.padding(top = 5.dp).size(7.dp).clip(CircleShape).background(if (running) CaptainColors.accent() else c.graphite.copy(alpha = 0.6f)))
             if (!last) Box(Modifier.padding(top = 3.dp).width(1.dp).weight(1f).background(c.line))
         }
         Spacer(Modifier.width(10.dp))
@@ -429,11 +604,12 @@ private fun ChainStep(s: CaptainPart, last: Boolean, running: Boolean) {
 private fun elapsedText(seconds: Long): String = if (seconds < 60) "$seconds s" else "${seconds / 60} min ${seconds % 60} s"
 
 /**
- * Cartão de progresso enquanto o Captain responde: o emblema no ritmo de 2 s (o `CaptainEmblem working` do web), a etapa
- * atual com o brilho ("Pensando…", "Lendo o processo…") e o tempo total à direita. O parar fica no botão do campo.
+ * Cartão de progresso enquanto o Captain responde: borda na linha roxa clara do Captain, o emblema no ritmo de 2 s (o
+ * `CaptainEmblem working` do web), a etapa atual com o brilho ("Pensando…", "Lendo o processo…"), o tempo total e, à
+ * direita, só o ícone de pausa (sem fundo) que para a resposta (como no web 2.6.0; o parar também fica no botão do campo).
  */
 @Composable
-private fun ProgressCard(label: String, startedAt: Long) {
+private fun ProgressCard(label: String, startedAt: Long, onStop: (() -> Unit)?) {
     val c = Orvya.colors
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(startedAt) {
@@ -444,15 +620,26 @@ private fun ProgressCard(label: String, startedAt: Long) {
     }
     val seconds = ((now - startedAt) / 1_000).coerceAtLeast(0)
     Row(
-        Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, c.line, CaptainCardShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp).semantics(mergeDescendants = true) {}.testTag("captain.progresso"),
+        Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, CaptainColors.line(), CaptainCardShape)
+            .padding(start = 12.dp, end = if (onStop != null) 2.dp else 12.dp, top = 6.dp, bottom = 6.dp).heightIn(min = 32.dp)
+            .testTag("captain.progresso"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        CaptainEmblem(22.dp, working = true)
-        Spacer(Modifier.width(10.dp))
-        ShimmerText(label, Modifier.weight(1f), style = Orvya.type.footnote)
-        Spacer(Modifier.width(8.dp))
-        Text(elapsedText(seconds), style = Orvya.type.caption.copy(fontFeatureSettings = "tnum"), color = c.graphite)
+        Row(Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            CaptainEmblem(22.dp, working = true)
+            Spacer(Modifier.width(10.dp))
+            ShimmerText(label, Modifier.weight(1f), style = Orvya.type.footnote)
+            Spacer(Modifier.width(8.dp))
+            Text(elapsedText(seconds), style = Orvya.type.caption.copy(fontFeatureSettings = "tnum"), color = c.graphite)
+        }
+        if (onStop != null) {
+            Box(
+                Modifier.size(40.dp).semantics { contentDescription = "Parar" }.pressDim(onClick = onStop).testTag("captain.progresso.parar"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(sfIcon("pause"), contentDescription = null, tint = c.graphite, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -507,7 +694,7 @@ private fun ApprovalCard(a: CaptainApproval, canAct: Boolean, onDecide: (Captain
             .padding(12.dp).testTag("captain.confirmacao"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text(a.title, style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = if (a.danger) c.statusDanger else c.ink)
+        Text(a.title, style = Orvya.type.subheadline.w(FontWeight.Medium), color = if (a.danger) c.statusDanger else c.ink)
         a.item?.let { Text(it, style = Orvya.type.subheadline, color = c.ink) }
         a.changes.forEach { ch ->
             Row {
@@ -528,21 +715,24 @@ private fun ApprovalCard(a: CaptainApproval, canAct: Boolean, onDecide: (Captain
         a.warning?.let { Text(it, style = Orvya.type.footnote, color = c.statusWarning) }
         when (a.state) {
             "requested" -> if (a.pending && canAct) {
+                // Confirmar no roxo do Captain; vermelho quando exclui.
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PillButton("Recusar", Modifier.testTag("captain.recusar"), compact = true, kind = PillKind.SECONDARY) { onDecide(a, false) }
+                    PillButton(
+                        "Recusar", Modifier.testTag("captain.recusar"), compact = true, kind = PillKind.SECONDARY, textColor = CaptainColors.accent(),
+                    ) { onDecide(a, false) }
                     PillButton(
                         "Confirmar", Modifier.testTag("captain.confirmar"), compact = true,
-                        kind = if (a.danger) PillKind.DANGER else PillKind.PRIMARY,
+                        kind = if (a.danger) PillKind.DANGER else PillKind.CAPTAIN,
                     ) { onDecide(a, true) }
                 }
             } else {
                 Text("Aguardando a sua confirmação", style = Orvya.type.footnote, color = c.graphite)
             }
             "done" -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Feito", style = Orvya.type.footnote.w(FontWeight.SemiBold), color = c.statusSuccess)
+                Text("Feito", style = Orvya.type.footnote.w(FontWeight.Medium), color = c.statusSuccess)
                 a.result?.href?.let { href ->
                     Spacer(Modifier.width(12.dp))
-                    TextLinkButton("Abrir", style = Orvya.type.footnote) { openCaptainLink(href, context, open) }
+                    TextLinkButton("Abrir", color = CaptainColors.accent(), style = Orvya.type.footnote) { openCaptainLink(href, context, open) }
                 }
             }
             "failed" -> Text("Não deu certo" + (a.error?.let { ": $it" } ?: "."), style = Orvya.type.footnote, color = c.statusDanger)
@@ -552,47 +742,72 @@ private fun ApprovalCard(a: CaptainApproval, canAct: Boolean, onDecide: (Captain
     }
 }
 
+/** Ícone do tipo da proposta (os mesmos da agenda). */
+private fun proposalIcon(type: String): String = when (type) {
+    "DEADLINE" -> "hourglass"
+    "HEARING" -> "building.columns"
+    "EVENT" -> "calendar"
+    "TASK" -> "checklist"
+    "DOCUMENT" -> "doc.text"
+    else -> "calendar"
+}
+
 /**
- * Proposta: o tipo em versalete violeta, o título, a data (vermelha no prazo), o processo e a descrição. Atividade: "Conferir e
- * salvar" abre o formulário já preenchido; minuta: "Copiar" e "Compartilhar". Nada é salvo sozinho.
+ * Proposta, compacta como no web 2.6.0: o ícone do tipo num quadrado de 32 dp (borda roxa clara, ícone roxo), o TIPO miúdo em
+ * cinza e maiúsculas, o título em peso médio e a data e o processo em legenda. Atividade: "Conferir e salvar" (compacto, no
+ * roxo do Captain) abre o formulário já preenchido; minuta: a prévia, "Copiar" e "Compartilhar". Nada é salvo sozinho.
  */
 @Composable
 private fun ProposalCard(p: CaptainProposal, onProposal: (CaptainProposal) -> Unit) {
     val c = Orvya.colors
     val context = LocalContext.current
+    val purple = CaptainColors.accent()
     Column(
-        Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, c.line, CaptainCardShape).padding(12.dp)
-            .testTag("captain.proposta"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.fillMaxWidth().background(c.card, CaptainCardShape).border(1.dp, if (p.isDocument) CaptainColors.line() else c.line, CaptainCardShape)
+            .padding(12.dp).testTag("captain.proposta"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         val kind = when (p.type) {
             "DEADLINE" -> "Prazo"
             "HEARING" -> "Audiência"
             "EVENT" -> "Evento"
             "TASK" -> "Tarefa"
-            "DOCUMENT" -> "Minuta"
+            "DOCUMENT" -> "Minuta para revisar"
             else -> "Proposta"
         }
-        Text(kind.uppercase(BR.locale), style = Orvya.type.caption2.w(FontWeight.SemiBold), color = c.aiViolet)
-        Text(p.title, style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = c.ink)
+        Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(32.dp).background(c.card, RoundedCornerShape(8.dp)).border(1.dp, CaptainColors.line(), RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(sfIcon(proposalIcon(p.type)), contentDescription = null, tint = purple, modifier = Modifier.size(17.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    kind.uppercase(BR.locale), style = Orvya.type.caption2.w(FontWeight.Medium).copy(letterSpacing = 0.4.sp),
+                    color = c.graphite, maxLines = 1,
+                )
+                Text(p.title, style = Orvya.type.subheadline.w(FontWeight.Medium), color = c.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (!p.isDocument) {
+                    val whenText = listOfNotNull(p.dueDate?.let { BR.date(it) }, p.time).joinToString(" às ")
+                    val line = listOfNotNull(whenText.ifEmpty { null }, p.matterTitle?.ifBlank { null }).joinToString(" · ")
+                    if (line.isNotEmpty()) Text(line, style = Orvya.type.caption, color = c.graphite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                } else {
+                    (p.matterTitle ?: p.contactName)?.ifBlank { null }?.let {
+                        Text(it, style = Orvya.type.caption, color = c.graphite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+            }
+        }
         if (p.isDocument) {
             p.content?.let { Text(it.take(600) + if (it.length > 600) "…" else "", style = Orvya.type.footnote, color = c.ink) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Copiar", compact = true, kind = PillKind.SECONDARY) { copyToClipboard(context, p.content ?: "", p.title) }
-                PillButton("Compartilhar", compact = true, kind = PillKind.SECONDARY) { shareText(context, p.content ?: "", p.title) }
+                PillButton("Copiar", compact = true, kind = PillKind.SECONDARY, textColor = purple) { copyToClipboard(context, p.content ?: "", p.title) }
+                PillButton("Compartilhar", compact = true, kind = PillKind.SECONDARY, textColor = purple) { shareText(context, p.content ?: "", p.title) }
             }
         } else {
-            val whenText = listOfNotNull(p.dueDate?.let { BR.date(it) }, p.time).joinToString(" às ")
-            if (whenText.isNotEmpty()) {
-                Text(
-                    whenText,
-                    style = Orvya.type.footnote.w(FontWeight.SemiBold),
-                    color = if (p.type == "DEADLINE") c.statusDanger else c.ink,
-                )
-            }
-            p.matterTitle?.let { Text("Processo: $it", style = Orvya.type.footnote, color = c.graphite) }
-            p.description?.let { Text(it, style = Orvya.type.footnote, color = c.graphite, maxLines = 4) }
-            PillButton("Conferir e salvar", Modifier.testTag("captain.proposta.abrir"), compact = true) { onProposal(p) }
+            PillButton("Conferir e salvar", Modifier.testTag("captain.proposta.abrir"), compact = true, kind = PillKind.CAPTAIN) { onProposal(p) }
         }
     }
 }

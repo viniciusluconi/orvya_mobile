@@ -9,10 +9,20 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -22,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -51,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.orvya.core.theme.Orvya
 import net.orvya.core.theme.StatusTone
+import net.orvya.core.theme.w
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -83,8 +95,13 @@ object CaptainGlyph {
     }
 }
 
-/** Cores do Captain (tokens identity.captain-*). */
+/**
+ * Cores do Captain (tokens identity.captain-*) e o "roxo do Captain" do chat (o `.captain-chat` do web, desde o 2.6.0:
+ * índigo no lugar do azul do app nos botões, links, foco e pílulas), mais o bloco de fundo roxo suave das análises.
+ */
 object CaptainColors {
+    val c50 = Color(0xFFEEF2FF)
+    val c100 = Color(0xFFE0E7FF)
     val c200 = Color(0xFFC7D2FE)
     val c300 = Color(0xFFA5B4FC)
     val c400 = Color(0xFF818CF8)
@@ -94,10 +111,44 @@ object CaptainColors {
     val violet = Color(0xFF8B5CF6)
     val violetDark = Color(0xFFA78BFA)
 
-    /** A cor da marca (`.captain-mark`, o `--captain-accent`): 600 no claro, 300 no escuro. */
+    /** Fundo do bloco do Captain no escuro: o 500 a 16% sobre o cartão (#1C1C1E). */
+    private val softDark = Color(0xFF272840)
+
+    /** Borda do bloco do Captain no escuro (o `--captain-line` do web). */
+    private val lineDark = Color(0xFF4F5377)
+
+    /**
+     * A cor da marca e o roxo do Captain em texto, ícones e links (`.captain-mark`, o `--captain-accent` e o `--primary` do
+     * `.captain-chat`): 600 no claro, 300 no escuro.
+     */
     @Composable
     @ReadOnlyComposable
     fun accent(): Color = if (Orvya.colors.isDark) c300 else c600
+
+    /** Fundo dos botões no roxo do Captain (enviar, "Conferir e salvar"): 600 no claro, 500 no escuro, com texto branco. */
+    @Composable
+    @ReadOnlyComposable
+    fun button(): Color = if (Orvya.colors.isDark) c500 else c600
+
+    /** Texto das pílulas do Captain (o `--captain-ink`): 700 no claro, 200 no escuro. */
+    @Composable
+    @ReadOnlyComposable
+    fun ink(): Color = if (Orvya.colors.isDark) c200 else c700
+
+    /** Fundo roxo suave do bloco do Captain e das pílulas (o `--captain-soft`): 50 no claro, #272840 no escuro. */
+    @Composable
+    @ReadOnlyComposable
+    fun soft(): Color = if (Orvya.colors.isDark) softDark else c50
+
+    /** Borda do bloco do Captain, do cartão de progresso e das pílulas (o `--captain-line`): 200 no claro, #4F5377 no escuro. */
+    @Composable
+    @ReadOnlyComposable
+    fun line(): Color = if (Orvya.colors.isDark) lineDark else c200
+
+    /** As cores do degradê do emblema (`--captain-grad-from/to`): 600 → violeta no claro, 400 → violeta claro no escuro. */
+    @Composable
+    @ReadOnlyComposable
+    fun gradient(): Pair<Color, Color> = if (Orvya.colors.isDark) c400 to violetDark else c600 to violet
 }
 
 /** Marca do Captain, parada, numa cor só (`CaptainMark` do web). */
@@ -106,6 +157,89 @@ fun CaptainMark(size: Dp = 14.dp, modifier: Modifier = Modifier, color: Color = 
     val glyph = remember { CaptainGlyph.whole() }
     Canvas(modifier.size(size).clearAndSetSemantics {}) {
         scale(this.size.minDimension / CaptainGlyph.GRID, pivot = Offset.Zero) { drawPath(glyph, color) }
+    }
+}
+
+/**
+ * Emblema do Captain parado: o glifo no degradê do emblema (600 → violeta no claro; 400 → violeta claro no escuro), sem
+ * animação. É o botão do Captain na barra de baixo, sempre roxo (não muda com a aba escolhida).
+ */
+@Composable
+fun CaptainEmblemMark(size: Dp = 26.dp, modifier: Modifier = Modifier) {
+    val (from, to) = CaptainColors.gradient()
+    val glyph = remember { CaptainGlyph.whole() }
+    Canvas(modifier.size(size).clearAndSetSemantics {}) {
+        val fill = Brush.linearGradient(listOf(from, to), start = Offset.Zero, end = Offset(CaptainGlyph.GRID, CaptainGlyph.GRID))
+        scale(this.size.minDimension / CaptainGlyph.GRID, pivot = Offset.Zero) { drawPath(glyph, fill) }
+    }
+}
+
+/** Cantos e respiro do bloco do Captain. */
+private val CaptainBlockShape = RoundedCornerShape(14.dp)
+
+/**
+ * Bloco do Captain com fundo roxo suave (análises da publicação, resumo do processo): fundo `CaptainColors.soft()`, borda
+ * `CaptainColors.line()`, cantos de 14 dp e 14 dp de respiro. Com `header`, em cima a marca e o nome "Captain" em degradê
+ * e, à direita, `caption` (a data, "Triagem automática") em cinza.
+ */
+@Composable
+fun CaptainBlock(
+    modifier: Modifier = Modifier,
+    header: Boolean = true,
+    caption: String? = null,
+    spacing: Dp = 10.dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth().clip(CaptainBlockShape).background(CaptainColors.soft(), CaptainBlockShape)
+            .border(1.dp, CaptainColors.line(), CaptainBlockShape).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        if (header) CaptainBlockHeader(caption)
+        content()
+    }
+}
+
+/** Cabeçalho do bloco do Captain: a marca, "Captain" em degradê e, à direita, a legenda em cinza. */
+@Composable
+fun CaptainBlockHeader(caption: String? = null, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        CaptainMark(16.dp)
+        Spacer(Modifier.width(6.dp))
+        CaptainWordmark("Captain", Orvya.type.subheadline)
+        if (caption != null) {
+            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.width(8.dp))
+            Text(caption, style = Orvya.type.caption, color = Orvya.colors.graphite, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Pílula compacta do Captain dentro do bloco roxo ("Perguntar ao Captain", "Explicar ao cliente", "Adicionar prazo"): fundo
+ * do cartão (branco no claro), borda roxa clara e texto no roxo do Captain, com 36 dp de altura (44 de toque na linha).
+ */
+@Composable
+fun CaptainPillButton(
+    title: String,
+    modifier: Modifier = Modifier,
+    icon: String? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val c = Orvya.colors
+    val tint = if (enabled) CaptainColors.accent() else c.graphite
+    Row(
+        modifier.heightIn(min = 36.dp).clip(CircleShape).background(c.card, CircleShape).border(1.dp, CaptainColors.line(), CircleShape)
+            .pressDim(enabled, onClick = onClick).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            androidx.compose.material3.Icon(sfIcon(icon), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(title, style = Orvya.type.subheadline.w(FontWeight.Medium), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -244,9 +378,7 @@ fun ShimmerText(
  */
 @Composable
 fun CaptainEmblem(size: Dp = 56.dp, modifier: Modifier = Modifier, working: Boolean = false) {
-    val dark = Orvya.colors.isDark
-    val from = if (dark) CaptainColors.c400 else CaptainColors.c600
-    val to = if (dark) CaptainColors.violetDark else CaptainColors.violet
+    val (from, to) = CaptainColors.gradient()
     val glyph = remember { CaptainGlyph.whole() }
     val head = remember { CaptainGlyph.path(CaptainGlyph.HEAD).apply { fillType = PathFillType.EvenOdd } }
     val eyeLeft = remember { CaptainGlyph.path(CaptainGlyph.EYE_LEFT) }

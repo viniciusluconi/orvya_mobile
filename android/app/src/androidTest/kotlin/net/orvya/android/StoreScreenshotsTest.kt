@@ -78,6 +78,8 @@ class StoreScreenshotsTest {
         "captain/chats" to "captain_chats",
         "captain/chats/preview-1" to "captain_chat_detail",
         "captain/account" to "captain_account",
+        // Triagem guardada da lista das Publicações (a caixinha roxa do Captain nas linhas).
+        "captain/publications/triage" to "captain_publications_triage",
     )
 
     private val fixtures = Interceptor { chain ->

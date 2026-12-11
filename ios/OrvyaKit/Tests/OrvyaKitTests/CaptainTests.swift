@@ -26,6 +26,34 @@ final class CaptainTests: XCTestCase {
         let admins = try decode(CaptainStatus.self, #"{"available":true,"ready":true,"canUse":false,"features":{},"reason":"Só os administradores do escritório usam o Captain."}"#)
         XCTAssertFalse(admins.isVisible)
         XCTAssertEqual(admins.reason, "Só os administradores do escritório usam o Captain.")
+        XCTAssertNil(admins.credits)
+    }
+
+    /// 2.6.0: os créditos do mês na situação; sem créditos, o Captain continua visível (com o aviso), mas não conversa.
+    func testStatusCredits() throws {
+        let low = try decode(CaptainStatus.self, #"{"available":true,"ready":true,"canUse":true,"features":{"copilot":true},"reason":null,"credits":{"total":100,"used":84.56,"left":15.44,"low":true,"blocked":false}}"#)
+        let credits = try XCTUnwrap(low.credits)
+        XCTAssertTrue(credits.low)
+        XCTAssertFalse(credits.blocked)
+        XCTAssertEqual(CaptainCredits.format(credits.left), "15,4")
+        XCTAssertEqual(CaptainCredits.format(credits.used), "84,5")
+        XCTAssertTrue(low.isVisible)
+        XCTAssertTrue(low.canChat)
+        let blocked = try decode(CaptainStatus.self, #"{"available":true,"ready":true,"canUse":false,"features":{"copilot":true},"reason":"Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.","credits":{"total":100,"used":100,"left":0,"low":true,"blocked":true}}"#)
+        XCTAssertTrue(blocked.isVisible)
+        XCTAssertFalse(blocked.canChat)
+        XCTAssertEqual(blocked.credits?.blocked, true)
+    }
+
+    func testCreditsFormat() {
+        XCTAssertEqual(CaptainCredits.format(12), "12")
+        XCTAssertEqual(CaptainCredits.format(3.5), "3,5")
+        XCTAssertEqual(CaptainCredits.format(2.3), "2,3")
+        XCTAssertEqual(CaptainCredits.format(0.99), "0,9")
+        XCTAssertEqual(CaptainCredits.format(1500), "1.500")
+        XCTAssertEqual(CaptainCredits.label(1), "1 crédito")
+        XCTAssertEqual(CaptainCredits.label(1.5), "1,5 créditos")
+        XCTAssertEqual(CaptainCredits.label(0), "0 créditos")
     }
 
     func testChatConfig() throws {
@@ -97,6 +125,9 @@ final class CaptainTests: XCTestCase {
         XCTAssertEqual(json, #"{"content":"Oi","mentions":[{"id":"p1","type":"publication"}],"skill":"explicar"}"#)
         let redo = String(decoding: try OrvyaJSON.encoder().encode(CaptainChatInput(chatId: "c1", content: nil, regenerate: true)), as: UTF8.self)
         XCTAssertEqual(redo, #"{"chatId":"c1","regenerate":true}"#)
+        // Análise profunda (2.6.0): só vai quando ligada.
+        let deep = String(decoding: try OrvyaJSON.encoder().encode(CaptainChatInput(chatId: "c1", content: "Analise", deep: true)), as: UTF8.self)
+        XCTAssertEqual(deep, #"{"chatId":"c1","content":"Analise","deep":true}"#)
     }
 
     // MARK: Triagem
@@ -198,6 +229,9 @@ final class CaptainTests: XCTestCase {
         event: done
         data: {"message":{"id":"a1","role":"ASSISTANT","content":"Você tem 3 prazos.","parts":[],"mentions":[],"skill":null,"proposals":[],"status":"OK","error":null,"createdAt":null},"chat":null}
 
+        event: chat
+        data: {"chat":{"id":"c1","title":"Prazos da semana","pinned":false,"lastMessageAt":null,"createdAt":null}}
+
         """
         let t = MockTransport()
         t.on("GET", "/auth/csrf") { _ in .init(status: 200, body: #"{"csrfToken":"tok"}"#) }
@@ -214,9 +248,10 @@ final class CaptainTests: XCTestCase {
             case let .done(message, _): names.append("done:\(message.status ?? "")")
             case .approval: names.append("approval")
             case .failed: names.append("error")
+            case let .chat(chat): names.append("chat:\(chat.title)")
             }
         }
-        XCTAssertEqual(names, ["start", "tool", "tool_done:3 resultados", "text", "text", "proposal", "done:OK"])
+        XCTAssertEqual(names, ["start", "tool", "tool_done:3 resultados", "text", "text", "proposal", "done:OK", "chat:Prazos da semana"])
         XCTAssertEqual(text, "Você tem 3 prazos.")
         let post = try XCTUnwrap(t.sent.last { $0.httpMethod == "POST" })
         XCTAssertEqual(post.value(forHTTPHeaderField: "X-CSRF-Token"), "tok")

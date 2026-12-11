@@ -11,5 +11,12 @@
   "research": true,
   "triage": true
  },
+ "credits": {
+  "total": 500,
+  "used": 412.5,
+  "left": 87.5,
+  "low": true,
+  "blocked": false
+ },
  "reason": null
 }

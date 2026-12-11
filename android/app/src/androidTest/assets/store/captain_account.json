@@ -1,11 +1,17 @@
 {
+ "available": true,
+ "ready": true,
  "usage": {
   "month": "2026-12",
   "actions": 38,
-  "includedActions": 100,
-  "extraActions": 0
+  "planCredits": 500,
+  "total": 500,
+  "used": 412.5,
+  "left": 87.5,
+  "low": true,
+  "blocked": false
  },
- "monthlyActionLimit": null,
+ "monthlyCreditLimit": null,
  "members": "ALL",
  "features": {
   "editor": true,

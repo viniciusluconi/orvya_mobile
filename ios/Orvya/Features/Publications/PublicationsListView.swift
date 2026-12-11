@@ -63,7 +63,7 @@ struct PublicationsListView: View {
     @State private var rowConfirm: RowConfirm?
     @State private var activitiesQueue: PublicationQueue?
     @State private var showSettings = false
-    /// Triagem guardada do Captain por publicação (lida sem gastar resposta).
+    /// Triagem guardada do Captain por publicação (lida sem gastar créditos).
     @State private var triage: [String: CaptainTriageSummary] = [:]
 
     init() {}
@@ -582,30 +582,29 @@ struct PublicationRow: View {
             } else if let m = p.matter {
                 Text(m.fullTitle()).font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary).lineLimit(2)
             }
-            if let t = triage, !t.summary.isEmpty {
-                // Resumo do Captain no lugar do trecho: o que a publicação pede, numa linha, e o vencimento sugerido.
-                HStack(alignment: .top, spacing: 6) {
-                    CaptainMark(size: 14)
-                        .padding(.top, 3)
-                    Text(t.summary)
-                        .font(.orvya(.subheadline))
-                        .foregroundStyle(Color.orvyaInk)
-                        .lineLimit(2)
+            if let t = triage, let line = Self.captainLine(t) {
+                // A triagem do Captain numa caixa roxa clara (a identidade do Captain, como no web): o ato, o prazo
+                // sugerido e o resumo; o trecho da publicação segue embaixo, mais curto.
+                HStack(alignment: .top, spacing: 8) {
+                    CaptainEmblemMark(size: 14)
+                        .padding(.top, 2)
+                    Text(line)
+                        .font(.orvya(.footnote))
+                        .lineLimit(3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .background(Color.captainBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.captainBlockBorder, lineWidth: 1))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Resumo do Captain: \(t.summary)")
-                if let due = t.deadline?.dueDate, p.statusValue == .received {
-                    Text("\(t.deadline?.title.nilIfBlank ?? "Prazo") · vence em \(BR.date(due))")
-                        .font(.orvya(.caption).monospacedDigit())
-                        .foregroundStyle(Color.statusDanger)
-                }
-            } else {
-                let excerpt = PubText.excerpt(p.content)
-                Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
-                    .font(.orvya(.subheadline))
-                    .foregroundStyle(excerpt.isEmpty ? Color.graphite : Color.orvyaInk)
-                    .lineLimit(3)
+                .accessibilityLabel("Captain: \(String(line.characters))")
             }
+            let excerpt = PubText.excerpt(p.content)
+            Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
+                .font(.orvya(.subheadline))
+                .foregroundStyle(excerpt.isEmpty || triage != nil ? Color.graphite : Color.orvyaInk)
+                .lineLimit(triage == nil ? 3 : 2)
             VStack(alignment: .leading, spacing: 2) {
                 if p.matter != nil {
                     if p.activitiesCount > 0 {
@@ -626,6 +625,34 @@ struct PublicationRow: View {
             .foregroundStyle(Color.graphite)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Linha da triagem, como no web: o ato (em destaque), " · prazo sugerido até dd/mm/aaaa" (no roxo do Captain) e
+    /// " — o resumo" (em cinza). Nula quando a triagem não tem nada a mostrar.
+    static func captainLine(_ t: CaptainTriageSummary) -> AttributedString? {
+        let act = t.actDescription.nilIfBlank ?? t.actLabel.nilIfBlank
+        guard act != nil || !t.summary.isEmpty else { return nil }
+        var line = AttributedString()
+        if let act {
+            var a = AttributedString(act)
+            a.font = Font.orvya(.footnote, weight: .semibold)
+            a.foregroundColor = Color.orvyaInk
+            line += a
+        }
+        if let due = t.deadline?.dueDate {
+            var lead = AttributedString(act == nil ? "Prazo sugerido até " : " · prazo sugerido até ")
+            lead.foregroundColor = Color.orvyaInk
+            var date = AttributedString(BR.date(due))
+            date.font = Font.orvya(.footnote, weight: .semibold).monospacedDigit()
+            date.foregroundColor = Color.captainAccent
+            line += lead + date
+        }
+        if !t.summary.isEmpty {
+            var summary = AttributedString(line.characters.isEmpty ? t.summary : " — \(t.summary)")
+            summary.foregroundColor = Color.graphite
+            line += summary
+        }
+        return line
     }
 }
 

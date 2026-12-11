@@ -3,7 +3,7 @@ import OrvyaKit
 import SwiftUI
 
 /// Situação do Captain para a sessão e o escritório atuais (`GET /captain/status`), lida uma vez a cada troca de conta
-/// ou de escritório. Decide se o botão do topo, o item do Menu e os botões dos detalhes aparecem.
+/// ou de escritório. Decide se o emblema da barra inferior e os botões dos detalhes aparecem.
 @MainActor
 @Observable
 final class CaptainStore {
@@ -67,37 +67,7 @@ struct CaptainDraft: Hashable, Sendable {
     }
 }
 
-extension View {
-    /// Botão do Captain no topo das abas principais (não é uma aba a mais): abre o chat em tela inteira. Só aparece com
-    /// o Captain no plano e a pessoa liberada.
-    func captainToolbarButton() -> some View {
-        modifier(CaptainToolbarButton())
-    }
-}
-
-private struct CaptainToolbarButton: ViewModifier {
-    @Environment(AppRouter.self) private var router
-
-    func body(content: Content) -> some View {
-        content.toolbar {
-            if CaptainStore.shared.isVisible {
-                ToolbarItem(placement: .topBarTrailing) {
-                    // Só a marca do Captain, no azul dos outros botões do cabeçalho (pedido do dono do produto em 11/12/2026:
-                    // os botões do Captain no topo iguais aos do app). Abre o chat numa conversa nova, em tela inteira.
-                    Button { router.present(.captain(nil)) } label: {
-                        CaptainMark(size: 22, color: .brandPrimary)
-                    }
-                    .orvyaHeaderTint()
-                    .accessibilityLabel("Captain")
-                    .accessibilityHint("Abre o chat com a IA do Orvya")
-                    .accessibilityIdentifier("captain.abrir")
-                }
-            }
-        }
-    }
-}
-
-/// Botão "Perguntar ao Captain" (e outras ações do Captain) para o topo dos detalhes: um menu com o ícone do Captain.
+/// Botão do Captain no topo dos detalhes (Perguntar ao Captain, Resumir processo): um menu só com o emblema roxo.
 struct CaptainDetailMenu<Items: View>: View {
     @ViewBuilder var items: () -> Items
 
@@ -105,10 +75,11 @@ struct CaptainDetailMenu<Items: View>: View {
         Menu {
             items()
         } label: {
+            // Só o emblema do Captain, sempre roxo (pedido do dono do produto em 11/12/2026); o nome fica na leitura de tela.
             Label {
                 Text("Captain")
             } icon: {
-                CaptainMark(size: 22, color: .brandPrimary)
+                CaptainEmblemMark(size: 22)
             }
         }
         .accessibilityLabel("Captain")
@@ -122,7 +93,8 @@ enum CaptainErrorText {
         guard let api = error as? APIError else { return APIError.genericMessage }
         switch api.code {
         case "PLAN_LIMIT_REACHED":
-            return api.userMessage + " Respostas extras são contratadas pelo administrador no Orvya, no computador."
+            // Créditos do mês acabados: só o motivo (a 2.6.0 não vende créditos extras; eles voltam no dia 1º).
+            return api.userMessage
         default:
             if case .network = api { return "Sem conexão. O Captain precisa de internet, e nada fica guardado para enviar depois." }
             return api.userMessage
@@ -132,8 +104,9 @@ enum CaptainErrorText {
 
 #if DEBUG
 /// Prévia do layout sem servidor (`-ui-layout-preview`, só em Debug, LayoutPreviewTests): o Captain responde com dados
-/// fictícios (a situação, as habilidades, três conversas e uma conversa com etapas, cartão de itens e proposta), para as
-/// capturas mostrarem o chat; os demais pedidos falham como sem conexão, como no resto da prévia.
+/// fictícios (a situação com os créditos acabando, as habilidades, três conversas e uma conversa com etapas, cartão de
+/// itens e proposta) e as Publicações com duas recebidas, uma delas com a triagem do Captain, para as capturas mostrarem
+/// o chat e os blocos roxos; os demais pedidos falham como sem conexão, como no resto da prévia.
 struct CaptainPreviewTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         guard let url = request.url, (request.httpMethod ?? "GET") == "GET", let body = Self.body(url.path),
@@ -150,12 +123,31 @@ struct CaptainPreviewTransport: HTTPTransport {
         case "/captain/chat/config": return #"{"status":"# + status + #","skills":"# + skills + #","mentionTypes":["matter","contact","activity","document","publication"]}"#
         case "/captain/chats": return "[" + chats.joined(separator: ",") + "]"
         case "/captain/chats/preview-1": return #"{"chat":"# + chats[0] + #","messages":"# + messages + "}"
-        case "/captain/account": return #"{"usage":{"month":"2026-12","actions":38,"includedActions":100,"extraActions":0},"monthlyActionLimit":null}"#
+        case "/captain/publications/triage": return #"{"items":{"preview-p1":"# + triageSummary + "}}"
+        case "/captain/publications/preview-p1/triage": return #"{"triage":"# + triage + "}"
+        case "/captain/publications/preview-p2/triage": return #"{"triage":null}"#
+        case "/publications/counts": return #"{"RECEIVED":2,"ASSIGNED":0,"REJECTED":0,"searches":1}"#
+        case "/publications": return #"{"items":["# + publications.joined(separator: ",") + #"],"nextCursor":null,"total":2}"#
+        case "/publications/preview-p1": return publications[0]
+        case "/publications/preview-p2": return publications[1]
         default: return nil
         }
     }
 
-    private static let status = #"{"available":true,"ready":true,"canUse":true,"features":{"editor":true,"publications":true,"matters":true,"copilot":true,"knowledge":true,"research":true,"triage":true},"reason":null}"#
+    private static let status = #"{"available":true,"ready":true,"canUse":true,"features":{"editor":true,"publications":true,"matters":true,"copilot":true,"knowledge":true,"research":true,"triage":true},"reason":null,"credits":{"total":100,"used":84.5,"left":15.5,"low":true,"blocked":false}}"#
+
+    private static let publications = [
+        #"{"id":"preview-p1","searchId":"preview-s1","source":"DJEN","publishedAt":"2026-12-10T03:00:00.000Z","journal":"TJSP","content":"Intimação. Fica a parte autora intimada, na pessoa de seu advogado, para, no prazo de 15 (quinze) dias, manifestar-se sobre a contestação e os documentos que a acompanham, sob pena de preclusão.","cnjNumber":"10045671220268260100","cnjFormatted":"1004567-12.2026.8.26.0100","status":"RECEIVED","matterId":"preview-x1","matter":{"id":"preview-x1","recordNumber":"112","label":"Silva x Souza","sublabel":null},"activitiesCount":0,"createdAt":"2026-12-10T06:00:00.000Z"}"#,
+        #"{"id":"preview-p2","searchId":"preview-s1","source":"DJEN","publishedAt":"2026-12-09T03:00:00.000Z","journal":"TJMG","content":"Ato ordinatório. Vista às partes do laudo pericial juntado aos autos, pelo prazo comum de 15 dias.","cnjNumber":"50031471220268130024","cnjFormatted":"5003147-12.2026.8.13.0024","status":"RECEIVED","activitiesCount":0,"createdAt":"2026-12-09T06:00:00.000Z"}"#,
+    ]
+
+    private static let triageSummary = #"{"urgency":"ALTA","actLabel":"Intimação","actDescription":"Réplica à contestação","summary":"A autora deve se manifestar sobre a contestação e os documentos em 15 dias úteis.","deadline":{"title":"Réplica à contestação","dueDate":"2027-02-03"},"automatic":true}"#
+
+    private static let triage = #"""
+    {"result":{"summary":"A autora deve se manifestar sobre a contestação e os documentos juntados, sob pena de preclusão.","actLabel":"Intimação","actDescription":"Réplica à contestação","action":"Preparar a réplica e conferir os documentos novos juntados com a contestação.","deadline":{"days":15,"business":true,"purpose":"Réplica","basis":"CPC, art. 350"},"hearing":null,"urgency":"ALTA","attention":["O prazo fica suspenso no recesso forense, de 20/12 a 20/01.","Os documentos novos podem pedir prova em sentido contrário."],"confidence":"ALTA",
+      "suggestions":[{"type":"DEADLINE","title":"Réplica à contestação","dueDate":"2027-02-03","reason":"15 dias úteis contados da publicação de 10/12, com o recesso de 20/12 a 20/01 e os feriados do escritório."}]},
+     "notes":[],"automatic":true,"at":"2026-12-10T06:05:00.000Z"}
+    """#
 
     private static let skills = #"""
     [{"id":"resumo","label":"Resumir processo","group":"Processos e agenda","description":"Situação atual, linha do tempo, próximos passos e pontos de atenção.","mention":"matter","placeholder":"Cite o processo com @ e, se quiser, o foco do resumo"},

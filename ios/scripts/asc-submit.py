@@ -2,7 +2,9 @@
 """Envia um build já carregado no App Store Connect para a revisão da App Store.
 Espera o processamento do build, prepara a versão (cria, ou renomeia a que estiver em edição), anexa o build, preenche
 as novidades vazias e envia à revisão. Um envio anterior ainda pendente é cancelado e substituído, como no Codemagic.
-Uso: ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=AuthKey.p8 [ASC_WHATS_NEW=...] \
+Com ASC_SCREENSHOTS_DIR, as capturas do iPhone 6,9" dessa pasta (em pt-BR, na ordem do nome) substituem as da versão
+antes do envio.
+Uso: ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=AuthKey.p8 [ASC_WHATS_NEW=...] [ASC_SCREENSHOTS_DIR=...] \
      python3 ios/scripts/asc-submit.py <app id> <versão> <build>"""
 import json, os, sys, time
 
@@ -11,6 +13,7 @@ from asc import call  # noqa: E402
 
 APP, VERSION, BUILD = sys.argv[1], sys.argv[2], sys.argv[3]
 WHATS_NEW = os.environ.get("ASC_WHATS_NEW", "").strip()
+SCREENSHOTS = os.environ.get("ASC_SCREENSHOTS_DIR", "").strip()
 EDITABLE = {"PREPARE_FOR_SUBMISSION", "DEVELOPER_REJECTED", "REJECTED", "METADATA_REJECTED", "INVALID_BINARY"}
 PENDING_SUBMISSION = {"READY_FOR_REVIEW", "WAITING_FOR_REVIEW", "IN_REVIEW", "UNRESOLVED_ISSUES"}
 
@@ -109,6 +112,13 @@ def main():
                             {"data": {"type": "appStoreVersionLocalizations", "id": loc["id"], "attributes": {"whatsNew": WHATS_NEW[:4000]}}})
             # Na primeira versão do app a Apple não aceita "Novidades": segue sem elas.
             print(f"Novidades ({loc['attributes'].get('locale')}): HTTP {st}")
+
+    if SCREENSHOTS:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("asc_screenshots", os.path.join(os.path.dirname(os.path.abspath(__file__)), "asc-screenshots.py"))
+        shots = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(shots)
+        shots.main(APP, VERSION, SCREENSHOTS, "pt-BR")
 
     st, js = call("GET", f"/v1/reviewSubmissions?filter[app]={APP}&filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5")
     need(st, js, "reviewSubmissions")
