@@ -12,8 +12,9 @@ folha sobre as abas, formulários em folha com o X à esquerda e a ação princi
 | Contacts | `:feature:contacts` | Contatos (lista, detalhe com abas, formulário, mescla, importação CSV), Documentos (lista, detalhe, envio, modelos), Atendimentos | unidade e integração |
 | Publications | `:feature:publications` | Publicações (lista, detalhe, conclusão, atividade, importação, configurações), Monitor de buscas | unidade e integração |
 | Financial | `:feature:financial` | Lançamentos, fluxo de caixa, faturas, configurações, cobranças (Asaas/Efí), honorários e despesas | unidade e integração |
-| Calculations | `:feature:calculations` | Cálculos (débitos, memória, RGPS e utilidades), Análise com IA, Relatórios, Painéis | unidade e integração |
+| Calculations | `:feature:calculations` | Cálculos (débitos, memória, RGPS e utilidades), Relatórios, Painéis | unidade e integração |
 | Account, AccountDeletion | `:feature:account` | Conta (perfil, notificações, fuso, segurança, privacidade), Configurações do escritório, Pesquisa global, Plano, Suporte, Fatura, Excluir conta | unidade e integração |
+| Captain | `:feature:captain` (chat), `:kit` (`CaptainService`, eventos SSE, Markdown), `:core` (`CaptainAccess`) | Conversas, conversa com resposta em tempo real, habilidades, @, cartões de confirmação e propostas; triagem nas Publicações, "Resumir processo" e "Perguntar ao Captain" nos detalhes | unidade |
 | Platform | `:feature:platform` | Portal do Cliente (abas próprias), Assinaturas eletrônicas (ODSign) | unidade e integração |
 
 Os testes de integração rodam contra um backend de testes com seed sintético (`scripts/check.sh <módulo> it`, padrão
@@ -36,6 +37,16 @@ Os testes de integração rodam contra um backend de testes com seed sintético 
 | Contador no ícone do app | Só o contador da aba Notificações |
 | Liquid Glass (iOS 26) | Barras opacas brancas com a divisória de 3 dp (o layout do iOS anterior ao 26) |
 | SF Pro | Fonte do sistema (Roboto), nos tamanhos dos estilos de texto do iOS |
+| Conteúdo do Captain escondido na troca de apps | `FLAG_SECURE` nas telas do Captain (sem captura de tela nem prévia nos recentes) |
+
+## Captain
+
+O Captain entra pelo botão do topo das abas (Agenda, Processos, Publicações e Notificações), pelo item do Menu (no lugar da
+antiga Análise com IA, que saiu do servidor em 01/12/2026) e pelos detalhes de processo e publicação. Aparece só com
+`GET /captain/status` disponível e liberado para a pessoa. A triagem guardada (`captain/publications/triage`) é lida sem
+gastar resposta; "Resumir e sugerir prazo", "Resumir processo", cada mensagem e "Gerar de novo" gastam uma resposta, e o app
+diz isso antes. Uma resposta por vez, nada é reenviado sozinho e, sem internet, nada fica guardado para enviar depois. A
+compra de respostas extras fica no web (regra da Google Play). Processo em segredo de justiça não mostra os botões.
 
 ## Telas que o iOS mantém no código sem entrada
 
