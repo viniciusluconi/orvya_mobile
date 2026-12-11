@@ -40,7 +40,7 @@ class EndToEndTest {
         rule.waitForIdle()
         Thread.sleep(2500)
         rule.screenshot("e2e-01-agenda")
-        for ((tag, name) in listOf("tab.matters" to "e2e-02-processos", "tab.alerts" to "e2e-03-notificacoes", "tab.menu" to "e2e-04-menu")) {
+        for ((tag, name) in listOf("tab.matters" to "e2e-02-processos", "tab.menu" to "e2e-04-menu")) {
             rule.onNodeWithTag(tag).performClick()
             Thread.sleep(2500)
             rule.screenshot(name)
@@ -51,7 +51,7 @@ class EndToEndTest {
             rule.screenshot("e2e-05-publicacoes")
             rule.onNodeWithTag("tab.menu").performClick()
         }
-        val modules = listOf("contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "captain", "admin")
+        val modules = listOf("alerts", "contacts", "documents", "lawsuitSearch", "odsign", "financial", "charges", "honoraries", "captain", "admin")
         modules.forEachIndexed { i, m ->
             val found = runCatching { rule.onNodeWithTag("menu.lista").performScrollToNode(hasTestTag("more.$m")) }.isSuccess
             if (found && rule.exists("more.$m")) {

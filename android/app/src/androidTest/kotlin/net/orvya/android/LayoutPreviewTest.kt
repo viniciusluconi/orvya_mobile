@@ -55,12 +55,18 @@ class LayoutPreviewTest {
         start()
         rule.waitForTag("tab.agenda")
         rule.screenshot("10-agenda")
-        for ((tag, name) in listOf("tab.matters" to "11-processos", "tab.publications" to "12-publicacoes", "tab.alerts" to "13-notificacoes", "tab.menu" to "14-menu")) {
+        for ((tag, name) in listOf("tab.matters" to "11-processos", "tab.publications" to "12-publicacoes", "tab.menu" to "14-menu")) {
             rule.onNodeWithTag(tag).performClick()
             rule.waitForIdle()
             rule.screenshot(name)
         }
         rule.waitForTag("menu.lista")
+        // Notificações ficam no Menu desde 11/12/2026 e abrem em folha.
+        rule.onNodeWithTag("more.alerts").performClick()
+        rule.waitForTag("sheet.close")
+        rule.screenshot("13-notificacoes")
+        rule.onNodeWithTag("sheet.close").performClick()
+        rule.waitUntil(5_000) { !rule.exists("sheet.close") }
         rule.onNodeWithTag("more.contacts").performClick()
         rule.waitForTag("sheet.close")
         rule.screenshot("15-contatos-em-folha")

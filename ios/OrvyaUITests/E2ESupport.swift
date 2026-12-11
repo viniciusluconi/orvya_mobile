@@ -75,7 +75,8 @@ enum E2E {
     }
 }
 
-/// Navegação pela barra de abas (padrão do Astrea): Agenda (a de abertura), Processos, Notificações e Menu são abas; os
+/// Navegação pela barra de abas (padrão do Astrea): Agenda (a de abertura), Processos, Publicações e Menu são abas (as
+/// Notificações ficam no Menu desde 11/12/2026, `more.alerts`); os
 /// demais módulos ficam na aba Menu (`more.<módulo>`) e abrem em folha, que fecha pelo botão `sheet.close`. A conta abre
 /// pela pessoa no topo do Menu (`more.profile`). No Portal do Cliente, as abas são Meus processos, Pagamentos, Novidades e Meu perfil.
 enum Shell {
@@ -89,7 +90,7 @@ enum Shell {
     /// Rótulo da aba de cada módulo ou identificador (as abas do sistema são encontradas pelo rótulo). O Início saiu do
     /// app: a Agenda é a aba de abertura.
     static let tabs: [String: String] = [
-        "agenda": "Agenda", "matters": "Processos", "publications": "Publicações", "alerts": "Notificações",
+        "agenda": "Agenda", "matters": "Processos", "publications": "Publicações",
         "menu": "Menu",
         "portal.tab.processos": "Meus processos", "portal.tab.pagamentos": "Pagamentos",
         "portal.tab.novidades": "Novidades", "portal.tab.perfil": "Meu perfil",

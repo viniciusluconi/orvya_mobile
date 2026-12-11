@@ -23,6 +23,11 @@ struct OfficeMenuView: View {
                     MenuRow(title: tab.title, icon: .symbol(tab.systemImage)) { router.present(.module(tab.rawValue)) }
                         .accessibilityIdentifier("more.\(tab.rawValue)")
                 }
+                // Notificações (fora da barra desde 11/12/2026), com o número de não lidas; abrem em folha.
+                MenuRow(title: AppTab.alerts.title, icon: .symbol(AppTab.alerts.systemImage), badge: AlertsBadge.shared.unread) {
+                    router.present(.module("alerts"))
+                }
+                .accessibilityIdentifier("more.alerts")
                 // Captain, a IA do Orvya (o chat abre em tela inteira): com o Captain no plano e a pessoa liberada.
                 // Como o item do menu lateral do web: a marca e "Experimente o Captain" em degradê.
                 if CaptainStore.shared.isVisible {
@@ -106,9 +111,9 @@ struct OfficeMenuView: View {
         .accessibilityIdentifier("more.profile")
     }
 
-    /// As abas da barra (Agenda, Processos, Publicações quando a pessoa tem acesso, Notificações), repetidas no topo do Menu.
+    /// As abas da barra (Agenda, Processos e Publicações quando a pessoa tem acesso), repetidas no topo do Menu.
     private var tabItems: [AppTab] {
-        AppTab.allCases.filter { $0 != .menu && $0 != .captain && router.availableTabs.contains($0) }
+        AppTab.allCases.filter { $0 != .menu && $0 != .captain && $0 != .alerts && router.availableTabs.contains($0) }
     }
 
     /// Os demais módulos do Menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões).
@@ -147,11 +152,13 @@ struct MenuSectionTitle: View {
 struct MenuRow: View {
     let title: String
     let icon: MenuIcon
+    /// Contador à direita (as notificações não lidas); 0 esconde.
+    var badge: Int = 0
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            MenuRowLabel(title: title, icon: icon)
+            MenuRowLabel(title: title, icon: icon, badge: badge)
         }
         .buttonStyle(RowPressStyle())
     }
@@ -163,6 +170,7 @@ struct MenuRow: View {
 struct MenuRowLabel: View {
     let title: String
     let icon: MenuIcon
+    var badge: Int = 0
 
     var body: some View {
         HStack(spacing: 20) {
@@ -173,6 +181,16 @@ struct MenuRowLabel: View {
                 .foregroundStyle(Color.orvyaInk)
                 .lineLimit(1)
             Spacer(minLength: 8)
+            if badge > 0 {
+                Text(badge > 99 ? "99+" : "\(badge)")
+                    .font(.orvya(.footnote, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 7)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(Color.red, in: Capsule())
+                    .accessibilityLabel(badge == 1 ? "1 não lida" : "\(badge) não lidas")
+            }
         }
         .frame(minHeight: 52)
         .contentShape(Rectangle())

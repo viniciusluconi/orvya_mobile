@@ -27,10 +27,6 @@ struct MainShellView: View {
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
-            Tab(value: AppTab.alerts) {
-                stack(.alerts) { AlertsView().captainToolbarButton() }
-            } label: { TabLabel(tab: .alerts) }
-            .badge(AlertsBadge.shared.unread)
             // Captain antes do Menu, como aba comum, até o iOS 18 (no iOS 26 ele é o círculo de vidro abaixo).
             if showsCaptain && !Self.glassTabBar {
                 Tab(value: AppTab.captain) {
@@ -40,6 +36,8 @@ struct MainShellView: View {
             Tab(value: AppTab.menu) {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
+            // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
+            .badge(AlertsBadge.shared.unread)
             // No iOS 26, o Captain fica no círculo de vidro separado ao lado da cápsula (a posição da busca do sistema),
             // com a marca em branco, e abre a conversa direto.
             if showsCaptain && Self.glassTabBar {
@@ -83,6 +81,9 @@ struct MainShellView: View {
     /// Abas mostradas: Publicações com o recurso e a permissão; Captain com o Captain no plano e a pessoa liberada.
     private func updateTabs() {
         var tabs = Set(AppTab.allCases)
+        // Notificações saíram da barra em 11/12/2026 (pedido do dono do produto): a cápsula fica com o Captain, e as
+        // notificações abrem pelo Menu, em folha, como os demais módulos.
+        tabs.remove(.alerts)
         if !showsPublications { tabs.remove(.publications) }
         if !showsCaptain { tabs.remove(.captain) }
         router.availableTabs = tabs

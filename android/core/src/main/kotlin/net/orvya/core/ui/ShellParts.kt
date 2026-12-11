@@ -77,6 +77,8 @@ fun MenuRow(
     drawable: Int? = null,
     iconContent: (@Composable () -> Unit)? = null,
     titleContent: (@Composable () -> Unit)? = null,
+    /** Contador à direita (as notificações não lidas); 0 esconde. */
+    badge: Int = 0,
     onClick: () -> Unit,
 ) {
     Column(modifier.fillMaxWidth()) {
@@ -96,6 +98,10 @@ fun MenuRow(
             Spacer(Modifier.width(20.dp))
             if (titleContent != null) titleContent()
             else Text(title, style = Orvya.type.body.w(FontWeight.Medium), color = Orvya.colors.ink, maxLines = 1)
+            if (badge > 0) {
+                Spacer(Modifier.weight(1f))
+                CountBadge(badge)
+            }
         }
         OrvyaDivider()
     }

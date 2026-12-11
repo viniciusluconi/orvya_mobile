@@ -102,8 +102,11 @@ fun MainShell() {
     val me = session.me
     val showsPublications = me?.feature("publications") == true && session.member?.can(OfficeAction.PUBLICATIONS_ACCESS) == true
     LaunchedEffect(showsPublications) {
-        router.availableTabs = if (showsPublications) AppTab.entries.toSet() else AppTab.entries.toSet() - AppTab.PUBLICATIONS
-        if (!showsPublications && router.tab == AppTab.PUBLICATIONS) router.select(AppTab.AGENDA)
+        // Notificações saíram da barra em 11/12/2026 (pedido do dono do produto): a barra fica com o Captain, e as
+        // notificações abrem pelo Menu, como os demais módulos.
+        val all = AppTab.entries.toSet() - AppTab.ALERTS
+        router.availableTabs = if (showsPublications) all else all - AppTab.PUBLICATIONS
+        if (router.tab !in router.availableTabs) router.select(AppTab.AGENDA)
     }
     LaunchedEffect(session.client) { AlertsBadge.start(session.client) }
     LaunchedEffect(session.client, showsPublications) { if (showsPublications) startPublicationsBadge(session.client) }
@@ -192,7 +195,7 @@ private fun TabBar(
                 Column(
                     Modifier.weight(1f).height(56.dp)
                         .semantics(mergeDescendants = true) { this.selected = isSelected; contentDescription = when {
-                            tab == AppTab.ALERTS && unread > 0 -> "${tab.title}, $unread não lidas"
+                            tab == AppTab.MENU && unread > 0 -> "${tab.title}, $unread notificações não lidas"
                             tab == AppTab.PUBLICATIONS && publications > 0 -> "${tab.title}, $publications a tratar"
                             else -> tab.title
                         } }
@@ -203,7 +206,7 @@ private fun TabBar(
                 ) {
                     Box {
                         Icon(sfIcon(tab.icon), contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-                        if (tab == AppTab.ALERTS && unread > 0) CountBadge(unread, Modifier.offset(x = 14.dp, y = (-6).dp))
+                        if (tab == AppTab.MENU && unread > 0) CountBadge(unread, Modifier.offset(x = 14.dp, y = (-6).dp))
                         if (tab == AppTab.PUBLICATIONS && publications > 0) CountBadge(publications, Modifier.offset(x = 14.dp, y = (-6).dp))
                     }
                     Spacer(Modifier.height(3.dp))
@@ -242,7 +245,7 @@ fun OfficeMenuView() {
     var confirmLogout by remember { mutableStateOf(false) }
     val me = session.me
     val member = session.member
-    val tabItems = AppTab.entries.filter { it != AppTab.MENU && it in router.availableTabs }
+    val tabItems = AppTab.entries.filter { it != AppTab.MENU && it != AppTab.ALERTS && it in router.availableTabs }
     val captain = rememberCaptainStatus()
     val items = buildList {
         add(AppDestination.CONTACTS)
@@ -285,6 +288,12 @@ fun OfficeMenuView() {
             }
             tabItems.forEach { tab ->
                 item(key = "tab-${tab.raw}") { MenuRow(tab.title, tab.icon, Modifier.testTag("more.${tab.raw}")) { router.present(AppRoute.Module(tab.raw)) } }
+            }
+            // Notificações (fora da barra desde 11/12/2026), com o número de não lidas.
+            item(key = "alerts") {
+                MenuRow(AppTab.ALERTS.title, AppTab.ALERTS.icon, Modifier.testTag("more.alerts"), badge = AlertsBadge.unread) {
+                    router.present(AppRoute.Module("alerts"))
+                }
             }
             items.forEach { d ->
                 item(key = d.module) {

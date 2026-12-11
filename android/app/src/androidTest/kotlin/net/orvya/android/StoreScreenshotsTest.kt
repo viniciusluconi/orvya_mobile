@@ -120,11 +120,14 @@ class StoreScreenshotsTest {
         settle("contrarrazões")
         rule.screenshot("store-03-publicacoes")
 
-        rule.onNodeWithTag("tab.alerts").performClick()
+        // Notificações ficam no Menu desde 11/12/2026 e abrem em folha.
+        rule.onNodeWithTag("tab.menu").performClick()
+        rule.waitForTag("menu.lista")
+        rule.onNodeWithTag("more.alerts").performClick()
         settle("Nova publicação no DJEN")
         rule.screenshot("store-04-notificacoes")
-
-        rule.onNodeWithTag("tab.menu").performClick()
+        rule.onNodeWithTag("sheet.close").performClick()
+        rule.waitUntil(5_000) { !rule.exists("sheet.close") }
         rule.waitForTag("menu.lista")
         rule.onNodeWithTag("more.contacts").performClick()
         rule.waitForTag("sheet.close")
