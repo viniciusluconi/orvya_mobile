@@ -65,6 +65,9 @@ struct CaptainConversationView: View {
     @State private var confirmRegenerate = false
     @State private var activityRequest: ActivityFormRequest?
     @State private var draftApplied = false
+    /// O fim da conversa está à vista: só então a conversa desce sozinha com a resposta (subir para ler não é atrapalhado),
+    /// e, fora dele, aparece o botão de voltar ao fim.
+    @State private var atBottom = true
     @FocusState private var composerFocused: Bool
 
     init(chat: CaptainChat?, draft: CaptainDraft?, onHistory: (() -> Void)? = nil, onNew: (() -> Void)? = nil,
@@ -178,10 +181,11 @@ struct CaptainConversationView: View {
 
     // MARK: - Conversa
 
+    /// A conversa (Conversation do AI Elements, no web): as mensagens, o fim que puxa a rolagem e o campo embaixo.
     private func conversation(_ model: CaptainChatModel) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 24) {
                     if model.loading {
                         ProgressView().frame(maxWidth: .infinity).padding(.top, 40)
                     } else if let error = model.loadError {
@@ -201,30 +205,57 @@ struct CaptainConversationView: View {
                                               choice: { model.choice(for: $0) },
                                               choose: { approval, approved in model.choose(approval, in: m, approved: approved) },
                                               regenerate: { confirmRegenerate = true },
-                                              openProposal: open(_:),
-                                              copy: { text in
-                                                  UIPasteboard.general.string = text
-                                                  toasts.success("Copiado.")
-                                              })
+                                              openProposal: open(_:))
                                 .id(m.id)
                         }
                     }
-                    Color.clear.frame(height: 1).id("captain.fim")
+                    Color.clear
+                        .frame(height: 1)
+                        .id("captain.fim")
+                        .onAppear { atBottom = true }
+                        .onDisappear { atBottom = false }
                 }
                 .padding(.horizontal, OrvyaLayout.margin)
-                .padding(.vertical, 12)
+                .padding(.top, 12)
+                .padding(.bottom, 20)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.orvyaCanvas)
             .captainLinks(router)
+            // A resposta chegando: desce junto só se a pessoa está no fim.
             .onChange(of: model.messages.last?.content) { _, _ in
-                proxy.scrollTo("captain.fim", anchor: .bottom)
+                if atBottom { proxy.scrollTo("captain.fim", anchor: .bottom) }
             }
+            .onChange(of: model.messages.last?.parts.count) { _, _ in
+                if atBottom { proxy.scrollTo("captain.fim", anchor: .bottom) }
+            }
+            // Mensagem nova (enviada ou recebida): sempre vai ao fim.
             .onChange(of: model.messages.count) { _, _ in
                 withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("captain.fim", anchor: .bottom) }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 composer(model)
+                    // Fora do fim, o botão redondo de voltar ao fim flutua logo acima do campo (sem mexer no layout).
+                    .overlay(alignment: .top) {
+                        if !atBottom, !model.messages.isEmpty {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo("captain.fim", anchor: .bottom) }
+                            } label: {
+                                Image(systemName: "arrow.down")
+                                    .font(.orvya(.subheadline, weight: .semibold))
+                                    .foregroundStyle(Color.orvyaInk)
+                                    .frame(width: 36, height: 36)
+                                    .background(Color.orvyaCard, in: Circle())
+                                    .overlay(Circle().strokeBorder(Color.orvyaLine, lineWidth: 1))
+                                    .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Ir para o fim da conversa")
+                            .accessibilityIdentifier("captain.irAoFim")
+                            .offset(y: -46)
+                            .transition(.opacity)
+                        }
+                    }
             }
         }
         .accessibilityIdentifier("captain.conversa.tela")
@@ -235,18 +266,18 @@ struct CaptainConversationView: View {
         session.me?.user.name.split(separator: " ").first.map(String.init)
     }
 
-    /// Até quatro habilidades sugeridas na conversa vazia: a semana, o resumo do processo, a triagem das publicações e a
-    /// minuta (as que existirem para a pessoa); na falta de alguma, as primeiras da lista.
+    /// As habilidades sugeridas acima do campo na conversa vazia: a semana, o resumo do processo, a triagem das
+    /// publicações e a minuta (as que existirem para a pessoa) e, depois delas, as demais.
     private var suggestions: [CaptainSkill] {
         let preferred = ["agenda", "resumo", "publicacoes", "minuta"].compactMap { id in skills.first { $0.id == id } }
         let rest = skills.filter { s in !preferred.contains(where: { $0.id == s.id }) }
-        return Array((preferred + rest).prefix(4))
+        return Array((preferred + rest).prefix(6))
     }
 
-    /// Conversa vazia, como a do web: o emblema animado do Captain, o convite com o primeiro nome e as habilidades
-    /// sugeridas em cartões (o nome e o que cada uma faz), no lugar da fileira de atalhos acima do teclado.
+    /// Conversa vazia, como a do web (ConversationEmptyState): o emblema animado do Captain, o convite com o primeiro
+    /// nome e o que dá para pedir; as sugestões ficam logo acima do campo.
     private func intro(_ model: CaptainChatModel) -> some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             CaptainEmblem(size: 56)
             VStack(spacing: 6) {
                 Text("Comece a usar o Captain\(firstName.map { ", \($0)" } ?? "")")
@@ -254,35 +285,23 @@ struct CaptainConversationView: View {
                     .foregroundStyle(Color.orvyaInk)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text(model.skill?.description ?? "Pergunte sobre processos, prazos e publicações, ou peça uma minuta.")
+                Text(model.skill?.description ?? "Precisa de um resumo do processo, quer conferir os prazos da semana ou redigir uma minuta?")
                     .font(.orvya(.subheadline))
                     .foregroundStyle(Color.graphite)
                     .multilineTextAlignment(.center)
+                Text("O Captain pode errar: confira antes de usar.")
+                    .font(.orvya(.caption))
+                    .foregroundStyle(Color.graphite)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 2)
             }
-            if model.skill == nil, !suggestions.isEmpty {
-                VStack(spacing: 8) {
-                    ForEach(suggestions) { s in
-                        CaptainSkillCard(skill: s) { choose(s, model) }
-                            .accessibilityIdentifier("captain.sugestao")
-                    }
-                }
-                if skills.count > suggestions.count {
-                    Button("Ver todas as habilidades") { showSkills = true }
-                        .font(.orvya(.subheadline, weight: .semibold))
-                        .foregroundStyle(Color.brandPrimary)
-                        .accessibilityIdentifier("captain.habilidades.todas")
-                }
-            }
-            Text("O Captain pode errar: confira antes de usar. Cada resposta conta na franquia do mês.")
-                .font(.orvya(.caption))
-                .foregroundStyle(Color.graphite)
-                .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, 20)
+        .padding(.top, 48)
+        .padding(.horizontal, 12)
     }
 
-    /// Escolha de uma habilidade (cartão, folha ou "/" digitado): a pílula entra no campo; se ela pede um item e nenhum
+    /// Escolha de uma habilidade (sugestão, folha ou "/" digitado): a pílula entra no campo; se ela pede um item e nenhum
     /// foi citado, abre a escolha do @; senão, o campo ganha o foco.
     private func choose(_ s: CaptainSkill, _ model: CaptainChatModel) {
         model.skill = s
@@ -295,10 +314,13 @@ struct CaptainConversationView: View {
 
     // MARK: - Campo de mensagem
 
+    /// O campo (PromptInput do AI Elements, no web): uma moldura só, com as pílulas da habilidade e dos itens citados em
+    /// cima, o texto e, embaixo, o "+" (citar um item e usar uma habilidade) à esquerda e enviar/parar à direita.
     private func composer(_ model: CaptainChatModel) -> some View {
         @Bindable var model = model
         let canChat = config?.status.canChat ?? CaptainStore.shared.status?.canChat ?? true
-        return VStack(alignment: .leading, spacing: 8) {
+        let hasChips = model.skill != nil || !model.mentions.isEmpty
+        return VStack(alignment: .leading, spacing: 10) {
             if let notice = model.notice {
                 HStack(alignment: .top) {
                     BannerView(text: notice, tone: .warning, systemImage: "exclamationmark.triangle")
@@ -310,49 +332,60 @@ struct CaptainConversationView: View {
             if !canChat {
                 BannerView(text: config?.status.reason ?? "O Captain está indisponível no momento.", tone: .warning, systemImage: "exclamationmark.triangle")
             }
-            // A habilidade escolhida e os itens citados, removíveis, logo acima do campo.
-            if model.skill != nil || !model.mentions.isEmpty {
+            // Sugestões (Suggestion do AI Elements): só na conversa vazia, antes de escolher uma habilidade.
+            if model.messages.isEmpty, !model.loading, model.skill == nil, canChat, !suggestions.isEmpty {
                 ScrollView(.horizontal) {
-                    HStack(spacing: 6) {
-                        if let skill = model.skill {
-                            CaptainChip(text: "/\(skill.label)", systemImage: "wand.and.stars", tone: .ai) { model.skill = nil }
+                    HStack(spacing: 8) {
+                        ForEach(suggestions) { s in
+                            CaptainSuggestionCard(skill: s) { choose(s, model) }
+                                .accessibilityIdentifier("captain.sugestao")
                         }
-                        ForEach(model.mentions) { m in
-                            CaptainChip(text: "@\(m.label)", systemImage: nil, tone: .info) { model.removeMention(m) }
+                        if skills.count > suggestions.count {
+                            Button { showSkills = true } label: {
+                                Label("Ver todas", systemImage: "square.grid.2x2")
+                                    .font(.orvya(.subheadline, weight: .semibold))
+                                    .foregroundStyle(Color.brandPrimary)
+                                    .padding(.horizontal, 16)
+                                    .frame(maxHeight: .infinity)
+                                    .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("captain.habilidades.todas")
                         }
                     }
-                    .padding(.vertical, 1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, OrvyaLayout.margin)
                 }
                 .scrollIndicators(.hidden)
+                .padding(.horizontal, -OrvyaLayout.margin)
+                .accessibilityLabel("Sugestões do Captain")
             }
-            HStack(alignment: .bottom, spacing: 8) {
-                // "+": citar um item (@) e usar uma habilidade (/); os anexos entram depois neste mesmo menu.
-                Menu {
-                    Button { showMentions = true } label: { Label("Citar um item", systemImage: "at") }
-                        .disabled(model.mentions.count >= CaptainChatModel.maxMentions)
-                        .accessibilityIdentifier("captain.citar")
-                    Button { showSkills = true } label: { Label("Usar uma habilidade", systemImage: "wand.and.stars") }
-                        .disabled(skills.isEmpty)
-                        .accessibilityIdentifier("captain.habilidades")
-                } label: {
-                    Image(systemName: "plus")
-                        .font(.orvya(.body, weight: .semibold))
-                        .foregroundStyle(Color.orvyaIcon)
-                        .frame(width: 36, height: 36)
-                        .background(Color.orvyaSoft, in: Circle())
+            VStack(alignment: .leading, spacing: 4) {
+                if hasChips {
+                    ScrollView(.horizontal) {
+                        HStack(spacing: 6) {
+                            if let skill = model.skill {
+                                CaptainChip(text: "/\(skill.label)", systemImage: "wand.and.stars", tone: .ai) { model.skill = nil }
+                            }
+                            ForEach(model.mentions) { m in
+                                CaptainChip(text: m.label, systemImage: CaptainMentionIcon.name(m.type), tone: .info) { model.removeMention(m) }
+                            }
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 1)
+                    }
+                    .scrollIndicators(.hidden)
+                    .padding(.top, 10)
                 }
-                .disabled(!canChat || model.streaming)
-                .accessibilityLabel("Citar um item ou usar uma habilidade")
-                .accessibilityIdentifier("captain.mais")
                 TextField(model.skill?.placeholder ?? "Pergunte ao Captain", text: $model.text, axis: .vertical)
                     .lineLimit(1...6)
                     .font(.orvya(.body))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .frame(minHeight: 36)
-                    .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.top, hasChips ? 6 : 14)
+                    .padding(.bottom, 2)
                     .focused($composerFocused)
                     .disabled(!canChat)
+                    .accessibilityLabel("Mensagem para o Captain")
                     .accessibilityIdentifier("captain.campo")
                     .onChange(of: model.text) { old, new in
                         if new.count == old.count + 1, new.hasSuffix("@"), model.mentions.count < CaptainChatModel.maxMentions {
@@ -365,37 +398,72 @@ struct CaptainConversationView: View {
                             showSkills = true
                         }
                     }
-                if model.streaming {
-                    Button { model.stop() } label: {
-                        Image(systemName: "stop.fill")
-                            .font(.orvya(.footnote))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(Color.orvyaInk, in: Circle())
-                    }
-                    .accessibilityLabel("Parar a resposta")
-                    .accessibilityIdentifier("captain.parar")
-                } else {
-                    Button {
-                        model.send()
+                HStack(spacing: 8) {
+                    // "+": citar um item (@) e usar uma habilidade (/); os anexos entram depois neste mesmo menu.
+                    Menu {
+                        Button { showMentions = true } label: { Label("Citar um item do Orvya", systemImage: "at") }
+                            .disabled(model.mentions.count >= CaptainChatModel.maxMentions)
+                            .accessibilityIdentifier("captain.citar")
+                        Button { showSkills = true } label: { Label("Usar uma habilidade", systemImage: "wand.and.stars") }
+                            .disabled(skills.isEmpty || model.skill != nil)
+                            .accessibilityIdentifier("captain.habilidades")
                     } label: {
-                        Image(systemName: "arrow.up")
-                            .font(.orvya(.body, weight: .semibold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(model.canSend && canChat ? Color.buttonPrimary : Color.graphite.opacity(0.4), in: Circle())
+                        Image(systemName: "plus")
+                            .font(.orvya(.body, weight: .medium))
+                            .foregroundStyle(Color.orvyaIcon)
+                            .frame(width: 34, height: 34)
+                            .background(Color.orvyaSoft, in: Circle())
                     }
-                    .disabled(!model.canSend || !canChat)
-                    .accessibilityLabel("Enviar")
-                    .accessibilityIdentifier("captain.enviar")
+                    .disabled(!canChat || model.streaming)
+                    .accessibilityLabel("Mais opções")
+                    .accessibilityHint("Citar um item do Orvya ou usar uma habilidade")
+                    .accessibilityIdentifier("captain.mais")
+                    Spacer(minLength: 0)
+                    if model.streaming {
+                        Button { model.stop() } label: {
+                            Image(systemName: "stop.fill")
+                                .font(.orvya(.caption, weight: .bold))
+                                .foregroundStyle(Color.orvyaCanvas)
+                                .frame(width: 34, height: 34)
+                                .background(Color.orvyaInk, in: Circle())
+                        }
+                        .accessibilityLabel("Parar a resposta")
+                        .accessibilityIdentifier("captain.parar")
+                    } else {
+                        Button {
+                            model.send()
+                        } label: {
+                            Image(systemName: "arrow.up")
+                                .font(.orvya(.body, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 34, height: 34)
+                                .background(model.canSend && canChat ? Color.buttonPrimary : Color.graphite.opacity(0.35), in: Circle())
+                        }
+                        .disabled(!model.canSend || !canChat)
+                        .accessibilityLabel("Enviar")
+                        .accessibilityIdentifier("captain.enviar")
+                    }
                 }
+                .padding(.horizontal, 8)
+                .padding(.bottom, 8)
+            }
+            .background {
+                // Tocar na moldura leva ao texto, como numa caixa de mensagem de verdade.
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Color.orvyaCard)
+                    .shadow(color: .black.opacity(0.06), radius: 10, y: 2)
+                    .onTapGesture { composerFocused = true }
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .strokeBorder(composerFocused ? Color.brandPrimary.opacity(0.55) : Color.orvyaLine, lineWidth: 1)
+                    .allowsHitTesting(false)
             }
         }
         .padding(.horizontal, OrvyaLayout.margin)
         .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.bottom, 10)
         .background(Color.orvyaCanvas)
-        .overlay(alignment: .top) { OrvyaDivider() }
     }
 
     // MARK: - Propostas
@@ -442,45 +510,51 @@ struct CaptainChip: View {
     }
 }
 
-/// Mensagem da pessoa, à direita, num balão azul-claro: a habilidade, o texto, os anexos e os itens citados.
+/// Mensagem da pessoa (Message "user" do AI Elements): balão cinza à direita, até 80% da largura, com a habilidade e os
+/// itens citados em pílulas dentro dele, em cima do texto; os anexos ficam acima do balão.
 private struct CaptainUserBubble: View {
     let message: CaptainMessage
     let skillLabel: String?
 
     var body: some View {
         HStack {
-            Spacer(minLength: 56)
-            VStack(alignment: .trailing, spacing: 4) {
-                if let skillLabel {
-                    Text("/\(skillLabel)").font(.orvya(.caption, weight: .medium)).foregroundStyle(Color.aiViolet)
-                }
-                if !message.content.isEmpty {
-                    Text(message.content)
-                        .font(.orvya(.body))
-                        .foregroundStyle(Color.orvyaInk)
-                        .textSelection(.enabled)
-                }
+            Spacer(minLength: 64)
+            VStack(alignment: .trailing, spacing: 6) {
                 ForEach(message.parts.filter { $0.type == "attachment" }, id: \.self) { p in
                     Label(p.name ?? "Arquivo", systemImage: "paperclip").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
                 }
-                if !message.mentions.isEmpty {
-                    Text(message.mentions.map { "@\($0.label)" }.joined(separator: "  "))
-                        .font(.orvya(.caption))
-                        .foregroundStyle(Color.brandPrimary)
-                        .multilineTextAlignment(.trailing)
+                VStack(alignment: .leading, spacing: 8) {
+                    if skillLabel != nil || !message.mentions.isEmpty {
+                        CaptainFlow(spacing: 6) {
+                            if let skillLabel {
+                                CaptainTag(text: "/\(skillLabel)", systemImage: "wand.and.stars", tone: .ai)
+                            }
+                            ForEach(message.mentions) { m in
+                                CaptainTag(text: m.label, systemImage: CaptainMentionIcon.name(m.type), tone: .neutral)
+                            }
+                        }
+                    }
+                    if !message.content.isEmpty {
+                        Text(message.content)
+                            .font(.orvya(.body))
+                            .foregroundStyle(Color.orvyaInk)
+                            .textSelection(.enabled)
+                    }
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 10)
-            .background(ChatPalette.bubbleOut, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .accessibilityElement(children: .combine)
     }
 }
 
-/// Resposta do Captain: a marca, o nome e o horário em cima; as consultas feitas (só a atual enquanto responde, depois
-/// recolhidas numa linha); o texto em Markdown, os cartões de confirmação e as propostas; e as ações (copiar,
-/// compartilhar e, na última, gerar de novo), com ícone e nome.
+/// Resposta do Captain (Message "assistant" do AI Elements): sem balão, na largura toda, com a marca, o nome e o horário
+/// em cima. O texto em Markdown, as consultas (ChainOfThought) e os cartões na ordem em que chegaram; enquanto chega, o
+/// cursor no fim do texto e o cartão de progresso com a etapa atual e o tempo (as consultas ficam nele e, terminada a
+/// resposta, voltam como blocos recolhidos no lugar). Embaixo, as ações só com ícones: copiar, compartilhar e, na
+/// última, gerar de novo.
 private struct CaptainAnswerView: View {
     let message: CaptainMessage
     let live: Bool
@@ -490,117 +564,327 @@ private struct CaptainAnswerView: View {
     let choose: (CaptainApproval, Bool) -> Void
     let regenerate: () -> Void
     let openProposal: (CaptainProposal) -> Void
-    let copy: (String) -> Void
 
-    @State private var stepsOpen = false
+    @State private var startedAt = Date()
+    @State private var copied = false
 
-    /// Consultas às ferramentas (sem os cartões de confirmação).
-    private var steps: [CaptainPart] { message.parts.filter { $0.type == "tool" && $0.approval == nil } }
-    private var running: CaptainPart? { live ? steps.last(where: { $0.summary == nil }) : nil }
-    private var done: [CaptainPart] { steps.filter { $0.summary != nil } }
+    private enum Segment {
+        case text(String)
+        case tools([CaptainPart])
+        case approval(CaptainApproval)
+    }
+
+    /// Texto, consultas e alterações na ordem em que chegaram; consultas seguidas viram um só bloco.
+    private var segments: [Segment] {
+        var out: [Segment] = []
+        for part in message.parts {
+            if part.type == "text" {
+                if let t = part.text, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { out.append(.text(t)) }
+            } else if part.type == "tool" {
+                if let approval = part.approval {
+                    out.append(.approval(approval))
+                } else if case .tools(var list)? = out.last {
+                    list.append(part)
+                    out[out.count - 1] = .tools(list)
+                } else {
+                    out.append(.tools([part]))
+                }
+            }
+        }
+        if out.isEmpty, !message.content.isEmpty { out.append(.text(message.content)) }
+        return out
+    }
+
+    /// Etapa mostrada no progresso: a consulta em curso, ou escrevendo, ou pensando.
+    private var progressLabel: String {
+        if let running = message.parts.last(where: { $0.type == "tool" && $0.approval == nil && $0.summary == nil }) {
+            return "\(running.label ?? "Consultando o Orvya")…"
+        }
+        return message.content.isEmpty ? "Pensando…" : "Escrevendo…"
+    }
 
     var body: some View {
+        let shown = segments
+        let lastText = shown.lastIndex(where: { segment in
+            if case .text = segment { return true }
+            return false
+        })
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
                 CaptainMark(size: 14)
-                Text("Captain").font(.orvya(.caption, weight: .medium)).foregroundStyle(Color.orvyaInk)
+                Text("Captain").font(.orvya(.caption, weight: .semibold)).foregroundStyle(Color.orvyaInk)
                 if let at = message.createdAt {
                     Text(BR.time(at)).font(.orvya(.caption).monospacedDigit()).foregroundStyle(Color.graphite)
                 }
             }
             .accessibilityHidden(true)
-            if !done.isEmpty { stepsSummary }
-            if let running {
-                HStack(spacing: 10) {
-                    CaptainEmblem(size: 22, working: true)
-                    Text("\(running.label ?? "Consultando o Orvya")…").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                }
-                .accessibilityElement(children: .combine)
-            } else if live && message.content.isEmpty {
-                HStack(spacing: 10) {
-                    CaptainEmblem(size: 22, working: true)
-                    Text("Pensando…").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                }
-                .accessibilityElement(children: .combine)
-            }
-            ForEach(Array(message.parts.enumerated()), id: \.offset) { _, part in
-                if part.type == "text" {
-                    CaptainMarkdownView(text: part.text ?? "")
-                } else if part.type == "tool", let approval = part.approval {
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, segment in
+                switch segment {
+                case let .text(t):
+                    // O cursor no fim do texto enquanto ele chega.
+                    CaptainMarkdownView(text: live && i == lastText ? t + "▍" : t)
+                case let .tools(tools):
+                    // Enquanto a resposta chega, as consultas ficam no cartão de progresso.
+                    if !live { CaptainToolSteps(tools: tools) }
+                case let .approval(approval):
                     CaptainApprovalCard(approval: approval, choice: choice(approval), disabled: live) { approved in
                         choose(approval, approved)
                     }
                 }
             }
-            if message.parts.isEmpty && !message.content.isEmpty {
-                CaptainMarkdownView(text: message.content)
-            }
             ForEach(Array(message.proposals.enumerated()), id: \.offset) { _, p in
-                CaptainProposalCard(proposal: p, open: { openProposal(p) }, copy: copy)
+                CaptainProposalCard(proposal: p, open: { openProposal(p) })
+            }
+            if live {
+                CaptainProgressCard(label: progressLabel, startedAt: startedAt)
             }
             if message.status == "STOPPED" {
                 Text("Resposta interrompida.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
-            } else if message.status == "FAILED", let error = message.error {
-                Text(error).font(.orvya(.caption)).foregroundStyle(Color.statusDanger)
-            }
-            if !live, !message.content.isEmpty {
-                // Com ícone e nome; sem espaço (texto grande), só os ícones, com o nome na leitura de tela.
-                ViewThatFits(in: .horizontal) {
-                    actions.labelStyle(.titleAndIcon)
-                    actions.labelStyle(.iconOnly)
+            } else if message.status == "FAILED" {
+                VStack(alignment: .leading, spacing: 8) {
+                    BannerView(text: message.error ?? "O Captain não conseguiu responder agora.", tone: .danger, systemImage: "exclamationmark.triangle")
+                    if isLast, canRegenerate {
+                        Button("Tentar de novo", action: regenerate)
+                            .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
+                            .accessibilityIdentifier("captain.tentarDeNovo")
+                    }
                 }
+            }
+            if !live, message.status != "FAILED", !message.content.isEmpty {
+                actions
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-    }
-
-    /// As consultas concluídas numa linha ("Consultou o Orvya · 3 etapas"), que abre a lista com o resumo de cada uma.
-    private var stepsSummary: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.2)) { stepsOpen.toggle() }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.circle")
-                    Text(done.count == 1 ? "Consultou o Orvya · 1 etapa" : "Consultou o Orvya · \(done.count) etapas")
-                    Image(systemName: stepsOpen ? "chevron.up" : "chevron.down").font(.orvya(.caption2, weight: .semibold))
-                }
-                .font(.orvya(.caption))
-                .foregroundStyle(Color.graphite)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityHint(stepsOpen ? "Recolhe as etapas" : "Mostra as etapas")
-            .accessibilityIdentifier("captain.etapas")
-            if stepsOpen {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(done.enumerated()), id: \.offset) { _, part in
-                        Text([part.label, part.summary].compactMap { $0 }.joined(separator: " · "))
-                            .font(.orvya(.caption))
-                            .foregroundStyle(Color.graphite)
-                            .lineLimit(2)
-                    }
-                }
-                .padding(.leading, 20)
-            }
+        .onChange(of: live) { _, isLive in
+            if isLive { startedAt = Date() }
         }
     }
 
+    /// Ações da resposta (MessageActions): só os ícones, discretos, com o nome na leitura de tela.
     private var actions: some View {
-        HStack(spacing: 18) {
-            Button { copy(CaptainMarkdown.plain(message.content)) } label: { Label("Copiar", systemImage: OrvyaIcon.copy) }
-            ShareLink(item: CaptainMarkdown.plain(message.content)) { Label("Compartilhar", systemImage: "square.and.arrow.up") }
+        HStack(spacing: 2) {
+            Button {
+                UIPasteboard.general.string = CaptainMarkdown.plain(message.content)
+                copied = true
+                Task { @MainActor in
+                    try? await Task.sleep(nanoseconds: 2_000_000_000)
+                    copied = false
+                }
+            } label: {
+                actionIcon(copied ? "checkmark" : OrvyaIcon.copy)
+            }
+            .accessibilityLabel(copied ? "Copiado" : "Copiar resposta")
+            .accessibilityIdentifier("captain.copiar")
+            ShareLink(item: CaptainMarkdown.plain(message.content)) {
+                actionIcon("square.and.arrow.up")
+            }
+            .accessibilityLabel("Compartilhar resposta")
+            .accessibilityIdentifier("captain.compartilhar")
             if isLast, canRegenerate {
-                Button(action: regenerate) { Label("Gerar de novo", systemImage: "arrow.clockwise") }
+                Button(action: regenerate) { actionIcon("arrow.clockwise") }
+                    .accessibilityLabel("Gerar a resposta de novo")
                     .accessibilityIdentifier("captain.gerarDeNovo")
             }
         }
         .buttonStyle(.plain)
-        .font(.orvya(.caption, weight: .medium))
-        .foregroundStyle(Color.graphite)
-        .tint(Color.graphite)
-        .fixedSize()
+        .padding(.leading, -9)
+    }
+
+    private func actionIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.orvya(.footnote, weight: .medium))
+            .foregroundStyle(Color.graphite)
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+    }
+}
+
+/// Consultas ao Orvya de uma resposta (ChainOfThought do AI Elements): recolhidas num cabeçalho ("Lendo o processo", ou
+/// "3 consultas ao Orvya"); abertas, cada consulta com o que encontrou, ligadas por uma linha fina.
+private struct CaptainToolSteps: View {
+    let tools: [CaptainPart]
+    @State private var open = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) { open.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle")
+                    Text(tools.count == 1 ? (tools[0].label ?? "Consulta ao Orvya") : "\(tools.count) consultas ao Orvya")
+                    Image(systemName: "chevron.down")
+                        .font(.orvya(.caption2, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 180 : 0))
+                }
+                .font(.orvya(.footnote))
+                .foregroundStyle(Color.graphite)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(open ? "Recolhe as consultas" : "Mostra as consultas")
+            .accessibilityIdentifier("captain.etapas")
+            if open {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(tools.enumerated()), id: \.offset) { i, t in
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(spacing: 3) {
+                                Circle().fill(Color.graphite.opacity(0.55)).frame(width: 6, height: 6).padding(.top, 6)
+                                if i < tools.count - 1 {
+                                    Rectangle().fill(Color.orvyaLine).frame(width: 1).frame(maxHeight: .infinity)
+                                }
+                            }
+                            .frame(width: 6)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(t.label ?? "Consulta ao Orvya").font(.orvya(.footnote, weight: .medium)).foregroundStyle(Color.orvyaInk)
+                                Text(t.summary ?? "sem resposta").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                            }
+                            .padding(.bottom, i < tools.count - 1 ? 10 : 0)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .padding(.leading, 4)
+                .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// Progresso da resposta em curso: o emblema trabalhando, a etapa atual com o brilho e o tempo total.
+private struct CaptainProgressCard: View {
+    let label: String
+    let startedAt: Date
+
+    var body: some View {
+        HStack(spacing: 10) {
+            CaptainEmblem(size: 22, working: true)
+            CaptainShimmerText(text: label, font: .orvya(.footnote))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            TimelineView(.periodic(from: startedAt, by: 1)) { context in
+                Text(Self.elapsed(context.date.timeIntervalSince(startedAt)))
+                    .font(.orvya(.caption).monospacedDigit())
+                    .foregroundStyle(Color.graphite)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.orvyaLine, lineWidth: 1))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("captain.progresso")
+    }
+
+    static func elapsed(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        return s < 60 ? "\(s) s" : "\(s / 60) min \(s % 60) s"
+    }
+}
+
+/// Texto com o brilho que passa enquanto o Captain trabalha (Shimmer do AI Elements); parado com "Reduzir movimento".
+struct CaptainShimmerText: View {
+    let text: String
+    var font: Font = .orvya(.footnote)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let base = Text(text).font(font).foregroundStyle(Color.graphite)
+        if reduceMotion {
+            base
+        } else {
+            TimelineView(.animation) { context in
+                let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.8) / 1.8
+                base.overlay {
+                    GeometryReader { geo in
+                        LinearGradient(stops: [.init(color: Color.orvyaInk.opacity(0), location: 0),
+                                               .init(color: Color.orvyaInk, location: 0.5),
+                                               .init(color: Color.orvyaInk.opacity(0), location: 1)],
+                                       startPoint: .leading, endPoint: .trailing)
+                            .frame(width: geo.size.width * 0.5)
+                            .offset(x: (CGFloat(phase) * 1.5 - 0.5) * geo.size.width)
+                    }
+                    .mask { base }
+                }
+            }
+        }
+    }
+}
+
+/// Pílula fixa (sem remover) da habilidade e dos itens citados no balão da pessoa.
+private struct CaptainTag: View {
+    let text: String
+    let systemImage: String?
+    let tone: StatusTone
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let systemImage { Image(systemName: systemImage).font(.orvya(.caption2)) }
+            Text(text).font(.orvya(.caption, weight: .medium)).lineLimit(1)
+        }
+        .foregroundStyle(tone == .neutral ? Color.orvyaInk : tone.color)
+        .padding(.horizontal, 8)
+        .frame(minHeight: 24)
+        .background(Color.orvyaCard, in: Capsule())
+        .overlay(Capsule().strokeBorder(tone == .neutral ? Color.orvyaLine : tone.color.opacity(0.4), lineWidth: 1))
+    }
+}
+
+/// Fileira que quebra linha quando não cabe (as pílulas do balão da pessoa).
+private struct CaptainFlow: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var x: CGFloat = 0
+        var y: CGFloat = 0
+        var rowHeight: CGFloat = 0
+        var widest: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > maxWidth {
+                y += rowHeight + spacing
+                x = 0
+                rowHeight = 0
+            }
+            x += size.width + (x > 0 ? spacing : 0)
+            widest = max(widest, x)
+            rowHeight = max(rowHeight, size.height)
+        }
+        return CGSize(width: min(widest, maxWidth), height: y + rowHeight)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX
+        var y = bounds.minY
+        var rowHeight: CGFloat = 0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX {
+                y += rowHeight + spacing
+                x = bounds.minX
+                rowHeight = 0
+            }
+            view.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+/// Ícone de cada tipo de item citado com @.
+enum CaptainMentionIcon {
+    static func name(_ type: String) -> String {
+        switch type {
+        case "matter": "folder"
+        case "contact": "person"
+        case "activity": "calendar"
+        case "document": "doc"
+        case "publication": "doc.text"
+        default: "at"
+        }
     }
 }
 
@@ -609,7 +893,8 @@ private struct CaptainAnswerView: View {
 private struct CaptainProposalCard: View {
     let proposal: CaptainProposal
     let open: () -> Void
-    let copy: (String) -> Void
+
+    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -629,8 +914,15 @@ private struct CaptainProposalCard: View {
             if proposal.isDocument, let content = proposal.content {
                 Text(content).font(.orvya(.footnote)).foregroundStyle(Color.orvyaInk).lineLimit(6)
                 HStack(spacing: 8) {
-                    Button("Copiar") { copy(content) }
-                        .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
+                    Button(copied ? "Copiado" : "Copiar") {
+                        UIPasteboard.general.string = content
+                        copied = true
+                        Task { @MainActor in
+                            try? await Task.sleep(nanoseconds: 2_000_000_000)
+                            copied = false
+                        }
+                    }
+                    .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
                     ShareLink("Compartilhar", item: content)
                         .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
                 }
@@ -792,30 +1084,35 @@ private struct CaptainSkillGlyph: View {
     }
 }
 
-/// Habilidade sugerida na conversa vazia: o ícone, o nome e o que ela faz, num cartão tocável.
-struct CaptainSkillCard: View {
+/// Sugestão da conversa vazia (Suggestion do AI Elements), na fileira acima do campo: o ícone, o nome e o que a
+/// habilidade faz, num cartão tocável.
+struct CaptainSuggestionCard: View {
     let skill: CaptainSkill
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: 12) {
-                CaptainSkillGlyph(id: skill.id)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(skill.label).font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.orvyaInk)
-                    Text(skill.description)
-                        .font(.orvya(.footnote))
-                        .foregroundStyle(Color.graphite)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: CaptainSkillIcon.name(skill.id))
+                        .font(.orvya(.footnote, weight: .medium))
+                        .foregroundStyle(Color.aiViolet)
+                    Text(skill.label)
+                        .font(.orvya(.subheadline, weight: .semibold))
+                        .foregroundStyle(Color.orvyaInk)
+                        .lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                Text(skill.description)
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(Color.graphite)
+                    .lineLimit(2, reservesSpace: true)
+                    .multilineTextAlignment(.leading)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.orvyaLine, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+            .frame(width: 220, alignment: .leading)
+            .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
