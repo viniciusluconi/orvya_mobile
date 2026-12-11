@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import net.orvya.core.captain.CaptainAccess
 import net.orvya.core.captain.rememberCaptainStatus
 import net.orvya.core.nav.AppRoute
 import net.orvya.core.nav.CaptainMention
@@ -172,6 +173,8 @@ internal fun PublicationCaptainSection(
                         toasts.error(CaptainErrors.message(e))
                     } finally {
                         analyzing = false
+                        // Os créditos do mês mudaram (ou acabaram).
+                        CaptainAccess.refresh(session)
                     }
                 }
             }

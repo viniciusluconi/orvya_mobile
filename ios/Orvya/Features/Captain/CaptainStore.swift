@@ -93,7 +93,8 @@ enum CaptainErrorText {
         guard let api = error as? APIError else { return APIError.genericMessage }
         switch api.code {
         case "PLAN_LIMIT_REACHED":
-            return api.userMessage + " Créditos extras são contratados pelo administrador no Orvya, pelo computador."
+            // Créditos do mês acabados: só o motivo (a 2.6.0 não vende créditos extras; eles voltam no dia 1º).
+            return api.userMessage
         default:
             if case .network = api { return "Sem conexão. O Captain precisa de internet, e nada fica guardado para enviar depois." }
             return api.userMessage

@@ -224,13 +224,14 @@ private fun CompactTable(b: CaptainMarkdown.Block.Table, onLink: (String) -> Uni
     val rows = listOf(b.header) + b.rows
     val cols = rows.maxOf { it.size }.coerceAtLeast(1)
     val cell = Orvya.type.caption.copy(fontSize = 12.sp, lineHeight = 16.sp)
+    // A moldura no cinza suave e a tabela no fundo da tela (branco; preto no escuro), com o cabeçalho num cinza mais leve.
     BoxWithConstraints(Modifier.fillMaxWidth().background(c.soft, RoundedCornerShape(8.dp)).padding(5.dp).testTag("captain.tabela")) {
         val minWidth = constraints.maxWidth
-        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.card).horizontalScroll(rememberScrollState())) {
+        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(c.canvas).horizontalScroll(rememberScrollState())) {
             Layout(
                 content = {
                     // Os fundos primeiro (cabeçalho e fios), medidos depois das células.
-                    Box(Modifier.background(c.soft))
+                    Box(Modifier.background(c.soft.copy(alpha = 0.6f)))
                     repeat(rows.size - 1) { Box(Modifier.background(c.line)) }
                     rows.forEachIndexed { r, row ->
                         for (i in 0 until cols) {

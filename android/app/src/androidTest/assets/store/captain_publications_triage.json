@@ -1,0 +1,20 @@
+{
+ "items": {
+  "pub-1": {
+   "urgency": "ALTA",
+   "actLabel": "Intimação para contrarrazões",
+   "actDescription": "Contrarrazões ao recurso de apelação",
+   "summary": "As partes foram intimadas para apresentar contrarrazões à apelação em 15 dias úteis.",
+   "deadline": {"title": "Contrarrazões à apelação", "dueDate": "2026-12-23"},
+   "automatic": true
+  },
+  "pub-2": {
+   "urgency": "MEDIA",
+   "actLabel": "Audiência de instrução",
+   "actDescription": "Designação de audiência",
+   "summary": "Audiência de instrução em 15/12/2026, às 14h00, sala 12, com as testemunhas.",
+   "deadline": null,
+   "automatic": true
+  }
+ }
+}

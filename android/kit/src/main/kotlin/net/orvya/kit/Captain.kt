@@ -339,8 +339,8 @@ object CaptainUrgency {
 /** Mensagens claras para os erros do Captain (créditos do mês, funcionalidade desligada, plano). */
 object CaptainErrors {
     fun message(code: String?, fallback: String?): String = when (code) {
-        "PLAN_LIMIT_REACHED" -> (fallback?.takeIf { it.isNotBlank() } ?: CaptainCreditsFormat.BLOCKED) +
-            " Créditos extras são contratados no Orvya, pelo computador."
+        // Créditos do mês acabados: só o motivo (a 2.6.0 não vende créditos extras; eles voltam no dia 1º).
+        "PLAN_LIMIT_REACHED" -> fallback?.takeIf { it.isNotBlank() } ?: CaptainCreditsFormat.BLOCKED
         "CAPTAIN_FEATURE_OFF" -> fallback ?: "Esta funcionalidade do Captain está desligada em Configurações › Captain."
         "CAPTAIN_UNAVAILABLE" -> fallback ?: "O Captain não está disponível no plano do escritório."
         "CAPTAIN_NOT_READY" -> "O Captain está indisponível no momento. Tente mais tarde."

@@ -205,7 +205,7 @@ class CaptainTest {
         assertNull(CaptainEvent.parse(ServerSentEvent("text", "não é json")))
         val e = CaptainEvent.parse(ServerSentEvent("error", """{"message":"Teto do mês.","code":"PLAN_LIMIT_REACHED","assistant":null}""")) as CaptainEvent.Error
         assertEquals("PLAN_LIMIT_REACHED", e.code)
-        assertTrue(e.message.contains("pelo computador"))
+        assertEquals("Teto do mês.", e.message)
         val ap = CaptainEvent.parse(ServerSentEvent("approval", """{"index":2,"summary":"Aguardando","approval":{"state":"requested","title":"Criar prazo","changes":[]}}""")) as CaptainEvent.Approval
         assertEquals(2, ap.index)
         // O título automático da conversa nova (web 2.6.0), depois do `done`.
@@ -340,6 +340,13 @@ class CaptainMarkdownTest {
         val plain = CaptainMarkdown.Card("[Silva x Souza](/app/matters/m1): ativo", emptyList())
         assertEquals("", plain.kind)
         assertEquals(plain.title, plain.name)
+        // Linhas como no `parseItemBlock` do web: marcador de lista sai; sem "Rótulo: " (dois-pontos e espaço), observação.
+        val item = (CaptainMarkdown.parse("```orvya\n- Contato: [Maria](/app/contacts/c1)\n- Telefone: (11) 99999-0000\nhttps://orvya.net/x\nHorário:14h\n```")[0]
+            as CaptainMarkdown.Block.Cards).cards.single()
+        assertEquals("Contato", item.kind)
+        assertEquals("Telefone" to "(11) 99999-0000", item.rows[0])
+        assertEquals("" to "https://orvya.net/x", item.rows[1])
+        assertEquals("" to "Horário:14h", item.rows[2])
         assertTrue(b[6] is CaptainMarkdown.Block.Paragraph)
     }
 

@@ -217,14 +217,14 @@ internal fun PublicationsListScreen() {
     LaunchedEffect(status) { if (!selectable && selecting) selecting = false }
     HideTabBar(selecting)
 
-    // Triagem guardada do Captain (urgência e resumo), lida sem gastar resposta para as publicações carregadas; falha ou
-    // Captain indisponível deixam a lista como sempre.
+    // Triagem guardada do Captain (urgência e resumo), lida sem gastar créditos para as publicações carregadas (também sem
+    // créditos no mês); falha ou Captain indisponível deixam a lista como sempre.
     val captain = rememberCaptainStatus()
     var triages by remember(session.contextVersion) { mutableStateOf<Map<String, CaptainTriageSummary>>(emptyMap()) }
     var triageAsked by remember(session.contextVersion) { mutableStateOf<Set<String>>(emptySet()) }
     val loadedIds = loader.items.map { it.id }
-    LaunchedEffect(loadedIds, captain?.usable) {
-        if (captain?.usable != true) return@LaunchedEffect
+    LaunchedEffect(loadedIds, captain?.visible) {
+        if (captain?.visible != true) return@LaunchedEffect
         val missing = loadedIds.filter { it !in triageAsked }
         if (missing.isEmpty()) return@LaunchedEffect
         triageAsked = triageAsked + missing

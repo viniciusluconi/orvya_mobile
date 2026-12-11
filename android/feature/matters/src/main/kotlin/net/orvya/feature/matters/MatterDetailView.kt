@@ -297,9 +297,10 @@ private fun MatterDetailContent(id: String, initialTab: String?, movementId: Str
                 }
             }
 
-            // Captain: resumo (resposta única) e o chat com o processo citado; nunca em processo em segredo de justiça.
+            // Captain: resumo (resposta única) e o chat com o processo citado; nunca em processo em segredo de justiça. Aparece
+            // também sem créditos no mês (o resumo e o chat mostram o motivo).
             val captain = rememberCaptainStatus()
-            val captainOn = captain?.usable == true && m.judicialSecrecy != true
+            val captainOn = captain?.visible == true && m.judicialSecrecy != true
             val moreItems = buildList {
                 if (captainOn && captain?.feature("matters") == true) {
                     add(MenuItem("Resumir processo", icon = "sparkles", testTag = "matters.detalhe.captain.resumir") { navigator.push { MatterCaptainSummaryView(m.id, m.title) } })

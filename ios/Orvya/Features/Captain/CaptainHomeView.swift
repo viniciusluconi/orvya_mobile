@@ -159,7 +159,8 @@ struct CaptainHomeView: View {
     }
 
     /// Créditos do Captain no mês: "X de Y créditos usados neste mês", a barra (roxa; amarela quando acabando; vermelha
-    /// quando acabou) e onde se contratam créditos extras (no computador) ou, sem créditos, quando eles voltam.
+    /// quando acabou) e como funcionam (cada pergunta gasta conforme o trabalho; voltam no dia 1º) ou, sem créditos, o
+    /// motivo. A 2.6.0 do web não vende créditos extras: o administrador só define um teto, pelo computador.
     private func creditsRow(_ credits: CaptainCredits, reason: String?) -> some View {
         let tint: Color = credits.blocked ? .statusDanger : credits.low ? .statusWarning : .captainAction
         return VStack(alignment: .leading, spacing: 6) {
@@ -177,8 +178,8 @@ struct CaptainHomeView: View {
             Text(credits.blocked
                  ? (reason ?? "Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.")
                  : credits.low
-                 ? "Restam \(CaptainCredits.label(credits.left)). Créditos extras são contratados no Orvya, pelo computador."
-                 : "Créditos extras são contratados no Orvya, pelo computador.")
+                 ? "Restam \(CaptainCredits.label(credits.left)). Quando acabarem, o Captain volta a responder no dia 1º."
+                 : "Cada pergunta gasta créditos conforme o tamanho do trabalho. Eles voltam no dia 1º de cada mês.")
                 .font(.orvya(.caption))
                 .foregroundStyle(credits.blocked ? Color.statusDanger : Color.graphite)
         }

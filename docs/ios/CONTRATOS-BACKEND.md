@@ -83,7 +83,7 @@ O app passou a usar as rotas do Captain que o web já usava (`backend/app/Module
 | `GET/PATCH/DELETE /captain/chats[/{id}]` | lista de conversas (fixar, renomear, excluir) e a releitura ao voltar ao app |
 | `POST /captain/chat/messages`, `POST /captain/chat/messages/{id}/decide` | resposta em tempo real (SSE: `start`, `text`, `tool`, `tool_done`, `proposal`, `approval`, `done`, `chat` (o título automático da conversa nova, depois do `done`), `error`), lida por `APIClient.lines` (`URLSession.bytes`); o corpo leva `deep: true` com a análise profunda (o "+" do campo, a folha de habilidades ou "/analisar") |
 
-Cuidados: o envio fica bloqueado enquanto a resposta chega; o "Parar" fecha a conexão e o servidor guarda a resposta até ali; queda de conexão não reenvia, relê a conversa; sem internet, a mensagem volta para o campo (sem fila); nada do chat vai para logs; a conversa fica coberta na troca de apps; créditos extras não são vendidos no app (só o aviso de que a contratação é no web).
+Cuidados: o envio fica bloqueado enquanto a resposta chega; o "Parar" fecha a conexão e o servidor guarda a resposta até ali; queda de conexão não reenvia, relê a conversa; sem internet, a mensagem volta para o campo (sem fila); nada do chat vai para logs; a conversa fica coberta na troca de apps; o app não vende créditos (a 2.6.0 do web também não: o administrador só define um teto de créditos, no web); acabados os do mês, o Captain volta no dia 1º.
 
 Push das publicações urgentes: quando a triagem automática marca urgência `ALTA`, o servidor cria um aviso da categoria Publicações com o `link` `/app/publications/{id}`, que o app já abre; o texto do push não traz o conteúdo da publicação.
 

@@ -571,7 +571,7 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     }
     OrvyaDialog(
         confirmRedo, { confirmRedo = false }, "Gerar a resposta de novo?",
-        "A resposta atual sai da conversa e o Captain responde outra vez. Usa créditos do Captain do mês.",
+        "A resposta atual sai da conversa e a nova usa créditos do Captain do mês.",
         listOf(
             DialogButton("Gerar de novo") {
                 if (!context.isOnline()) model.error = "Sem conexão. O Captain precisa de internet." else model.regenerate()
@@ -825,7 +825,7 @@ private fun CaptainSkillsSheet(skills: List<CaptainSkill>, onDeep: () -> Unit, o
                         Column(Modifier.weight(1f)) {
                             Text("Análise profunda", style = Orvya.type.body, color = c.ink)
                             Text(
-                                "Resposta mais cuidadosa, para casos que pedem análise detalhada (/analisar).",
+                                "Resposta mais cuidadosa, para casos que pedem análise detalhada. Gasta mais créditos.",
                                 style = Orvya.type.footnote, color = c.graphite,
                             )
                         }
@@ -918,7 +918,7 @@ private fun CaptainHistorySheet(
                     }
                     status?.takeIf { it.available }?.credits?.takeIf { it.total > 0 || it.blocked }?.let { credits ->
                         item(key = "credits") {
-                            CreditsUsage(credits)
+                            CreditsUsage(credits, status?.reason)
                             RowDivider()
                         }
                     }
@@ -1044,10 +1044,10 @@ private fun CaptainHistorySheet(
 
 /**
  * Créditos do mês na folha Conversas (para todos): "X de Y créditos usados neste mês", a barra (roxa; amarela com poucos;
- * vermelha quando acabaram) e onde se contratam mais.
+ * vermelha quando acabaram) e onde se contratam mais (no computador) ou, sem créditos, o motivo (quando eles voltam).
  */
 @Composable
-private fun CreditsUsage(credits: CaptainCredits) {
+private fun CreditsUsage(credits: CaptainCredits, reason: String?) {
     val c = Orvya.colors
     val tint = when {
         credits.blocked -> c.statusDanger
@@ -1067,10 +1067,13 @@ private fun CreditsUsage(credits: CaptainCredits) {
         UsageBar(credits.usedFraction, tint)
         Spacer(Modifier.height(6.dp))
         Text(
-            if (credits.blocked) "Os créditos deste mês acabaram e voltam no dia 1º. Créditos extras são contratados no Orvya, pelo computador."
-            else "Créditos extras são contratados no Orvya, pelo computador.",
+            when {
+                credits.blocked -> reason?.ifBlank { null } ?: CaptainCreditsFormat.BLOCKED
+                credits.low -> "Restam ${CaptainCreditsFormat.credits(credits.left)}. Quando acabarem, o Captain volta a responder no dia 1º."
+                else -> "Cada pergunta gasta créditos conforme o tamanho do trabalho. Eles voltam no dia 1º de cada mês."
+            },
             style = Orvya.type.caption,
-            color = c.graphite,
+            color = if (credits.blocked) c.statusDanger else c.graphite,
         )
     }
 }
@@ -1083,16 +1086,22 @@ private fun UsageBar(fraction: Float, color: Color) {
     }
 }
 
+/** Tipo do item na escolha do @: o escolhido no fundo roxo suave do Captain, com a borda e o ícone roxos. */
 @Composable
 private fun Chip(title: String, icon: String, selected: Boolean = false, onClick: () -> Unit) {
     val c = Orvya.colors
     Row(
-        Modifier.clip(CircleShape).background(if (selected) c.blue100 else c.soft).pressDim(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+        Modifier.clip(CircleShape).background(if (selected) CaptainColors.soft() else c.soft)
+            .border(1.dp, if (selected) CaptainColors.line() else Color.Transparent, CircleShape)
+            .pressDim(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(sfIcon(icon), contentDescription = null, tint = if (selected) c.brandPrimary else c.icon, modifier = Modifier.size(14.dp))
+        Icon(sfIcon(icon), contentDescription = null, tint = if (selected) CaptainColors.accent() else c.icon, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(6.dp))
-        Text(title, style = Orvya.type.subheadline, color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 220.dp))
+        Text(
+            title, style = Orvya.type.subheadline, color = if (selected) CaptainColors.ink() else c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 220.dp),
+        )
     }
 }
 
