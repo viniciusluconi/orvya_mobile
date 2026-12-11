@@ -12,6 +12,9 @@ extension Color {
     static let statusDanger = Color("StatusDanger")
     static let aiViolet = Color("AIViolet")
     static let graphite = Color("Graphite")
+    /// Links em texto sobre o fundo da tela: o azul primário um pouco mais escuro (mais claro no tema escuro), com o
+    /// contraste mínimo de 4,5:1 que o #2781F6 não alcança em texto pequeno.
+    static let brandLink = Color(uiColor: .orvyaBrandLink)
 
     /// Fundo das telas e das barras: branco, como as telas do Astrea (preto no tema escuro).
     static let orvyaCanvas = Color(uiColor: .orvyaCanvas)
@@ -48,6 +51,7 @@ extension UIColor {
     static var orvyaInk: UIColor { orvyaDynamic(light: 0x393939, dark: 0xF3F3F3) }
     static var orvyaIcon: UIColor { orvyaDynamic(light: 0x565656, dark: 0xB4B4B4) }
     static var orvyaGold: UIColor { orvyaDynamic(light: 0xF5B000, dark: 0xFFC21A) }
+    static var orvyaBrandLink: UIColor { orvyaDynamic(light: 0x1E6FD9, dark: 0x5AA2FF) }
 
     private static func orvyaDynamic(light: UInt32, dark: UInt32) -> UIColor {
         UIColor { traits in
