@@ -1,0 +1,19 @@
+{
+ "usage": {
+  "month": "2026-12",
+  "actions": 38,
+  "includedActions": 100,
+  "extraActions": 0
+ },
+ "monthlyActionLimit": null,
+ "members": "ALL",
+ "features": {
+  "editor": true,
+  "publications": true,
+  "matters": true,
+  "copilot": true,
+  "knowledge": true,
+  "research": true,
+  "triage": true
+ }
+}

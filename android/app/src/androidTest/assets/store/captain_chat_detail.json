@@ -1,0 +1,58 @@
+{
+ "chat": {
+  "id": "preview-1",
+  "title": "Prazos da semana",
+  "pinned": true,
+  "lastMessageAt": "2026-12-10T18:31:00.000Z",
+  "createdAt": "2026-12-10T18:30:00.000Z"
+ },
+ "messages": [
+  {
+   "id": "preview-m1",
+   "role": "USER",
+   "content": "O que vence esta semana?",
+   "parts": [],
+   "mentions": [],
+   "skill": "agenda",
+   "proposals": [],
+   "status": "OK",
+   "createdAt": "2026-12-10T18:30:00.000Z"
+  },
+  {
+   "id": "preview-m2",
+   "role": "ASSISTANT",
+   "content": "Esta semana vencem **2 prazos** e há **1 audiência**.",
+   "parts": [
+    {
+     "type": "tool",
+     "name": "listar_prazos",
+     "label": "Consultando prazos e audiências",
+     "summary": "3 resultados"
+    },
+    {
+     "type": "tool",
+     "name": "buscar_atividades",
+     "label": "Buscando atividades",
+     "summary": "2 resultados"
+    },
+    {
+     "type": "text",
+     "text": "Esta semana vencem **2 prazos** e há **1 audiência**.\n\n```orvya\nPrazo: [Réplica à contestação](?activity=preview-a1)\nQuando: **Segunda, 15/12**\nProcesso: [Silva x Souza](/app/matters/preview-x1)\nResponsável: !!ninguém definido!!\n\nAudiência: [Conciliação](?activity=preview-a2)\nQuando: **Quarta, 17/12, 14h30**\nLocal: 2ª Vara Cível\n```\n\n**Próximo passo:** defina hoje quem cuida da réplica."
+    }
+   ],
+   "mentions": [],
+   "skill": null,
+   "proposals": [
+    {
+     "type": "DEADLINE",
+     "title": "Réplica à contestação",
+     "date": "2026-12-15",
+     "matterTitle": "Silva x Souza",
+     "description": "Prazo de 15 dias úteis contado da publicação de 24/11."
+    }
+   ],
+   "status": "OK",
+   "createdAt": "2026-12-10T18:30:20.000Z"
+  }
+ ]
+}

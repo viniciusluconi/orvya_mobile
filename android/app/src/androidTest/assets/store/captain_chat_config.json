@@ -1,0 +1,106 @@
+{
+ "status": {
+  "available": true,
+  "ready": true,
+  "canUse": true,
+  "features": {
+   "editor": true,
+   "publications": true,
+   "matters": true,
+   "copilot": true,
+   "knowledge": true,
+   "research": true,
+   "triage": true
+  },
+  "reason": null
+ },
+ "skills": [
+  {
+   "id": "resumo",
+   "label": "Resumir processo",
+   "group": "Processos e agenda",
+   "description": "Situação atual, linha do tempo, próximos passos e pontos de atenção.",
+   "mention": "matter",
+   "placeholder": "Cite o processo com @ e, se quiser, o foco do resumo"
+  },
+  {
+   "id": "agenda",
+   "label": "Minha semana",
+   "group": "Processos e agenda",
+   "description": "Prazos, audiências e tarefas dos próximos 7 dias, por dia e por urgência.",
+   "mention": null,
+   "placeholder": "Pergunte sobre a sua agenda ou peça um período"
+  },
+  {
+   "id": "publicacoes",
+   "label": "Triagem de publicações",
+   "group": "Processos e agenda",
+   "description": "O que cada publicação nova pede, a urgência e o prazo calculado.",
+   "mention": "publication",
+   "placeholder": "Cite uma publicação com @ ou peça a triagem do dia"
+  },
+  {
+   "id": "audiencia",
+   "label": "Preparar audiência",
+   "group": "Processos e agenda",
+   "description": "Roteiro, perguntas, documentos e checklist do dia.",
+   "mention": "matter",
+   "placeholder": "Cite o processo ou a audiência com @"
+  },
+  {
+   "id": "cliente",
+   "label": "Panorama do cliente",
+   "group": "Processos e agenda",
+   "description": "Processos, próximas atividades e pendências de um cliente.",
+   "mention": "contact",
+   "placeholder": "Cite o cliente com @"
+  },
+  {
+   "id": "explicar",
+   "label": "Explicar ao cliente",
+   "group": "Redação",
+   "description": "Mensagem simples, sem juridiquês, pronta para o WhatsApp ou e-mail.",
+   "mention": "matter",
+   "placeholder": "Cite o processo ou a publicação com @"
+  },
+  {
+   "id": "minuta",
+   "label": "Redigir minuta",
+   "group": "Redação",
+   "description": "Petição simples, notificação, procuração, contrato ou parecer, pronta para revisar.",
+   "mention": "matter",
+   "placeholder": "Diga o documento e cite o processo ou o cliente com @"
+  },
+  {
+   "id": "email",
+   "label": "Escrever e-mail",
+   "group": "Redação",
+   "description": "E-mail profissional com assunto, para cliente, colega ou cartório.",
+   "mention": null,
+   "placeholder": "Para quem e sobre o quê?"
+  },
+  {
+   "id": "prazo",
+   "label": "Calcular prazo",
+   "group": "Cálculos e organização",
+   "description": "Vencimento em dias úteis com os feriados do escritório (CPC, arts. 219, 220 e 224).",
+   "mention": null,
+   "placeholder": "Ex.: 15 dias úteis a partir da publicação de 02/12"
+  },
+  {
+   "id": "tarefas",
+   "label": "Transformar em tarefas",
+   "group": "Cálculos e organização",
+   "description": "Providências com data viram prazos, tarefas e compromissos para conferir.",
+   "mention": null,
+   "placeholder": "Cole o texto (ata, e-mail, despacho) ou cite um item com @"
+  }
+ ],
+ "mentionTypes": [
+  "matter",
+  "contact",
+  "activity",
+  "document",
+  "publication"
+ ]
+}

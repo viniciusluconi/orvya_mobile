@@ -2,6 +2,7 @@ package net.orvya.android
 
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -71,6 +72,12 @@ class StoreScreenshotsTest {
         "financial/categories" to "financial_categories",
         "financial/cost-centers" to "financial_cost_centers",
         "financial/entries" to "financial_entries",
+        // Captain (status, habilidades, conversas e uma conversa com consultas, cartão de itens e proposta).
+        "captain/status" to "captain_status",
+        "captain/chat/config" to "captain_chat_config",
+        "captain/chats" to "captain_chats",
+        "captain/chats/preview-1" to "captain_chat_detail",
+        "captain/account" to "captain_account",
     )
 
     private val fixtures = Interceptor { chain ->
@@ -140,5 +147,22 @@ class StoreScreenshotsTest {
         rule.onNodeWithTag("more.financial").performClick()
         settle("Honorários")
         rule.screenshot("store-06-financeiro")
+    }
+
+    /** O Captain: a conversa nova (aberta pela barra de baixo), a folha Conversas e uma conversa guardada. */
+    @Test
+    fun captureCaptainScreens() {
+        start()
+        rule.waitForTag("tab.agenda")
+        rule.waitForTag("tab.captain", 20_000)
+        rule.onNodeWithTag("tab.captain").performClick()
+        settle("Comece a usar o Captain")
+        rule.screenshot("store-captain-01-nova")
+        rule.onNodeWithTag("captain.historico").performClick()
+        settle("Prazos da semana")
+        rule.screenshot("store-captain-02-conversas")
+        rule.onAllNodesWithTag("captain.conversa")[0].performClick()
+        settle("Próximo passo")
+        rule.screenshot("store-captain-03-conversa")
     }
 }

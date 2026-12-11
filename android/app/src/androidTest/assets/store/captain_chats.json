@@ -1,0 +1,23 @@
+[
+ {
+  "id": "preview-1",
+  "title": "Prazos da semana",
+  "pinned": true,
+  "lastMessageAt": "2026-12-10T18:31:00.000Z",
+  "createdAt": "2026-12-10T18:30:00.000Z"
+ },
+ {
+  "id": "preview-2",
+  "title": "Minuta de manifestação sobre o laudo pericial",
+  "pinned": false,
+  "lastMessageAt": "2026-12-09T14:05:00.000Z",
+  "createdAt": "2026-12-09T13:50:00.000Z"
+ },
+ {
+  "id": "preview-3",
+  "title": "Panorama da cliente Ana Paula Ribeiro",
+  "pinned": false,
+  "lastMessageAt": "2026-12-08T11:20:00.000Z",
+  "createdAt": "2026-12-08T11:10:00.000Z"
+ }
+]
