@@ -24,7 +24,6 @@ struct WelcomeView: View {
                     .frame(minHeight: geo.size.height, idealHeight: geo.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .welcomeHidesScrollEdgeEffect()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { WelcomeBackground().ignoresSafeArea() }
@@ -106,7 +105,8 @@ struct WelcomeView: View {
             .accessibilityIdentifier("welcome.notice")
     }
 
-    /// "O escritório inteiro" em branco e "na palma da mão." no azul claro do destaque.
+    /// "O escritório inteiro / na palma da mão." todo em branco: o azul claro do destaque na segunda linha ficava abaixo do
+    /// contraste mínimo sobre o fundo azul (auditoria de acessibilidade).
     private static var title: AttributedString {
         // A fonte em cada trecho, não só na view: o texto inteiro acompanha o tamanho do texto do sistema.
         let font = Font.orvya(.largeTitle, weight: .bold)
@@ -114,7 +114,7 @@ struct WelcomeView: View {
         first.foregroundColor = Color.white
         first.font = font
         var second = AttributedString("na palma da mão.")
-        second.foregroundColor = Color(rgb: 0xBFE0FF)
+        second.foregroundColor = Color.white
         second.font = font
         return first + second
     }
@@ -369,17 +369,6 @@ private struct GlassNote: View {
                 .overlay(shape.fill(Color.white.opacity(0.16)))
                 .overlay(shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
                 .shadow(color: Color(rgb: 0x001E46).opacity(0.30), radius: 16, x: 0, y: 16)
-        }
-    }
-}
-
-private extension View {
-    /// Sem o efeito de borda da rolagem do iOS 26 no alto: ele clareava o fundo azul atrás do título e tirava o contraste.
-    @ViewBuilder func welcomeHidesScrollEdgeEffect() -> some View {
-        if #available(iOS 26.0, *) {
-            scrollEdgeEffectHidden(true, for: .all)
-        } else {
-            self
         }
     }
 }
