@@ -43,6 +43,9 @@ struct WelcomeView: View {
             Text(Self.title)
                 .font(.orvya(size: titleSize, weight: .bold))
                 .tracking(-1)
+                // Sombra curta no azul-escuro do fundo: o azul claro de "na palma da mão." sobre o brilho do degradê
+                // ficava abaixo do contraste mínimo na auditoria de acessibilidade (LaunchTests).
+                .shadow(color: Color(rgb: 0x001E46).opacity(0.55), radius: 3, x: 0, y: 1)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 32)
