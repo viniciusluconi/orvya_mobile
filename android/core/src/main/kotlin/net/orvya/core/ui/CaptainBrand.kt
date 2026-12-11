@@ -16,7 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -29,6 +32,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -36,10 +41,12 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.orvya.core.theme.Orvya
@@ -180,11 +187,53 @@ private val Blink = listOf(
 
 /** Animações do sistema desligadas (Opções do desenvolvedor ou "Remover animações" da acessibilidade). */
 @Composable
-private fun animationsOff(): Boolean {
+fun rememberAnimationsOff(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
     }
+}
+
+/**
+ * Texto com o brilho passando (o `Shimmer` do AI Elements no chat do web): a cor do texto e uma faixa clara que corre da
+ * esquerda para a direita a cada 1,4 s ("Pensando…", a consulta em andamento). Com as animações do sistema desligadas, só a
+ * cor, parada.
+ */
+@Composable
+fun ShimmerText(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = Orvya.type.footnote,
+    color: Color = Orvya.colors.graphite,
+) {
+    if (rememberAnimationsOff()) {
+        Text(text, modifier, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val highlight = lerp(color, Orvya.colors.canvas, 0.75f)
+    val x by rememberInfiniteTransition(label = "shimmer").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart),
+        label = "shimmer-x",
+    )
+    var width by remember { mutableIntStateOf(0) }
+    val w = width.toFloat().coerceAtLeast(1f)
+    val band = (w * 0.5f).coerceAtLeast(24f)
+    val from = -band + (w + band) * x
+    val brush = Brush.linearGradient(
+        0f to color, 0.5f to highlight, 1f to color,
+        start = Offset(from, 0f),
+        end = Offset(from + band, 0f),
+        tileMode = TileMode.Clamp,
+    )
+    Text(
+        text,
+        modifier.onSizeChanged { width = it.width },
+        style = style.merge(TextStyle(brush = brush)),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /**
@@ -202,7 +251,7 @@ fun CaptainEmblem(size: Dp = 56.dp, modifier: Modifier = Modifier, working: Bool
     val head = remember { CaptainGlyph.path(CaptainGlyph.HEAD).apply { fillType = PathFillType.EvenOdd } }
     val eyeLeft = remember { CaptainGlyph.path(CaptainGlyph.EYE_LEFT) }
     val eyeRight = remember { CaptainGlyph.path(CaptainGlyph.EYE_RIGHT) }
-    val still = animationsOff()
+    val still = rememberAnimationsOff()
     // Um relógio só para tudo ficar em sincronia: 30 s é múltiplo do efeito (5 s ou 2 s) e da piscada (15 s).
     val clock = if (still) {
         null
