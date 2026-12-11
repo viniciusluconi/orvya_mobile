@@ -78,8 +78,12 @@ class LaunchTest {
         rule.onNodeWithTag("welcome.start").performClick()
         rule.waitForTag("signup.name")
         rule.screenshot("04-cadastro-nome-email")
-        rule.onNodeWithTag("signup.name").performTextInput("Ana Lima")
-        rule.onNodeWithTag("signup.email").performTextInput("ana@")
+        // O texto entra direto no campo (sem depender do foco e do teclado, que no Android 15 às vezes chegam depois da
+        // folha abrir e perdiam o que era digitado), e o "Continuar" só é tocado depois de habilitado: com os campos
+        // vazios ele fica desabilitado e o toque não mostrava o erro do e-mail.
+        rule.onNodeWithTag("signup.name").performTextReplacement("Ana Lima")
+        rule.onNodeWithTag("signup.email").performTextReplacement("ana@")
+        rule.waitForEnabled("signup.next")
         rule.onNodeWithTag("signup.next").performClick()
         rule.waitForText("Confira o e-mail digitado.")
         // O e-mail inteiro de novo, sem depender de onde o cursor fica ao voltar ao campo.

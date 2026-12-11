@@ -48,6 +48,13 @@ fun ComposeTestRule.waitForText(text: String, timeoutMs: Long = 15_000) {
     }
 }
 
+/** Espera o botão com a tag ficar habilitado (o estado da tela já recebeu o que foi digitado). */
+fun ComposeTestRule.waitForEnabled(tag: String, timeoutMs: Long = 15_000) {
+    waitOrExplain("a tag \"$tag\" habilitada", timeoutMs) {
+        onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { SemanticsProperties.Disabled !in it.config }
+    }
+}
+
 /** Espera a condição; se o tempo acabar, a falha diz o que se esperava e os textos que estavam na tela. */
 private fun ComposeTestRule.waitOrExplain(what: String, timeoutMs: Long, condition: () -> Boolean) {
     try {
