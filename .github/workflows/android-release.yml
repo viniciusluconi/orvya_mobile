@@ -10,6 +10,10 @@ name: Android release
 on:
   workflow_dispatch:
     inputs:
+      upload:
+        description: 'Enviar ao Google Play pela API (desligado: só gera o AAB assinado, para enviar pelo navegador)'
+        type: boolean
+        default: true
       track:
         description: 'Faixa do Google Play'
         type: choice
@@ -51,7 +55,7 @@ jobs:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           if [ -z "$KEYSTORE_B64" ]; then echo "::error::Falta o segredo ORVYA_UPLOAD_KEYSTORE_B64 (chave de upload)."; exit 1; fi
-          if [ -z "$PLAY_JSON" ]; then
+          if [ -z "$PLAY_JSON" ] && [ "${{ inputs.upload }}" = "true" ]; then
             echo "::error::Falta o segredo PLAY_SERVICE_ACCOUNT_JSON (conta de serviço com acesso ao app no Play Console)."; exit 1
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
@@ -90,6 +94,7 @@ jobs:
           printf '%s' "${NOTES:0:500}" > "$RUNNER_TEMP/whatsnew/whatsnew-pt-BR"
           echo "WHATSNEW_DIR=$RUNNER_TEMP/whatsnew" >> "$GITHUB_ENV"
       - name: Envio ao Google Play
+        if: ${{ inputs.upload }}
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
