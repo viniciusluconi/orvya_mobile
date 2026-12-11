@@ -101,10 +101,14 @@ struct WelcomeView: View {
 
     /// "O escritório inteiro" em branco e "na palma da mão." no azul claro do destaque.
     private static var title: AttributedString {
+        // A fonte em cada trecho, não só na view: o texto inteiro acompanha o tamanho do texto do sistema.
+        let font = Font.orvya(.largeTitle, weight: .bold)
         var first = AttributedString("O escritório inteiro\n")
         first.foregroundColor = Color.white
+        first.font = font
         var second = AttributedString("na palma da mão.")
         second.foregroundColor = Color(rgb: 0xBFE0FF)
+        second.font = font
         return first + second
     }
 }
