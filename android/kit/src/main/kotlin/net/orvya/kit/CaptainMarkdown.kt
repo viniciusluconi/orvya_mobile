@@ -20,7 +20,18 @@ object CaptainMarkdown {
     }
 
     /** Cartão de um item: a linha do título (com o link) e as linhas "Rótulo: valor". */
-    data class Card(val title: String, val rows: List<Pair<String, String>>)
+    data class Card(val title: String, val rows: List<Pair<String, String>>) {
+        private val head: MatchResult? get() = cardHead.matchEntire(title)
+
+        /** O tipo da primeira linha ("Tipo: nome", como o `parseItemBlock` do web), sem marcação nem link; vazio sem tipo. */
+        val kind: String get() = head?.groupValues?.get(1)?.trim() ?: ""
+
+        /** O nome do item (com o link e os destaques), sem o tipo. */
+        val name: String get() = head?.groupValues?.get(2)?.trim() ?: title
+    }
+
+    /** Primeira linha de cada item: "Tipo: nome". O tipo não leva marcação nem link (o `HEAD` do web). */
+    private val cardHead = Regex("^([^:\\[\\]*!+]{1,30}?):\\s*(.+)$")
 
     enum class Tone { RED, GREEN }
 

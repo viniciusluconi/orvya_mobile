@@ -51,7 +51,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -81,8 +80,10 @@ import net.orvya.core.session.LocalSession
 import net.orvya.core.session.LocalToasts
 import net.orvya.core.theme.Orvya
 import net.orvya.core.theme.OrvyaLayout
+import net.orvya.core.theme.StatusTone
 import net.orvya.core.theme.w
 import net.orvya.core.ui.BannerView
+import net.orvya.core.ui.CaptainColors
 import net.orvya.core.ui.CaptainEmblem
 import net.orvya.core.ui.CaptainLogo
 import net.orvya.core.ui.ConfirmDeleteDialog
@@ -98,6 +99,7 @@ import net.orvya.core.ui.OrvyaDialog
 import net.orvya.core.ui.OrvyaDivider
 import net.orvya.core.ui.OrvyaTextInput
 import net.orvya.core.ui.PillButton
+import net.orvya.core.ui.PillKind
 import net.orvya.core.ui.PromptDialog
 import net.orvya.core.ui.RefreshBox
 import net.orvya.core.ui.RowDivider
@@ -108,10 +110,11 @@ import net.orvya.core.ui.pressDim
 import net.orvya.core.ui.sectionHeader
 import net.orvya.core.ui.sfIcon
 import net.orvya.kit.BR
-import net.orvya.kit.CaptainAccountView
 import net.orvya.kit.CaptainApproval
 import net.orvya.kit.CaptainChat
 import net.orvya.kit.CaptainChatConfig
+import net.orvya.kit.CaptainCredits
+import net.orvya.kit.CaptainCreditsFormat
 import net.orvya.kit.CaptainDecision
 import net.orvya.kit.CaptainErrors
 import net.orvya.kit.CaptainMentionItem
@@ -129,6 +132,15 @@ internal fun rememberCaptainOpener(): (AppRoute) -> Unit = rememberRouteOpener()
 
 /** Máximo de itens citados com @ numa mensagem (o servidor recusa mais). */
 private const val MAX_MENTIONS = 6
+
+/** "/analisar" no começo do texto: liga a Análise profunda (e sai do texto), como o `DEEP_COMMAND` do web. */
+internal val DEEP_COMMAND = Regex("^/analisar(?:\\s+|$)", RegexOption.IGNORE_CASE)
+
+/** O mesmo comando seguido de espaço, enquanto a pessoa digita: vira a pílula na hora. */
+private val DEEP_COMMAND_TYPED = Regex("^/analisar\\s+", RegexOption.IGNORE_CASE)
+
+/** Ícone da Análise profunda (camadas; no iPhone, square.3.layers.3d). */
+private const val DEEP_ICON = "square.3.layers.3d"
 
 /** Habilidades sugeridas na conversa vazia, nesta ordem (as que a configuração trouxer; na falta, as primeiras). */
 private val SUGGESTED_SKILLS = listOf("agenda", "resumo", "publicacoes", "minuta")
@@ -193,10 +205,11 @@ private fun Context.isOnline(): Boolean {
 private data class ChatTarget(val route: AppRoute.Captain, val nonce: Int = 0, val title: String? = null)
 
 /**
- * Conversa do Captain, a tela de todas as entradas (barra inferior, botão do topo das abas, Menu e "Perguntar ao Captain"
- * dos detalhes): nova, em branco (com o item citado e a habilidade, quando vem de um detalhe; nada é enviado sem a pessoa
+ * Conversa do Captain, a tela de todas as entradas (o botão do emblema na barra de baixo e "Perguntar ao Captain" dos
+ * detalhes): nova, em branco (com o item citado e a habilidade, quando vem de um detalhe; nada é enviado sem a pessoa
  * tocar em Enviar), ou a guardada (`chatId`). No topo, só os botões padrão do app: o voltar, "Conversas" (as guardadas, numa
- * folha) e "Nova conversa". A resposta chega em tempo real; enviar fica bloqueado enquanto ela chega.
+ * folha) e "Nova conversa". A resposta chega em tempo real; enviar fica bloqueado enquanto ela chega. Os créditos do mês
+ * aparecem num aviso em cima quando estão no fim (amarelo) ou acabaram (vermelho, com o campo travado).
  */
 @Composable
 internal fun CaptainConversationScreen(route: AppRoute.Captain) {
@@ -213,6 +226,8 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     var config by remember { mutableStateOf<CaptainChatConfig?>(null) }
     var draft by remember(target) { mutableStateOf(target.route.draft ?: "") }
     var skill by remember(target) { mutableStateOf(target.route.skill) }
+    // Análise profunda ligada para a próxima mensagem (desliga depois do envio).
+    var deep by remember(target) { mutableStateOf(false) }
     var mentions by remember(target) {
         mutableStateOf(target.route.mention?.let { listOf(CaptainMentionItem(it.type, it.id, it.label)) } ?: emptyList())
     }
@@ -229,6 +244,8 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
         config = runCatching { service.chatConfig() }.getOrNull()?.also { CaptainAccess.update(it.status) }
     }
     LaunchedEffect(model) { model.load() }
+    // Os créditos do mês mudam a cada resposta: relê a situação (o aviso de créditos e a folha Conversas).
+    LaunchedEffect(model, model.finished) { if (model.finished > 0) CaptainAccess.refresh(session) }
     // De volta ao app depois de a conexão cair no meio da resposta: relê a conversa (o servidor guardou até ali).
     LifecycleResumeEffect(model) {
         if (model.interrupted && !model.streaming) scope.launch { model.load() }
@@ -264,10 +281,13 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
         if (count > 0 && stick) runCatching { listState.scrollToEnd(count) }
     }
 
-    val status = config?.status ?: CaptainAccess.status
+    // A situação mais recente (relida depois de cada resposta) e, enquanto não chega, a do `chat/config`.
+    val status = CaptainAccess.status ?: config?.status
     val skills = config?.skills ?: emptyList()
     val skillById = skills.associateBy { it.id }
     val canSend = status?.canRun("copilot") != false
+    // Sem créditos no mês: o Captain aparece com o aviso vermelho e o campo travado.
+    val blocked = status?.blocked == true
 
     fun startNew() {
         target = ChatTarget(AppRoute.Captain(newChat = true), target.nonce + 1)
@@ -288,11 +308,21 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
             model.error = "Sem conexão. O Captain precisa de internet, e a pergunta não fica guardada para enviar depois."
             return
         }
-        if (draft.isBlank() && skill == null) return
-        if (model.send(draft, skill, mentions)) {
+        // "/analisar" no começo liga a Análise profunda e sai do texto.
+        val command = DEEP_COMMAND.containsMatchIn(draft.trimStart())
+        val text = if (command) draft.trimStart().replaceFirst(DEEP_COMMAND, "") else draft
+        if (text.isBlank() && skill == null) {
+            if (command) {
+                deep = true
+                draft = ""
+            }
+            return
+        }
+        if (model.send(text, skill, mentions, deep || command)) {
             stick = true
             draft = ""
             skill = null
+            deep = false
             mentions = emptyList()
             decisions.value = emptyMap()
         }
@@ -339,6 +369,18 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     ) {
         Column(Modifier.fillMaxSize().background(Orvya.colors.canvas)) {
             val empty = !model.loading && model.loadError == null && model.messages.isEmpty() && model.live == null
+            // Créditos do mês (web 2.6.0): acabaram (vermelho, com o motivo do servidor) ou estão no fim (amarelo).
+            val credits = status?.credits
+            when {
+                blocked -> BannerView(
+                    status?.reason?.ifBlank { null } ?: CaptainCreditsFormat.BLOCKED, tone = StatusTone.DANGER, icon = "bolt",
+                    modifier = Modifier.padding(horizontal = OrvyaLayout.margin).padding(top = 8.dp).testTag("captain.creditos.acabaram"),
+                )
+                credits != null && credits.low && status?.usable == true -> BannerView(
+                    CaptainCreditsFormat.lowWarning(credits), tone = StatusTone.WARNING, icon = "bolt",
+                    modifier = Modifier.padding(horizontal = OrvyaLayout.margin).padding(top = 8.dp).testTag("captain.creditos.poucos"),
+                )
+            }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
                     model.loading -> LoadingStateView("Carregando conversa…")
@@ -363,23 +405,26 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                                     onDecide = { a, ok -> decide(shown, a, ok) },
                                     onProposal = { proposal(it) },
                                     onRegenerate = if (m.id == lastAnswerId && canRegenerate) ({ confirmRedo = true }) else null,
+                                    onStop = if (model.liveId == m.id) ({ model.stop() }) else null,
                                 )
                             }
                         }
                         val live = model.live
                         if (live != null && model.liveId == CaptainChatModel.LIVE_ID) {
                             item(key = CaptainChatModel.LIVE_ID) {
-                                CaptainAssistantMessage(live, live = true, canAct = false, onDecide = { _, _ -> }, onProposal = { proposal(it) })
+                                CaptainAssistantMessage(
+                                    live, live = true, canAct = false, onDecide = { _, _ -> }, onProposal = { proposal(it) },
+                                    onStop = { model.stop() },
+                                )
                             }
                         }
                     }
                 }
-                // Botão que leva ao fim da conversa, quando a pessoa subiu.
+                // Botão que leva ao fim da conversa, quando a pessoa subiu: só a seta, sem fundo, borda nem sombra, no cinza a 60%
+                // (o `ConversationScrollButton` do web 2.6.0), com 44 dp de toque.
                 if (!empty && !stick && count > 0) {
                     Box(
-                        Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).size(40.dp)
-                            .shadow(4.dp, CircleShape).clip(CircleShape).background(Orvya.colors.card)
-                            .border(1.dp, Orvya.colors.line, CircleShape)
+                        Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(44.dp)
                             .semantics { contentDescription = "Ir para o fim da conversa" }
                             .pressDim {
                                 stick = true
@@ -388,7 +433,7 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                             .testTag("captain.fim"),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(sfIcon("arrow.down"), contentDescription = null, tint = Orvya.colors.ink, modifier = Modifier.size(20.dp))
+                        Icon(sfIcon("arrow.down"), contentDescription = null, tint = Orvya.colors.graphite.copy(alpha = 0.6f), modifier = Modifier.size(22.dp))
                     }
                 }
             }
@@ -398,10 +443,10 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = OrvyaLayout.margin).padding(top = 6.dp).testTag("captain.erro"),
                 )
             }
-            if (status != null && !status.usable) {
+            if (status != null && !status.usable && !blocked) {
                 Text(status.reason ?: "O Captain não está disponível.", style = Orvya.type.footnote, color = Orvya.colors.graphite, modifier = Modifier.padding(OrvyaLayout.margin))
             } else {
-                if (status != null && !canSend) {
+                if (status != null && !canSend && !blocked) {
                     Text(
                         status.reason ?: "O Captain está indisponível no momento. Tente mais tarde.",
                         style = Orvya.type.footnote, color = Orvya.colors.graphite,
@@ -423,26 +468,50 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                             }
                             // "/" como primeiro caractere abre as habilidades (e não fica no texto).
                             draft.isEmpty() && v == "/" && skills.isNotEmpty() -> choosingSkill = true
+                            // "/analisar " no começo (colado, ou sem habilidades no "/"): liga a Análise profunda e sai do texto.
+                            DEEP_COMMAND_TYPED.containsMatchIn(v) -> {
+                                deep = true
+                                draft = v.replaceFirst(DEEP_COMMAND_TYPED, "")
+                            }
                             else -> draft = v
                         }
                     },
-                    placeholder = chosenSkill?.placeholder?.ifBlank { null } ?: "Pergunte ao Captain",
+                    placeholder = when {
+                        blocked -> "Sem créditos do Captain neste mês"
+                        else -> chosenSkill?.placeholder?.ifBlank { null } ?: "Pergunte ao Captain"
+                    },
                     focus = focus,
+                    enabled = !blocked,
                     chips = {
                         chosenSkill?.let { s ->
-                            SelectedChip("/${s.label}", Orvya.colors.aiViolet, "Remover a habilidade ${s.label}", Modifier.testTag("captain.habilidade.escolhida")) { skill = null }
+                            SelectedChip(
+                                "/${s.label}", "Remover a habilidade ${s.label}", Modifier.testTag("captain.habilidade.escolhida"), icon = skillIcon(s.id),
+                            ) { skill = null }
+                        }
+                        if (deep) {
+                            SelectedChip("Análise profunda", "Desligar a análise profunda", Modifier.testTag("captain.profunda.escolhida"), icon = DEEP_ICON) {
+                                deep = false
+                            }
                         }
                         mentions.forEach { m ->
-                            SelectedChip("@${m.label}", Orvya.colors.brandPrimary, "Remover ${m.label}", Modifier.testTag("captain.citado")) { mentions = mentions - m }
+                            SelectedChip(
+                                "@${m.label}", "Remover ${m.label}", Modifier.testTag("captain.citado"), icon = CaptainMentionItem.TYPE_ICONS[m.type],
+                            ) { mentions = mentions - m }
                         }
                     },
-                    hasChips = chosenSkill != null || mentions.isNotEmpty(),
+                    hasChips = chosenSkill != null || deep || mentions.isNotEmpty(),
                     menu = {
                         ComposerMenu(
+                            enabled = !blocked,
                             canCite = mentions.size < MAX_MENTIONS && !model.streaming,
                             canSkills = skills.isNotEmpty() && !model.streaming,
+                            deep = deep,
                             onCite = { picking = true },
                             onSkills = { choosingSkill = true },
+                            onDeep = {
+                                deep = !deep
+                                focusTick++
+                            },
                         )
                     },
                     action = {
@@ -451,9 +520,10 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Orvya.colors.canvas))
                             }
                         } else {
-                            val ready = canSend && (draft.isNotBlank() || chosenSkill != null)
+                            val ready = canSend && !blocked && (draft.isNotBlank() || chosenSkill != null)
+                            // Enviar no roxo do Captain (600 no claro, 500 no escuro); apagado sem o que enviar.
                             ComposerCircle(
-                                "Enviar", if (ready) Orvya.colors.buttonPrimary else Orvya.colors.graphite.copy(alpha = 0.35f),
+                                "Enviar", if (ready) CaptainColors.button() else Orvya.colors.graphite.copy(alpha = 0.35f),
                                 Modifier.testTag("captain.enviar"), enabled = ready, onClick = { submit() },
                             ) {
                                 Icon(sfIcon("arrow.up"), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
@@ -472,7 +542,15 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
         }
     }
     OrvyaSheet(visible = choosingSkill, onDismiss = { choosingSkill = false }) {
-        CaptainSkillsSheet(skills) { s ->
+        CaptainSkillsSheet(
+            skills,
+            // "/analisar" na lista do "/" (como o `DEEP_SKILL` do web): liga a Análise profunda.
+            onDeep = {
+                choosingSkill = false
+                deep = true
+                focusTick++
+            },
+        ) { s ->
             choosingSkill = false
             chooseSkill(s)
         }
@@ -493,7 +571,7 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     }
     OrvyaDialog(
         confirmRedo, { confirmRedo = false }, "Gerar a resposta de novo?",
-        "A resposta atual sai da conversa e o Captain responde outra vez. Isso usa mais 1 resposta do Captain do mês.",
+        "A resposta atual sai da conversa e o Captain responde outra vez. Usa créditos do Captain do mês.",
         listOf(
             DialogButton("Gerar de novo") {
                 if (!context.isOnline()) model.error = "Sem conexão. O Captain precisa de internet." else model.regenerate()
@@ -534,7 +612,7 @@ private fun CaptainIntro(firstName: String?) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                "O Captain pode errar: confira antes de usar. Cada resposta conta na franquia do mês.",
+                "O Captain pode errar: confira antes de usar. Cada resposta usa créditos do Captain do mês.",
                 style = Orvya.type.caption,
                 color = c.graphite,
                 textAlign = TextAlign.Center,
@@ -558,27 +636,40 @@ private fun SuggestionsRow(suggestions: List<CaptainSkill>, onSkill: (CaptainSki
             SuggestionCard(s.label, s.description, Modifier.testTag("captain.sugestao.${s.id}")) { onSkill(s) }
         }
         item(key = "todas") {
-            SuggestionCard("Ver todas", "Todas as habilidades do Captain, por assunto.", Modifier.testTag("captain.habilidades.todas")) { onAll() }
+            // "Ver todas" no roxo do Captain.
+            SuggestionCard(
+                "Ver todas", "Todas as habilidades do Captain, por assunto.", Modifier.testTag("captain.habilidades.todas"),
+                titleColor = CaptainColors.accent(),
+            ) { onAll() }
         }
     }
 }
 
 @Composable
-private fun SuggestionCard(title: String, description: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun SuggestionCard(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier,
+    titleColor: Color = Orvya.colors.ink,
+    onClick: () -> Unit,
+) {
     val c = Orvya.colors
     val shape = RoundedCornerShape(16.dp)
     Column(
         modifier.width(220.dp).clip(shape).background(c.soft, shape).pressDim(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(title, style = Orvya.type.subheadline.w(FontWeight.SemiBold), color = c.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = Orvya.type.subheadline.w(FontWeight.Medium), color = titleColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(description, style = Orvya.type.footnote, color = c.graphite, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
 /**
- * Campo de mensagem (o `PromptInput` do web): uma moldura arredondada sobre o fundo da tela, com a borda azul no foco, que
- * contém as pílulas da habilidade e dos itens citados, o texto e, embaixo, o "+" à esquerda e o enviar (ou parar) à direita.
+ * Campo de mensagem em LINHA ÚNICA (o `PromptInput` "linha única" do web 2.6.0): uma moldura arredondada (cantos de 24 dp)
+ * sobre o fundo da tela, com a borda no roxo do Captain no foco, e numa linha só o "+", o texto (que cresce até 6 linhas) e o
+ * enviar (ou parar), com os botões embaixo quando o texto cresce. As pílulas (habilidade, Análise profunda e itens
+ * citados) ficam numa fileira em cima, dentro da mesma moldura, só quando existem. `enabled` falso (sem créditos): campo e
+ * botões travados, no cinza.
  */
 @Composable
 private fun PromptInput(
@@ -586,6 +677,7 @@ private fun PromptInput(
     onDraftChange: (String) -> Unit,
     placeholder: String,
     focus: FocusRequester,
+    enabled: Boolean,
     chips: @Composable () -> Unit,
     hasChips: Boolean,
     menu: @Composable () -> Unit,
@@ -593,43 +685,47 @@ private fun PromptInput(
 ) {
     val c = Orvya.colors
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(22.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(
         Modifier.fillMaxWidth().padding(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 4.dp, bottom = 10.dp)
-            .clip(shape).background(c.card, shape).border(1.dp, if (focused) c.brandPrimary else c.line, shape)
-            .padding(start = 6.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)
+            .clip(shape).background(if (enabled) c.card else c.soft, shape)
+            .border(1.dp, if (focused && enabled) CaptainColors.accent() else c.line, shape)
+            .padding(4.dp)
             .testTag("captain.campo"),
     ) {
         if (hasChips) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp).padding(bottom = 8.dp),
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) { chips() }
         }
-        OrvyaTextInput(
-            draft,
-            onDraftChange,
-            placeholder,
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp).heightIn(min = 24.dp).focusRequester(focus)
-                .onFocusChanged { focused = it.isFocused }.testTag("captain.mensagem"),
-            singleLine = false,
-            maxLines = 6,
-        )
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // [+] [texto] [enviar]: os botões ficam embaixo quando o texto cresce; uma linha de texto fica no meio deles (40 dp).
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             menu()
-            Spacer(Modifier.weight(1f))
+            OrvyaTextInput(
+                draft,
+                onDraftChange,
+                placeholder,
+                Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 9.dp).heightIn(min = 22.dp).focusRequester(focus)
+                    .onFocusChanged { focused = it.isFocused }.testTag("captain.mensagem"),
+                singleLine = false,
+                maxLines = 6,
+                enabled = enabled,
+                cursorColor = CaptainColors.accent(),
+                // Na linha única, um texto de exemplo comprido termina em reticências em vez de quebrar a linha.
+                placeholderMaxLines = 1,
+            )
             action()
         }
     }
 }
 
-/** Ícone da habilidade em violeta (a cor da IA), num quadrado de cantos arredondados no violeta a 12%. */
+/** Ícone da habilidade no roxo do Captain, num quadrado de cantos arredondados no fundo roxo suave. */
 @Composable
 private fun SkillIcon(id: String) {
-    val violet = Orvya.colors.aiViolet
-    Box(Modifier.size(36.dp).background(violet.copy(alpha = 0.12f), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
-        Icon(sfIcon(skillIcon(id)), contentDescription = null, tint = violet, modifier = Modifier.size(20.dp))
+    Box(Modifier.size(36.dp).background(CaptainColors.soft(), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+        Icon(sfIcon(skillIcon(id)), contentDescription = null, tint = CaptainColors.accent(), modifier = Modifier.size(20.dp))
     }
 }
 
@@ -651,28 +747,52 @@ private fun ComposerCircle(
     }
 }
 
-/** [+] do campo de mensagem: "Citar um item" (@) e "Usar uma habilidade" (/). Os anexos entram depois neste mesmo menu. */
+/**
+ * [+] do campo de mensagem: "Citar um item" (@), "Usar uma habilidade" (/) e "Análise profunda" (liga e desliga, com o
+ * check quando ligada; desliga sozinha depois do envio). Os anexos entram depois neste mesmo menu.
+ */
 @Composable
-private fun ComposerMenu(canCite: Boolean, canSkills: Boolean, onCite: () -> Unit, onSkills: () -> Unit) {
+private fun ComposerMenu(
+    enabled: Boolean,
+    canCite: Boolean,
+    canSkills: Boolean,
+    deep: Boolean,
+    onCite: () -> Unit,
+    onSkills: () -> Unit,
+    onDeep: () -> Unit,
+) {
     MenuButton(
         listOf(
             MenuItem("Citar um item", icon = "at", enabled = canCite, testTag = "captain.citar") { onCite() },
             MenuItem("Usar uma habilidade", icon = "wand.and.stars", enabled = canSkills, testTag = "captain.habilidades") { onSkills() },
+            MenuItem(
+                "Análise profunda", icon = DEEP_ICON, checked = deep, dividerBefore = true, testTag = "captain.profunda",
+                subtitle = if (deep) "Ligada para a próxima mensagem" else "Resposta mais cuidadosa",
+            ) { onDeep() },
         ),
     ) { openMenu ->
-        ComposerCircle("Citar um item ou usar uma habilidade", Color.Transparent, Modifier.testTag("captain.mais"), onClick = openMenu) {
-            Icon(sfIcon("plus"), contentDescription = null, tint = Orvya.colors.icon, modifier = Modifier.size(22.dp))
+        ComposerCircle("Opções da mensagem", Color.Transparent, Modifier.testTag("captain.mais"), enabled = enabled, onClick = openMenu) {
+            Icon(sfIcon("plus"), contentDescription = null, tint = if (enabled) Orvya.colors.icon else Orvya.colors.graphite, modifier = Modifier.size(22.dp))
         }
     }
 }
 
-/** Pílula removível dentro do campo: a habilidade escolhida (violeta) ou um item citado (azul). */
+/**
+ * Pílula removível dentro do campo (o `captain-chip` do web): a habilidade, a Análise profunda ou um item citado, com o ícone,
+ * no fundo roxo suave, borda roxa clara e texto no roxo do Captain.
+ */
 @Composable
-private fun SelectedChip(text: String, tint: Color, removeLabel: String, modifier: Modifier = Modifier, onRemove: () -> Unit) {
+private fun SelectedChip(text: String, removeLabel: String, modifier: Modifier = Modifier, icon: String? = null, onRemove: () -> Unit) {
+    val tint = CaptainColors.ink()
     Row(
-        modifier.clip(CircleShape).background(tint.copy(alpha = 0.12f)).heightIn(min = 28.dp).padding(start = 10.dp),
+        modifier.clip(CircleShape).background(CaptainColors.soft()).border(1.dp, CaptainColors.line(), CircleShape)
+            .heightIn(min = 28.dp).padding(start = if (icon != null) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(sfIcon(icon), contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             text, style = Orvya.type.footnote.w(FontWeight.Medium), color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.widthIn(max = 200.dp),
@@ -683,9 +803,12 @@ private fun SelectedChip(text: String, tint: Color, removeLabel: String, modifie
     }
 }
 
-/** Folha "Habilidades": as do `/`, agrupadas, com o ícone, o nome e a descrição. Tocar escolhe e fecha. */
+/**
+ * Folha "Habilidades": as do `/`, agrupadas, com o ícone, o nome e a descrição; em cima, "Análise profunda" (o `/analisar`
+ * do web, que não é habilidade do servidor: liga a resposta mais cuidadosa). Tocar escolhe e fecha.
+ */
 @Composable
-private fun CaptainSkillsSheet(skills: List<CaptainSkill>, onPick: (CaptainSkill) -> Unit) {
+private fun CaptainSkillsSheet(skills: List<CaptainSkill>, onDeep: () -> Unit, onPick: (CaptainSkill) -> Unit) {
     val dismiss = rememberDismiss()
     val c = Orvya.colors
     OrvyaScreen(title = "Habilidades", navigationIcon = NavIcon.Close("Fechar", dismiss)) {
@@ -693,6 +816,22 @@ private fun CaptainSkillsSheet(skills: List<CaptainSkill>, onPick: (CaptainSkill
             EmptyStateView("Nenhuma habilidade disponível", icon = "wand.and.stars")
         } else {
             LazyColumn(Modifier.fillMaxSize().testTag("captain.habilidades.lista")) {
+                item(key = "analisar") {
+                    ListRow(Modifier.testTag("captain.habilidade.analisar"), onClick = onDeep) {
+                        Box(Modifier.size(36.dp).background(CaptainColors.soft(), RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
+                            Icon(sfIcon(DEEP_ICON), contentDescription = null, tint = CaptainColors.accent(), modifier = Modifier.size(20.dp))
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Análise profunda", style = Orvya.type.body, color = c.ink)
+                            Text(
+                                "Resposta mais cuidadosa, para casos que pedem análise detalhada (/analisar).",
+                                style = Orvya.type.footnote, color = c.graphite,
+                            )
+                        }
+                    }
+                    RowDivider()
+                }
                 skills.groupBy { it.group.ifBlank { "Outras" } }.forEach { (group, list) ->
                     sectionHeader(group, key = "grupo:$group")
                     items(list, key = { it.id }) { s ->
@@ -714,8 +853,9 @@ private fun CaptainSkillsSheet(skills: List<CaptainSkill>, onPick: (CaptainSkill
 
 /**
  * Folha "Conversas": as guardadas da pessoa (fixadas primeiro), com a busca, Fixar, Renomear e Excluir no toque longo e
- * "Nova conversa" no topo. Para administradores, o consumo do mês no topo e, no fim, onde se configura o Captain (no
- * computador). Tocar numa conversa fecha a folha e a abre no chat, no lugar da atual.
+ * "Nova conversa" no topo. Para todos, os créditos do mês no topo (do `captain/status`: a barra roxa, amarela no fim e
+ * vermelha quando acabaram); para administradores, no fim, onde se configura o Captain (no computador). Tocar numa conversa
+ * fecha a folha e a abre no chat, no lugar da atual.
  */
 @Composable
 private fun CaptainHistorySheet(
@@ -734,7 +874,6 @@ private fun CaptainHistorySheet(
     var chats by remember(session.contextVersion) { mutableStateOf<List<CaptainChat>?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
     var search by remember { mutableStateOf("") }
-    var usage by remember { mutableStateOf<CaptainAccountView?>(null) }
     var renaming by remember { mutableStateOf<CaptainChat?>(null) }
     var deleting by remember { mutableStateOf<CaptainChat?>(null) }
     val zone = session.me?.timeZone ?: SaoPaulo
@@ -755,9 +894,8 @@ private fun CaptainHistorySheet(
         if (search.isNotEmpty()) delay(300)
         load()
     }
-    LaunchedEffect(isAdmin) {
-        if (isAdmin) usage = runCatching { service.account() }.getOrNull()
-    }
+    // O saldo de créditos atualizado ao abrir a folha.
+    LaunchedEffect(Unit) { CaptainAccess.refresh(session) }
 
     OrvyaScreen(
         title = "Conversas",
@@ -778,31 +916,9 @@ private fun CaptainHistorySheet(
                             BannerView(it.reason ?: "O Captain está indisponível no momento. Tente mais tarde.", modifier = Modifier.padding(OrvyaLayout.margin))
                         }
                     }
-                    usage?.usage?.takeIf { it.includedActions > 0 }?.let { u ->
-                        item(key = "usage") {
-                            val over = u.actions >= u.includedActions
-                            Column(
-                                Modifier.fillMaxWidth().padding(horizontal = OrvyaLayout.margin, vertical = 12.dp)
-                                    .semantics(mergeDescendants = true) {}.testTag("captain.consumo"),
-                            ) {
-                                Text(
-                                    "${BR.integer(u.actions)} de ${BR.integer(u.includedActions)} respostas do mês",
-                                    style = Orvya.type.subheadline.w(FontWeight.Medium),
-                                    color = c.ink,
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                UsageBar((u.actions.toFloat() / u.includedActions).coerceIn(0f, 1f), if (over) c.statusDanger else c.brandPrimary)
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    if (over) {
-                                        "A franquia do mês acabou. Respostas extras são contratadas no Orvya, pelo computador."
-                                    } else {
-                                        "Parte da franquia fica reservada à triagem automática das publicações. Respostas extras são contratadas no Orvya, pelo computador."
-                                    },
-                                    style = Orvya.type.caption,
-                                    color = c.graphite,
-                                )
-                            }
+                    status?.takeIf { it.available }?.credits?.takeIf { it.total > 0 || it.blocked }?.let { credits ->
+                        item(key = "credits") {
+                            CreditsUsage(credits)
                             RowDivider()
                         }
                     }
@@ -818,7 +934,7 @@ private fun CaptainHistorySheet(
                                         "bubble.left.and.text.bubble.right",
                                     ) {
                                         if (status?.usable != false) {
-                                            PillButton("Nova conversa", Modifier.padding(top = 8.dp).testTag("captain.nova.vazio"), compact = true) { onNew() }
+                                            PillButton("Nova conversa", Modifier.padding(top = 8.dp).testTag("captain.nova.vazio"), compact = true, kind = PillKind.CAPTAIN) { onNew() }
                                         }
                                     }
                                 }
@@ -923,6 +1039,39 @@ private fun CaptainHistorySheet(
                 toasts.error(CaptainErrors.message(e))
             }
         }
+    }
+}
+
+/**
+ * Créditos do mês na folha Conversas (para todos): "X de Y créditos usados neste mês", a barra (roxa; amarela com poucos;
+ * vermelha quando acabaram) e onde se contratam mais.
+ */
+@Composable
+private fun CreditsUsage(credits: CaptainCredits) {
+    val c = Orvya.colors
+    val tint = when {
+        credits.blocked -> c.statusDanger
+        credits.low -> c.statusWarning
+        else -> CaptainColors.accent()
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = OrvyaLayout.margin, vertical = 12.dp)
+            .semantics(mergeDescendants = true) {}.testTag("captain.creditos"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(sfIcon("bolt"), contentDescription = null, tint = tint, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(CaptainCreditsFormat.usage(credits), style = Orvya.type.subheadline.w(FontWeight.Medium), color = c.ink)
+        }
+        Spacer(Modifier.height(8.dp))
+        UsageBar(credits.usedFraction, tint)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (credits.blocked) "Os créditos deste mês acabaram e voltam no dia 1º. Créditos extras são contratados no Orvya, pelo computador."
+            else "Créditos extras são contratados no Orvya, pelo computador.",
+            style = Orvya.type.caption,
+            color = c.graphite,
+        )
     }
 }
 

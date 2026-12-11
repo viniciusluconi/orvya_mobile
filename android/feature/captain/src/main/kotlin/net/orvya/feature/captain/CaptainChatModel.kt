@@ -2,6 +2,7 @@ package net.orvya.feature.captain
 
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -53,7 +54,16 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
         private set
     private var job: Job? = null
 
-    val streaming: Boolean get() = job?.isActive == true
+    /**
+     * Uma resposta está chegando (do envio até a conexão fechar, o que inclui o título automático depois do `done`). Estado
+     * do Compose, para o enviar e o parar trocarem de lugar assim que a conexão fecha.
+     */
+    var streaming by mutableStateOf(false)
+        private set
+
+    /** Respostas terminadas nesta conversa (a tela relê o saldo de créditos a cada uma). */
+    var finished by mutableIntStateOf(0)
+        private set
 
     suspend fun load() {
         val id = chatId ?: run {
@@ -79,8 +89,11 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
         }
     }
 
-    /** Envia a mensagem (`content`, a habilidade e os itens citados). Devolve falso quando já há uma resposta chegando. */
-    fun send(content: String, skill: String?, mentions: List<CaptainMentionItem>): Boolean {
+    /**
+     * Envia a mensagem (`content`, a habilidade, os itens citados e, com `deep`, a Análise profunda). Devolve falso quando já há
+     * uma resposta chegando.
+     */
+    fun send(content: String, skill: String?, mentions: List<CaptainMentionItem>, deep: Boolean = false): Boolean {
         if (streaming) return false
         val text = content.trim()
         val pending = CaptainMessage(
@@ -93,12 +106,13 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
             content = text.ifEmpty { null },
             skill = skill,
             mentions = mentions.map { CaptainMentionRef(it.type, it.id) }.ifEmpty { null },
+            deep = if (deep) true else null,
         )
         run(LIVE_ID, CaptainMessage(id = LIVE_ID, role = "ASSISTANT"), service.send(body))
         return true
     }
 
-    /** "Gerar de novo": refaz a última resposta (gasta outra resposta do Captain). */
+    /** "Gerar de novo": refaz a última resposta (usa créditos do Captain do mês). */
     fun regenerate(): Boolean {
         val id = chatId ?: return false
         if (streaming) return false
@@ -141,7 +155,9 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
         interrupted = false
         liveId = id
         live = start
+        streaming = true
         job = scope.launch {
+            val self = coroutineContext[Job]
             try {
                 flow.collect { apply(it) }
             } catch (e: CancellationException) {
@@ -162,6 +178,11 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
                 error = ApiError.GENERIC_MESSAGE
             } finally {
                 finishLive()
+                // Só a resposta atual libera o envio (uma retomada pode já ter começado outra).
+                if (job == null || job === self) {
+                    streaming = false
+                    finished++
+                }
             }
         }
     }
@@ -178,6 +199,11 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
     }
 
     private fun apply(e: CaptainEvent) {
+        // O título automático chega depois do `done` (a resposta já saiu de "chegando").
+        if (e is CaptainEvent.Chat) {
+            if (e.chat.id == chatId) chat = e.chat
+            return
+        }
         val l = live ?: return
         when (e) {
             is CaptainEvent.Start -> {
@@ -210,6 +236,7 @@ class CaptainChatModel(private val service: CaptainService, private val scope: C
                 live = null
                 liveId = null
             }
+            is CaptainEvent.Chat -> Unit
         }
     }
 
