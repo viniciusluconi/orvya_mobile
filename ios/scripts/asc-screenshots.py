@@ -4,7 +4,7 @@ no lugar das que já houver. Usa o cliente mínimo de asc.py (JWT assinado pelo 
 Uso: ASC_KEY_ID=... ASC_ISSUER_ID=... ASC_KEY_PATH=AuthKey.p8 \
      python3 -I ios/scripts/asc-screenshots.py <id do app> <versão> <pasta com os PNG> [pt-BR]
 Os PNG entram na ordem do nome (01-..., 02-...)."""
-import hashlib, os, sys, urllib.request
+import hashlib, os, sys, time, urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from asc import call  # noqa: E402
@@ -61,6 +61,18 @@ def main(app_id, version, folder, locale="pt-BR"):
             "type": "appScreenshots", "id": shot["id"],
             "attributes": {"uploaded": True, "sourceFileChecksum": hashlib.md5(data).hexdigest()}}}), f"confirmar {name}")
         print(f"enviada: {name}")
+
+    # A revisão só aceita a versão com as capturas processadas pela Apple.
+    for _ in range(60):
+        shots = ok(*call("GET", f"/v1/appScreenshotSets/{shot_set['id']}/appScreenshots"), "capturas")["data"]
+        states = [((s["attributes"].get("assetDeliveryState") or {}).get("state")) for s in shots]
+        if any(st == "FAILED" for st in states):
+            raise SystemExit(f"A Apple recusou uma captura: {states}")
+        if len(shots) == len(files) and all(st == "COMPLETE" for st in states):
+            print(f"{len(shots)} captura(s) processada(s), na ordem: {', '.join(files)}")
+            return
+        time.sleep(10)
+    raise SystemExit("As capturas não terminaram de processar a tempo.")
 
 
 if __name__ == "__main__":

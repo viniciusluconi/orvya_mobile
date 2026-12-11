@@ -28,6 +28,10 @@ on:
         description: 'Só enviar à revisão o build do Base.xcconfig já carregado no TestFlight (sem compilar de novo)'
         type: boolean
         default: false
+      screenshots:
+        description: 'Trocar as capturas da App Store pelas de ios/store/screenshots/pt-BR antes de enviar à revisão'
+        type: boolean
+        default: false
       whats_new:
         description: 'Novidades desta versão (pt-BR)'
         required: false
@@ -152,6 +156,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8_BASE64 }}
           ASC_WHATS_NEW: ${{ inputs.whats_new }}
+          ASC_SCREENSHOTS_DIR: ${{ inputs.screenshots && 'ios/store/screenshots/pt-BR' || '' }}
         run: |
           VERSION="$(sed -n 's/^MARKETING_VERSION = //p' ios/Config/Base.xcconfig)"
           BUILD="$(sed -n 's/^CURRENT_PROJECT_VERSION = //p' ios/Config/Base.xcconfig)"
