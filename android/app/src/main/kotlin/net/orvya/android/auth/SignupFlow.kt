@@ -126,8 +126,7 @@ fun SignupFlowView(onClose: () -> Unit, onLogin: (email: String) -> Unit, onForg
         }
         return
     }
-    // Só uma mudança de verdade apaga os erros: ao tocar em "Continuar", o campo perde o foco e o teclado devolve o mesmo
-    // texto (no Android 15 isso chega depois do toque), o que apagava o erro recém-mostrado.
+    // Só uma mudança de verdade no rascunho apaga os erros: um campo que devolve o mesmo texto não apaga o erro recém-mostrado.
     fun edit(next: SignupDraft) {
         if (next != draft) {
             draft = next
