@@ -8,20 +8,22 @@ struct CaptainChatTarget: Hashable, Identifiable {
     let draft: CaptainDraft?
 }
 
-/// Captain: as conversas da pessoa (fixadas primeiro, busca, renomear, fixar e excluir) e a conversa nova. Aberto pelo
-/// botão do topo das abas, pelo Menu e pelo "Perguntar ao Captain" dos detalhes (que já abre a conversa nova com o item).
+/// "Conversas": as conversas guardadas do Captain, numa folha sobre o chat (fixadas primeiro, busca, fixar, renomear e
+/// excluir). Tocar numa conversa fecha a folha e a abre no chat, no lugar da atual; "Nova conversa" recomeça em branco.
+/// Para os administradores, o consumo do mês no topo e, no fim, onde se configura o Captain (no computador).
 struct CaptainHomeView: View {
-    let draft: CaptainDraft?
+    var currentChatId: String?
+    let onPick: (CaptainChat) -> Void
+    let onNew: () -> Void
 
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
 
     @State private var chats: [CaptainChat]?
     @State private var loadError: Error?
     @State private var searchText = ""
     @State private var query = ""
-    @State private var target: CaptainChatTarget?
-    @State private var openedDraft = false
     @State private var renaming: CaptainChat?
     @State private var newTitle = ""
     @State private var deleting: CaptainChat?
@@ -32,52 +34,41 @@ struct CaptainHomeView: View {
     private var tz: TimeZone { session.me?.timeZone ?? .saoPaulo }
 
     var body: some View {
-        content
-            .navigationTitle("Captain")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // O logotipo do Captain com o selo Beta no título, como a página do chat do web.
-                ToolbarItem(placement: .principal) { CaptainLogo(beta: true) }
-                ToolbarItem(placement: .topBarTrailing) { Group {
-                    Button { target = CaptainChatTarget(chat: nil, draft: nil) } label: {
-                        Label("Nova conversa", systemImage: "square.and.pencil")
-                    }
-                    .accessibilityIdentifier("captain.nova")
-                }.orvyaHeaderTint() }
-            }
-            .navigationDestination(item: $target) { t in
-                CaptainConversationView(chat: t.chat, draft: t.draft) { changed in
-                    upsert(changed)
+        NavigationStack {
+            content
+                .navigationTitle("Conversas")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Fechar") { dismiss() } }.orvyaHeaderTint() }
+                    ToolbarItem(placement: .topBarTrailing) { Group {
+                        Button(action: onNew) {
+                            Label("Nova conversa", systemImage: "square.and.pencil")
+                        }
+                        .accessibilityIdentifier("captain.historico.nova")
+                    }.orvyaHeaderTint() }
                 }
-            }
-            .task(id: query) { await load() }
-            .task(id: searchText) {
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                guard !Task.isCancelled else { return }
-                let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-                if trimmed != query { query = trimmed }
-            }
-            .task {
-                if isAdmin { account = try? await service.account() }
-            }
-            .onAppear {
-                // "Perguntar ao Captain": a conversa nova abre já com o item citado (uma vez; ao voltar, fica a lista).
-                if let draft, !openedDraft {
-                    openedDraft = true
-                    target = CaptainChatTarget(chat: nil, draft: draft)
+                .task(id: query) { await load() }
+                .task(id: searchText) {
+                    try? await Task.sleep(nanoseconds: 350_000_000)
+                    guard !Task.isCancelled else { return }
+                    let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if trimmed != query { query = trimmed }
                 }
-            }
-            .alert("Renomear conversa", isPresented: isPresent($renaming)) {
-                TextField("Título", text: $newTitle)
-                Button("Salvar") { if let c = renaming { Task { await rename(c) } } }
-                Button("Cancelar", role: .cancel) {}
-            }
-            .confirmationDialog("Excluir conversa?", isPresented: isPresent($deleting), titleVisibility: .visible, presenting: deleting) { c in
-                Button("Excluir", role: .destructive) { Task { await remove(c) } }
-                Button("Cancelar", role: .cancel) {}
-            } message: { _ in
-                Text("A conversa e os arquivos enviados nela saem do Orvya. Não é possível desfazer.")
-            }
+                .task {
+                    if isAdmin { account = try? await service.account() }
+                }
+                .alert("Renomear conversa", isPresented: isPresent($renaming)) {
+                    TextField("Título", text: $newTitle)
+                    Button("Salvar") { if let c = renaming { Task { await rename(c) } } }
+                    Button("Cancelar", role: .cancel) {}
+                }
+                .confirmationDialog("Excluir conversa?", isPresented: isPresent($deleting), titleVisibility: .visible, presenting: deleting) { c in
+                    Button("Excluir", role: .destructive) { Task { await remove(c) } }
+                    Button("Cancelar", role: .cancel) {}
+                } message: { _ in
+                    Text("A conversa e os arquivos enviados nela saem do Orvya. Não é possível desfazer.")
+                }
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -122,7 +113,7 @@ struct CaptainHomeView: View {
                                        systemImage: "bubble.left.and.text.bubble.right")
                             .listRowSeparator(.hidden)
                         if query.isEmpty {
-                            Button("Nova conversa") { target = CaptainChatTarget(chat: nil, draft: nil) }
+                            Button("Nova conversa", action: onNew)
                                 .buttonStyle(.orvyaPrimary)
                                 .frame(maxWidth: 260)
                                 .frame(maxWidth: .infinity)
@@ -132,7 +123,7 @@ struct CaptainHomeView: View {
                 } else {
                     Section {
                         ForEach(items) { c in
-                            Button { target = CaptainChatTarget(chat: c, draft: nil) } label: { row(c) }
+                            Button { onPick(c) } label: { row(c) }
                                 .buttonStyle(RowPressStyle())
                                 .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                                     Button { deleting = c } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
@@ -200,6 +191,13 @@ struct CaptainHomeView: View {
                     .font(.orvya(.footnote))
                     .foregroundStyle(Color.graphite)
                     .accessibilityLabel("Fixada")
+            }
+            // A conversa aberta no chat agora.
+            if c.id == currentChatId {
+                Image(systemName: "checkmark")
+                    .font(.orvya(.subheadline, weight: .semibold))
+                    .foregroundStyle(Color.brandPrimary)
+                    .accessibilityLabel("Aberta")
             }
         }
         .padding(.vertical, 6)

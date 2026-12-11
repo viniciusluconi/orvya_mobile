@@ -131,14 +131,16 @@ struct CaptainGlyph: Shape {
     }
 }
 
-/// Marca do Captain, parada, no azul do Captain (`CaptainMark` do web).
+/// Marca do Captain, parada, no azul do Captain (`CaptainMark` do web); `color` troca a cor (no topo das abas, o azul dos
+/// botões do cabeçalho).
 struct CaptainMark: View {
     var size: CGFloat = 14
+    var color: Color?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         CaptainGlyph()
-            .fill(CaptainBrand.mark(scheme), style: FillStyle(eoFill: true))
+            .fill(color ?? CaptainBrand.mark(scheme), style: FillStyle(eoFill: true))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -314,58 +316,26 @@ struct CaptainMenuRow: View {
     }
 }
 
-/// Aba do Captain: a conversa abre direto (uma conversa nova), com "Conversas" à esquerda para a lista das guardadas e
-/// "Nova conversa" à direita.
-struct CaptainTabRoot: View {
-    @Environment(AppRouter.self) private var router
-    @State private var chatKey = UUID()
-
-    var body: some View {
-        NavigationStack(path: router.path(for: .captain)) {
-            CaptainConversationView(chat: nil, draft: nil) { _ in }
-                .id(chatKey)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { Group {
-                        NavigationLink { CaptainHomeView(draft: nil) } label: {
-                            Label("Conversas", systemImage: "list.bullet")
-                        }
-                        .accessibilityIdentifier("captain.tab.conversas")
-                    }.orvyaHeaderTint() }
-                    ToolbarItem(placement: .topBarTrailing) { Group {
-                        Button { chatKey = UUID() } label: {
-                            Label("Nova conversa", systemImage: "square.and.pencil")
-                        }
-                        .accessibilityIdentifier("captain.tab.nova")
-                    }.orvyaHeaderTint() }
-                }
-                .navigationBarTitleDisplayMode(.inline)
-                .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
-        }
-    }
-}
-
-/// Rótulo da aba do Captain: a marca do Captain (em branco no círculo de vidro do iOS 26; antes dele, na cor da barra,
-/// como as demais abas) e o nome.
+/// O Captain na barra de abas (no iOS 26, o círculo de vidro ao lado da cápsula; antes, um item antes do Menu): não é
+/// uma aba de verdade, o toque abre o chat numa conversa nova, em tela inteira (MainShellView). A marca vai como modelo,
+/// pintada pela barra como os outros ícones: em branco ela sumia no vidro claro.
 struct CaptainTabLabel: View {
-    let white: Bool
-
     var body: some View {
         Label {
             Text("Captain")
         } icon: {
-            Image(uiImage: CaptainTabIcon.image(white: white))
+            Image(uiImage: CaptainTabIcon.image())
         }
     }
 }
 
-/// A marca do Captain desenhada numa imagem para a barra de abas (a barra não desenha formas do SwiftUI): em branco, na
-/// cor original; ou como modelo, pintada pela barra.
+/// A marca do Captain desenhada numa imagem modelo para a barra de abas (a barra não desenha formas do SwiftUI).
 @MainActor
 enum CaptainTabIcon {
-    private static var cache: [Bool: UIImage] = [:]
+    private static var cached: UIImage?
 
-    static func image(white: Bool) -> UIImage {
-        if let cached = cache[white] { return cached }
+    static func image() -> UIImage {
+        if let cached { return cached }
         let side: CGFloat = 26
         let glyph = CaptainGlyph().path(in: CGRect(x: 0, y: 0, width: side, height: side))
         let format = UIGraphicsImageRendererFormat.preferred()
@@ -373,10 +343,10 @@ enum CaptainTabIcon {
         let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
             let bezier = UIBezierPath(cgPath: glyph.cgPath)
             bezier.usesEvenOddFillRule = true
-            (white ? UIColor.white : UIColor.black).setFill()
+            UIColor.black.setFill()
             bezier.fill()
-        }.withRenderingMode(white ? .alwaysOriginal : .alwaysTemplate)
-        cache[white] = image
+        }.withRenderingMode(.alwaysTemplate)
+        cached = image
         return image
     }
 }

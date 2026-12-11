@@ -14,7 +14,15 @@ struct MainShellView: View {
 
     var body: some View {
         @Bindable var router = router
-        TabView(selection: Binding(get: { router.tab }, set: { router.select($0) })) {
+        // O Captain na barra não é uma aba: o toque abre o chat numa conversa nova, em tela inteira, e a aba atual continua
+        // selecionada por baixo.
+        TabView(selection: Binding(get: { router.tab }, set: { tab in
+            if tab == .captain {
+                router.present(.captain(nil))
+            } else {
+                router.select(tab)
+            }
+        })) {
             Tab(value: AppTab.agenda) {
                 stack(.agenda) { AgendaView().orvyaLogoInBar().captainToolbarButton() }
             } label: { TabLabel(tab: .agenda) }
@@ -27,24 +35,19 @@ struct MainShellView: View {
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
-            // Captain antes do Menu, como aba comum, até o iOS 18 (no iOS 26 ele é o círculo de vidro abaixo).
-            if showsCaptain && !Self.glassTabBar {
+            // Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): o toque abre direto uma conversa
+            // nova, em branco, em tela inteira. Item comum da barra, sem o papel de busca do iOS 26, que separava o círculo
+            // e abria o conteúdo sob uma segunda barra no topo.
+            if showsCaptain {
                 Tab(value: AppTab.captain) {
-                    CaptainTabRoot()
-                } label: { CaptainTabLabel(white: false) }
+                    Color.orvyaCanvas
+                } label: { CaptainTabLabel() }
             }
             Tab(value: AppTab.menu) {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
             // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
             .badge(AlertsBadge.shared.unread)
-            // No iOS 26, o Captain fica no círculo de vidro separado ao lado da cápsula (a posição da busca do sistema),
-            // com a marca em branco, e abre a conversa direto.
-            if showsCaptain && Self.glassTabBar {
-                Tab(value: AppTab.captain, role: .search) {
-                    CaptainTabRoot()
-                } label: { CaptainTabLabel(white: true) }
-            }
         }
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
@@ -91,12 +94,6 @@ struct MainShellView: View {
     }
 
     private var showsCaptain: Bool { CaptainStore.shared.isVisible }
-
-    /// iOS 26: a barra de abas é a cápsula de vidro, com o círculo separado para a aba de papel `.search`.
-    private static var glassTabBar: Bool {
-        if #available(iOS 26.0, *) { return true }
-        return false
-    }
 
     /// Publicações tem aba só com o recurso no plano e a permissão de acesso (as mesmas regras do menu da web).
     private var showsPublications: Bool {

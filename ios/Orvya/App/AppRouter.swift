@@ -6,7 +6,8 @@ import SwiftUI
 /// módulos abrem pelo Menu, em folha sobre as abas. O Início saiu do app em 29/11/2026 (decisão do dono do produto).
 enum AppTab: String, Hashable, CaseIterable {
     case agenda, matters, publications, alerts, menu
-    /// O chat do Captain na barra de abas (no iOS 26, o círculo de vidro ao lado da cápsula); só com o Captain liberado.
+    /// O Captain na barra de abas (no iOS 26, o círculo de vidro ao lado da cápsula), só com o Captain liberado. Não é
+    /// uma aba de verdade: o toque abre o chat em tela inteira e nunca fica selecionado.
     case captain
 
     var title: String {
@@ -209,13 +210,6 @@ final class AppRouter {
             fullScreen = nil
             paths[tab] = NavigationPath()
             self.tab = tab
-            return
-        }
-        // O Captain sem item citado (botão do topo, Menu, links /app/captain) abre a aba dele, quando ela existe.
-        if case .captain(.none) = route, availableTabs.contains(.captain) {
-            sheet = nil
-            fullScreen = nil
-            self.tab = .captain
             return
         }
         // Com uma apresentação aberta, a rota entra na pilha dela: fechar uma e abrir a outra na mesma transação (folha e

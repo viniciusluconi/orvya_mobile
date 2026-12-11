@@ -82,9 +82,10 @@ private struct CaptainToolbarButton: ViewModifier {
         content.toolbar {
             if CaptainStore.shared.isVisible {
                 ToolbarItem(placement: .topBarTrailing) {
-                    // Só a marca do Captain, como o botão do cabeçalho do web.
+                    // Só a marca do Captain, no azul dos outros botões do cabeçalho (pedido do dono do produto em 11/12/2026:
+                    // os botões do Captain no topo iguais aos do app). Abre o chat numa conversa nova, em tela inteira.
                     Button { router.present(.captain(nil)) } label: {
-                        CaptainMark(size: 22)
+                        CaptainMark(size: 22, color: .brandPrimary)
                     }
                     .orvyaHeaderTint()
                     .accessibilityLabel("Captain")
@@ -107,7 +108,7 @@ struct CaptainDetailMenu<Items: View>: View {
             Label {
                 Text("Captain")
             } icon: {
-                CaptainMark(size: 22)
+                CaptainMark(size: 22, color: .brandPrimary)
             }
         }
         .accessibilityLabel("Captain")

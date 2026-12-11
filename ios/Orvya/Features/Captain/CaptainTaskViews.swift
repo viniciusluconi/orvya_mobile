@@ -83,14 +83,19 @@ struct PublicationCaptainSection: View {
             Text("Esta publicação ainda não tem triagem do Captain.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
         }
         if status.canChat {
-            Button { ask(CaptainDraft.publication(id: publication.id, label: label)) } label: {
-                Label("Perguntar ao Captain", systemImage: "bubble.left.and.text.bubble.right")
+            // Lado a lado, nas pílulas compactas do app (abrem o chat com a publicação citada; nada é enviado sozinho).
+            HStack(spacing: 8) {
+                Button { ask(CaptainDraft.publication(id: publication.id, label: label)) } label: {
+                    Label("Perguntar ao Captain", systemImage: "text.bubble")
+                }
+                .accessibilityIdentifier("captain.publicacao.perguntar")
+                Button { ask(CaptainDraft(mention: CaptainMention(type: "publication", id: publication.id, label: label), skill: "explicar")) } label: {
+                    Label("Explicar ao cliente", systemImage: "person.wave.2")
+                }
+                .accessibilityIdentifier("captain.publicacao.explicar")
             }
-            .accessibilityIdentifier("captain.publicacao.perguntar")
-            Button { ask(CaptainDraft(mention: CaptainMention(type: "publication", id: publication.id, label: label), skill: "explicar")) } label: {
-                Label("Explicar ao cliente", systemImage: "person.wave.2")
-            }
-            .accessibilityIdentifier("captain.publicacao.explicar")
+            .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
+            .labelStyle(.titleOnly)
         }
     }
 
@@ -135,14 +140,18 @@ struct PublicationCaptainSection: View {
 
     @ViewBuilder private func suggestionRow(_ s: CaptainActivitySuggestion) -> some View {
         let type = ActivityType(rawValue: s.type)
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
                 PubActivityTypeIcon(type: type)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(s.title).font(.orvya(.subheadline))
-                    Text([type?.label ?? s.type, when(s)].compactMap { $0 }.joined(separator: " · "))
-                        .font(.orvya(.caption).monospacedDigit())
-                        .foregroundStyle(type == .deadline ? Color.statusDanger : Color.graphite)
+                    Text(type?.label ?? s.type).font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                    Text(s.title).font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.orvyaInk)
+                    // O vencimento sugerido em destaque: é o que o advogado precisa ver primeiro.
+                    if let w = when(s) {
+                        Text(w)
+                            .font(.orvya(.subheadline, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(type == .deadline ? Color.statusDanger : Color.orvyaInk)
+                    }
                     if let reason = s.reason?.nilIfBlank {
                         Text(reason).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(4)
                     }
@@ -151,15 +160,17 @@ struct PublicationCaptainSection: View {
             .accessibilityElement(children: .combine)
             if let type, !readOnly, session.member?.canCreateActivity(type) == true {
                 Button("Adicionar \(type.label.lowercased())") { add(s, type: type) }
-                    .font(.orvya(.subheadline, weight: .semibold))
+                    .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
+                    .accessibilityHint("Abre o formulário preenchido; nada é criado sozinho.")
                     .accessibilityIdentifier("captain.publicacao.adicionar.\(type.rawValue)")
             }
         }
+        .padding(.vertical, 2)
     }
 
     private func when(_ s: CaptainActivitySuggestion) -> String? {
         if let start = s.startAt { return BR.dateTime(start, timeZone: tz) }
-        if let due = s.dueDate { return "vence em \(BR.date(due))" }
+        if let due = s.dueDate { return "Vence em \(BR.date(due))" }
         return nil
     }
 
