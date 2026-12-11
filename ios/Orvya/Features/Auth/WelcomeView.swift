@@ -10,8 +10,6 @@ struct WelcomeView: View {
     var onStart: (() -> Void)?
     let onSignIn: () -> Void
 
-    @ScaledMetric(relativeTo: .largeTitle) private var titleSize: CGFloat = 36
-
     var body: some View {
         // Com o texto grande (ou o iPhone deitado), a ilustração sai e o conteúdo rola, sem cortar os botões.
         ViewThatFits(in: .vertical) {
@@ -40,8 +38,9 @@ struct WelcomeView: View {
                 .foregroundStyle(.white)
                 .accessibilityLabel("Orvya")
                 .padding(.top, 4)
+            // No estilo Large Title, que acompanha todo o tamanho do texto do sistema.
             Text(Self.title)
-                .font(.orvya(size: titleSize, weight: .bold))
+                .font(.orvya(.largeTitle, weight: .bold))
                 .tracking(-1)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -59,14 +58,14 @@ struct WelcomeView: View {
             }
             if let onStart {
                 Button(action: onStart) {
-                    Text("Primeiros passos").frame(maxWidth: .infinity, minHeight: 56)
+                    buttonLabel("Primeiros passos")
                 }
                 .buttonStyle(WelcomeButtonStyle())
                 .accessibilityIdentifier("welcome.start")
                 .padding(.bottom, 12)
             }
             Button(action: onSignIn) {
-                Text("Já tenho uma conta").frame(maxWidth: .infinity, minHeight: 56)
+                buttonLabel("Já tenho uma conta")
             }
             .buttonStyle(WelcomeButtonStyle(outlined: onStart != nil))
             .accessibilityIdentifier("welcome.login")
@@ -75,6 +74,15 @@ struct WelcomeView: View {
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
+    }
+
+    /// Rótulo da pílula: com o texto grande, quebra a linha e a pílula cresce, sem cortar.
+    private func buttonLabel(_ title: String) -> some View {
+        Text(title)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 56)
     }
 
     /// Aviso da sessão encerrada ("Sua sessão expirou...", "Sua conta foi excluída."), no vidro claro dos avisos da tela.
@@ -175,17 +183,29 @@ private struct WelcomeBackground: View {
 }
 
 /// A Agenda de exemplo com os dois avisos em vidro, desenhada no tamanho do layout aprovado (372 × 396) e reduzida para
-/// caber no espaço que sobra entre o título e os botões. Ilustração: fora do VoiceOver.
+/// caber no espaço que sobra entre o título e os botões. Ilustração: desenhada num Canvas, vira imagem, e os textos de
+/// exemplo ficam fora da acessibilidade (VoiceOver e Dynamic Type), como uma figura.
 private struct AgendaIllustration: View {
     static let stage = CGSize(width: 372, height: 396)
+    /// Folga em volta do palco para as sombras não serem cortadas pelo Canvas.
+    private static let bleed: CGFloat = 48
 
     var body: some View {
         GeometryReader { geo in
             let scale = min(1, geo.size.width / Self.stage.width, geo.size.height / Self.stage.height)
-            AgendaStage()
-                .frame(width: Self.stage.width, height: Self.stage.height)
-                .scaleEffect(scale)
-                .frame(width: geo.size.width, height: geo.size.height)
+            Canvas { context, size in
+                if let stage = context.resolveSymbol(id: 0) {
+                    context.draw(stage, at: CGPoint(x: size.width / 2, y: size.height / 2))
+                }
+            } symbols: {
+                AgendaStage()
+                    .frame(width: Self.stage.width, height: Self.stage.height)
+                    .tag(0)
+            }
+            .frame(width: Self.stage.width + Self.bleed * 2, height: Self.stage.height + Self.bleed * 2)
+            .padding(-Self.bleed)
+            .scaleEffect(scale)
+            .frame(width: geo.size.width, height: geo.size.height)
         }
         .accessibilityHidden(true)
     }
@@ -333,8 +353,8 @@ private struct GlassNote: View {
         .padding(.trailing, 14)
         .padding(.vertical, 10)
         .background {
-            shape.fill(.ultraThinMaterial)
-                .environment(\.colorScheme, .dark)
+            // Dentro do Canvas não há fundo para o material desfocar: o vidro escuro vira uma camada translúcida.
+            shape.fill(Color(rgb: 0x001E46).opacity(0.22))
                 .overlay(shape.fill(Color.white.opacity(0.16)))
                 .overlay(shape.strokeBorder(Color.white.opacity(0.28), lineWidth: 1))
                 .shadow(color: Color(rgb: 0x001E46).opacity(0.30), radius: 16, x: 0, y: 16)
