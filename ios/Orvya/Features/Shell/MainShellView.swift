@@ -24,30 +24,36 @@ struct MainShellView: View {
             }
         })) {
             Tab(value: AppTab.agenda) {
-                stack(.agenda) { AgendaView().orvyaLogoInBar().captainToolbarButton() }
+                stack(.agenda) { AgendaView().orvyaLogoInBar() }
             } label: { TabLabel(tab: .agenda) }
             Tab(value: AppTab.matters) {
-                stack(.matters) { MattersListView().captainToolbarButton() }
+                stack(.matters) { MattersListView() }
             } label: { TabLabel(tab: .matters) }
             if showsPublications {
                 Tab(value: AppTab.publications) {
-                    stack(.publications) { PublicationsListView().captainToolbarButton() }
+                    stack(.publications) { PublicationsListView() }
                 } label: { TabLabel(tab: .publications) }
                 .badge(PublicationsBadge.shared.received)
             }
-            // Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): o toque abre direto uma conversa
-            // nova, em branco, em tela inteira. Item comum da barra, sem o papel de busca do iOS 26, que separava o círculo
-            // e abria o conteúdo sob uma segunda barra no topo.
-            if showsCaptain {
+            // O Captain na barra (a única entrada para abrir o chat, pedido do dono do produto em 11/12/2026): só o emblema
+            // roxo, sem texto. Antes do iOS 26, item antes do Menu, só com o ícone.
+            if showsCaptain && !Self.glassTabBar {
                 Tab(value: AppTab.captain) {
                     Color.orvyaCanvas
-                } label: { CaptainTabLabel() }
+                } label: { CaptainTabLabel(iconOnly: true) }
             }
             Tab(value: AppTab.menu) {
                 stack(.menu) { OfficeMenuView() }
             } label: { TabLabel(tab: .menu) }
             // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
             .badge(AlertsBadge.shared.unread)
+            // No iOS 26, o círculo de vidro ao lado da cápsula, que mostra só o ícone. O toque nunca seleciona a aba (a
+            // seleção é interceptada acima): o chat abre em tela inteira, numa conversa nova.
+            if showsCaptain && Self.glassTabBar {
+                Tab(value: AppTab.captain, role: .search) {
+                    Color.orvyaCanvas
+                } label: { CaptainTabLabel() }
+            }
         }
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
@@ -64,7 +70,7 @@ struct MainShellView: View {
             if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
-        // Situação do Captain do escritório atual: decide o botão do topo, o item do Menu e os botões dos detalhes.
+        // Situação do Captain do escritório atual: decide o item do Captain na barra e os botões dos detalhes.
         .task(id: session.contextVersion) { await CaptainStore.shared.load(client: session.client) }
         // Contador da aba Publicações: as recebidas a tratar, só enquanto a aba existe.
         .task(id: showsPublications) {
@@ -94,6 +100,12 @@ struct MainShellView: View {
     }
 
     private var showsCaptain: Bool { CaptainStore.shared.isVisible }
+
+    /// iOS 26: a barra de abas é a cápsula de vidro, com o círculo separado (só o ícone) para a aba de papel `.search`.
+    private static var glassTabBar: Bool {
+        if #available(iOS 26.0, *) { return true }
+        return false
+    }
 
     /// Publicações tem aba só com o recurso no plano e a permissão de acesso (as mesmas regras do menu da web).
     private var showsPublications: Bool {

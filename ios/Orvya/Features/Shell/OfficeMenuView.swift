@@ -28,12 +28,7 @@ struct OfficeMenuView: View {
                     router.present(.module("alerts"))
                 }
                 .accessibilityIdentifier("more.alerts")
-                // Captain, a IA do Orvya (o chat abre em tela inteira): com o Captain no plano e a pessoa liberada.
-                // Como o item do menu lateral do web: a marca e "Experimente o Captain" em degradê.
-                if CaptainStore.shared.isVisible {
-                    CaptainMenuRow { router.present(.captain(nil)) }
-                        .accessibilityIdentifier("more.captain")
-                }
+                // O Captain abre só pelo emblema roxo da barra de baixo (pedido do dono do produto em 11/12/2026).
                 ForEach(items, id: \.self) { d in
                     MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
                         .accessibilityIdentifier("more.\(d.module)")

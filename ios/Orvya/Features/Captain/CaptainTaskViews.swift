@@ -14,10 +14,12 @@ struct CaptainUrgencyTag: View {
     }
 }
 
-/// Seção "Captain" da página da publicação: a triagem guardada (lida sem gastar resposta), com o resumo, o ato, a
-/// providência, o prazo calculado com os feriados do escritório e os pontos de atenção; "Adicionar prazo" abre o
-/// formulário já preenchido (nada é criado sozinho). Sem triagem, "Resumir e sugerir prazo" gasta uma resposta. Publicação
-/// de processo em segredo de justiça não mostra nada do Captain.
+/// Seção "Captain" da página da publicação, num bloco só em roxo suave (a identidade do Captain, como o cartão do web):
+/// a triagem guardada (lida sem gastar créditos), com a urgência, o ato, o resumo, a providência, as atividades sugeridas
+/// em cartões brancos (o prazo calculado com os feriados do escritório; "Adicionar" abre o formulário já preenchido e nada
+/// é criado sozinho) e os pontos de atenção; embaixo, "Perguntar" e "Explicar ao cliente" em pílulas brancas com o texto
+/// roxo. Sem triagem, "Resumir e sugerir prazo" usa créditos do Captain do mês. Publicação de processo em segredo de
+/// justiça não mostra nada do Captain.
 struct PublicationCaptainSection: View {
     let publication: Publication
     let addActivity: (ActivityFormRequest) -> Void
@@ -40,62 +42,82 @@ struct PublicationCaptainSection: View {
         Group {
             if let status, status.isVisible, !secret {
                 Section {
-                    content(status)
-                } header: {
-                    CaptainLogo(font: .orvya(.subheadline, weight: .semibold))
-                        .textCase(nil)
-                } footer: {
-                    if triage != nil {
-                        Text("Sugestão da IA: confira o texto da publicação antes de agendar.")
+                    CaptainBlock(trailing: confidenceText) {
+                        content(status)
                     }
+                    // As listas do app vão de ponta a ponta (`orvyaCanvas`): o bloco fica nas margens, como os avisos.
+                    .listRowInsets(EdgeInsets(top: 6, leading: OrvyaLayout.margin, bottom: 6, trailing: OrvyaLayout.margin))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("captain.publicacao")
                 }
             }
         }
         .task(id: publication.id) { await load() }
     }
 
+    /// "Confiança alta/média/baixa" da triagem, à direita do nome, como os selos do cartão do web.
+    private var confidenceText: String? {
+        guard let c = triage?.result.confidence, let level = CaptainUrgency(rawValue: c) else { return nil }
+        return "Confiança \(level.levelLabel.lowercased())"
+    }
+
     @ViewBuilder private func content(_ status: CaptainStatus) -> some View {
         if let t = triage {
             analysis(t)
         } else if !loaded {
-            HStack(spacing: 8) { ProgressView(); Text("Lendo a triagem…").font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
+            HStack(spacing: 8) {
+                ProgressView()
+                CaptainShimmerText(text: "Lendo a triagem…", font: .orvya(.footnote))
+            }
         } else if status.canAnalyzePublications {
             Button {
                 confirmAnalyze = true
             } label: {
-                HStack {
+                HStack(spacing: 10) {
+                    Image(systemName: "text.badge.checkmark")
+                        .font(.orvya(.subheadline, weight: .medium))
+                        .foregroundStyle(Color.captainAccent)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Resumir e sugerir prazo").fontWeight(.semibold)
-                        Text("Usa 1 resposta do Captain").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                        Text("Resumir e sugerir prazo").font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.captainAccent)
+                        Text("Usa créditos do Captain do mês").font(.orvya(.caption)).foregroundStyle(Color.graphite)
                     }
-                    if analyzing { Spacer(); ProgressView() }
+                    Spacer(minLength: 0)
+                    if analyzing { ProgressView() }
                 }
+                .padding(12)
+                .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
+            .buttonStyle(.plain)
             .disabled(analyzing)
             .accessibilityIdentifier("captain.publicacao.resumir")
             .confirmationDialog("Resumir e sugerir prazo?", isPresented: $confirmAnalyze, titleVisibility: .visible) {
-                Button("Resumir (1 resposta)") { Task { await analyze() } }
+                Button("Resumir") { Task { await analyze() } }
                 Button("Cancelar", role: .cancel) {}
             } message: {
-                Text("O Captain lê a publicação e sugere o prazo com os feriados do escritório. Conta uma resposta na franquia do mês.")
+                Text("O Captain lê a publicação e sugere o prazo com os feriados do escritório. Usa créditos do Captain do mês.")
             }
         } else {
             Text("Esta publicação ainda não tem triagem do Captain.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
         }
         if status.canChat {
-            // Lado a lado, nas pílulas compactas do app (abrem o chat com a publicação citada; nada é enviado sozinho).
+            // Lado a lado, em pílulas brancas com o texto roxo (abrem o chat com a publicação citada; nada é enviado
+            // sozinho).
             HStack(spacing: 8) {
                 Button { ask(CaptainDraft.publication(id: publication.id, label: label)) } label: {
-                    Label("Perguntar ao Captain", systemImage: "text.bubble")
+                    Text("Perguntar")
                 }
+                .accessibilityLabel("Perguntar ao Captain")
                 .accessibilityIdentifier("captain.publicacao.perguntar")
                 Button { ask(CaptainDraft(mention: CaptainMention(type: "publication", id: publication.id, label: label), skill: "explicar")) } label: {
-                    Label("Explicar ao cliente", systemImage: "person.wave.2")
+                    Text("Explicar ao cliente")
                 }
                 .accessibilityIdentifier("captain.publicacao.explicar")
             }
-            .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
-            .labelStyle(.titleOnly)
+            .buttonStyle(CaptainCompactButtonStyle(kind: .secondary, tint: .captainAccent, fill: .orvyaCard))
         }
     }
 
@@ -104,7 +126,9 @@ struct PublicationCaptainSection: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 CaptainUrgencyTag(urgency: r.urgencyValue)
-                if let act = r.actLabel?.nilIfBlank { Text(act).font(.orvya(.subheadline, weight: .semibold)) }
+                if let act = r.actLabel?.nilIfBlank {
+                    Text(act).font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.orvyaInk)
+                }
                 Spacer(minLength: 0)
             }
             if let d = r.actDescription?.nilIfBlank { Text(d).font(.orvya(.footnote)).foregroundStyle(Color.graphite) }
@@ -112,33 +136,38 @@ struct PublicationCaptainSection: View {
                 Text(r.summary).font(.orvya(.body)).foregroundStyle(Color.orvyaInk).textSelection(.enabled)
             }
             if let a = r.action?.nilIfBlank {
-                Text("Providência: \(a)").font(.orvya(.subheadline)).foregroundStyle(Color.orvyaInk)
+                (Text("Providência: ").fontWeight(.semibold) + Text(a))
+                    .font(.orvya(.subheadline)).foregroundStyle(Color.orvyaInk)
             }
         }
         .accessibilityElement(children: .combine)
         ForEach(Array(r.suggestions.enumerated()), id: \.offset) { _, s in
-            suggestionRow(s)
+            suggestionCard(s)
         }
         if let h = r.hearing, r.suggestions.contains(where: { $0.type == "HEARING" || $0.type == "EVENT" }) == false, let date = h.date {
-            InfoRow(label: "Audiência", value: [BR.date(date), h.time].compactMap { $0 }.joined(separator: " às "))
+            (Text("Audiência: ").fontWeight(.semibold) + Text([BR.date(date), h.time].compactMap { $0 }.joined(separator: " às ")))
+                .font(.orvya(.subheadline).monospacedDigit()).foregroundStyle(Color.orvyaInk)
         }
         if !r.attention.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Pontos de atenção").font(.orvya(.footnote, weight: .semibold)).foregroundStyle(Color.graphite)
+                Text("Pontos de atenção").font(.orvya(.footnote, weight: .semibold)).foregroundStyle(Color.captainAccent)
                 ForEach(Array(r.attention.enumerated()), id: \.offset) { _, a in
                     Text("• \(a)").font(.orvya(.footnote)).foregroundStyle(Color.orvyaInk)
                 }
             }
+            .accessibilityElement(children: .combine)
         }
-        if let at = t.at {
-            Text(t.automatic ? "Triagem automática em \(BR.dateTime(at, timeZone: tz))." : "Análise pedida em \(BR.dateTime(at, timeZone: tz)).")
-                .font(.orvya(.caption)).foregroundStyle(Color.graphite)
-        } else if t.automatic {
-            Text("Triagem automática.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
-        }
+        Text(footnote(t)).font(.orvya(.caption)).foregroundStyle(Color.graphite)
     }
 
-    @ViewBuilder private func suggestionRow(_ s: CaptainActivitySuggestion) -> some View {
+    private func footnote(_ t: CaptainPublicationTriage) -> String {
+        let when = t.at.map { " em \(BR.dateTime($0, timeZone: tz))" } ?? ""
+        return (t.automatic ? "Triagem automática do Captain\(when)." : "Análise do Captain\(when).") + " Confira o texto da publicação antes de agendar."
+    }
+
+    /// Atividade sugerida num cartão branco dentro do bloco roxo: o tipo, o título, o vencimento em destaque (é o que o
+    /// advogado precisa ver primeiro), o porquê e "Adicionar".
+    @ViewBuilder private func suggestionCard(_ s: CaptainActivitySuggestion) -> some View {
         let type = ActivityType(rawValue: s.type)
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 10) {
@@ -146,7 +175,6 @@ struct PublicationCaptainSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(type?.label ?? s.type).font(.orvya(.caption)).foregroundStyle(Color.graphite)
                     Text(s.title).font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.orvyaInk)
-                    // O vencimento sugerido em destaque: é o que o advogado precisa ver primeiro.
                     if let w = when(s) {
                         Text(w)
                             .font(.orvya(.subheadline, weight: .semibold).monospacedDigit())
@@ -156,16 +184,19 @@ struct PublicationCaptainSection: View {
                         Text(reason).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(4)
                     }
                 }
+                Spacer(minLength: 0)
             }
             .accessibilityElement(children: .combine)
             if let type, !readOnly, session.member?.canCreateActivity(type) == true {
                 Button("Adicionar \(type.label.lowercased())") { add(s, type: type) }
-                    .buttonStyle(CaptainCompactButtonStyle(kind: .secondary))
+                    .buttonStyle(CaptainCompactButtonStyle(kind: .primary, tint: .captainAction))
                     .accessibilityHint("Abre o formulário preenchido; nada é criado sozinho.")
                     .accessibilityIdentifier("captain.publicacao.adicionar.\(type.rawValue)")
             }
         }
-        .padding(.vertical, 2)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orvyaCard, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func when(_ s: CaptainActivitySuggestion) -> String? {
@@ -222,8 +253,9 @@ struct PublicationCaptainSection: View {
     }
 }
 
-/// "Resumir processo": resposta única do Captain (situação, linha do tempo, próximos passos e pontos de atenção), com o
-/// compartilhar do sistema. Pede confirmação antes, porque conta uma resposta na franquia do mês.
+/// "Resumir processo": resposta única do Captain (situação, linha do tempo, próximos passos e pontos de atenção), em
+/// blocos roxos suaves (a identidade do Captain), com o compartilhar do sistema. Pede confirmação antes, porque usa
+/// créditos do Captain do mês.
 struct MatterCaptainSummarySheet: View {
     let matterId: String
     let title: String
@@ -259,7 +291,7 @@ struct MatterCaptainSummarySheet: View {
     }
 
     private var intro: some View {
-        StateMessageView(title: "Resumir processo", message: "O Captain lê o cadastro, os andamentos e as publicações de \(title) e entrega a situação atual, a linha do tempo, os próximos passos e os pontos de atenção. Usa 1 resposta do Captain.", systemImage: "sparkles") {
+        StateMessageView(title: "Resumir processo", message: "O Captain lê o cadastro, os andamentos e as publicações de \(title) e entrega a situação atual, a linha do tempo, os próximos passos e os pontos de atenção. Usa créditos do Captain do mês.", systemImage: "sparkles") {
             VStack(spacing: 8) {
                 if let error {
                     Text(CaptainErrorText.message(error)).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger).multilineTextAlignment(.center)
@@ -274,47 +306,85 @@ struct MatterCaptainSummarySheet: View {
 
     private func result(_ s: CaptainMatterSummary) -> some View {
         let r = s.result
-        return List {
-            Group {
-                // Cabeçalho dos cartões do Captain, como no web: a marca e o nome em degradê.
-                Section {
-                    EmptyView()
-                } header: {
-                    CaptainLogo(font: .orvya(.subheadline, weight: .semibold))
-                        .textCase(nil)
-                }
-                if !r.current.isEmpty {
-                    Section("Situação atual") { Text(r.current).textSelection(.enabled) }
-                }
-                if !r.summary.isEmpty {
-                    Section("Resumo") { Text(r.summary).textSelection(.enabled) }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                // O primeiro bloco leva a marca e o nome do Captain; os demais, só o título da parte.
+                CaptainBlock(trailing: "Resumo do processo") {
+                    if !r.current.isEmpty { part("Situação atual") { Text(r.current) } }
+                    if !r.summary.isEmpty { part("Resumo") { Text(r.summary) } }
+                    if r.current.isEmpty, r.summary.isEmpty {
+                        Text("O Captain não encontrou o que resumir neste processo.").font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
+                    }
                 }
                 if !r.timeline.isEmpty {
-                    Section("Linha do tempo") {
+                    CaptainBlock(showsHeader: false) {
+                        title("Linha do tempo")
                         ForEach(Array(r.timeline.enumerated()), id: \.offset) { _, e in
-                            VStack(alignment: .leading, spacing: 2) {
-                                if let d = e.date { Text(BR.date(d)).font(.orvya(.caption).monospacedDigit()).foregroundStyle(Color.graphite) }
-                                Text(e.event).font(.orvya(.subheadline))
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(e.date.map { BR.date($0) } ?? "—")
+                                    .font(.orvya(.caption, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(Color.captainAccent)
+                                    .frame(minWidth: 74, alignment: .leading)
+                                Text(e.event).font(.orvya(.subheadline)).foregroundStyle(Color.orvyaInk)
                             }
                             .accessibilityElement(children: .combine)
                         }
                     }
                 }
                 if !r.nextSteps.isEmpty {
-                    Section("Próximos passos") { ForEach(Array(r.nextSteps.enumerated()), id: \.offset) { _, t in Text(t) } }
+                    CaptainBlock(showsHeader: false) {
+                        title("Próximos passos")
+                        bullets(r.nextSteps)
+                    }
                 }
                 if !r.attention.isEmpty {
-                    Section("Pontos de atenção") { ForEach(Array(r.attention.enumerated()), id: \.offset) { _, t in Text(t) } }
+                    CaptainBlock(showsHeader: false) {
+                        title("Pontos de atenção")
+                        bullets(r.attention)
+                    }
                 }
-                Section {
-                    ForEach(Array(s.notes.enumerated()), id: \.offset) { _, n in Text(n).font(.orvya(.caption)).foregroundStyle(Color.graphite) }
-                    Text("Resumo feito pela IA: confira os andamentos antes de usar.").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(s.notes.enumerated()), id: \.offset) { _, n in Text(n) }
+                    Text("Resumo feito pela IA: confira os andamentos antes de usar.")
                 }
+                .font(.orvya(.caption))
+                .foregroundStyle(Color.graphite)
+                .padding(.horizontal, 4)
             }
-            .orvyaRowDividers()
+            .textSelection(.enabled)
+            .padding(OrvyaLayout.margin)
         }
-        .orvyaCanvas()
-        .listStyle(.insetGrouped)
+        .background(Color.orvyaCanvas)
+        .accessibilityIdentifier("captain.processo.resumo")
+    }
+
+    /// Parte do primeiro bloco: o título pequeno no roxo do Captain e o texto.
+    private func part(_ heading: String, @ViewBuilder _ body: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            title(heading)
+            body()
+                .font(.orvya(.body))
+                .foregroundStyle(Color.orvyaInk)
+        }
+    }
+
+    private func title(_ text: String) -> some View {
+        Text(text)
+            .font(.orvya(.footnote, weight: .semibold))
+            .foregroundStyle(Color.captainAccent)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func bullets(_ items: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, t in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Circle().fill(Color.captainAccent).frame(width: 5, height: 5).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1.5 }
+                    Text(t).font(.orvya(.subheadline)).foregroundStyle(Color.orvyaInk)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 
     private func shareText(_ s: CaptainMatterSummary) -> String {

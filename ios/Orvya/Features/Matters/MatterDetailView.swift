@@ -317,7 +317,7 @@ private struct MatterDetailContent: View {
                     }
                     if status.canSummarizeMatters {
                         Button { sheet = .captainSummary } label: {
-                            Label("Resumir processo (1 resposta)", systemImage: "text.alignleft")
+                            Label("Resumir processo", systemImage: "text.alignleft")
                         }
                         .accessibilityIdentifier("captain.processo.resumir")
                     }

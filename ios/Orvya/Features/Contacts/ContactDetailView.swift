@@ -196,8 +196,9 @@ struct ContactDetailView: View {
     private func toolbar(_ c: Contact) -> some ToolbarContent {
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if CaptainStore.shared.status?.canChat == true {
+                // O emblema roxo do Captain, só o ícone (pedido do dono do produto em 11/12/2026).
                 Button { router.push(.captain(CaptainDraft.contact(id: c.id, name: c.name))) } label: {
-                    Label("Perguntar ao Captain", systemImage: "text.bubble")
+                    Label { Text("Perguntar ao Captain") } icon: { CaptainEmblemMark(size: 22) }
                 }
                 .accessibilityIdentifier("captain.contato.perguntar")
             }

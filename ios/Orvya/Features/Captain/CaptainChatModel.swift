@@ -5,7 +5,7 @@ import SwiftUI
 /// Uma conversa com o Captain: as mensagens guardadas, a resposta que está chegando (eventos SSE), o campo de mensagem
 /// (texto, itens citados com @ e a habilidade do /) e as respostas aos cartões de confirmação.
 ///
-/// Cuidados com as respostas (cada uma conta na franquia do escritório): o envio fica bloqueado enquanto uma resposta
+/// Cuidados com as respostas (cada uma usa créditos do Captain do mês): o envio fica bloqueado enquanto uma resposta
 /// chega, nada é reenviado sozinho quando a conexão cai (a conversa é relida do servidor) e, sem internet, a mensagem
 /// volta para o campo, sem fila para enviar depois. O conteúdo da conversa nunca vai para logs.
 @MainActor
@@ -27,6 +27,8 @@ final class CaptainChatModel {
     var text = ""
     var mentions: [CaptainMention] = []
     var skill: CaptainSkill?
+    /// Análise profunda ligada para a próxima mensagem (o item do "+" ou "/analisar"); desliga depois do envio.
+    var deep = false
 
     private let service: CaptainService
     @ObservationIgnored private var task: Task<Void, Never>?
@@ -88,16 +90,33 @@ final class CaptainChatModel {
 
     func send() {
         guard canSend else { return }
-        let content = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var draft = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        // "/analisar" digitado no começo liga a análise profunda e sai do texto, como no web.
+        var deepOn = deep
+        if let range = draft.range(of: #"^/analisar(\s+|$)"#, options: [.regularExpression, .caseInsensitive]) {
+            draft.removeSubrange(range)
+            draft = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            deepOn = true
+            if draft.isEmpty, mentions.isEmpty, skill == nil {
+                // Só "/analisar": liga a análise profunda (a pílula no campo) e espera a pergunta.
+                text = ""
+                deep = true
+                return
+            }
+        }
+        let content = draft
+        let sentDeep = deepOn
         let sentMentions = mentions
         let sentSkill = skill
-        let input = CaptainChatInput(chatId: chat?.id, content: content.isEmpty ? nil : content, mentions: sentMentions, skill: sentSkill?.id)
+        let input = CaptainChatInput(chatId: chat?.id, content: content.isEmpty ? nil : content, mentions: sentMentions, skill: sentSkill?.id,
+                                     deep: sentDeep)
         // A mensagem da pessoa aparece na hora; o servidor devolve a guardada no evento `start`.
         let local = CaptainMessage(id: "local-\(UUID().uuidString)", role: "USER", content: content, mentions: sentMentions, skill: sentSkill?.id)
         messages.append(local)
         text = ""
         mentions = []
         skill = nil
+        deep = false
         startStream(service.send(input), liveFrom: nil, localUserId: local.id) { [weak self] in
             // Falhou antes de começar (sem conexão, teto do mês): a mensagem volta para o campo, sem fila.
             guard let self else { return }
@@ -106,11 +125,12 @@ final class CaptainChatModel {
                 self.text = content
                 self.mentions = sentMentions
                 self.skill = sentSkill
+                self.deep = sentDeep
             }
         }
     }
 
-    /// "Gerar de novo": refaz a última resposta (gasta outra resposta do Captain).
+    /// "Gerar de novo": refaz a última resposta (gasta outros créditos do Captain).
     func regenerate() {
         guard canRegenerate, let id = chat?.id else { return }
         let removed = messages.last
@@ -247,6 +267,9 @@ final class CaptainChatModel {
         case let .done(message, chat):
             replaceLive(with: message)
             if let chat { self.chat = chat }
+        case let .chat(chat):
+            // O título automático da conversa nova, depois da primeira resposta.
+            if self.chat == nil || self.chat?.id == chat.id { self.chat = chat }
         case let .failed(message, _, assistant):
             if let assistant { replaceLive(with: assistant) }
             notice = message

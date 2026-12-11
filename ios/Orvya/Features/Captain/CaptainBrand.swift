@@ -179,6 +179,51 @@ struct CaptainLogo: View {
     }
 }
 
+/// O emblema do Captain parado (a marca em degradê roxo, sem o efeito): o botão do Captain no topo dos detalhes. Sempre
+/// roxo, pedido do dono do produto em 11/12/2026.
+struct CaptainEmblemMark: View {
+    var size: CGFloat = 22
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let colors = CaptainBrand.emblemColors(scheme)
+        CaptainGlyph()
+            .fill(LinearGradient(colors: [colors.0, colors.1], startPoint: UnitPoint(x: 12.0 / 556, y: 55.0 / 556),
+                                 endPoint: UnitPoint(x: 544.0 / 556, y: 498.0 / 556)),
+                  style: FillStyle(eoFill: true))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Bloco do Captain (o `.captain-card` do web), com o fundo roxo suave pedido pelo dono do produto em 11/12/2026: o
+/// cabeçalho com a marca e o nome em degradê (e um texto curto à direita) e o conteúdo. Triagem da publicação, resumo
+/// do processo.
+struct CaptainBlock<Content: View>: View {
+    var trailing: String? = nil
+    var showsHeader = true
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if showsHeader {
+                HStack(spacing: 8) {
+                    CaptainLogo(markSize: 16, font: .orvya(.subheadline, weight: .semibold))
+                    Spacer(minLength: 8)
+                    if let trailing {
+                        Text(trailing).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(1)
+                    }
+                }
+            }
+            content()
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.captainBlock, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.captainBlockBorder, lineWidth: 1))
+    }
+}
+
 /// Emblema do Captain (conversa vazia e resposta em andamento), como o `CaptainEmblem` do web: a marca em degradê azul →
 /// violeta e, a cada 5 s, o efeito do Captain, tudo começando junto: o rastro dá duas voltas por fora da cabeça (0–44%),
 /// o emblema pulsa (cresce 7% entre 10% e 36%), uma faixa de luz atravessa a marca (28–46%) e, num ciclo de 15 s, os
@@ -294,59 +339,67 @@ struct CaptainEmblemEffect {
     }
 }
 
-/// Linha do Captain no Menu, como o item do menu lateral do web: a marca e o nome em degradê. Fica no peso regular dos
-/// demais itens do Menu (nenhum item passa do peso 400, pedido do dono do produto em 02/12/2026).
-struct CaptainMenuRow: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 20) {
-                CaptainMark(size: 22)
-                    .frame(width: 28, height: 28)
-                CaptainWordmark(text: "Experimente o Captain", font: .orvya(.body, weight: .regular))
-                Spacer(minLength: 8)
-            }
-            .frame(minHeight: 52)
-            .contentShape(Rectangle())
-            .overlay(alignment: .bottom) { OrvyaDivider() }
-        }
-        .buttonStyle(RowPressStyle())
-        .accessibilityLabel("Experimente o Captain")
-    }
-}
-
-/// O Captain na barra de abas (no iOS 26, o círculo de vidro ao lado da cápsula; antes, um item antes do Menu): não é
-/// uma aba de verdade, o toque abre o chat numa conversa nova, em tela inteira (MainShellView). A marca vai como modelo,
-/// pintada pela barra como os outros ícones: em branco ela sumia no vidro claro.
+/// O Captain na barra de abas: só o ícone, o emblema do Captain sempre roxo (pedido do dono do produto em 11/12/2026: sem
+/// o texto "Captain"; o nome fica na leitura de tela). Não é uma aba de verdade: o toque abre o chat numa conversa nova,
+/// em tela inteira (MainShellView).
 struct CaptainTabLabel: View {
+    /// Antes do iOS 26 a barra mostraria o nome embaixo do ícone: lá o item fica só com o emblema (o nome fica para o
+    /// VoiceOver), como pede o dono do produto (11/12/2026). No iOS 26, o círculo de vidro já mostra só o ícone.
+    var iconOnly = false
+
     var body: some View {
-        Label {
-            Text("Captain")
-        } icon: {
+        if iconOnly {
             Image(uiImage: CaptainTabIcon.image())
+                .accessibilityLabel("Captain")
+        } else {
+            Label {
+                Text("Captain")
+            } icon: {
+                Image(uiImage: CaptainTabIcon.image())
+            }
         }
     }
 }
 
-/// A marca do Captain desenhada numa imagem modelo para a barra de abas (a barra não desenha formas do SwiftUI).
+/// O emblema do Captain desenhado numa imagem para a barra de abas (a barra não desenha formas do SwiftUI), no degradê
+/// roxo do emblema, com a cor original (a barra não pinta por cima): o claro e o escuro numa imagem só.
 @MainActor
 enum CaptainTabIcon {
     private static var cached: UIImage?
 
     static func image() -> UIImage {
         if let cached { return cached }
-        let side: CGFloat = 26
-        let glyph = CaptainGlyph().path(in: CGRect(x: 0, y: 0, width: side, height: side))
-        let format = UIGraphicsImageRendererFormat.preferred()
-        format.opaque = false
-        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { _ in
-            let bezier = UIBezierPath(cgPath: glyph.cgPath)
-            bezier.usesEvenOddFillRule = true
-            UIColor.black.setFill()
-            bezier.fill()
-        }.withRenderingMode(.alwaysTemplate)
+        let light = render(from: 0x4F46E5, to: 0x8B5CF6)
+        let dark = render(from: 0x818CF8, to: 0xA78BFA)
+        let asset = UIImageAsset()
+        asset.register(light, with: UITraitCollection(userInterfaceStyle: .light))
+        asset.register(dark, with: UITraitCollection(userInterfaceStyle: .dark))
+        let image = asset.image(with: UITraitCollection.current).withRenderingMode(.alwaysOriginal)
         cached = image
         return image
+    }
+
+    private static func render(from: UInt32, to: UInt32) -> UIImage {
+        let side: CGFloat = 28
+        let rect = CGRect(x: 0, y: 0, width: side, height: side)
+        let glyph = CaptainGlyph().path(in: rect)
+        let format = UIGraphicsImageRendererFormat.preferred()
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: rect.size, format: format).image { context in
+            let cg = context.cgContext
+            cg.addPath(glyph.cgPath)
+            cg.clip(using: .evenOdd)
+            let colors = [uiColor(from).cgColor, uiColor(to).cgColor] as CFArray
+            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1]) {
+                cg.drawLinearGradient(gradient,
+                                      start: CGPoint(x: side * 12 / 556, y: side * 55 / 556),
+                                      end: CGPoint(x: side * 544 / 556, y: side * 498 / 556),
+                                      options: [])
+            }
+        }.withRenderingMode(.alwaysOriginal)
+    }
+
+    private static func uiColor(_ rgb: UInt32) -> UIColor {
+        UIColor(red: CGFloat((rgb >> 16) & 0xFF) / 255, green: CGFloat((rgb >> 8) & 0xFF) / 255, blue: CGFloat(rgb & 0xFF) / 255, alpha: 1)
     }
 }

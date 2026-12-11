@@ -7,6 +7,55 @@ import Foundation
 
 /// `GET /captain/status`: se o plano tem o Captain, se a plataforma está pronta, se a pessoa pode usar e as
 /// funcionalidades ligadas em Configurações › Captain. Sem o Captain no plano, só `available: false`.
+/// Créditos do Captain no mês (`credits` do `GET /captain/status`, desde a versão 2.6.0 do servidor): os do plano (ou o
+/// teto do escritório, se for menor), os gastos e o que sobra. `low` a partir de 20% do total; `blocked` quando zerou e o
+/// Captain para até o mês seguinte.
+public struct CaptainCredits: Decodable, Sendable, Equatable {
+    public let total: Double
+    public let used: Double
+    public let left: Double
+    public let low: Bool
+    public let blocked: Bool
+
+    enum CodingKeys: String, CodingKey { case total, used, left, low, blocked }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        total = try c.decodeIfPresent(Double.self, forKey: .total) ?? 0
+        used = try c.decodeIfPresent(Double.self, forKey: .used) ?? 0
+        left = try c.decodeIfPresent(Double.self, forKey: .left) ?? 0
+        low = try c.decodeIfPresent(Bool.self, forKey: .low) ?? false
+        blocked = try c.decodeIfPresent(Bool.self, forKey: .blocked) ?? false
+    }
+
+    public init(total: Double, used: Double, left: Double, low: Bool, blocked: Bool) {
+        self.total = total
+        self.used = used
+        self.left = left
+        self.low = low
+        self.blocked = blocked
+    }
+
+    /// Créditos para ler, como o `formatCredits` do web: inteiros sem casas e frações com uma casa, arredondando para
+    /// baixo, no formato brasileiro ("12", "3,5", "1.000").
+    public static func format(_ value: Double) -> String {
+        // A folga de 1e-9 evita que 2,3 vire 2,2 pelo erro da vírgula flutuante (2,3 × 10 = 22,999…).
+        let floored = (value * 10 + 1e-9).rounded(.down) / 10
+        let f = NumberFormatter()
+        f.locale = BR.locale
+        f.numberStyle = .decimal
+        f.minimumFractionDigits = 0
+        f.maximumFractionDigits = 1
+        return f.string(from: NSNumber(value: floored)) ?? String(floored)
+    }
+
+    /// "1 crédito" ou "N créditos".
+    public static func label(_ value: Double) -> String {
+        let text = format(value)
+        return text == "1" ? "1 crédito" : "\(text) créditos"
+    }
+}
+
 public struct CaptainStatus: Decodable, Sendable, Equatable {
     public struct Features: Decodable, Sendable, Equatable {
         public let editor: Bool
@@ -46,8 +95,10 @@ public struct CaptainStatus: Decodable, Sendable, Equatable {
     public let canUse: Bool
     public let features: Features
     public let reason: String?
+    /// Créditos do mês (servidor 2.6.0 em diante).
+    public let credits: CaptainCredits?
 
-    enum CodingKeys: String, CodingKey { case available, ready, canUse, features, reason }
+    enum CodingKeys: String, CodingKey { case available, ready, canUse, features, reason, credits }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -56,18 +107,21 @@ public struct CaptainStatus: Decodable, Sendable, Equatable {
         canUse = try c.decodeIfPresent(Bool.self, forKey: .canUse) ?? false
         features = try c.decodeIfPresent(Features.self, forKey: .features) ?? Features(all: false)
         reason = try c.decodeIfPresent(String.self, forKey: .reason)
+        credits = try? c.decodeIfPresent(CaptainCredits.self, forKey: .credits)
     }
 
-    public init(available: Bool, ready: Bool, canUse: Bool, features: Features, reason: String?) {
+    public init(available: Bool, ready: Bool, canUse: Bool, features: Features, reason: String?, credits: CaptainCredits? = nil) {
         self.available = available
         self.ready = ready
         self.canUse = canUse
         self.features = features
         self.reason = reason
+        self.credits = credits
     }
 
-    /// O Captain aparece para a pessoa (botão do topo, Menu, "Perguntar ao Captain").
-    public var isVisible: Bool { available && canUse }
+    /// O Captain aparece para a pessoa (a barra de baixo, "Perguntar ao Captain"). Com os créditos do mês esgotados, o
+    /// servidor manda `canUse` falso, mas o Captain continua à vista, com o aviso (como no web).
+    public var isVisible: Bool { available && (canUse || credits?.blocked == true) }
     /// O chat responde agora.
     public var canChat: Bool { available && ready && canUse && features.copilot }
     /// "Resumir e sugerir prazo" na publicação.
@@ -346,13 +400,17 @@ public struct CaptainChatInput: Encodable, Sendable {
     public var mentions: [MentionRef]?
     public var skill: String?
     public var regenerate: Bool?
+    /// Análise profunda (o item do "+" ou "/analisar"): a resposta vai para o modelo forte e gasta mais créditos.
+    public var deep: Bool?
 
-    public init(chatId: String?, content: String?, mentions: [CaptainMention] = [], skill: String? = nil, regenerate: Bool = false) {
+    public init(chatId: String?, content: String?, mentions: [CaptainMention] = [], skill: String? = nil, regenerate: Bool = false,
+                deep: Bool = false) {
         self.chatId = chatId
         self.content = content
         self.mentions = mentions.isEmpty ? nil : mentions.map { MentionRef(type: $0.type, id: $0.id) }
         self.skill = skill
         self.regenerate = regenerate ? true : nil
+        self.deep = deep ? true : nil
     }
 }
 
@@ -432,6 +490,8 @@ public enum CaptainStreamEvent: Sendable {
     case proposal(CaptainProposal)
     case approval(index: Int, summary: String?, approval: CaptainApproval)
     case done(message: CaptainMessage, chat: CaptainChat?)
+    /// Depois do `done` da primeira resposta: a conversa com o título que o Captain deu a ela.
+    case chat(CaptainChat)
     /// Falha do Captain no meio da resposta (o que saiu até ali fica guardado em `assistant`).
     case failed(message: String, code: String?, assistant: CaptainMessage?)
 
@@ -442,6 +502,7 @@ public enum CaptainStreamEvent: Sendable {
     private struct Proposal: Decodable { let proposal: CaptainProposal }
     private struct Approval: Decodable { let index: Int; let summary: String?; let approval: CaptainApproval }
     private struct Done: Decodable { let message: CaptainMessage; let chat: CaptainChat? }
+    private struct ChatUpdate: Decodable { let chat: CaptainChat }
     private struct Failure: Decodable { let message: String?; let code: String?; let assistant: CaptainMessage? }
 
     /// Evento conhecido, ou `nil` para os que o app não usa.
@@ -468,6 +529,8 @@ public enum CaptainStreamEvent: Sendable {
         case "done":
             let v = try decoder.decode(Done.self, from: data)
             self = .done(message: v.message, chat: v.chat)
+        case "chat":
+            self = .chat(try decoder.decode(ChatUpdate.self, from: data).chat)
         case "error":
             let v = try decoder.decode(Failure.self, from: data)
             self = .failed(message: v.message ?? "O Captain não conseguiu responder agora. Tente de novo.", code: v.code, assistant: v.assistant)
@@ -500,6 +563,15 @@ public enum CaptainUrgency: String, Sendable, Hashable {
     public var label: String {
         switch self {
         case .high: "Urgente"
+        case .medium: "Média"
+        case .low: "Baixa"
+        }
+    }
+
+    /// O nível por extenso ("Alta", "Média", "Baixa"), como o `LEVEL_LABEL` do web (também na confiança da triagem).
+    public var levelLabel: String {
+        switch self {
+        case .high: "Alta"
         case .medium: "Média"
         case .low: "Baixa"
         }
@@ -690,29 +762,6 @@ public struct CaptainMatterSummary: Decodable, Sendable, Hashable {
 }
 
 // MARK: - Consumo (administradores)
-
-/// `GET /captain/account` (administradores): o consumo do mês contra a franquia do plano.
-public struct CaptainAccountView: Decodable, Sendable {
-    public struct Usage: Decodable, Sendable {
-        public let month: String?
-        public let actions: Int
-        public let includedActions: Int
-        public let extraActions: Int
-
-        enum CodingKeys: String, CodingKey { case month, actions, includedActions, extraActions }
-
-        public init(from decoder: Decoder) throws {
-            let c = try decoder.container(keyedBy: CodingKeys.self)
-            month = try c.decodeIfPresent(String.self, forKey: .month)
-            actions = try c.decodeIfPresent(Int.self, forKey: .actions) ?? 0
-            includedActions = try c.decodeIfPresent(Int.self, forKey: .includedActions) ?? 0
-            extraActions = try c.decodeIfPresent(Int.self, forKey: .extraActions) ?? 0
-        }
-    }
-
-    public let usage: Usage?
-    public let monthlyActionLimit: Int?
-}
 
 /// `GET /captain/usage` (administradores): respostas por funcionalidade no mês.
 public struct CaptainUsage: Decodable, Sendable {

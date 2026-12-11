@@ -23,6 +23,12 @@ extension Font {
         .system(style, weight: weight)
     }
 
+    /// Estilo de texto com serifa (a serifa do sistema), no peso médio: os títulos das respostas do Captain, como a
+    /// Source Serif 4 do web.
+    static func orvyaSerif(_ style: Font.TextStyle, weight: Font.Weight = .medium) -> Font {
+        .system(style, design: .serif, weight: weight)
+    }
+
     /// Tamanho de desenho fixo (as iniciais do avatar, proporcionais ao círculo).
     static func orvya(size: CGFloat, weight: Font.Weight = .regular) -> Font {
         .system(size: size, weight: weight)

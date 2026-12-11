@@ -1,8 +1,9 @@
 import XCTest
 
 /// Capturas do layout sem servidor, para conferir o visual: sessão local de demonstração do modo de prévia (só em
-/// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão". Percorre as
-/// abas, o Menu, a pesquisa, a conta, módulos abertos em folha e o formulário de nova atividade, nos temas claro e escuro.
+/// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão" (menos o
+/// Captain e as Publicações, que têm dados de prévia). Percorre as abas, o Menu, o Captain, as Publicações, a pesquisa, a
+/// conta, módulos abertos em folha e o formulário de nova atividade, nos temas claro e escuro.
 /// Só roda com ORVYA_LAYOUT_PREVIEW=1 (no Xcode: TEST_RUNNER_ORVYA_LAYOUT_PREVIEW=1 no esquema de testes).
 final class LayoutPreviewTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
@@ -34,6 +35,28 @@ final class LayoutPreviewTests: XCTestCase {
             sleep(2)
             shot(app, "\(prefix)-\(name)")
         }
+        // Publicações (dados fictícios da prévia): a linha com a triagem do Captain na caixa roxa e, na página da
+        // publicação, o bloco roxo do Captain com a atividade sugerida.
+        if Shell.open(app, "publications", required: false) {
+            sleep(2)
+            shot(app, "\(prefix)-12-publicacoes")
+            let first = app.descendants(matching: .any)["publications.item"].firstMatch
+            if first.waitForExistence(timeout: 5) {
+                first.tap()
+                sleep(3)
+                shot(app, "\(prefix)-13-publicacao")
+                app.swipeUp()
+                sleep(1)
+                shot(app, "\(prefix)-14-publicacao-captain")
+                let back = app.navigationBars.buttons.element(boundBy: 0)
+                if back.exists { back.tap() }
+                sleep(1)
+            }
+            Shell.closeSheets(app)
+            Shell.open(app, "menu")
+            sleep(1)
+        }
+
         guard style == "light" else { return }
 
         // Captain (dados fictícios do modo de prévia): o item da barra abre direto uma conversa nova, em tela inteira,

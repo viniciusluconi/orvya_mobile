@@ -1,6 +1,6 @@
 import Foundation
 
-/// Captain no app do escritório (`/captain/...`): situação, triagem guardada das publicações (sem gastar resposta),
+/// Captain no app do escritório (`/captain/...`): situação, triagem guardada das publicações (sem gastar créditos),
 /// tarefas de resposta única, conversas e o chat com a resposta em tempo real (SSE).
 public struct CaptainService: Sendable {
     public let client: APIClient
@@ -12,11 +12,6 @@ public struct CaptainService: Sendable {
     /// `GET /captain/status`.
     public func status() async throws -> CaptainStatus {
         try await client.send(.get("/captain/status"))
-    }
-
-    /// `GET /captain/account` (administradores): franquia e consumo do mês.
-    public func account() async throws -> CaptainAccountView {
-        try await client.send(.get("/captain/account"))
     }
 
     /// `GET /captain/usage` (administradores): respostas do mês por funcionalidade.
@@ -43,12 +38,12 @@ public struct CaptainService: Sendable {
         return r.triage
     }
 
-    /// `POST /captain/tasks/publications/{id}`: "Resumir e sugerir prazo" (gasta uma resposta do Captain).
+    /// `POST /captain/tasks/publications/{id}`: "Resumir e sugerir prazo" (usa créditos do Captain do mês).
     public func analyzePublication(id: String) async throws -> CaptainPublicationTriage {
         try await client.send(.post("/captain/tasks/publications/\(id)"))
     }
 
-    /// `POST /captain/tasks/matters/{id}`: "Resumir processo" (gasta uma resposta do Captain).
+    /// `POST /captain/tasks/matters/{id}`: "Resumir processo" (usa créditos do Captain do mês).
     public func summarizeMatter(id: String) async throws -> CaptainMatterSummary {
         try await client.send(.post("/captain/tasks/matters/\(id)"))
     }

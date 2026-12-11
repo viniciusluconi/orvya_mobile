@@ -10,7 +10,8 @@ struct CaptainChatTarget: Hashable, Identifiable {
 
 /// "Conversas": as conversas guardadas do Captain, numa folha sobre o chat (fixadas primeiro, busca, fixar, renomear e
 /// excluir). Tocar numa conversa fecha a folha e a abre no chat, no lugar da atual; "Nova conversa" recomeça em branco.
-/// Para os administradores, o consumo do mês no topo e, no fim, onde se configura o Captain (no computador).
+/// No topo, os créditos do Captain do mês (para todos, como o saldo do web); para os administradores, no fim, onde se
+/// configura o Captain (no computador).
 struct CaptainHomeView: View {
     var currentChatId: String?
     let onPick: (CaptainChat) -> Void
@@ -27,7 +28,6 @@ struct CaptainHomeView: View {
     @State private var renaming: CaptainChat?
     @State private var newTitle = ""
     @State private var deleting: CaptainChat?
-    @State private var account: CaptainAccountView?
 
     private var service: CaptainService { CaptainService(client: session.client) }
     private var isAdmin: Bool { session.member?.isAdmin == true }
@@ -53,9 +53,6 @@ struct CaptainHomeView: View {
                     guard !Task.isCancelled else { return }
                     let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
                     if trimmed != query { query = trimmed }
-                }
-                .task {
-                    if isAdmin { account = try? await service.account() }
                 }
                 .alert("Renomear conversa", isPresented: isPresent($renaming)) {
                     TextField("Título", text: $newTitle)
@@ -84,26 +81,15 @@ struct CaptainHomeView: View {
     private func list(_ items: [CaptainChat]) -> some View {
         List {
             Group {
-                Section {
-                    if let status = CaptainStore.shared.status, !status.canChat, let reason = status.reason {
-                        BannerView(text: reason, tone: .warning, systemImage: "exclamationmark.triangle")
-                            .listRowSeparator(.hidden)
-                    }
-                    if let usage = account?.usage, usage.includedActions > 0 {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("\(BR.integer(usage.actions)) de \(BR.integer(usage.includedActions)) respostas do mês")
-                                .font(.orvya(.subheadline, weight: .medium))
-                                .foregroundStyle(Color.orvyaInk)
-                            ProgressView(value: min(1, Double(usage.actions) / Double(max(1, usage.includedActions))))
-                                .tint(usage.actions >= usage.includedActions ? Color.statusDanger : Color.brandPrimary)
-                            Text(usage.actions >= usage.includedActions
-                                 ? "A franquia do mês acabou. Respostas extras são contratadas no Orvya, pelo computador."
-                                 : "Parte da franquia fica reservada à triagem automática das publicações. Respostas extras são contratadas no Orvya, pelo computador.")
-                                .font(.orvya(.caption))
-                                .foregroundStyle(Color.graphite)
+                if let status = CaptainStore.shared.status {
+                    Section {
+                        if let credits = status.credits, credits.total > 0 {
+                            creditsRow(credits, reason: status.reason)
+                                .listRowSeparator(.hidden)
+                        } else if !status.canChat, let reason = status.reason {
+                            BannerView(text: reason, tone: .warning, systemImage: "exclamationmark.triangle")
+                                .listRowSeparator(.hidden)
                         }
-                        .accessibilityElement(children: .combine)
-                        .listRowSeparator(.hidden)
                     }
                 }
                 if items.isEmpty {
@@ -172,6 +158,35 @@ struct CaptainHomeView: View {
         .accessibilityIdentifier("captain.lista")
     }
 
+    /// Créditos do Captain no mês: "X de Y créditos usados neste mês", a barra (roxa; amarela quando acabando; vermelha
+    /// quando acabou) e onde se contratam créditos extras (no computador) ou, sem créditos, quando eles voltam.
+    private func creditsRow(_ credits: CaptainCredits, reason: String?) -> some View {
+        let tint: Color = credits.blocked ? .statusDanger : credits.low ? .statusWarning : .captainAction
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: credits.blocked ? "bolt.slash.fill" : "bolt.fill")
+                    .font(.orvya(.footnote))
+                    .foregroundStyle(tint)
+                    .accessibilityHidden(true)
+                Text("\(CaptainCredits.format(credits.used)) de \(CaptainCredits.label(credits.total)) usados neste mês")
+                    .font(.orvya(.subheadline, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Color.orvyaInk)
+            }
+            ProgressView(value: min(1, credits.used / max(1, credits.total)))
+                .tint(tint)
+            Text(credits.blocked
+                 ? (reason ?? "Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.")
+                 : credits.low
+                 ? "Restam \(CaptainCredits.label(credits.left)). Créditos extras são contratados no Orvya, pelo computador."
+                 : "Créditos extras são contratados no Orvya, pelo computador.")
+                .font(.orvya(.caption))
+                .foregroundStyle(credits.blocked ? Color.statusDanger : Color.graphite)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("captain.creditos")
+    }
+
     private func row(_ c: CaptainChat) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
@@ -196,7 +211,7 @@ struct CaptainHomeView: View {
             if c.id == currentChatId {
                 Image(systemName: "checkmark")
                     .font(.orvya(.subheadline, weight: .semibold))
-                    .foregroundStyle(Color.brandPrimary)
+                    .foregroundStyle(Color.captainAccent)
                     .accessibilityLabel("Aberta")
             }
         }
