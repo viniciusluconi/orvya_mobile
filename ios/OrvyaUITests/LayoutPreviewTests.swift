@@ -111,6 +111,11 @@ final class LayoutPreviewTests: XCTestCase {
             Shell.closeSheets(app)
         }
 
+        // A conta fica no topo do Menu: volta ao Menu e ao topo antes (o toque do Shell rola para baixo à procura).
+        Shell.open(app, "menu")
+        app.swipeDown()
+        app.swipeDown()
+        sleep(1)
         Shell.openAccount(app)
         sleep(2)
         shot(app, "\(prefix)-07-conta")

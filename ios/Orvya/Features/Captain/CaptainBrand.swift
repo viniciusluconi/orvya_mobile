@@ -343,10 +343,18 @@ struct CaptainEmblemEffect {
 /// o texto "Captain"; o nome fica na leitura de tela). Não é uma aba de verdade: o toque abre o chat numa conversa nova,
 /// em tela inteira (MainShellView).
 struct CaptainTabLabel: View {
+    @Environment(\.colorScheme) private var scheme
+
     /// Só o emblema roxo, sem o nome embaixo (pedido do dono do produto em 11/12/2026); o nome fica para o VoiceOver.
+    /// A imagem vai com a escala explícita: sem o texto, a barra lia o `UIImage` como 1x e o emblema saía três vezes maior.
     var body: some View {
-        Image(uiImage: CaptainTabIcon.image())
-            .accessibilityLabel("Captain")
+        let image = CaptainTabIcon.image(dark: scheme == .dark)
+        if let cg = image.cgImage {
+            Image(cg, scale: image.scale, label: Text("Captain"))
+                .renderingMode(.original)
+        } else {
+            Image(uiImage: image).accessibilityLabel("Captain")
+        }
     }
 }
 
@@ -354,17 +362,20 @@ struct CaptainTabLabel: View {
 /// roxo do emblema, com a cor original (a barra não pinta por cima): o claro e o escuro numa imagem só.
 @MainActor
 enum CaptainTabIcon {
-    private static var cached: UIImage?
+    private static var light: UIImage?
+    private static var dark: UIImage?
 
-    static func image() -> UIImage {
-        if let cached { return cached }
-        let light = render(from: 0x4F46E5, to: 0x8B5CF6)
-        let dark = render(from: 0x818CF8, to: 0xA78BFA)
-        let asset = UIImageAsset()
-        asset.register(light, with: UITraitCollection(userInterfaceStyle: .light))
-        asset.register(dark, with: UITraitCollection(userInterfaceStyle: .dark))
-        let image = asset.image(with: UITraitCollection.current).withRenderingMode(.alwaysOriginal)
-        cached = image
+    /// O emblema no degradê do tema (claro: 600 → violeta; escuro: 400 → violeta claro), na escala da tela.
+    static func image(dark isDark: Bool) -> UIImage {
+        if isDark {
+            if let dark { return dark }
+            let image = render(from: 0x818CF8, to: 0xA78BFA)
+            dark = image
+            return image
+        }
+        if let light { return light }
+        let image = render(from: 0x4F46E5, to: 0x8B5CF6)
+        light = image
         return image
     }
 
