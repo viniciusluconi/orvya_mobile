@@ -218,20 +218,24 @@ private fun TabBar(
 }
 
 /**
- * O Captain na barra, antes do Menu (igual ao iPhone): só o emblema, sem o nome, no degradê roxo do Captain e sempre roxo
- * (não muda com a aba escolhida), no meio da altura da barra. Abre direto uma conversa nova, em branco; nunca fica como a
+ * O Captain na barra, antes do Menu (igual ao iPhone): o emblema no degradê roxo do Captain e o nome "Captain" embaixo,
+ * como as outras abas (pedido do dono do produto em 12/12/2026; o nome na cor das abas não escolhidas, como no iPhone).
+ * O emblema fica sempre roxo (não muda com a aba escolhida). Abre direto uma conversa nova, em branco; nunca fica como a
  * aba escolhida. Rótulo de acessibilidade "Captain".
  */
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.CaptainTabItem(onClick: () -> Unit) {
-    Box(
+    Column(
         Modifier.weight(1f).height(56.dp)
             .semantics(mergeDescendants = true) { contentDescription = "Captain" }
             .testTag("tab.captain")
             .pressDim { onClick() },
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
     ) {
-        net.orvya.core.ui.CaptainEmblemMark(30.dp)
+        net.orvya.core.ui.CaptainEmblemMark(26.dp)
+        Spacer(Modifier.height(3.dp))
+        Text("Captain", style = Orvya.type.caption2.w(FontWeight.Medium), color = Orvya.colors.graphite, maxLines = 1)
     }
 }
 
