@@ -159,9 +159,12 @@ enum Shell {
         openMenu(app, file: file, line: line)
         let item = app.descendants(matching: .any)[id].firstMatch
         _ = item.waitForExistence(timeout: 5)
+        // Rola na direção do item: um item já carregado acima do meio da tela (a conta, no topo do Menu, com a lista rolada
+        // para baixo) fica sob a barra do topo, e rolar para cima só o afastava; abaixo do meio ou ainda fora da lista,
+        // rola para baixo, à procura.
         var tries = 0
         while !(item.exists && item.isHittable) && tries < 6 {
-            app.swipeUp()
+            if item.exists, item.frame.midY < app.frame.midY { app.swipeDown() } else { app.swipeUp() }
             tries += 1
         }
         guard item.waitForExistence(timeout: 3) else {
