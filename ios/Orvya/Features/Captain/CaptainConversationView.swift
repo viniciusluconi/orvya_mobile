@@ -1497,6 +1497,9 @@ final class CaptainDictation {
     @ObservationIgnored private var url: URL?
     @ObservationIgnored private var limit: TimeInterval = 60
     @ObservationIgnored private var onLimit: (() -> Void)?
+    /// Muda a cada começo e a cada descarte: um começo que ainda esperava as permissões quando a conversa fechou (ou a
+    /// pessoa descartou) não liga o microfone depois.
+    @ObservationIgnored private var attempt = 0
 
     var elapsedText: String {
         let s = Int(elapsed)
@@ -1507,15 +1510,20 @@ final class CaptainDictation {
     /// acaba (3 minutos no aparelho, 1 minuto pelo serviço da Apple), para enviar o que foi dito.
     func start(onLimit: @escaping () -> Void) async -> String? {
         guard phase == .idle else { return nil }
+        attempt += 1
+        let current = attempt
         guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")), recognizer.isAvailable else {
             return "O reconhecimento de fala em português não está disponível neste iPhone agora."
         }
         guard await AVAudioApplication.requestRecordPermission() else {
             return "Permita o microfone em Ajustes › Orvya para enviar áudio ao Captain."
         }
+        guard current == attempt else { return nil }
         guard await Self.speechAuthorized() else {
             return "Permita o reconhecimento de fala em Ajustes › Orvya para enviar áudio ao Captain."
         }
+        // Descartado (ou outro começo) enquanto esperava as permissões: não grava.
+        guard current == attempt, phase == .idle else { return nil }
         limit = recognizer.supportsOnDeviceRecognition ? 180 : 60
         let session = AVAudioSession.sharedInstance()
         do {
@@ -1586,6 +1594,7 @@ final class CaptainDictation {
 
     /// Descarta a gravação, sem enviar.
     func cancel() {
+        attempt += 1
         guard phase != .idle else { return }
         recorder?.stop()
         recorder?.deleteRecording()
