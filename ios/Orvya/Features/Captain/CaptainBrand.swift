@@ -339,21 +339,25 @@ struct CaptainEmblemEffect {
     }
 }
 
-/// O Captain na barra de abas: só o ícone, o emblema do Captain sempre roxo (pedido do dono do produto em 11/12/2026: sem
-/// o texto "Captain"; o nome fica na leitura de tela). Não é uma aba de verdade: o toque abre o chat numa conversa nova,
-/// em tela inteira (MainShellView).
+/// O Captain na barra de abas: o emblema do Captain sempre roxo e o nome "Captain" embaixo, como as outras abas (pedido
+/// do dono do produto em 12/12/2026). Não é uma aba de verdade: o toque abre o chat numa conversa nova, em tela inteira
+/// (MainShellView).
 struct CaptainTabLabel: View {
     @Environment(\.colorScheme) private var scheme
 
-    /// Só o emblema roxo, sem o nome embaixo (pedido do dono do produto em 11/12/2026); o nome fica para o VoiceOver.
-    /// A imagem vai com a escala explícita: sem o texto, a barra lia o `UIImage` como 1x e o emblema saía três vezes maior.
+    /// O emblema roxo com o nome embaixo. A imagem vai com a escala explícita (sem ela, a barra pode ler o `UIImage` como
+    /// 1x e o emblema sai três vezes maior).
     var body: some View {
-        let image = CaptainTabIcon.image(dark: scheme == .dark)
-        if let cg = image.cgImage {
-            Image(cg, scale: image.scale, label: Text("Captain"))
-                .renderingMode(.original)
-        } else {
-            Image(uiImage: image).accessibilityLabel("Captain")
+        Label {
+            Text("Captain")
+        } icon: {
+            let image = CaptainTabIcon.image(dark: scheme == .dark)
+            if let cg = image.cgImage {
+                Image(cg, scale: image.scale, label: Text("Captain"))
+                    .renderingMode(.original)
+            } else {
+                Image(uiImage: image)
+            }
         }
     }
 }

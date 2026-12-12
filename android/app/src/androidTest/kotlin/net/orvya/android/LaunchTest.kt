@@ -79,16 +79,16 @@ class LaunchTest {
         rule.waitForTag("signup.name")
         rule.screenshot("04-cadastro-nome-email")
         // O texto entra direto no campo (sem depender do foco e do teclado, que no Android 15 às vezes chegam depois da
-        // folha abrir e perdiam o que era digitado), e o "Continuar" só é tocado depois de habilitado: com os campos
-        // vazios ele fica desabilitado e o toque não mostrava o erro do e-mail.
+        // folha abrir e perdiam o que era digitado). Depois de digitar, os botões vão pela ação de clique (`tapAfterTyping`):
+        // o teclado sobe a tela no meio do toque e o clique de dedo era cancelado. Com os campos vazios o "Continuar" fica
+        // desabilitado, por isso o helper espera ele habilitar.
         rule.onNodeWithTag("signup.name").performTextReplacement("Ana Lima")
         rule.onNodeWithTag("signup.email").performTextReplacement("ana@")
-        rule.waitForEnabled("signup.next")
-        rule.onNodeWithTag("signup.next").performClick()
+        rule.tapAfterTyping("signup.next")
         rule.waitForText("Confira o e-mail digitado.")
         // O e-mail inteiro de novo, sem depender de onde o cursor fica ao voltar ao campo.
         rule.onNodeWithTag("signup.email").performTextReplacement("ana@escritorio.com.br")
-        rule.onNodeWithTag("signup.next").performClick()
+        rule.tapAfterTyping("signup.next")
 
         rule.waitForTag("signup.volume.FROM_51_TO_150")
         rule.screenshot("05-cadastro-carteira")
@@ -96,17 +96,17 @@ class LaunchTest {
 
         rule.waitForTag("signup.phone")
         rule.onNodeWithTag("signup.phone").performTextInput("4533334444")
-        rule.onNodeWithTag("signup.next").performClick()
+        rule.tapAfterTyping("signup.next")
         rule.waitForText("Informe um celular válido com DDD")
         rule.onNodeWithTag("signup.phone").performTextClearance()
         rule.onNodeWithTag("signup.phone").performTextInput("45999998888")
         rule.onNodeWithText("(45) 99999-8888").assertIsDisplayed()
         rule.screenshot("06-cadastro-celular")
-        rule.onNodeWithTag("signup.next").performClick()
+        rule.tapAfterTyping("signup.next")
 
         rule.waitForTag("signup.password")
         rule.onNodeWithTag("signup.password").performTextInput("12345")
-        rule.onNodeWithTag("signup.submit").performClick()
+        rule.tapAfterTyping("signup.submit")
         // A dica fica sempre embaixo do campo; o erro é a segunda ocorrência do texto.
         rule.waitUntil(5_000) { rule.onAllNodesWithText("Use pelo menos 6 caracteres.", useUnmergedTree = true).fetchSemanticsNodes().size >= 2 }
         rule.screenshot("07-cadastro-senha")

@@ -61,7 +61,7 @@ final class LayoutPreviewTests: XCTestCase {
 
         // Captain (dados fictícios do modo de prévia): o item da barra abre direto uma conversa nova, em tela inteira,
         // com uma barra só no topo; "Conversas" abre a folha das guardadas, e tocar numa delas a abre no chat.
-        // O item da barra é só o emblema (o nome "Captain" fica para o VoiceOver); sem o nome, é o item antes do Menu.
+        // O item da barra é o emblema com o nome "Captain" embaixo; se não achar pelo nome, é o item antes do Menu.
         var captain = app.tabBars.buttons["Captain"]
         if !captain.waitForExistence(timeout: 5) {
             let buttons = app.tabBars.buttons
