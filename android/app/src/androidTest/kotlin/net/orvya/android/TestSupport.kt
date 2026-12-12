@@ -2,10 +2,12 @@ package net.orvya.android
 
 import android.graphics.Bitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -14,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.services.storage.TestStorage
 
@@ -71,6 +74,18 @@ fun ComposeTestRule.waitForEnabled(tag: String, timeoutMs: Long = 15_000) {
     waitOrExplain("a tag \"$tag\" habilitada", timeoutMs) {
         onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().any { SemanticsProperties.Disabled !in it.config }
     }
+}
+
+/**
+ * Toca no botão pela ação de clique (a mesma do leitor de tela), sem gesto de dedo, depois de digitar num campo. O teclado
+ * abre com a animação do sistema, fora do relógio do teste, e as telas que sobem com o teclado (`WindowInsets.ime`, como
+ * o cadastro) movem o botão entre o toque e a soltura: o `clickable` entendia que o dedo saiu do botão e cancelava o
+ * clique (no Android 15, o "Continuar" do cadastro não mostrava o erro do e-mail).
+ */
+fun ComposeTestRule.tapAfterTyping(tag: String) {
+    waitForEnabled(tag)
+    onNodeWithTag(tag).assertIsEnabled().performSemanticsAction(SemanticsActions.OnClick)
+    waitForIdle()
 }
 
 /** Espera a condição; se o tempo acabar, a falha diz o que se esperava e os textos que estavam na tela. */
