@@ -36,8 +36,8 @@ struct MainShellView: View {
                 .badge(PublicationsBadge.shared.received)
             }
             // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
-            // chat (pedido do dono do produto em 11/12/2026), só o emblema roxo, sem o nome embaixo (o nome fica para o
-            // VoiceOver). O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
+            // chat (pedido do dono do produto em 11/12/2026), o emblema roxo com o nome "Captain" embaixo (12/12/2026).
+            // O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
             // do iOS 26, que separaria um círculo fora da cápsula.
             if showsCaptain {
                 Tab(value: AppTab.captain) {
