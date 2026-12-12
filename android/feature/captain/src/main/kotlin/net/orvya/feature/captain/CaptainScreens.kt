@@ -1,11 +1,15 @@
 package net.orvya.feature.captain
 
+import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.view.WindowManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.scrollBy
@@ -43,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,12 +62,15 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -239,6 +247,9 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     val listState = remember(target) { LazyListState() }
     val focus = remember { FocusRequester() }
     var focusTick by remember { mutableIntStateOf(0) }
+    // Áudio: a fala vira texto no aparelho e vai como mensagem (o áudio não é enviado nem guardado).
+    val dictation = remember { CaptainDictation(context.applicationContext) }
+    DisposableEffect(dictation) { onDispose { dictation.cancel() } }
 
     LaunchedEffect(Unit) {
         config = runCatching { service.chatConfig() }.getOrNull()?.also { CaptainAccess.update(it.status) }
@@ -325,6 +336,33 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
             deep = false
             mentions = emptyList()
             decisions.value = emptyMap()
+        }
+    }
+
+    fun startDictation() {
+        model.error = null
+        dictation.start(
+            onText = { text ->
+                draft = text
+                submit()
+            },
+            onError = { model.error = it },
+        )
+    }
+
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startDictation() else model.error = "Permita o microfone nas configurações do Android para enviar áudio ao Captain."
+    }
+
+    fun record() {
+        if (!context.isOnline()) {
+            model.error = "Sem conexão. O Captain precisa de internet."
+            return
+        }
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            startDictation()
+        } else {
+            micPermission.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -457,7 +495,9 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                 if (empty && canSend && skills.isNotEmpty()) {
                     SuggestionsRow(suggestedSkills(skills), onSkill = { chooseSkill(it) }, onAll = { choosingSkill = true })
                 }
-                PromptInput(
+                if (dictation.phase != CaptainDictation.Phase.IDLE) {
+                    DictationBar(dictation)
+                } else PromptInput(
                     draft = draft,
                     onDraftChange = { v ->
                         when {
@@ -520,6 +560,16 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
                                 Box(Modifier.size(10.dp).clip(RoundedCornerShape(2.dp)).background(Orvya.colors.canvas))
                             }
                         } else {
+                            // Sem texto: o microfone, para falar em vez de digitar (o texto transcrito é enviado).
+                            if (draft.isBlank() && canSend && !blocked && dictation.available) {
+                                Box(
+                                    Modifier.size(40.dp).semantics { contentDescription = "Enviar áudio" }
+                                        .testTag("captain.audio").pressDim { record() },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(sfIcon("mic"), contentDescription = null, tint = Orvya.colors.graphite, modifier = Modifier.size(22.dp))
+                                }
+                            }
                             val ready = canSend && !blocked && (draft.isNotBlank() || chosenSkill != null)
                             // Enviar no roxo do Captain (600 no claro, 500 no escuro); apagado sem o que enviar.
                             ComposerCircle(
@@ -717,6 +767,80 @@ private fun PromptInput(
                 placeholderMaxLines = 1,
             )
             action()
+        }
+    }
+}
+
+/**
+ * Gravando o áudio para o Captain, no lugar do campo: o X descarta, o ponto vermelho pulsa ao lado do tempo e das
+ * barrinhas da voz, e o botão roxo para e envia (o texto transcrito vai como mensagem). Terminando a transcrição, o botão
+ * mostra o indicador e "Transcrevendo…" fica no lugar do tempo.
+ */
+@Composable
+private fun DictationBar(dictation: CaptainDictation) {
+    val c = Orvya.colors
+    val finishing = dictation.phase == CaptainDictation.Phase.FINISHING
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(dictation.startedAt, finishing) {
+        while (!finishing) {
+            now = System.currentTimeMillis()
+            delay(250)
+        }
+    }
+    val seconds = ((now - dictation.startedAt) / 1000).coerceAtLeast(0)
+    val elapsed = String.format(java.util.Locale.ROOT, "%d:%02d", seconds / 60, seconds % 60)
+    val pulse = (now / 500) % 2 == 0L
+    val shape = RoundedCornerShape(24.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(start = OrvyaLayout.margin, end = OrvyaLayout.margin, top = 4.dp, bottom = 10.dp)
+            .clip(shape).background(c.card, shape).border(1.dp, CaptainColors.accent(), shape)
+            .padding(4.dp).testTag("captain.gravando"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).semantics { contentDescription = "Descartar o áudio" }
+                .testTag("captain.audio.descartar").pressDim(!finishing) { dictation.cancel() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(sfIcon("xmark"), contentDescription = null, tint = if (finishing) c.graphite.copy(alpha = 0.4f) else c.graphite, modifier = Modifier.size(20.dp))
+        }
+        Row(
+            Modifier.weight(1f).padding(horizontal = 6.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (finishing) "Transcrevendo o áudio" else "Gravando áudio, $elapsed"
+                    liveRegion = LiveRegionMode.Polite
+                },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (finishing) {
+                Text("Transcrevendo…", style = Orvya.type.body, color = c.graphite, maxLines = 1)
+            } else {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(c.statusDanger.copy(alpha = if (pulse) 1f else 0.3f)))
+                Text(elapsed, style = Orvya.type.body, color = c.ink, maxLines = 1)
+                LevelBars(dictation.levels, Modifier.weight(1f).height(24.dp))
+            }
+        }
+        ComposerCircle(
+            "Enviar áudio", if (finishing) c.graphite.copy(alpha = 0.35f) else CaptainColors.button(),
+            Modifier.testTag("captain.audio.enviar"), enabled = !finishing, onClick = { dictation.finish() },
+        ) {
+            if (finishing) {
+                androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+            } else {
+                Icon(sfIcon("arrow.up"), contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** Barrinhas do nível da voz durante a gravação (as mais recentes à direita). */
+@Composable
+private fun LevelBars(levels: List<Float>, modifier: Modifier = Modifier) {
+    val color = Orvya.colors.graphite
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+        levels.forEach { level ->
+            Box(Modifier.width(2.5.dp).height((3f + level * 21f).dp).clip(CircleShape).background(color))
         }
     }
 }

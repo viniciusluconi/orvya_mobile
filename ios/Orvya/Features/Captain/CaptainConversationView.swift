@@ -1,4 +1,6 @@
+import AVFoundation
 import OrvyaKit
+import Speech
 import SwiftUI
 import UIKit
 
@@ -69,6 +71,8 @@ struct CaptainConversationView: View {
     /// e, fora dele, aparece o botão de voltar ao fim.
     @State private var atBottom = true
     @FocusState private var composerFocused: Bool
+    /// Áudio: a fala vira texto no aparelho e vai como mensagem (o áudio não é enviado nem guardado).
+    @State private var dictation = CaptainDictation()
 
     init(chat: CaptainChat?, draft: CaptainDraft?, onHistory: (() -> Void)? = nil, onNew: (() -> Void)? = nil,
          onChatChanged: @escaping (CaptainChat) -> Void) {
@@ -133,8 +137,13 @@ struct CaptainConversationView: View {
                 model.apply(draft: draft, skills: config?.skills ?? [])
             }
         }
-        .onDisappear { model?.cancelAll() }
+        .onDisappear {
+            model?.cancelAll()
+            dictation.cancel()
+        }
         .onChange(of: scenePhase) { _, phase in
+            // Fora do app a gravação para (sem enviar nada).
+            if phase != .active, dictation.phase == .recording { dictation.cancel() }
             // De volta ao app: relê a conversa (uma resposta cortada em segundo plano fica guardada no servidor).
             if phase == .active, let model, !model.streaming, model.chat != nil { Task { await model.load() } }
         }
@@ -405,91 +414,108 @@ struct CaptainConversationView: View {
                     .scrollIndicators(.hidden)
                     .padding(.top, 8)
                 }
-                HStack(alignment: .bottom, spacing: 4) {
-                    // "+": citar um item (@), usar uma habilidade (/) e a análise profunda; os anexos entram depois aqui.
-                    Menu {
-                        Button { showMentions = true } label: { Label("Citar um item do Orvya", systemImage: "at") }
-                            .disabled(model.mentions.count >= CaptainChatModel.maxMentions)
-                            .accessibilityIdentifier("captain.citar")
-                        Button { showSkills = true } label: { Label("Usar uma habilidade", systemImage: "wand.and.stars") }
-                            .disabled(skills.isEmpty || model.skill != nil)
-                            .accessibilityIdentifier("captain.habilidades")
-                        Button { model.deep.toggle() } label: {
-                            Label(model.deep ? "Desligar a análise profunda" : "Análise profunda",
-                                  systemImage: model.deep ? "checkmark" : "square.3.layers.3d")
-                        }
-                        .accessibilityHint("Resposta mais cuidadosa, para casos que pedem análise detalhada. Gasta mais créditos.")
-                        .accessibilityIdentifier("captain.analiseProfunda")
-                    } label: {
-                        Image(systemName: "plus")
-                            .font(.orvya(.body, weight: .medium))
-                            .foregroundStyle(Color.orvyaIcon)
-                            .frame(width: 36, height: 36)
-                            .contentShape(Circle())
-                    }
-                    .disabled(!canChat || model.streaming)
-                    .accessibilityLabel("Mais opções")
-                    .accessibilityHint("Citar um item do Orvya, usar uma habilidade ou ligar a análise profunda")
-                    .accessibilityIdentifier("captain.mais")
-                    TextField(model.skill?.placeholder ?? "Pergunte ao Captain", text: $model.text, axis: .vertical)
-                        .lineLimit(1...6)
-                        .font(.orvya(.body))
-                        .padding(.vertical, 8)
-                        .frame(minHeight: 36)
-                        .focused($composerFocused)
-                        .disabled(!canChat)
-                        .accessibilityLabel("Mensagem para o Captain")
-                        .accessibilityIdentifier("captain.campo")
-                        .onChange(of: model.text) { old, new in
-                            if new.count == old.count + 1, new.hasSuffix("@"), model.mentions.count < CaptainChatModel.maxMentions {
-                                // "@" digitado no fim abre a busca de itens.
-                                model.text.removeLast()
-                                showMentions = true
-                            } else if old.isEmpty, new == "/", !skills.isEmpty {
-                                // "/" no começo abre as habilidades (e a análise profunda), como no web.
-                                model.text = ""
-                                showSkills = true
+                if dictation.phase != .idle {
+                    dictationBar(model)
+                } else {
+                    HStack(alignment: .bottom, spacing: 4) {
+                        // "+": citar um item (@), usar uma habilidade (/) e a análise profunda; os anexos entram depois aqui.
+                        Menu {
+                            Button { showMentions = true } label: { Label("Citar um item do Orvya", systemImage: "at") }
+                                .disabled(model.mentions.count >= CaptainChatModel.maxMentions)
+                                .accessibilityIdentifier("captain.citar")
+                            Button { showSkills = true } label: { Label("Usar uma habilidade", systemImage: "wand.and.stars") }
+                                .disabled(skills.isEmpty || model.skill != nil)
+                                .accessibilityIdentifier("captain.habilidades")
+                            Button { model.deep.toggle() } label: {
+                                Label(model.deep ? "Desligar a análise profunda" : "Análise profunda",
+                                      systemImage: model.deep ? "checkmark" : "square.3.layers.3d")
                             }
-                        }
-                    if model.streaming {
-                        Button { model.stop() } label: {
-                            Image(systemName: "stop.fill")
-                                .font(.orvya(.caption, weight: .bold))
-                                .foregroundStyle(Color.orvyaCanvas)
-                                .frame(width: 34, height: 34)
-                                .background(Color.orvyaInk, in: Circle())
-                        }
-                        .accessibilityLabel("Parar a resposta")
-                        .accessibilityIdentifier("captain.parar")
-                    } else {
-                        Button {
-                            model.send()
+                            .accessibilityHint("Resposta mais cuidadosa, para casos que pedem análise detalhada. Gasta mais créditos.")
+                            .accessibilityIdentifier("captain.analiseProfunda")
                         } label: {
-                            Image(systemName: "arrow.up")
-                                .font(.orvya(.body, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 34, height: 34)
-                                .background(model.canSend && canChat ? Color.captainAction : Color.graphite.opacity(0.35), in: Circle())
+                            Image(systemName: "plus")
+                                .font(.orvya(.body, weight: .medium))
+                                .foregroundStyle(Color.orvyaIcon)
+                                .frame(width: 36, height: 36)
+                                .contentShape(Circle())
                         }
-                        .disabled(!model.canSend || !canChat)
-                        .accessibilityLabel("Enviar")
-                        .accessibilityIdentifier("captain.enviar")
+                        .disabled(!canChat || model.streaming)
+                        .accessibilityLabel("Mais opções")
+                        .accessibilityHint("Citar um item do Orvya, usar uma habilidade ou ligar a análise profunda")
+                        .accessibilityIdentifier("captain.mais")
+                        TextField(model.skill?.placeholder ?? "Pergunte ao Captain", text: $model.text, axis: .vertical)
+                            .lineLimit(1...6)
+                            .font(.orvya(.body))
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 36)
+                            .focused($composerFocused)
+                            .disabled(!canChat)
+                            .accessibilityLabel("Mensagem para o Captain")
+                            .accessibilityIdentifier("captain.campo")
+                            .onChange(of: model.text) { old, new in
+                                if new.count == old.count + 1, new.hasSuffix("@"), model.mentions.count < CaptainChatModel.maxMentions {
+                                    // "@" digitado no fim abre a busca de itens.
+                                    model.text.removeLast()
+                                    showMentions = true
+                                } else if old.isEmpty, new == "/", !skills.isEmpty {
+                                    // "/" no começo abre as habilidades (e a análise profunda), como no web.
+                                    model.text = ""
+                                    showSkills = true
+                                }
+                            }
+                        if model.streaming {
+                            Button { model.stop() } label: {
+                                Image(systemName: "stop.fill")
+                                    .font(.orvya(.caption, weight: .bold))
+                                    .foregroundStyle(Color.orvyaCanvas)
+                                    .frame(width: 34, height: 34)
+                                    .background(Color.orvyaInk, in: Circle())
+                            }
+                            .accessibilityLabel("Parar a resposta")
+                            .accessibilityIdentifier("captain.parar")
+                        } else {
+                            // Sem texto: o microfone, para falar em vez de digitar (o texto transcrito é enviado).
+                            if model.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, canChat {
+                                Button { Task { await record(model) } } label: {
+                                    Image(systemName: "mic")
+                                        .font(.orvya(.body, weight: .medium))
+                                        .foregroundStyle(Color.orvyaIcon)
+                                        .frame(width: 36, height: 36)
+                                        .contentShape(Circle())
+                                }
+                                .accessibilityLabel("Enviar áudio")
+                                .accessibilityHint("Fale a mensagem; o texto transcrito é enviado ao Captain")
+                                .accessibilityIdentifier("captain.audio")
+                            }
+                            Button {
+                                model.send()
+                            } label: {
+                                Image(systemName: "arrow.up")
+                                    .font(.orvya(.body, weight: .semibold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: 34, height: 34)
+                                    .background(model.canSend && canChat ? Color.captainAction : Color.graphite.opacity(0.35), in: Circle())
+                            }
+                            .disabled(!model.canSend || !canChat)
+                            .accessibilityLabel("Enviar")
+                            .accessibilityIdentifier("captain.enviar")
+                        }
                     }
+                    .padding(.leading, 4)
+                    .padding(.trailing, 5)
+                    .padding(.vertical, 5)
                 }
-                .padding(.leading, 4)
-                .padding(.trailing, 5)
-                .padding(.vertical, 5)
             }
             .background {
                 // Tocar na moldura leva ao texto, como numa caixa de mensagem de verdade.
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
                     .fill(Color.orvyaCard)
                     .shadow(color: .black.opacity(0.06), radius: 10, y: 2)
-                    .onTapGesture { composerFocused = true }
+                    .onTapGesture { if dictation.phase == .idle { composerFocused = true } }
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                    .strokeBorder(composerFocused ? Color.captainAccent.opacity(0.6) : Color.orvyaLine, lineWidth: 1)
+                    .strokeBorder(composerFocused || dictation.phase != .idle ? Color.captainAccent.opacity(0.6) : Color.orvyaLine, lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
@@ -497,6 +523,86 @@ struct CaptainConversationView: View {
         .padding(.top, 8)
         .padding(.bottom, 10)
         .background(Color.orvyaCanvas)
+    }
+
+    // MARK: - Áudio
+
+    /// Gravando o áudio, no lugar da linha do campo: o X descarta, o ponto vermelho pulsa ao lado do tempo e das barrinhas
+    /// da voz, e o botão roxo para e envia (o texto transcrito vai como mensagem). Transcrevendo, o botão mostra o
+    /// indicador e "Transcrevendo…" fica no lugar do tempo.
+    private func dictationBar(_ model: CaptainChatModel) -> some View {
+        let transcribing = dictation.phase == .transcribing
+        return HStack(spacing: 4) {
+            Button { dictation.cancel() } label: {
+                Image(systemName: "xmark")
+                    .font(.orvya(.body, weight: .medium))
+                    .foregroundStyle(Color.orvyaIcon)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Circle())
+            }
+            .disabled(transcribing)
+            .accessibilityLabel("Descartar o áudio")
+            .accessibilityIdentifier("captain.audio.descartar")
+            HStack(spacing: 8) {
+                if transcribing {
+                    Text("Transcrevendo…")
+                        .font(.orvya(.body))
+                        .foregroundStyle(Color.graphite)
+                } else {
+                    Circle()
+                        .fill(Color.statusDanger)
+                        .frame(width: 10, height: 10)
+                        .opacity(dictation.pulse ? 1 : 0.3)
+                    Text(dictation.elapsedText)
+                        .font(.orvya(.body))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.orvyaInk)
+                    ChatLevelMeter(levels: dictation.levels)
+                        .frame(height: 24)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .padding(.horizontal, 6)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel(transcribing ? "Transcrevendo o áudio" : "Gravando áudio, \(dictation.elapsedText)")
+            Button { Task { await finishDictation(model) } } label: {
+                ZStack {
+                    Circle().fill(transcribing ? Color.graphite.opacity(0.35) : Color.captainAction)
+                    if transcribing {
+                        ProgressView().tint(.white).controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.up")
+                            .font(.orvya(.body, weight: .semibold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(width: 34, height: 34)
+            }
+            .disabled(transcribing)
+            .accessibilityLabel("Enviar áudio")
+            .accessibilityIdentifier("captain.audio.enviar")
+        }
+        .padding(.leading, 4)
+        .padding(.trailing, 5)
+        .padding(.vertical, 5)
+    }
+
+    private func record(_ model: CaptainChatModel) async {
+        composerFocused = false
+        model.notice = nil
+        if let problem = await dictation.start(onLimit: { Task { await finishDictation(model) } }) {
+            model.notice = problem
+        }
+    }
+
+    private func finishDictation(_ model: CaptainChatModel) async {
+        switch await dictation.finish() {
+        case .success(let text):
+            model.text = text
+            model.send()
+        case .failure(let problem):
+            model.notice = problem.message
+        }
     }
 
     // MARK: - Propostas
@@ -1366,5 +1472,190 @@ struct CaptainMentionPicker: View {
             self.error = error
             results = nil
         }
+    }
+}
+
+// MARK: - Áudio do Captain
+
+/// Áudio do Captain: grava a fala (AAC, mono) e a transcreve em português pelo reconhecimento de fala do iPhone, no
+/// próprio aparelho quando ele tem o modelo de português (senão pelo serviço da Apple, até 1 minuto por áudio). Só o texto
+/// vai ao Captain, como se tivesse sido digitado; o arquivo do áudio é apagado logo depois da transcrição.
+@MainActor
+@Observable
+final class CaptainDictation {
+    enum Phase { case idle, recording, transcribing }
+
+    /// Problema para mostrar à pessoa (nil: a gravação foi descartada, nada a dizer).
+    struct Problem: Error { let message: String? }
+
+    private(set) var phase: Phase = .idle
+    private(set) var elapsed: TimeInterval = 0
+    private(set) var levels: [Float] = []
+    private(set) var pulse = true
+    @ObservationIgnored private var recorder: AVAudioRecorder?
+    @ObservationIgnored private var timer: Timer?
+    @ObservationIgnored private var url: URL?
+    @ObservationIgnored private var limit: TimeInterval = 60
+    @ObservationIgnored private var onLimit: (() -> Void)?
+
+    var elapsedText: String {
+        let s = Int(elapsed)
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// Começa a gravar; devolve o problema para a pessoa quando não dá. `onLimit`: chamado uma vez quando o tempo máximo
+    /// acaba (3 minutos no aparelho, 1 minuto pelo serviço da Apple), para enviar o que foi dito.
+    func start(onLimit: @escaping () -> Void) async -> String? {
+        guard phase == .idle else { return nil }
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")), recognizer.isAvailable else {
+            return "O reconhecimento de fala em português não está disponível neste iPhone agora."
+        }
+        guard await AVAudioApplication.requestRecordPermission() else {
+            return "Permita o microfone em Ajustes › Orvya para enviar áudio ao Captain."
+        }
+        guard await Self.speechAuthorized() else {
+            return "Permita o reconhecimento de fala em Ajustes › Orvya para enviar áudio ao Captain."
+        }
+        limit = recognizer.supportsOnDeviceRecognition ? 180 : 60
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .allowBluetooth])
+            try session.setActive(true)
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("captain-\(UUID().uuidString).m4a")
+            let settings: [String: Any] = [
+                AVFormatIDKey: Int(kAudioFormatMPEG4AAC),
+                AVSampleRateKey: 44_100,
+                AVNumberOfChannelsKey: 1,
+                AVEncoderAudioQualityKey: AVAudioQuality.high.rawValue,
+            ]
+            let r = try AVAudioRecorder(url: file, settings: settings)
+            r.isMeteringEnabled = true
+            guard r.record() else { return "Não foi possível começar a gravação." }
+            recorder = r
+            url = file
+            elapsed = 0
+            levels = []
+            self.onLimit = onLimit
+            phase = .recording
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            timer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+            return nil
+        } catch {
+            return "Não foi possível começar a gravação."
+        }
+    }
+
+    private func tick() {
+        guard let recorder, phase == .recording else { return }
+        elapsed = recorder.currentTime
+        recorder.updateMeters()
+        let db = recorder.averagePower(forChannel: 0)
+        levels.append(max(0, min(1, (db + 50) / 50)))
+        if levels.count > 40 { levels.removeFirst(levels.count - 40) }
+        if Int(elapsed * 10) % 5 == 0 { pulse.toggle() }
+        if elapsed >= limit, let done = onLimit {
+            onLimit = nil
+            recorder.pause()
+            done()
+        }
+    }
+
+    /// Para a gravação e transcreve: o texto dito, ou o problema para a pessoa.
+    func finish() async -> Result<String, Problem> {
+        guard phase == .recording, let recorder, let url else { return .failure(Problem(message: nil)) }
+        let duration = recorder.currentTime
+        recorder.stop()
+        stopRecording()
+        guard duration >= 1 else {
+            try? FileManager.default.removeItem(at: url)
+            self.url = nil
+            phase = .idle
+            return .failure(Problem(message: "O áudio ficou curto demais. Fale a mensagem e toque em enviar."))
+        }
+        phase = .transcribing
+        let result = await Self.transcribe(url)
+        try? FileManager.default.removeItem(at: url)
+        // Descartado no meio da transcrição (a tela fechou): nada a enviar.
+        guard phase == .transcribing else { return .failure(Problem(message: nil)) }
+        self.url = nil
+        phase = .idle
+        return result
+    }
+
+    /// Descarta a gravação, sem enviar.
+    func cancel() {
+        guard phase != .idle else { return }
+        recorder?.stop()
+        recorder?.deleteRecording()
+        stopRecording()
+        if let url { try? FileManager.default.removeItem(at: url) }
+        url = nil
+        phase = .idle
+    }
+
+    private func stopRecording() {
+        timer?.invalidate()
+        timer = nil
+        recorder = nil
+        onLimit = nil
+        levels = []
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Autorização do reconhecimento de fala (pedida na primeira vez). Fora do ator principal: a resposta chega numa fila
+    /// qualquer.
+    nonisolated private static func speechAuthorized() async -> Bool {
+        switch SFSpeechRecognizer.authorizationStatus() {
+        case .authorized: return true
+        case .notDetermined:
+            return await withCheckedContinuation { continuation in
+                SFSpeechRecognizer.requestAuthorization { status in continuation.resume(returning: status == .authorized) }
+            }
+        default: return false
+        }
+    }
+
+    /// Transcreve o arquivo em português, com pontuação, no aparelho quando ele tem o modelo.
+    nonisolated private static func transcribe(_ url: URL) async -> Result<String, Problem> {
+        guard let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "pt-BR")) else {
+            return .failure(Problem(message: "O reconhecimento de fala em português não está disponível neste iPhone."))
+        }
+        defer { withExtendedLifetime(recognizer) {} }
+        let request = SFSpeechURLRecognitionRequest(url: url)
+        request.shouldReportPartialResults = false
+        request.taskHint = .dictation
+        request.addsPunctuation = true
+        if recognizer.supportsOnDeviceRecognition { request.requiresOnDeviceRecognition = true }
+        let once = CaptainOnce()
+        return await withCheckedContinuation { continuation in
+            _ = recognizer.recognitionTask(with: request) { result, error in
+                if let result, result.isFinal {
+                    let text = result.bestTranscription.formattedString.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard once.claim() else { return }
+                    continuation.resume(returning: text.isEmpty
+                        ? .failure(Problem(message: "Não entendi o áudio. Tente falar mais perto do microfone."))
+                        : .success(text))
+                } else if error != nil {
+                    guard once.claim() else { return }
+                    continuation.resume(returning: .failure(Problem(message: "Não entendi o áudio. Tente falar mais perto do microfone.")))
+                }
+            }
+        }
+    }
+}
+
+/// Garante uma resposta só para a transcrição (o reconhecimento pode chamar de volta mais de uma vez).
+private final class CaptainOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+
+    func claim() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if done { return false }
+        done = true
+        return true
     }
 }
