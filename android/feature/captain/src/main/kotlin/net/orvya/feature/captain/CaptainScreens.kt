@@ -247,8 +247,9 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     val listState = remember(target) { LazyListState() }
     val focus = remember { FocusRequester() }
     var focusTick by remember { mutableIntStateOf(0) }
-    // Áudio: a fala vira texto no aparelho e vai como mensagem (o áudio não é enviado nem guardado).
-    val dictation = remember { CaptainDictation(context.applicationContext) }
+    // Áudio: a fala vira texto no aparelho e vai como mensagem (o áudio não é enviado nem guardado). Um por conversa: trocar
+    // de conversa (Conversas, Nova conversa) descarta a gravação, para o texto nunca ir para a conversa anterior.
+    val dictation = remember(target) { CaptainDictation(context.applicationContext) }
     DisposableEffect(dictation) { onDispose { dictation.cancel() } }
 
     LaunchedEffect(Unit) {
