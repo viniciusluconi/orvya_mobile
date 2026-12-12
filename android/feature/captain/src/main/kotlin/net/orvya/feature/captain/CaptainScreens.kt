@@ -251,6 +251,8 @@ internal fun CaptainConversationScreen(route: AppRoute.Captain) {
     // de conversa (Conversas, Nova conversa) descarta a gravação, para o texto nunca ir para a conversa anterior.
     val dictation = remember(target) { CaptainDictation(context.applicationContext) }
     DisposableEffect(dictation) { onDispose { dictation.cancel() } }
+    // Fora do app (outro app, tela bloqueada) a gravação é descartada, sem enviar nada, como no iPhone.
+    LifecycleResumeEffect(dictation) { onPauseOrDispose { dictation.cancel() } }
 
     LaunchedEffect(Unit) {
         config = runCatching { service.chatConfig() }.getOrNull()?.also { CaptainAccess.update(it.status) }
