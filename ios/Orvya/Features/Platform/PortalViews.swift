@@ -41,11 +41,20 @@ struct PortalRootView: View {
             } else if case .some(.failed(let error)) = header?.state, let api = error as? APIError, api.code == "FEATURE_DISABLED" || api.code == "TENANT_BLOCKED" {
                 PortalBlockedView(title: "Portal indisponível", message: api.userMessage)
             } else {
-                TabView(selection: $tab) {
-                    Tab(value: PortalTab.matters) { stack(.matters) } label: { label(.matters) }
-                    Tab(value: PortalTab.payments) { stack(.payments) } label: { label(.payments) }
-                    Tab(value: PortalTab.news) { stack(.news) } label: { label(.news) }
-                    Tab(value: PortalTab.profile) { stack(.profile) } label: { label(.profile) }
+                if #available(iOS 18.0, *) {
+                    TabView(selection: $tab) {
+                        Tab(value: PortalTab.matters) { stack(.matters) } label: { label(.matters) }
+                        Tab(value: PortalTab.payments) { stack(.payments) } label: { label(.payments) }
+                        Tab(value: PortalTab.news) { stack(.news) } label: { label(.news) }
+                        Tab(value: PortalTab.profile) { stack(.profile) } label: { label(.profile) }
+                    }
+                } else {
+                    // iOS 17: as mesmas abas com `tabItem` e `tag` (a API `Tab` é do iOS 18).
+                    TabView(selection: $tab) {
+                        ForEach(PortalTab.allCases, id: \.self) { t in
+                            stack(t).tabItem { label(t) }.tag(t)
+                        }
+                    }
                 }
             }
         }

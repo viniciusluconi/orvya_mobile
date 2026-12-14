@@ -98,6 +98,9 @@ enum OrvyaRadius {
 /// listas simples (Processos) e os botões do cabeçalho. Vale para páginas, folhas, telas cheias e listas agrupadas.
 enum OrvyaLayout {
     static let margin: CGFloat = 16
+    /// Largura máxima da coluna de conteúdo em tela larga (iPad, iPhone Max deitado): listas e formulários não esticam
+    /// de ponta a ponta; ficam numa coluna central, com o fundo do app dos lados.
+    static let readableWidth: CGFloat = 720
 }
 
 /// Tons de status das listas (em dia, atenção, atrasado) e neutros.
@@ -121,12 +124,36 @@ extension View {
     /// Também zera o recuo lateral das seções das listas agrupadas (`.insetGrouped` e `Form`), que somava uns 16 pt ao
     /// recuo da linha: o conteúdo fica na margem única (`OrvyaLayout.margin`), igual ao das listas simples. Linha com
     /// recuo próprio (`listRowInsets`) usa `OrvyaLayout.margin` nas laterais para ficar na mesma margem.
+    /// Em tela larga (classe horizontal `regular`: iPad, iPhone Max deitado), a lista fica na coluna central de
+    /// `OrvyaLayout.readableWidth` (`orvyaReadableColumn`).
     func orvyaCanvas() -> some View {
         scrollContentBackground(.hidden)
             .contentMargins(.horizontal, 0, for: .scrollContent)
+            .orvyaReadableColumn()
             .background(Color.orvyaCanvas)
     }
 
+    /// Coluna central em tela larga: com a classe horizontal `regular` (iPad, iPhone Max deitado), o conteúdo fica com
+    /// no máximo `OrvyaLayout.readableWidth` de largura, centralizado, e o fundo do app preenche os lados. No iPhone em
+    /// pé (classe `compact`) não muda nada. A estrutura é a mesma nas duas classes (só os valores mudam), para girar o
+    /// aparelho não recriar a tela nem perder o estado.
+    func orvyaReadableColumn() -> some View {
+        modifier(ReadableColumn())
+    }
+}
+
+private struct ReadableColumn: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    func body(content: Content) -> some View {
+        let wide = sizeClass == .regular
+        content
+            .frame(maxWidth: wide ? OrvyaLayout.readableWidth : nil)
+            .frame(maxWidth: wide ? .infinity : nil)
+    }
+}
+
+extension View {
     /// Painel flutuante opaco (indicadores de progresso, barras de desfazer, toasts) no lugar do material translúcido.
     func orvyaSurface<S: Shape>(_ shape: S) -> some View {
         background {

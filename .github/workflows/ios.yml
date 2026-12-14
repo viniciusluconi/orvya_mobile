@@ -91,6 +91,28 @@ jobs:
           mkdir -p build/layout-preview
           xcrun xcresulttool export attachments --path build/LayoutPreview.xcresult --output-path build/layout-preview
           ls -la build/layout-preview | head -60
+      # O mesmo app no iPad (universal): a abertura sem servidor e as capturas do layout na tela larga, em
+      # layout-preview-ipad/. O simulador é o primeiro iPad de 13" disponível no Xcode do runner.
+      - name: iPad (abertura e prévia do layout, sem servidor)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ios
+        run: |
+          set -o pipefail
+          IPAD=$(xcrun simctl list devices available | grep -E "iPad Pro 13-inch|iPad Air 13-inch|iPad Pro \(12.9-inch\)" | head -1 \
+            | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          xcrun simctl list devices available | grep -F "$IPAD" | tee -a ../xcode-version.txt
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,id=${IPAD}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LaunchTests -resultBundlePath build/LaunchTests-iPad.xcresult \
+            | grep -E "Test Case|error|\*\*" || true
+          TEST_RUNNER_ORVYA_LAYOUT_PREVIEW=1 xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,id=${IPAD}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LayoutPreviewTests/testLayoutPreviewLight -resultBundlePath build/LayoutPreview-iPad.xcresult \
+            | grep -E "Test Case|error|\*\*" || true
+          mkdir -p build/layout-preview-ipad
+          xcrun xcresulttool export attachments --path build/LayoutPreview-iPad.xcresult --output-path build/layout-preview-ipad
+          ls -la build/layout-preview-ipad | head -60
       - name: Backend de integração
         id: backend
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.backend_url != '' || vars.ORVYA_E2E_URL != '') }}
@@ -127,6 +149,26 @@ jobs:
           mkdir -p build/screenshots
           xcrun xcresulttool export attachments --path build/Screenshots.xcresult --output-path build/screenshots
           ls -la build/screenshots
+      # As capturas de 13" que a App Store pede para o iPad (2064 x 2752), com os mesmos dados sintéticos.
+      - name: Capturas da App Store (iPad 13", dados sintéticos)
+        if: ${{ !cancelled() && steps.backend.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ios
+        env:
+          TEST_RUNNER_ORVYA_UI_BASE_URL: ${{ env.ORVYA_E2E_URL }}
+          TEST_RUNNER_ORVYA_UI_PASSWORD: ${{ secrets.ORVYA_E2E_PASSWORD }}
+          TEST_RUNNER_ORVYA_SCREENSHOTS: '1'
+        run: |
+          set -o pipefail
+          IPAD=$(xcrun simctl list devices available | grep -E "iPad Pro 13-inch|iPad Air 13-inch" | head -1 \
+            | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,id=${IPAD}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/AppStoreScreenshots -resultBundlePath build/Screenshots-iPad.xcresult \
+            | grep -E "Test Case|error|\*\*"
+          mkdir -p build/screenshots-ipad
+          xcrun xcresulttool export attachments --path build/Screenshots-iPad.xcresult --output-path build/screenshots-ipad
+          ls -la build/screenshots-ipad
       - name: Release para aparelho (iphoneos, sem assinatura)
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         working-directory: ios
@@ -149,4 +191,6 @@ jobs:
             ios/build/build.log
             ios/build/release.log
             ios/build/screenshots/
+            ios/build/screenshots-ipad/
             ios/build/layout-preview/
+            ios/build/layout-preview-ipad/
