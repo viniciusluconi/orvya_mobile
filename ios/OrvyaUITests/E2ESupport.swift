@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Apoio dos testes de ponta a ponta contra o backend efêmero do CI (ORVYA_UI_BASE_URL / ORVYA_UI_PASSWORD).
@@ -96,8 +97,23 @@ enum Shell {
         "portal.tab.novidades": "Novidades", "portal.tab.perfil": "Meu perfil",
     ]
 
+    /// No iPad (iPadOS 18 em diante), as abas ficam na barra flutuante do topo, que o XCUITest não expõe como `TabBar`:
+    /// os botões das abas ficam num grupo comum, antes do conteúdo da tela.
+    static var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// A barra de abas: a `TabBar` no iPhone; no iPad, o primeiro botão de aba do escritório ou do portal.
+    static func tabBar(_ app: XCUIApplication) -> XCUIElement {
+        guard isPad else { return tabBar(app) }
+        return app.buttons.matching(NSPredicate(format: "label IN %@", ["Agenda", "Menu", "Meus processos"])).firstMatch
+    }
+
+    /// O botão de uma aba pelo rótulo.
+    static func tabButton(_ app: XCUIApplication, _ label: String) -> XCUIElement {
+        isPad ? app.buttons[label].firstMatch : app.tabBars.buttons[label]
+    }
+
     static func waitForShell(_ app: XCUIApplication, timeout: TimeInterval = 45) -> Bool {
-        app.tabBars.firstMatch.waitForExistence(timeout: timeout)
+        tabBar(app).waitForExistence(timeout: timeout)
     }
 
     /// Fecha as folhas abertas (registros e módulos do Menu) até a barra de abas voltar a responder.
@@ -105,7 +121,7 @@ enum Shell {
         // As pesquisas abrem em tela inteira (sem o topo e sem a barra de abas): "Cancelar" da pesquisa das listas, ou
         // o da Pesquisa global e o voltar dela, trazem as abas de volta.
         var tries = 0
-        while !app.tabBars.firstMatch.exists && tries < 3 {
+        while !tabBar(app).exists && tries < 3 {
             let search = app.buttons["search.cancel"].firstMatch
             let close = app.buttons["sheet.close"].firstMatch
             let cancel = app.buttons["Cancelar"].firstMatch
@@ -119,10 +135,10 @@ enum Shell {
                 break
             }
             tries += 1
-            _ = app.tabBars.firstMatch.waitForExistence(timeout: 2)
+            _ = tabBar(app).waitForExistence(timeout: 2)
         }
         tries = 0
-        while app.tabBars.firstMatch.exists && !app.tabBars.firstMatch.isHittable && tries < 6 {
+        while tabBar(app).exists && !tabBar(app).isHittable && tries < 6 {
             let search = app.buttons["search.cancel"].firstMatch
             let close = app.buttons["sheet.close"].firstMatch
             if search.exists && search.isHittable {
@@ -133,13 +149,13 @@ enum Shell {
                 back.tap()
             }
             tries += 1
-            _ = app.tabBars.firstMatch.waitForExistence(timeout: 1)
+            _ = tabBar(app).waitForExistence(timeout: 1)
         }
     }
 
     static func openTab(_ app: XCUIApplication, _ label: String, file: StaticString = #filePath, line: UInt = #line) {
         closeSheets(app)
-        let tab = app.tabBars.buttons[label]
+        let tab = tabButton(app, label)
         XCTAssertTrue(tab.waitForExistence(timeout: 15), "aba \(label)", file: file, line: line)
         tab.tap()
     }
