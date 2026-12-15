@@ -198,10 +198,25 @@ final class LayoutPreviewTests: XCTestCase {
         }
 
         // Nova audiência com o título, a modalidade, o local e o aviso 2 horas antes (por último: fechar pede para
-        // descartar as alterações).
-        Shell.open(app, "agenda")
+        // descartar as alterações). O app abre de novo, direto na Agenda, sem folhas abertas.
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "Agenda depois de abrir de novo")
+        sleep(3)
+        guard tapIfExists(app, "activities.novo") else {
+            shot(app, "debug-agenda-sem-novo")
+            XCTFail("botão Adicionar atividade")
+            return
+        }
         sleep(1)
-        guard tapIfExists(app, "activities.novo"), tapIfExists(app, "activities.novo.HEARING") else { return }
+        var hearing = app.descendants(matching: .any)["activities.novo.HEARING"].firstMatch
+        if !hearing.waitForExistence(timeout: 5) { hearing = app.buttons["Audiência"].firstMatch }
+        guard hearing.waitForExistence(timeout: 3) else {
+            shot(app, "debug-menu-novo")
+            XCTFail("item Audiência do menu")
+            return
+        }
+        hearing.tap()
         sleep(2)
         if tapIfExists(app, "activities.titulo") {
             sleep(2)
