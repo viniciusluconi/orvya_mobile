@@ -109,6 +109,13 @@ const slides = {
     calls: [{ crop: [330, 200, 1410, 330], x: 90, y: 1150, w: 1520, marker: 'right' },
             { crop: [330, 628, 1410, 118], x: 470, y: 1640, w: 1460, marker: 'left' }],
   }),
+  '05-lembretes': () => single({
+    label: 'LEMBRETES', title: 'Seja avisado antes<br>de <em>cada audiência</em>',
+    sub: 'Escolha com quantas horas ou dias de antecedência quer ser avisado.', img: shot('loja-05-audiencia'),
+    deco: tiles([[1520, 110, 350], [-150, 1500, 300]]),
+    calls: [{ crop: [470, 860, 1130, 170], x: 150, y: 1600, w: 1420, marker: 'none', pad: 44 },
+            { crop: [470, 1440, 1130, 220], x: 520, y: 2040, w: 1380, marker: 'right', pad: 44 }],
+  }),
   '06-assinatura': () => single({
     label: 'DOCUMENTOS', title: 'Assinatura eletrônica<br><em>sem sair do app</em>',
     sub: 'Escolha documentos do Orvya e envie para assinatura em poucos toques.', img: shot('loja-06-envelope'),
