@@ -15,6 +15,8 @@ struct BottomActionBar<Content: View>: View {
             GlassEffectContainer(spacing: 12) {
                 row
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    // No iPad, os botões encostam na borda direita da coluna central do conteúdo, não da tela.
+                    .orvyaReadableColumn()
             }
             .environment(\.orvyaGlassButtons, true)
             .padding(.horizontal, OrvyaLayout.margin)
@@ -27,6 +29,7 @@ struct BottomActionBar<Content: View>: View {
                     .padding(.horizontal, OrvyaLayout.margin)
                     .padding(.top, 10)
                     .padding(.bottom, 8)
+                    .orvyaReadableColumn()
             }
             .background(Color.orvyaCanvas)
         }
@@ -55,6 +58,7 @@ struct SelectionBottomBar<Content: View>: View {
                 .padding(.horizontal, 20)
                 .frame(minHeight: 50)
                 .glassEffect(.regular, in: Capsule())
+                .orvyaReadableColumn()
                 .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.bottom, 8)
         } else {
@@ -63,6 +67,7 @@ struct SelectionBottomBar<Content: View>: View {
                 .minimumScaleFactor(0.75)
                 .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.vertical, 10)
+                .orvyaReadableColumn()
                 .background(Color.orvyaCanvas)
                 .overlay(alignment: .top) { OrvyaDivider() }
         }
