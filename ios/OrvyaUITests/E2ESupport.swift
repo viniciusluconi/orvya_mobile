@@ -103,7 +103,7 @@ enum Shell {
 
     /// A barra de abas: a `TabBar` no iPhone; no iPad, o primeiro botão de aba do escritório ou do portal.
     static func tabBar(_ app: XCUIApplication) -> XCUIElement {
-        guard isPad else { return tabBar(app) }
+        guard isPad else { return app.tabBars.firstMatch }
         return app.buttons.matching(NSPredicate(format: "label IN %@", ["Agenda", "Menu", "Meus processos"])).firstMatch
     }
 
