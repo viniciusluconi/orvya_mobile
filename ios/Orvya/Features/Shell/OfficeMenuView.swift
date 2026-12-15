@@ -48,6 +48,8 @@ struct OfficeMenuView: View {
                     .padding(.bottom, 32)
             }
             .padding(.horizontal, OrvyaLayout.margin)
+            // No iPad, a lista na coluna central; a rolagem continua na largura toda.
+            .orvyaReadableColumn()
         }
         .background(Color.orvyaCanvas)
         .navigationTitle("Menu")

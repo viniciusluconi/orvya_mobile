@@ -5,8 +5,8 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 | Item | Valor |
 | --- | --- |
 | Bundle ID | `net.orvya.ios` (o `net.orvya.app` ficou com um registro removido do App Store Connect) |
-| iOS mínimo | 18.0 (mesmos aparelhos do iOS 17: iPhone XS/XR em diante; libera a API `Tab`, `@Entry` e melhorias do Observation) |
-| Dispositivos | iPhone (`TARGETED_DEVICE_FAMILY = 1`) |
+| iOS mínimo | 17.0 (iPhone XS/XR em diante; no iPad, inclui os que pararam no iPadOS 17: iPad 6ª geração, iPad Pro 10,5" e 12,9" 2ª geração). APIs do iOS 18 só com `if #available` (a barra de abas usa `Tab` no 18 e `tabItem` no 17) |
+| Dispositivos | iPhone e iPad (`TARGETED_DEVICE_FAMILY = 1,2`). No iPad, as quatro orientações; em tela larga, listas e formulários numa coluna central de 720 pt (`orvyaCanvas` / `orvyaReadableColumn`). Publicado com iPad, a App Store não aceita tirar o iPad depois |
 | Xcode / SDK | Xcode 26.6, SDK iOS 26.5 (exigência da App Store desde 28/04/2026: Xcode 26 e SDK 26) |
 | Projeto | gerado pelo XcodeGen 2.49.0 a partir de `project.yml` |
 | Dependências externas | nenhuma (só frameworks da Apple) |

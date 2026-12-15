@@ -219,6 +219,8 @@ struct CaptainConversationView: View {
                 .padding(.horizontal, OrvyaLayout.margin)
                 .padding(.top, 12)
                 .padding(.bottom, 20)
+                // No iPad, a conversa numa coluna central; a rolagem continua na largura toda.
+                .orvyaReadableColumn()
             }
             .scrollDismissesKeyboard(.interactively)
             .background(Color.orvyaCanvas)
@@ -496,6 +498,8 @@ struct CaptainConversationView: View {
         .padding(.horizontal, OrvyaLayout.margin)
         .padding(.top, 8)
         .padding(.bottom, 10)
+        // No iPad, o campo e as sugestões na mesma coluna da conversa.
+        .orvyaReadableColumn()
         .background(Color.orvyaCanvas)
     }
 

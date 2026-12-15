@@ -4,7 +4,7 @@ name: Orvya
 options:
   bundleIdPrefix: net.orvya
   deploymentTarget:
-    iOS: "18.0"
+    iOS: "17.0"
   developmentLanguage: pt-BR
   createIntermediateGroups: true
   groupSortPosition: top
@@ -61,6 +61,8 @@ targets:
           UIColorName: ""
           UIImageName: ""
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # No iPad, as quatro orientações: a App Store recusa o app de iPad sem elas (multitarefa em Split View e Slide Over).
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         NSCameraUsageDescription: "O Orvya usa a câmera para fotografar documentos e anexá-los a processos, atividades, contatos e às conversas do Atendimento."

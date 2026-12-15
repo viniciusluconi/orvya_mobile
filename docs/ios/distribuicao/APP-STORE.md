@@ -13,7 +13,7 @@ Situação: rascunho preparado sem acesso à conta Apple. Nada aqui foi enviado 
 | Equipe | `X23B5MZ5FB` | `APNS_TEAM_ID` padrão do backend (confirmar na conta) |
 | Versão / build | 1.0.0 (1) | `ios/Config/Base.xcconfig` |
 | Idioma principal | Português (Brasil) | |
-| Dispositivos | iPhone (iOS 18 ou posterior) | `TARGETED_DEVICE_FAMILY = 1` |
+| Dispositivos | iPhone e iPad (iOS/iPadOS 17 ou posterior) | `TARGETED_DEVICE_FAMILY = 1,2`; capturas de iPad 13" (2064 x 2752) obrigatórias, geradas no CI (`screenshots-ipad/`) |
 | Categoria | Negócios (principal), Produtividade (secundária) | proposta |
 | Titular / copyright | © 2026 Orvya Digital Ltda. | rodapé de orvya.net (CNPJ 69.553.603/0001-17) |
 | Disponibilidade | Brasil (recomendado na primeira versão) | ver "Modelo comercial" |

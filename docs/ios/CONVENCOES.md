@@ -7,7 +7,7 @@ Fonte de verdade do comportamento: o código atual do backend (`backend/app/Modu
 | Camada | Onde | Regras |
 | --- | --- | --- |
 | Dados (`OrvyaKit`) | `ios/OrvyaKit/Sources/OrvyaKit/Models/<Módulo>.swift` e `Services/<Módulo>Service.swift` | Sem UIKit/SwiftUI. Compila e testa no Linux. `struct XService: Sendable { let client: APIClient }` com um método `async throws` por endpoint. |
-| Interface | `ios/Orvya/Features/<Grupo>/` | SwiftUI, iOS 18, Swift 6 com concorrência estrita. Uma pasta por grupo. |
+| Interface | `ios/Orvya/Features/<Grupo>/` | SwiftUI, iOS 17 (iPhone e iPad), Swift 6 com concorrência estrita. Uma pasta por grupo. |
 | Testes de integração | `ios/OrvyaKit/Tests/OrvyaIntegrationTests/<Módulo>IntegrationTests.swift` | Contra o backend real do CI (seed sintético). Criam e apagam os próprios dados. |
 | Testes de interface | `ios/OrvyaUITests/` | XCUITest. Os fluxos contra o backend usam `ORVYA_BASE_URL` e as contas do seed. |
 
@@ -62,7 +62,7 @@ Fonte de verdade do comportamento: o código atual do backend (`backend/app/Modu
 ## Como verificar
 
 - Camada de dados: `docker run --rm -v /opt/orvya-ios/ios/OrvyaKit:/pkg -w /pkg swift:6.2-noble swift build --build-tests` e `swift test --skip OrvyaIntegrationTests`.
-- A interface só compila no macOS (CI). Use apenas APIs públicas do SwiftUI/UIKit do iOS 18 que você tem certeza de que existem, com assinaturas exatas; marque com `@MainActor` delegados e coordenadores de UIKit.
+- A interface só compila no macOS (CI). Use apenas APIs públicas do SwiftUI/UIKit do iOS 17 que você tem certeza de que existem, com assinaturas exatas (APIs do iOS 18 ou 26 só dentro de `if #available`); telas novas de lista ou formulário usam `orvyaCanvas()`, que no iPad põe o conteúdo na coluna central; marque com `@MainActor` delegados e coordenadores de UIKit.
 - Fora do macOS, tudo roda no servidor de desenvolvimento (decisão do dono em 28/11/2026): `ios/scripts/local-checks.sh kit|backend|integration`. A pilha de integração é isolada (`ios/scripts/e2e-stack.sh up`: projeto `orvya-ios-e2e`, imagens `ios-e2e`, porta 18088, seed sintético) e não toca na produção.
 - O GitHub Actions é só para o macOS: `gh variable set ORVYA_E2E_URL --body "$(ios/scripts/e2e-stack.sh tunnel)"` e `git push -f origin HEAD:ci/ios-macos` (a senha das contas de demonstração vai no segredo `ORVYA_E2E_PASSWORD`).
 

@@ -233,6 +233,8 @@ struct AgendaScreen: View {
         }
         .padding(.top, 4)
         .padding(.bottom, 8)
+        // No iPad, o topo na mesma coluna central da lista; o fundo e a linha fina continuam na largura toda.
+        .orvyaReadableColumn()
         // Mesmo fundo da lista, com a linha fina do web entre o topo fixo e os dias que rolam.
         .background(Color.orvyaCanvas)
         .overlay(alignment: .bottom) { OrvyaDivider() }

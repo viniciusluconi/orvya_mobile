@@ -14,42 +14,7 @@ struct MainShellView: View {
 
     var body: some View {
         @Bindable var router = router
-        // O Captain na barra não é uma aba: o toque abre o chat numa conversa nova, em tela inteira, e a aba atual continua
-        // selecionada por baixo.
-        TabView(selection: Binding(get: { router.tab }, set: { tab in
-            if tab == .captain {
-                router.present(.captain(nil))
-            } else {
-                router.select(tab)
-            }
-        })) {
-            Tab(value: AppTab.agenda) {
-                stack(.agenda) { AgendaView().orvyaLogoInBar() }
-            } label: { TabLabel(tab: .agenda) }
-            Tab(value: AppTab.matters) {
-                stack(.matters) { MattersListView() }
-            } label: { TabLabel(tab: .matters) }
-            if showsPublications {
-                Tab(value: AppTab.publications) {
-                    stack(.publications) { PublicationsListView() }
-                } label: { TabLabel(tab: .publications) }
-                .badge(PublicationsBadge.shared.received)
-            }
-            // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
-            // chat (pedido do dono do produto em 11/12/2026), o emblema roxo com o nome "Captain" embaixo (12/12/2026).
-            // O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
-            // do iOS 26, que separaria um círculo fora da cápsula.
-            if showsCaptain {
-                Tab(value: AppTab.captain) {
-                    Color.orvyaCanvas
-                } label: { CaptainTabLabel() }
-            }
-            Tab(value: AppTab.menu) {
-                stack(.menu) { OfficeMenuView() }
-            } label: { TabLabel(tab: .menu) }
-            // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
-            .badge(AlertsBadge.shared.unread)
-        }
+        tabs
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
         }
@@ -80,6 +45,76 @@ struct MainShellView: View {
         }
         .onChange(of: showsPublications, initial: true) { _, _ in updateTabs() }
         .onChange(of: showsCaptain) { _, _ in updateTabs() }
+    }
+
+    /// Seleção da barra. O Captain na barra não é uma aba: o toque abre o chat numa conversa nova, em tela inteira, e a
+    /// aba atual continua selecionada por baixo.
+    private var selection: Binding<AppTab> {
+        Binding(get: { router.tab }, set: { tab in
+            if tab == .captain {
+                router.present(.captain(nil))
+            } else {
+                router.select(tab)
+            }
+        })
+    }
+
+    /// A barra de abas: com a API `Tab` a partir do iOS 18; no iOS 17, as mesmas abas com `tabItem` e `tag`.
+    @ViewBuilder private var tabs: some View {
+        if #available(iOS 18.0, *) {
+            TabView(selection: selection) {
+                Tab(value: AppTab.agenda) {
+                    stack(.agenda) { AgendaView().orvyaLogoInBar() }
+                } label: { TabLabel(tab: .agenda) }
+                Tab(value: AppTab.matters) {
+                    stack(.matters) { MattersListView() }
+                } label: { TabLabel(tab: .matters) }
+                if showsPublications {
+                    Tab(value: AppTab.publications) {
+                        stack(.publications) { PublicationsListView() }
+                    } label: { TabLabel(tab: .publications) }
+                    .badge(PublicationsBadge.shared.received)
+                }
+                // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
+                // chat (pedido do dono do produto em 11/12/2026), o emblema roxo com o nome "Captain" embaixo (12/12/2026).
+                // O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
+                // do iOS 26, que separaria um círculo fora da cápsula.
+                if showsCaptain {
+                    Tab(value: AppTab.captain) {
+                        Color.orvyaCanvas
+                    } label: { CaptainTabLabel() }
+                }
+                Tab(value: AppTab.menu) {
+                    stack(.menu) { OfficeMenuView() }
+                } label: { TabLabel(tab: .menu) }
+                // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
+                .badge(AlertsBadge.shared.unread)
+            }
+        } else {
+            TabView(selection: selection) {
+                stack(.agenda) { AgendaView().orvyaLogoInBar() }
+                    .tabItem { TabLabel(tab: .agenda) }
+                    .tag(AppTab.agenda)
+                stack(.matters) { MattersListView() }
+                    .tabItem { TabLabel(tab: .matters) }
+                    .tag(AppTab.matters)
+                if showsPublications {
+                    stack(.publications) { PublicationsListView() }
+                        .tabItem { TabLabel(tab: .publications) }
+                        .tag(AppTab.publications)
+                        .badge(PublicationsBadge.shared.received)
+                }
+                if showsCaptain {
+                    Color.orvyaCanvas
+                        .tabItem { CaptainTabLabel() }
+                        .tag(AppTab.captain)
+                }
+                stack(.menu) { OfficeMenuView() }
+                    .tabItem { TabLabel(tab: .menu) }
+                    .tag(AppTab.menu)
+                    .badge(AlertsBadge.shared.unread)
+            }
+        }
     }
 
     /// Abas mostradas: Publicações com o recurso e a permissão; Captain com o Captain no plano e a pessoa liberada.
