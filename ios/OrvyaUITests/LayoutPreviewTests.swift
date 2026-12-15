@@ -197,7 +197,7 @@ final class LayoutPreviewTests: XCTestCase {
             sleep(1)
         }
 
-        // Nova audiência com o título, a modalidade, o local e o aviso 2 horas antes (por último: fechar pede para
+        // Nova audiência com o título, a modalidade e o aviso 2 horas antes (por último: fechar pede para
         // descartar as alterações). O app abre de novo, direto na Agenda, sem folhas abertas.
         app.terminate()
         app.launch()
@@ -231,18 +231,16 @@ final class LayoutPreviewTests: XCTestCase {
             if presencial.waitForExistence(timeout: 3) { presencial.tap() }
             sleep(1)
         }
-        for (placeholder, text) in [("Digite o endereço ou local", "Av. Brasil, 5000 – Centro"), ("Digite o fórum", "Fórum de Cascavel")] {
-            let field = app.textFields[placeholder].firstMatch
-            if field.waitForExistence(timeout: 2) {
-                field.tap()
-                field.typeText(text)
-            }
-        }
+        // Captura sem o aviso antes de digitar: se o campo não receber o texto, ainda fica uma tela da audiência.
+        sleep(1)
+        shot(app, "loja-05-audiencia-sem-aviso")
+        // No iPad a folha é pequena: o campo do aviso precisa estar à vista para receber o toque.
         let amount = app.textFields["Antecedência do aviso"].firstMatch
-        if amount.waitForExistence(timeout: 3) {
-            amount.tap()
-            amount.typeText("2")
-        }
+        guard amount.waitForExistence(timeout: 3) else { return }
+        if !amount.isHittable { app.swipeUp() }
+        amount.tap()
+        sleep(1)
+        amount.typeText("2")
         // Fecha o teclado tocando no título da folha.
         app.navigationBars.firstMatch.tap()
         sleep(2)
