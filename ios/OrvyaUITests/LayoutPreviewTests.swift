@@ -140,6 +140,100 @@ final class LayoutPreviewTests: XCTestCase {
         }
     }
 
+    /// Telas das capturas da App Store (as mesmas do iPhone, para o iPad), com os dados fictícios da prévia: o Captain
+    /// (conversa nova e uma conversa), Processos, Publicações, a Agenda, o envelope do ODSign e a nova audiência com o
+    /// aviso antecipado. Os PNG saem do .xcresult com o prefixo `loja-`; a montagem com o título fica em
+    /// `ios/store/compose`. Só roda com ORVYA_STORE_SHOTS=1.
+    @MainActor
+    func testStoreScreens() throws {
+        guard ProcessInfo.processInfo.environment["ORVYA_STORE_SHOTS"] == "1" else { throw XCTSkip("Só no passo de capturas da loja.") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-testing", "-reset-session", "-ui-layout-preview", "-UIUserInterfaceStyle", "light"]
+        app.launchEnvironment["ORVYA_BASE_URL"] = "http://127.0.0.1:9"
+        app.launch()
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
+        sleep(2)
+
+        // Captain: a conversa nova e a conversa guardada "Prazos da semana".
+        let captain = Shell.tabButton(app, "Captain")
+        if captain.waitForExistence(timeout: 5) {
+            captain.tap()
+            sleep(3)
+            shot(app, "loja-01-captain-nova")
+            if tapIfExists(app, "captain.historico") {
+                sleep(2)
+                let first = app.buttons["captain.conversa"].firstMatch
+                if first.waitForExistence(timeout: 5) {
+                    first.tap()
+                    sleep(3)
+                    shot(app, "loja-01-captain-conversa")
+                }
+            }
+            let back = app.buttons["sheet.close"].firstMatch
+            if back.waitForExistence(timeout: 5) { back.tap() }
+            sleep(1)
+        }
+
+        Shell.open(app, "matters")
+        sleep(3)
+        shot(app, "loja-02-processos")
+
+        Shell.open(app, "publications")
+        sleep(3)
+        shot(app, "loja-03-publicacoes")
+
+        Shell.open(app, "agenda")
+        sleep(3)
+        shot(app, "loja-04-agenda")
+
+        // Assinaturas eletrônicas › Novo: "Configurar envelope".
+        if Shell.open(app, "odsign", required: false) {
+            sleep(3)
+            if tapIfExists(app, "platform.novo") {
+                sleep(3)
+                shot(app, "loja-06-envelope")
+            }
+            Shell.closeSheets(app)
+            sleep(1)
+        }
+
+        // Nova audiência com o título, a modalidade, o local e o aviso 2 horas antes (por último: fechar pede para
+        // descartar as alterações).
+        Shell.open(app, "agenda")
+        sleep(1)
+        guard tapIfExists(app, "activities.novo"), tapIfExists(app, "activities.novo.HEARING") else { return }
+        sleep(2)
+        if tapIfExists(app, "activities.titulo") {
+            sleep(2)
+            let item = app.descendants(matching: .any)["activities.tituloItem"].firstMatch
+            if item.waitForExistence(timeout: 5) { item.tap() }
+            sleep(1)
+        }
+        let modality = app.buttons["Modalidade"].firstMatch
+        if modality.waitForExistence(timeout: 3) {
+            modality.tap()
+            let presencial = app.buttons["Presencial"].firstMatch
+            if presencial.waitForExistence(timeout: 3) { presencial.tap() }
+            sleep(1)
+        }
+        for (placeholder, text) in [("Digite o endereço ou local", "Av. Brasil, 5000 – Centro"), ("Digite o fórum", "Fórum de Cascavel")] {
+            let field = app.textFields[placeholder].firstMatch
+            if field.waitForExistence(timeout: 2) {
+                field.tap()
+                field.typeText(text)
+            }
+        }
+        let amount = app.textFields["Antecedência do aviso"].firstMatch
+        if amount.waitForExistence(timeout: 3) {
+            amount.tap()
+            amount.typeText("2")
+        }
+        // Fecha o teclado tocando no título da folha.
+        app.navigationBars.firstMatch.tap()
+        sleep(2)
+        shot(app, "loja-05-audiencia")
+    }
+
     @MainActor
     @discardableResult
     private func tapIfExists(_ app: XCUIApplication, _ id: String) -> Bool {

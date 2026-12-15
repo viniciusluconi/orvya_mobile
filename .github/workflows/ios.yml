@@ -113,6 +113,33 @@ jobs:
           mkdir -p build/layout-preview-ipad
           xcrun xcresulttool export attachments --path build/LayoutPreview-iPad.xcresult --output-path build/layout-preview-ipad
           ls -la build/layout-preview-ipad | head -60
+      # Telas das capturas da App Store do iPad (13"), com os dados fictícios da prévia, em português e com a barra de
+      # status das capturas (9:41): ficam em store-ipad/, para a montagem de ios/store/compose. Não segura o job.
+      - name: Telas da loja no iPad (prévia, sem servidor)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        continue-on-error: true
+        working-directory: ios
+        run: |
+          set -o pipefail
+          IPAD=$(xcrun simctl list devices available | grep -E "iPad Pro 13-inch|iPad Air 13-inch" | head -1 \
+            | grep -oE "[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}")
+          xcrun simctl shutdown "$IPAD" || true
+          xcrun simctl boot "$IPAD"
+          xcrun simctl bootstatus "$IPAD" -b
+          xcrun simctl spawn "$IPAD" defaults write -g AppleLanguages -array pt-BR
+          xcrun simctl spawn "$IPAD" defaults write -g AppleLocale pt_BR
+          xcrun simctl shutdown "$IPAD"
+          xcrun simctl boot "$IPAD"
+          xcrun simctl bootstatus "$IPAD" -b
+          xcrun simctl status_bar "$IPAD" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --batteryState charged --batteryLevel 100
+          TEST_RUNNER_ORVYA_STORE_SHOTS=1 xcodebuild test-without-building -project Orvya.xcodeproj -scheme Orvya \
+            -destination "platform=iOS Simulator,id=${IPAD}" -derivedDataPath build/dd \
+            -only-testing:OrvyaUITests/LayoutPreviewTests/testStoreScreens -resultBundlePath build/StoreShots-iPad.xcresult \
+            | grep -E "Test Case|error|\*\*" || true
+          mkdir -p build/store-ipad
+          xcrun xcresulttool export attachments --path build/StoreShots-iPad.xcresult --output-path build/store-ipad
+          ls -la build/store-ipad | head -40
       - name: Backend de integração
         id: backend
         if: ${{ !cancelled() && steps.build.outcome == 'success' && (inputs.backend_url != '' || vars.ORVYA_E2E_URL != '') }}
@@ -194,3 +221,4 @@ jobs:
             ios/build/screenshots-ipad/
             ios/build/layout-preview/
             ios/build/layout-preview-ipad/
+            ios/build/store-ipad/

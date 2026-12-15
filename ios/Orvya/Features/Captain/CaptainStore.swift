@@ -109,7 +109,9 @@ enum CaptainErrorText {
 /// o chat e os blocos roxos; os demais pedidos falham como sem conexão, como no resto da prévia.
 struct CaptainPreviewTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        guard let url = request.url, (request.httpMethod ?? "GET") == "GET", let body = Self.body(url.path),
+        let method = request.httpMethod ?? "GET"
+        guard let url = request.url, method == "GET" || method == "POST",
+              let body = method == "POST" ? StorePreviewData.post(url.path) : Self.body(url.path) ?? StorePreviewData.get(url.path),
               let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"]) else {
             throw URLError(.cannotConnectToHost)
         }
@@ -126,8 +128,8 @@ struct CaptainPreviewTransport: HTTPTransport {
         case "/captain/publications/triage": return #"{"items":{"preview-p1":"# + triageSummary + "}}"
         case "/captain/publications/preview-p1/triage": return #"{"triage":"# + triage + "}"
         case "/captain/publications/preview-p2/triage": return #"{"triage":null}"#
-        case "/publications/counts": return #"{"RECEIVED":2,"ASSIGNED":0,"REJECTED":0,"searches":1}"#
-        case "/publications": return #"{"items":["# + publications.joined(separator: ",") + #"],"nextCursor":null,"total":2}"#
+        case "/publications/counts": return #"{"RECEIVED":33,"ASSIGNED":822,"REJECTED":18,"searches":4}"#
+        case "/publications": return #"{"items":["# + (publications + StorePreviewData.publications).joined(separator: ",") + #"],"nextCursor":null,"total":33}"#
         case "/publications/preview-p1": return publications[0]
         case "/publications/preview-p2": return publications[1]
         default: return nil
@@ -178,5 +180,127 @@ struct CaptainPreviewTransport: HTTPTransport {
       "proposals":[{"type":"DEADLINE","title":"Réplica à contestação","date":"2026-12-15","matterTitle":"Silva x Souza","description":"Prazo de 15 dias úteis contado da publicação de 24/11."}],
       "status":"OK","createdAt":"2026-12-10T18:30:20.000Z"}]
     """#
+}
+/// Dados fictícios das capturas da loja na prévia do layout (`-ui-layout-preview`, só em Debug, StoreScreenshotsTests):
+/// Processos, Agenda (datas a partir de hoje), a nova audiência (membros, equipes e títulos), Assinaturas eletrônicas
+/// (ODSign conectado) e mais publicações recebidas. Os nomes são inventados, no padrão do seed de demonstração.
+enum StorePreviewData {
+    static func get(_ path: String) -> String? {
+        guard let range = path.range(of: "/api/v1") else { return nil }
+        switch String(path[range.upperBound...]) {
+        case "/auth/csrf": return #"{"csrfToken":"preview"}"#
+        case "/activities": return activities
+        case "/lookups/members": return members
+        case "/lookups/teams": return #"[{"id":"preview-team1","name":"Contencioso cível","memberIds":["preview-user","preview-u2"]}]"#
+        case "/activity-title-items/HEARING": return hearingTitles
+        case "/suggest": return suggest
+        case "/odsign/connection": return odsignConnection
+        case "/odsign/envelopes": return #"{"items":["# + envelopes.joined(separator: ",") + #"],"nextCursor":null,"total":4}"#
+        case "/odsign/counts": return #"{"all":4,"action":1,"drafts":1,"progress":2,"completed":1,"expiring":0,"closed":0,"deleted":0,"unseen":0}"#
+        default: return nil
+        }
+    }
+
+    static func post(_ path: String) -> String? {
+        guard let range = path.range(of: "/api/v1") else { return nil }
+        switch String(path[range.upperBound...]) {
+        case "/matters/search": return #"{"items":["# + matters.joined(separator: ",") + #"],"nextCursor":null,"total":8,"grandTotal":57}"#
+        default: return nil
+        }
+    }
+
+    /// (título, CNJ, ação, juízo, cliente, ficha)
+    private static let matterRows: [(String, String, String, String, String, String)] = [
+        ("Comercial Bela Vista Ltda x Ricardo Alves Pinto", "00123456720268160021", "Execução de Título Extrajudicial", "1º Juizado Especial Cível de Cascavel/PR", "Comercial Bela Vista Ltda", "2841"),
+        ("Distribuidora Sol Nascente Ltda x Marina Costa Ferreira", "00087124020258160021", "Execução de Título Extrajudicial", "1º Juizado Especial Cível de Cascavel/PR", "Distribuidora Sol Nascente Ltda", "2907"),
+        ("Mercado Pinheiral Ltda x Paulo Henrique Duarte", "00198763320258160021", "Ação de Cobrança", "2º Juizado Especial Cível de Cascavel/PR", "Mercado Pinheiral Ltda", "3052"),
+        ("Distribuidora Sol Nascente Ltda x Juliana Prates Moreira", "00045211820268160021", "Execução de Título Extrajudicial", "3º Juizado Especial Cível de Cascavel/PR", "Distribuidora Sol Nascente Ltda", "3166"),
+        ("Agropecuária Campo Verde Ltda x Sérgio Lima Nunes", "00214570920258160021", "Ação Monitória", "1ª Vara Cível de Cascavel/PR", "Agropecuária Campo Verde Ltda", "3270"),
+        ("Transportes Oeste Ltda x Banco Horizonte S.A.", "00033187220268160021", "Revisional de Contrato", "4ª Vara Cível de Cascavel/PR", "Transportes Oeste Ltda", "3311"),
+        ("Ana Paula Ribeiro x Construtora Alvorada Ltda", "00155904420258160021", "Indenização por Danos Morais", "2ª Vara Cível de Cascavel/PR", "Ana Paula Ribeiro", "3388"),
+        ("Clínica Vida Plena Ltda x Fernanda Souza Lima", "00099342520268160021", "Ação de Cobrança", "3º Juizado Especial Cível de Cascavel/PR", "Clínica Vida Plena Ltda", "3402"),
+    ]
+
+    private static var matters: [String] {
+        matterRows.enumerated().map { i, m in
+            #"{"id":"preview-m\#(i + 1)","recordNumber":"\#(m.5)","title":"\#(m.0)","type":"LAWSUIT","status":"ACTIVE","instance":"FIRST","cnjNumber":"\#(m.1)","clientNames":["\#(m.4)"],"clientIds":["preview-c\#(i + 1)"],"subject":null,"folder":null,"actionType":"\#(m.2)","forum":"\#(m.3)","lastMovementAt":"2026-12-0\#(9 - i % 8)T12:00:00.000Z","isImportant":false,"isMonitored":true,"monitorStatus":"ACTIVE","responsibleId":"preview-user","responsibleTeamId":null,"responsibleTeamName":null,"createdById":"preview-user","parentMatterId":null,"attachedCount":0,"createdAt":"2026-01-10T10:00:00.000Z","distributedAt":"2026-01-05","closedAt":null}"#
+        }
+    }
+
+    private static let members = #"[{"userId":"preview-user","name":"Marina Duarte","email":"marina@duarte.adv.br","profile":"COORDINATOR","isAdmin":true,"status":"ACTIVE"},{"userId":"preview-u2","name":"Rafael Lima","email":"rafael@duarte.adv.br","profile":"SUPERVISED_LAWYER","isAdmin":false,"status":"ACTIVE"}]"#
+
+    private static let hearingTitles = #"[{"id":"preview-t1","type":"HEARING","name":"Audiência de conciliação","defaultDescription":null},{"id":"preview-t2","type":"HEARING","name":"Audiência de instrução e julgamento","defaultDescription":null},{"id":"preview-t3","type":"HEARING","name":"Audiência una","defaultDescription":null}]"#
+
+    private static var suggest: String {
+        "[" + matterRows.prefix(5).enumerated().map { i, m in
+            #"{"id":"preview-m\#(i + 1)","label":"\#(m.0)","sublabel":"\#(m.1)","kind":"MATTER"}"#
+        }.joined(separator: ",") + "]"
+    }
+
+    /// Agenda da semana a partir de hoje, no fuso do escritório.
+    private static var activities: String {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/Sao_Paulo") ?? .current
+        let today = cal.startOfDay(for: Date())
+        let iso = ISO8601DateFormatter()
+        let ymd = DateFormatter()
+        ymd.calendar = cal
+        ymd.timeZone = cal.timeZone
+        ymd.locale = Locale(identifier: "en_US_POSIX")
+        ymd.dateFormat = "yyyy-MM-dd"
+        func day(_ n: Int) -> Date { cal.date(byAdding: .day, value: n, to: today) ?? today }
+        func at(_ n: Int, _ h: Int, _ m: Int) -> String { iso.string(from: cal.date(bySettingHour: h, minute: m, second: 0, of: day(n)) ?? today) }
+        // (dia, tipo, título, hora de início ou nil, processo)
+        let rows: [(Int, String, String, (Int, Int)?, Int)] = [
+            (0, "HEARING", "Audiência de conciliação", (14, 0), 0),
+            (0, "DEADLINE", "Prazo: manifestação sobre o laudo", nil, 1),
+            (0, "TASK", "Acordo (Confirmação de Recebimento)", nil, 3),
+            (1, "EVENT", "Reunião com cliente", (16, 30), 4),
+            (1, "DEADLINE", "Prazo: réplica à contestação", nil, 6),
+            (2, "TASK", "Acordo em Audiência (Confirmação)", nil, 2),
+            (3, "HEARING", "Audiência de instrução e julgamento", (10, 0), 5),
+            (4, "DEADLINE", "Prazo: contrarrazões ao recurso", nil, 7),
+            (6, "HEARING", "Audiência una", (9, 30), 1),
+        ]
+        let items = rows.enumerated().map { i, r -> String in
+            let m = matterRows[r.4]
+            let start = r.3.map { "\"" + at(r.0, $0.0, $0.1) + "\"" } ?? "null"
+            let end = r.3.map { "\"" + at(r.0, $0.0 + 1, $0.1) + "\"" } ?? "null"
+            let place = r.1 == "HEARING" ? #","modality":"PRESENCIAL","courthouse":"Fórum de Cascavel","courtRoom":"Sala 3""# : ""
+            return #"{"id":"preview-a\#(i + 1)","type":"\#(r.1)","title":"\#(r.2)","status":"OPEN","priority":\#(r.1 == "DEADLINE" ? 2 : 1),"startAt":\#(start),"endAt":\#(end),"allDay":false,"dueDate":"\#(ymd.string(from: day(r.0)))","responsibleId":"preview-user","createdById":"preview-user","matterId":"preview-m\#(r.4 + 1)","matter":{"id":"preview-m\#(r.4 + 1)","title":"\#(m.0)","type":"LAWSUIT","cnjNumber":"\#(m.1)"},"participantIds":[],"version":1,"createdAt":"2026-12-01T12:00:00.000Z","overdue":false\#(place)}"#
+        }
+        return #"{"items":["# + items.joined(separator: ",") + #"],"nextCursor":null,"total":\#(items.count),"truncated":false}"#
+    }
+
+    private static let odsignConnection = #"""
+    {"connected":true,"status":"ACTIVE","statusLabel":"Conectada","canManage":true,"oauthAvailable":true,"appUrl":"https://app.odsign.com.br","autoArchive":true,"lastSyncAt":"2026-12-14T12:00:00.000Z","account":{"id":"2","name":"Duarte & Associados"},
+     "plan":{"plan":{"id":9,"name":"Starter","free":true,"status":"free","status_label":"Gratuito","until":"2027-12-31"},"usage":{"envelopes":{"used":0,"limit":5,"remaining":5},"whatsapp":{"used":0,"limit":null,"remaining":null},"sms":{"used":0,"limit":0,"remaining":0}},
+      "capabilities":{"channels":[{"key":"email","label":"E-mail","available":true,"reason":null}],"auth_methods":[],"file_types":["PDF","JPG","JPEG","PNG","DOC","DOCX"],"max_files":10,"max_file_mb":25},"links":{"plan":"https://app.odsign.com.br/plano"}},
+     "reason":null,"connectedAs":{"name":"Marina Duarte","email":"marina@duarte.adv.br","role":"admin","roleLabel":"Administrador"}}
+    """#
+
+    private static let envelopes = [
+        #"{"id":"preview-e1","subject":"Contrato de honorários – Comercial Bela Vista","status":"sent","statusLabel":"Em curso","progress":50,"waitingFor":"others","recipientsText":"Ricardo Alves Pinto, Marina Duarte","senderName":"Marina Duarte","origin":"ORVYA","updatedAt":"2026-12-14T11:00:00.000Z"}"#,
+        #"{"id":"preview-e2","subject":"Procuração ad judicia – Ana Paula Ribeiro","status":"completed","statusLabel":"Concluído","progress":100,"recipientsText":"Ana Paula Ribeiro","senderName":"Marina Duarte","origin":"ORVYA","completedAt":"2026-12-12T15:00:00.000Z","updatedAt":"2026-12-12T15:00:00.000Z"}"#,
+        #"{"id":"preview-e3","subject":"Acordo extrajudicial – Mercado Pinheiral","status":"sent","statusLabel":"Em curso","progress":0,"waitingFor":"me","recipientsText":"Paulo Henrique Duarte, Marina Duarte","senderName":"Marina Duarte","origin":"ORVYA","updatedAt":"2026-12-11T10:00:00.000Z"}"#,
+        #"{"id":"preview-e4","subject":"Contrato de prestação de serviços","status":"draft","statusLabel":"Rascunho","progress":0,"recipientsText":"","senderName":"Marina Duarte","origin":"ORVYA","updatedAt":"2026-12-10T09:00:00.000Z"}"#,
+    ]
+
+    /// Publicações recebidas além das duas da prévia do Captain, todas sem triagem.
+    static var publications: [String] {
+        let texts = [
+            "Intimação referente ao movimento (seq. 18) EXPEDIÇÃO DE MANDADO DE PENHORA (30/11/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+            "Intimação referente ao movimento (seq. 27) JUNTADA DE INTIMAÇÃO EXPEDIDA (30/11/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+            "Intimação referente ao movimento (seq. 41) EXPEDIDO ALVARÁ DE LEVANTAMENTO (27/11/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+            "Intimação referente ao movimento (seq. 62) JUNTADA DE ATO ORDINATÓRIO (30/11/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+            "Intimação referente ao movimento (seq. 9) DESIGNADA AUDIÊNCIA DE CONCILIAÇÃO (01/12/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+            "Intimação referente ao movimento (seq. 33) DECISÃO INTERLOCUTÓRIA (02/12/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",
+        ]
+        return texts.enumerated().map { i, text in
+            let m = matterRows[i]
+            let cnj = BR.cnj(m.1)
+            return #"{"id":"preview-p\#(i + 3)","searchId":"preview-s1","source":"DJEN","publishedAt":"2026-12-0\#(8 - i % 6)T03:00:00.000Z","journal":"TJPR","content":"\#(text)","cnjNumber":"\#(m.1)","cnjFormatted":"\#(cnj)","status":"RECEIVED","matterId":"preview-m\#(i + 1)","matter":{"id":"preview-m\#(i + 1)","recordNumber":"\#(m.5)","label":"\#(m.0)","sublabel":null},"activitiesCount":0,"createdAt":"2026-12-08T06:00:00.000Z"}"#
+        }
+    }
 }
 #endif
