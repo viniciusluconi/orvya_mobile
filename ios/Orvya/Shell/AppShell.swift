@@ -118,12 +118,16 @@ struct SectionStack: View {
         @Bindable var router = router
         NavigationStack(path: $router.path) {
             SectionRoot(section: router.section)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.oCanvas.ignoresSafeArea())
                 .navigationTitle(router.section.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { shellToolbar }
                 .safeAreaInset(edge: .bottom, spacing: 0) { AssistantCapsule() }
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteDestination(route: route)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color.oCanvas.ignoresSafeArea())
                 }
         }
         .id(router.section)
@@ -150,11 +154,6 @@ struct SectionStack: View {
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
-            Button { router.present(.search) } label: {
-                IconView(.search, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Pesquisar no escritório")
-            .accessibilityIdentifier("shell.search")
             Button { router.present(.alerts) } label: {
                 IconView(.bell, size: 20)
                     .foregroundStyle(Color.oText)
