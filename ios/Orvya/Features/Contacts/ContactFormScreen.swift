@@ -536,11 +536,14 @@ struct ContactFormScreen: View {
             return
         }
         var body = input
-        // O documento que não está à vista não vai junto (CPF ou CNPJ).
-        if isPerson {
-            if docKind == .cpf { body.documents.cnpj = nil } else { body.documents.cpf = nil }
-        } else {
-            body.documents.cpf = nil
+        // Ao criar, o documento que não está à vista não vai junto (CPF ou CNPJ). Ao editar, os dois números já
+        // gravados seguem como estão: só some o que a pessoa apagar.
+        if contactId == nil {
+            if isPerson {
+                if docKind == .cpf { body.documents.cnpj = nil } else { body.documents.cpf = nil }
+            } else {
+                body.documents.cpf = nil
+            }
         }
         let service = ContactsService(client: session.client)
         let id = contactId
