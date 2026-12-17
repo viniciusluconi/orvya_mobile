@@ -1,243 +1,192 @@
-import Charts
 import OrvyaKit
 import SwiftUI
 
-// Financeiro › Fluxo de caixa (CashFlowTab do web): ano, realizado/previsto, gráfico mensal, tabela e categorias.
+/// Fluxo de caixa anual: no iPhone, um mês por vez (passado = realizado; atual = realizado e previsto; futuro = previsto),
+/// com saldo inicial, entradas e saídas por categoria, transferências (com conta filtrada), saldo do período e final.
+struct FinCashFlowSection: View {
+    let lookups: FinLookups
 
-private struct FinCashPoint: Identifiable {
-    let id: Int
-    let label: String
-    let inflow: Double
-    let outflow: Double
-    let result: Double
-    let closing: Double
-    let kind: String
-}
-
-private struct FinCashCategoryTotal: Identifiable {
-    let id: String
-    let name: String
-    let parent: String?
-    let color: String?
-    let total: Double
-}
-
-/// Aba Fluxo de caixa.
-struct FinCashFlowView: View {
-    let lookups: FinLookupStore
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
-    @State private var year = 0
+    @State private var year: Int
+    @State private var monthIndex: Int
     @State private var accountId = ""
-    @State private var forecast = true
-    @State private var loader: Loader<FinCashFlow>?
+    @State private var costCenterId = ""
+    @State private var state = FinState<FinCashFlow>()
     @State private var previewer = FilePreviewer()
 
-    private var key: String { "\(year)|\(accountId)" }
+    init(lookups: FinLookups) {
+        self.lookups = lookups
+        let today = LocalDate(Date(), timeZone: .saoPaulo)
+        _year = State(initialValue: today.year)
+        _monthIndex = State(initialValue: today.month - 1)
+    }
+
+    private var key: String { "\(year)|\(accountId)|\(costCenterId)" }
 
     var body: some View {
-        Group {
-            if let loader {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: OSpace.lg) {
-                        controls
-                        OAsyncContent(loader) { flow in FinCashFlowContent(flow: flow, forecast: forecast) }
+        List {
+            Group {
+                Section {
+                    HStack {
+                        Button { year -= 1 } label: { Image(systemName: "chevron.left").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Ano anterior")
+                        Spacer()
+                        Text(String(year)).font(.orvya(.headline))
+                        Spacer()
+                        Button { year += 1 } label: { Image(systemName: "chevron.right").orvyaActionIcon().frame(minWidth: 44, minHeight: 44) }.accessibilityLabel("Próximo ano")
                     }
-                    .padding(OSpace.page)
-                    .oReadableWidth(960)
+                    .buttonStyle(.borderless)
+                    Picker("Conta", selection: $accountId) {
+                        Text("Todas as contas").tag("")
+                        ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
+                    }
+                    Picker("Centro de custo", selection: $costCenterId) {
+                        Text("Todos os centros de custo").tag("")
+                        ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
+                    }
                 }
-                .refreshable { await loader.load() }
-            } else {
-                OLoadingView()
+                if let cf = state.value {
+                    monthPicker(cf)
+                    monthContent(cf, index: min(max(monthIndex, 0), 11))
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                }
             }
+            .orvyaRowDividers()
         }
-        .oScreenBackground(.oCanvas)
-        .filePreview(previewer)
+        .orvyaCanvas()
+        .listStyle(.insetGrouped)
+        .accessibilityIdentifier("financial.fluxo")
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { menu }
+            ToolbarItem(placement: .topBarTrailing) { Group {
+                Button { Task { await export() } } label: { Label("Exportar XLSX", systemImage: "square.and.arrow.down") }
+                    .accessibilityIdentifier("financial.exportar")
+            }.orvyaHeaderTint() }
         }
-        .task(id: key) {
-            if year == 0 {
-                year = session.finPerms.today.year
-                return
-            }
-            let service = FinancialService(client: session.client)
-            let y = year
-            let accounts = accountId.isEmpty ? [] : [accountId]
-            let newLoader = Loader { try await service.cashFlow(year: y, accountIds: accounts) }
-            loader = newLoader
-            await newLoader.load()
-        }
-        .onChange(of: ChangeFeed.shared.version(for: .financial)) { _, _ in
-            Task { await loader?.load() }
-        }
+        .task(id: key) { await load() }
+        .refreshable { await load() }
+        .filePreview(previewer)
     }
 
-    private var controls: some View {
-        VStack(alignment: .leading, spacing: OSpace.sm) {
-            FinYearBar(year: $year)
-            OChips(selection: $forecast, options: [(false, "Realizado"), (true, "Previsto")])
-                .padding(.horizontal, -OSpace.page)
-            if let name = lookups.account(accountId)?.name {
-                HStack(spacing: OSpace.sm) {
-                    IconView(.filter, size: 12).foregroundStyle(Color.oTextMuted)
-                    Text(name).font(.oFootnote).foregroundStyle(Color.oTextMuted)
-                    Spacer(minLength: 0)
-                    OTextLink("Todas as contas") { accountId = "" }.font(.oFootnoteMedium)
-                }
-            }
-        }
-    }
-
-    private var menu: some View {
-        Menu {
-            Picker("Conta", selection: $accountId) {
-                Text("Todas as contas").tag("")
-                ForEach(lookups.accounts) { a in Text(a.name).tag(a.id) }
-            }
-            .pickerStyle(.menu)
-            Button { Task { await export() } } label: { Label("Exportar planilha", icon: .fileExcel) }
-        } label: {
-            IconView(.ellipsisV, size: 20)
-        }
-        .accessibilityLabel("Opções do fluxo de caixa")
-        .accessibilityIdentifier("financial.cashflow.menu")
-    }
-
-    private func export() async {
-        let service = FinancialService(client: session.client)
-        let y = year
-        let accounts = accountId.isEmpty ? [] : [accountId]
-        await previewer.open({ try await service.exportCashFlow(year: y, accountIds: accounts) }, toasts: toasts)
-    }
-}
-
-private struct FinCashFlowContent: View {
-    let flow: FinCashFlow
-    let forecast: Bool
-
-    private var points: [FinCashPoint] {
-        flow.months.enumerated().map { offset, month in
-            FinCashPoint(id: month.index, label: month.label,
-                         inflow: cell(flow.inflowTotal, offset), outflow: cell(flow.outflowTotal, offset),
-                         result: cell(flow.periodBalance, offset), closing: cell(flow.closingBalance, offset), kind: month.kind)
-        }
-    }
-
-    private func cell(_ cells: [FinCashCell], _ index: Int) -> Double {
-        guard cells.indices.contains(index) else { return 0 }
-        return FinFmt.double(cells[index].value(forecast: forecast))
-    }
-
-    private func totals(_ rows: [FinCashRow]) -> [FinCashCategoryTotal] {
-        rows.map { row in
-            let total = row.values.reduce(0.0) { $0 + FinFmt.double($1.value(forecast: forecast)) }
-            return FinCashCategoryTotal(id: row.categoryId, name: row.name, parent: row.parentName, color: row.color, total: total)
-        }
-        .filter { $0.total != 0 }
-        .sorted { abs($0.total) > abs($1.total) }
-    }
-
-    var body: some View {
-        let data = points
-        VStack(alignment: .leading, spacing: OSpace.lg) {
-            summary(data)
-            chartCard(data)
-            tableCard(data)
-            categoriesCard("Entradas por categoria", icon: .arrowDown, items: totals(flow.inflows), tone: .success)
-            categoriesCard("Saídas por categoria", icon: .arrowUp, items: totals(flow.outflows), tone: .danger)
-        }
-    }
-
-    private func summary(_ data: [FinCashPoint]) -> some View {
-        let inflow = data.reduce(0.0) { $0 + $1.inflow }
-        let outflow = data.reduce(0.0) { $0 + $1.outflow }
-        let closing = data.last?.closing ?? 0
-        return FinKPIGrid {
-            OKPICard(title: "Entradas no ano", value: BR.money(inflow), icon: .arrowDown, tone: .success)
-            OKPICard(title: "Saídas no ano", value: BR.money(outflow), icon: .arrowUp, tone: .danger)
-            OKPICard(title: "Resultado", value: BR.money(inflow - outflow), icon: .chartLine, tone: inflow - outflow < 0 ? .danger : .success)
-            OKPICard(title: "Saldo final", value: BR.money(closing), icon: .wallet, tone: closing < 0 ? .danger : .primary)
-        }
-    }
-
-    private func chartCard(_ data: [FinCashPoint]) -> some View {
-        OSectionCard(forecast ? "Entradas e saídas (previsto)" : "Entradas e saídas (realizado)", icon: .chartColumn) {
-            Chart {
-                ForEach(data) { point in
-                    BarMark(x: .value("Mês", point.label), y: .value("Valor", point.inflow))
-                        .foregroundStyle(by: .value("Tipo", "Entradas"))
-                        .position(by: .value("Tipo", "Entradas"))
-                    BarMark(x: .value("Mês", point.label), y: .value("Valor", point.outflow))
-                        .foregroundStyle(by: .value("Tipo", "Saídas"))
-                        .position(by: .value("Tipo", "Saídas"))
-                }
-            }
-            .chartForegroundStyleScale(["Entradas": Color.oSuccess, "Saídas": Color.oDanger])
-            .chartLegend(position: .bottom)
-            .frame(height: 220)
-            .accessibilityLabel("Gráfico de entradas e saídas por mês")
-        }
-    }
-
-    private func tableCard(_ data: [FinCashPoint]) -> some View {
-        OSectionCard("Mês a mês", icon: .table) {
-            Grid(alignment: .trailing, horizontalSpacing: OSpace.md, verticalSpacing: OSpace.sm) {
-                GridRow {
-                    Text("Mês").gridColumnAlignment(.leading)
-                    Text("Entradas")
-                    Text("Saídas")
-                    Text("Saldo")
-                }
-                .font(.oCaptionMedium)
-                .foregroundStyle(Color.oTextMuted)
-                ForEach(data) { point in
-                    GridRow {
-                        Text(point.label).font(point.kind == "current" ? .oFootnoteMedium : .oFootnote)
-                            .foregroundStyle(point.kind == "current" ? Color.oPrimaryText : Color.oText)
-                        Text(compact(point.inflow)).foregroundStyle(Color.oSuccessText)
-                        Text(compact(point.outflow)).foregroundStyle(Color.oDangerText)
-                        Text(compact(point.closing)).foregroundStyle(point.closing < 0 ? Color.oDangerText : Color.oText)
+    private func monthPicker(_ cf: FinCashFlow) -> some View {
+        Section {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(cf.months) { m in
+                            Button { monthIndex = m.index } label: {
+                                VStack(spacing: 2) {
+                                    Text(m.label).font(.orvya(.subheadline, weight: monthIndex == m.index ? .semibold : .regular))
+                                    Text(kindLabel(m.kind)).font(.orvya(.caption2)).foregroundStyle(monthIndex == m.index ? Color.white.opacity(0.85) : Color.secondary)
+                                }
+                                .padding(.horizontal, 12)
+                                .frame(minHeight: 44)
+                                .foregroundStyle(monthIndex == m.index ? Color.white : Color.orvyaInk)
+                                .background(monthIndex == m.index ? Color.buttonPrimary : Color.orvyaSoft,
+                                            in: RoundedRectangle(cornerRadius: OrvyaRadius.control, style: .continuous))
+                            }
+                            .buttonStyle(.plain)
+                            .id(m.index)
+                            .accessibilityAddTraits(monthIndex == m.index ? .isSelected : [])
+                        }
                     }
-                    .font(.oFootnote)
-                    .monospacedDigit()
+                    .padding(.horizontal, OrvyaLayout.margin)
+                    .padding(.vertical, 4)
                 }
+                .onAppear { proxy.scrollTo(monthIndex, anchor: .center) }
             }
-            .frame(maxWidth: .infinity)
+        }
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets())
+    }
+
+    private func kindLabel(_ kind: String) -> String {
+        switch kind {
+        case "past": "Realizado"
+        case "current": "Atual"
+        default: "Previsto"
         }
     }
 
     @ViewBuilder
-    private func categoriesCard(_ title: String, icon: OIcon, items: [FinCashCategoryTotal], tone: OTone) -> some View {
-        OSectionCard(title, icon: icon) {
-            if items.isEmpty {
-                Text("Nenhum valor no ano.").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
-            } else {
-                let maximum = items.map { abs($0.total) }.max() ?? 1
-                VStack(alignment: .leading, spacing: OSpace.md) {
-                    ForEach(items) { item in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(item.parent.map { "\($0) › \(item.name)" } ?? item.name)
-                                    .font(.oSubheadline).foregroundStyle(Color.oText).lineLimit(1)
-                                Spacer(minLength: OSpace.sm)
-                                Text(BR.money(item.total)).font(.oSubheadlineMedium).monospacedDigit().foregroundStyle(Color.oText)
-                            }
-                            OProgressBar(value: maximum == 0 ? 0 : abs(item.total) / maximum, tone: tone)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                }
+    private func monthContent(_ cf: FinCashFlow, index: Int) -> some View {
+        let kind = cf.months.first { $0.index == index }?.kind ?? "past"
+        Section("Saldo inicial") { cells(at(cf.openingBalance, index), kind: kind, bold: true) }
+        Section("Entradas") {
+            if cf.inflows.isEmpty { Text("Sem entradas").foregroundStyle(.secondary) }
+            ForEach(cf.inflows) { r in categoryRow(r, index: index, kind: kind) }
+            totalRow("Total de entradas", at(cf.inflowTotal, index), kind: kind)
+        }
+        Section("Saídas") {
+            if cf.outflows.isEmpty { Text("Sem saídas").foregroundStyle(.secondary) }
+            ForEach(cf.outflows) { r in categoryRow(r, index: index, kind: kind) }
+            totalRow("Total de saídas", at(cf.outflowTotal, index), kind: kind)
+        }
+        if let t = cf.transfers, index < t.count {
+            Section("Transferências") { cells(t[index], kind: kind, bold: false) }
+        }
+        Section("Saldo do período") { cells(at(cf.periodBalance, index), kind: kind, bold: true) }
+        Section("Saldo final") { cells(at(cf.closingBalance, index), kind: kind, bold: true) }
+    }
+
+    private func categoryRow(_ r: FinCashRow, index: Int, kind: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Circle().fill(Color(finHex: r.color)).frame(width: 10, height: 10).accessibilityHidden(true)
+                Text(r.parentName.map { "\($0) › \(r.name)" } ?? r.name)
             }
+            cells(at(r.values, index), kind: kind, bold: false)
         }
     }
 
-    /// "R$ 12,3 mil" para caber na tabela do iPhone.
-    private func compact(_ value: Double) -> String {
-        let absolute = abs(value)
-        let sign = value < 0 ? "−" : ""
-        if absolute >= 1_000_000 { return sign + FinFmt.numberText((absolute / 100_000).rounded() / 10) + " mi" }
-        if absolute >= 10_000 { return sign + FinFmt.numberText((absolute / 100).rounded() / 10) + " mil" }
-        return BR.money(value)
+    private func totalRow(_ label: String, _ cell: FinCashCell?, kind: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.orvya(.body, weight: .semibold))
+            cells(cell, kind: kind, bold: true)
+        }
+    }
+
+    /// Célula do mês sem estourar o índice quando a série vier mais curta.
+    private func at(_ list: [FinCashCell], _ i: Int) -> FinCashCell? { list.indices.contains(i) ? list[i] : nil }
+
+    @ViewBuilder
+    private func cells(_ cell: FinCashCell?, kind: String, bold: Bool) -> some View {
+        let realized = cell?.realized ?? "0"
+        let forecast = cell?.forecast ?? "0"
+        if kind == "current" {
+            value("Realizado", realized, bold: bold)
+            value("Previsto", forecast, bold: bold)
+        } else {
+            value(kind == "past" ? "Realizado" : "Previsto", kind == "past" ? realized : forecast, bold: bold)
+        }
+    }
+
+    private func value(_ label: String, _ v: String, bold: Bool) -> some View {
+        HStack {
+            Text(label).font(.orvya(.caption)).foregroundStyle(.secondary)
+            Spacer()
+            Text(BR.money(v))
+                .font(.orvya(.body, weight: bold ? .semibold : .regular).monospacedDigit())
+                .foregroundStyle(FinFormat.isNegative(v) ? Color.statusDanger : Color.orvyaInk)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func load() async {
+        let accounts = accountId.isEmpty ? [] : [accountId]
+        let centers = costCenterId.isEmpty ? [] : [costCenterId]
+        let y = year
+        await state.load { try await session.finService.cashFlow(year: y, accountIds: accounts, costCenterIds: centers) }
+    }
+
+    private func export() async {
+        let accounts = accountId.isEmpty ? [] : [accountId]
+        let centers = costCenterId.isEmpty ? [] : [costCenterId]
+        let y = year
+        await previewer.open({ try await session.finService.exportCashFlow(year: y, accountIds: accounts, costCenterIds: centers) }, toasts: toasts)
     }
 }
