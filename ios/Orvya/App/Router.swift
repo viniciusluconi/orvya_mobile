@@ -248,7 +248,8 @@ final class AppRouter {
         case "financial", "honoraries": return .section(.financial)
         case "calculos", "calculations": return id.map { .calculation(id: $0) } ?? .section(.calculations)
         case "odsign":
-            if let id, !["new", "settings", "connect"].contains(id) { return .envelope(id: id) }
+            if id == "envelopes", rest.count > 2 { return .envelope(id: rest[2]) }
+            if let id, !["new", "settings", "connect", "envelopes"].contains(id) { return .envelope(id: id) }
             return .section(.signatures)
         case "lawsuit-search": return .section(.lawsuitSearch)
         case "reports", "dashboards": return .section(.reports)

@@ -10,6 +10,7 @@ struct AppShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var dragOffset: CGFloat = 0
     @State private var badges = Badges.shared
+    @State private var showOnboarding = false
 
     var body: some View {
         GeometryReader { geo in
@@ -34,6 +35,8 @@ struct AppShell: View {
             if let me = session.me { await badges.start(client: session.client, me: me) }
         }
         .onDisappear { badges.stop() }
+        .onAppear { if OnboardingOabGate.shouldAutoOpen(session) { showOnboarding = true } }
+        .sheet(isPresented: $showOnboarding) { OnboardingOabSheet() }
     }
 
     private var sheetBinding: Binding<AppSheet?> {
