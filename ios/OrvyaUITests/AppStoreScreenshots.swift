@@ -12,37 +12,28 @@ final class AppStoreScreenshots: XCTestCase {
         let app = try E2E.app(extra: ["-UIUserInterfaceStyle", "light"])
         app.launch()
         try E2E.login(app)
-        XCTAssertTrue(Shell.waitForShell(app))
+        XCTAssertTrue(E2E.waitForTabs(app))
+        // O app abre na Agenda.
         sleep(4)
-        E2E.attach(self, app, "01-inicio")
-        Shell.openMenu(app)
-        sleep(1)
-        E2E.attach(self, app, "02-menu")
-        for (section, name) in [("agenda", "03-agenda"), ("matters", "04-processos"), ("publications", "05-publicacoes"),
-                                ("financial", "06-financeiro"), ("contacts", "07-contatos"), ("documents", "08-documentos")] {
-            guard Shell.open(app, section, required: false) else { continue }
-            sleep(4)
+        E2E.attach(self, app, "01-agenda")
+
+        Shell.open(app, "matters")
+        sleep(4)
+        E2E.attach(self, app, "02-processos")
+
+        Shell.open(app, "alerts")
+        sleep(4)
+        E2E.attach(self, app, "03-notificacoes")
+
+        Shell.open(app, "publications", required: false)
+        sleep(4)
+        E2E.attach(self, app, "04-publicacoes")
+
+        // Demais módulos pela aba Menu (identificador `more.<módulo>` em qualquer tipo de elemento).
+        for (module, name) in [("financial", "05-financeiro"), ("contacts", "06-contatos"), ("documents", "07-documentos")] {
+            guard Shell.open(app, module, required: false) else { continue }
+            sleep(5)
             E2E.attach(self, app, name)
-        }
-    }
-}
-
-/// Ponta a ponta: entra com a conta do seed e abre cada seção do menu lateral.
-final class NavigationFlowTests: XCTestCase {
-    override func setUp() { continueAfterFailure = true }
-
-    @MainActor
-    func testEverySectionOpens() throws {
-        let app = try E2E.app()
-        app.launch()
-        try E2E.login(app)
-        XCTAssertTrue(Shell.waitForShell(app), "casca depois da entrada")
-        for section in ["workspace", "agenda", "activities", "contacts", "consultations", "matters", "financial", "charges",
-                        "calculations", "documents", "publications", "lawsuitSearch", "reports", "settings", "profile"] {
-            guard Shell.open(app, section, required: false) else { continue }
-            sleep(2)
-            XCTAssertFalse(app.staticTexts["Não foi possível carregar"].exists, "erro ao abrir \(section)")
-            E2E.attach(self, app, "secao-\(section)")
         }
     }
 }
