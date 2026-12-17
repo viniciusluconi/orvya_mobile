@@ -12,7 +12,7 @@ struct OrvyaApp: App {
     init() {
         let env = AppEnvironment.shared
         _session = State(initialValue: SessionStore(client: env.client))
-        OChrome.configure()
+        OrvyaChrome.configure()
     }
 
     var body: some Scene {
@@ -22,19 +22,15 @@ struct OrvyaApp: App {
                 .environment(router)
                 .environment(push)
                 .environment(toasts)
-                .tint(Color.oPrimary)
-                .font(.oBody)
+                .tint(Color.brandPrimary)
                 .task {
                     push.configure(client: session.client, router: router)
                     session.onSignedIn = { me in
                         router.reset()
-                        MembersCache.shared.reset()
                         push.sessionDidStart(me)
                     }
                     session.onSignedOut = {
                         push.sessionWillEnd()
-                        Badges.shared.stop()
-                        MembersCache.shared.reset()
                         // Restos dos antigos Recentes do menu, que guardavam títulos de registros neste iPhone.
                         let defaults = UserDefaults.standard
                         for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("orvya.recents.") {

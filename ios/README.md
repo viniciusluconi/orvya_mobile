@@ -5,8 +5,8 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 | Item | Valor |
 | --- | --- |
 | Bundle ID | `net.orvya.ios` (o `net.orvya.app` ficou com um registro removido do App Store Connect) |
-| iOS mínimo | 17.0 (iPhone XS/XR em diante; no iPad, inclui os que pararam no iPadOS 17: iPad 6ª geração, iPad Pro 10,5" e 12,9" 2ª geração). APIs do iOS 18 só com `if #available` |
-| Dispositivos | iPhone e iPad (`TARGETED_DEVICE_FAMILY = 1,2`). No iPad, as quatro orientações e o menu lateral fixo; em tela larga, formulários e detalhes numa coluna central (`oReadableWidth`). Publicado com iPad, a App Store não aceita tirar o iPad depois |
+| iOS mínimo | 17.0 (iPhone XS/XR em diante; no iPad, inclui os que pararam no iPadOS 17: iPad 6ª geração, iPad Pro 10,5" e 12,9" 2ª geração). APIs do iOS 18 só com `if #available` (a barra de abas usa `Tab` no 18 e `tabItem` no 17) |
+| Dispositivos | iPhone e iPad (`TARGETED_DEVICE_FAMILY = 1,2`). No iPad, as quatro orientações; em tela larga, listas e formulários numa coluna central de 720 pt (`orvyaCanvas` / `orvyaReadableColumn`). Publicado com iPad, a App Store não aceita tirar o iPad depois |
 | Xcode / SDK | Xcode 26.6, SDK iOS 26.5 (exigência da App Store desde 28/04/2026: Xcode 26 e SDK 26) |
 | Projeto | gerado pelo XcodeGen 2.49.0 a partir de `project.yml` |
 | Dependências externas | nenhuma (só frameworks da Apple) |
@@ -18,29 +18,13 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 | `OrvyaKit/` | Pacote Swift com a camada de dados: cliente HTTP (`APIClient`), sessão no Keychain, modelos e um serviço por módulo. Sem UIKit/SwiftUI: compila e testa também no Linux. |
 | `OrvyaKit/Tests/OrvyaKitTests` | Testes de unidade (decodificação com JSON real do backend, cookies, CSRF, permissões, formatos) |
 | `OrvyaKit/Tests/OrvyaIntegrationTests` | Testes de integração contra um backend real (pulam sem `ORVYA_IT_BASE_URL`) |
-| `Orvya/App` | Entrada do app, sessão (`SessionStore`), navegação (`AppRouter`: seção do menu, pilha e folhas), contadores (`Badges`), push |
-| `Orvya/Core` | Carregadores (`Loader`, `PagedLoader`, `ActionRunner`), arquivos (Quick Look, anexos, digitalização), bloqueio por Face ID |
-| `Orvya/DesignSystem` | Design system do web: tokens (primária #006ED5, neutros, status), fonte Inter (Resources/Fonts), ícones Lucide do web (Assets.xcassets/Icons, `OIcon`), botões em pílula, campos, selos, abas, cartões, listas, folhas de formulário e toasts, modo claro e escuro |
-| `Orvya/Shell` | Casca do escritório: menu lateral que desliza da esquerda (fixo no iPad), barra do topo (menu, sino e Adicionar), rotas e folhas globais |
-| `Orvya/Features/<Grupo>` | Telas por grupo de módulos: Auth, Workspace (Início, Notificações, Pesquisa), Activities (Agenda e Atividades), Matters, Contacts (e Atendimentos), Documents, Signatures (ODSign), Publications (e Monitor de buscas), Financial (e Cobranças), Calculations, Reports, Assistant, Account, Settings, Portal |
-| `OrvyaUITests` | XCUITest: sem servidor (`LaunchTests`, `LayoutPreviewTests`), ponta a ponta contra o backend (`NavigationFlowTests`) e capturas da App Store |
+| `Orvya/App` | Entrada do app, sessão (`SessionStore`), navegação (`AppRouter`), push, toasts |
+| `Orvya/Core` | Carregadores (`Loader`, `PagedLoader`, `ActionRunner`), seletores, arquivos (Quick Look, anexos, digitalização), bloqueio por Face ID |
+| `Orvya/DesignSystem` | Cores, tipografia (SF Pro, a fonte padrão do iOS) e componentes da identidade do Orvya no padrão do Astrea, modo claro e escuro |
+| `Orvya/Features/<Grupo>` | Telas por grupo de módulos (Matters, Activities, Contacts, Publications, Financial, Calculations, Account, Platform, AccountDeletion, Auth, Shell: barra de abas, Menu e folhas) |
+| `OrvyaUITests` | XCUITest: sem servidor (`LaunchTests`), ponta a ponta contra o backend e capturas da App Store |
 | `Config` | `Base/Debug/Release.xcconfig` (versão, bundle, equipe, URL do servidor, ambiente do APNs) |
 | `scripts` | `local-checks.sh` e `e2e-stack.sh` |
-
-## Interface (redesenho 1.1, dezembro de 2026)
-
-A interface foi refeita do zero com as cores, os ícones e os tamanhos do app web (`frontend/apps/web` e
-`frontend/packages/tokens/tokens.json` do repositório `orvya`: primária #2781F6, texto #333333, grafite #666666, linhas
-#CCCCCC, fonte Inter, ícones Lucide com traço 1,6 na escala 12/16/20, gerados de `frontend/packages/ui/src/icon-paths.ts`
-por `ios/scripts/icons.py`) e a forma de app nativo: fundo cinza com o conteúdo em cartões brancos arredondados, botões
-redondos no topo, "<" para voltar e "x" para fechar (sem botões "Fechar"). A navegação é por menu lateral que desliza da
-esquerda, como no app do Claude, sem barra de abas: a conta e o escritório no topo e os itens do web (Início, Assinatura
-digital, Agenda, Atividades, Contatos, Atendimentos, Processos, Financeiro, Cobranças, Cálculos, Documentos,
-Publicações, Monitor de buscas, Relatórios e Configurações), conforme o plano e as permissões. No topo das seções:
-pesquisa, sino e "Adicionar". O Assistente fica numa cápsula no rodapé das telas e abre em tela cheia. O Início mostra
-os três cards do web: Compromissos, Processos e Assinatura digital. Seguem valendo: nada é vendido no app (sem plano nem
-créditos), exclusão de conta em Meu perfil, sem cadastro de escritório e entrada com e-mail, Google e Apple. O Super
-Admin não faz parte do app.
 
 ## Sessão e segurança
 

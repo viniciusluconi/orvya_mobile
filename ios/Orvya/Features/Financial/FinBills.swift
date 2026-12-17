@@ -1,664 +1,799 @@
 import OrvyaKit
 import SwiftUI
 
-// Financeiro › Faturas (BillsTab do web): faturas emitidas por mês, itens a faturar por cliente e emissão da fatura.
-
-private enum FinBillsMode: Hashable { case issued, toBill }
-
-/// Aba Faturas.
-struct FinBillsView: View {
-    let lookups: FinLookupStore
-    @State private var mode: FinBillsMode = .issued
+/// Faturas (Central de cobrança): A faturar | Faturas emitidas.
+struct FinBillsSection: View {
+    let lookups: FinLookups
+    @State private var view = "to-bill"
 
     var body: some View {
         VStack(spacing: 0) {
-            OChips(selection: $mode, options: [(FinBillsMode.issued, "Faturas emitidas"), (FinBillsMode.toBill, "A faturar")])
-                .accessibilityIdentifier("financial.bills.mode")
-            switch mode {
-            case .issued: FinIssuedBillsList(lookups: lookups)
-            case .toBill: FinToBillClientsView(lookups: lookups)
+            Picker("Central de cobrança", selection: $view) {
+                Text("A faturar").tag("to-bill")
+                Text("Faturas emitidas").tag("issued")
             }
-        }
-    }
-}
-
-// MARK: - Faturas emitidas
-
-private struct FinIssuedBillsList: View {
-    let lookups: FinLookupStore
-    @Environment(SessionStore.self) private var session
-    @State private var year = 2000
-    @State private var month = 1
-    @State private var status = ""
-    @State private var query = ""
-    @State private var loader: Loader<FinBillList>?
-    @State private var ready = false
-
-    private var key: String { "\(year)-\(month)|\(status)|\(query)" }
-
-    var body: some View {
-        Group {
-            if let loader {
-                List {
-                    Section { header.padding(.horizontal, -OSpace.page).finBareRow() }
-                    rows(loader)
-                }
-                .finListStyle()
-                .refreshable { await loader.load() }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .accessibilityIdentifier("financial.faturas.visao")
+            if view == "to-bill" {
+                FinToBillListView(lookups: lookups)
             } else {
-                OLoadingView()
+                FinIssuedBills(lookups: lookups)
             }
         }
-        .task(id: key) {
-            if !ready {
-                ready = true
-                let today = session.finPerms.today
-                year = today.year
-                month = today.month
-                return
-            }
-            try? await Task.sleep(nanoseconds: 250_000_000)
-            guard !Task.isCancelled else { return }
-            let service = FinancialService(client: session.client)
-            let monthKey = String(format: "%04d-%02d", year, month)
-            let statuses = status.isEmpty ? [] : [status]
-            let q = query
-            let newLoader = Loader { try await service.bills(month: monthKey, status: statuses, q: q) }
-            loader = newLoader
-            await newLoader.load()
-        }
-        .onChange(of: ChangeFeed.shared.version(for: .financial)) { _, _ in
-            Task { await loader?.load() }
-        }
-    }
-
-    private var header: some View {
-        VStack(alignment: .leading, spacing: OSpace.md) {
-            FinMonthBar(year: $year, month: $month) {
-                let today = session.finPerms.today
-                year = today.year
-                month = today.month
-            }
-            OSearchField(text: $query, placeholder: "Pesquisar faturas", identifier: "financial.bills.search")
-            OChips(selection: $status, options: [("", "Todas"), ("OPEN", "Em aberto"), ("OVERDUE", "Vencidas"), ("PAID", "Pagas"), ("CANCELED", "Canceladas")])
-                .padding(.horizontal, -OSpace.page)
-            if let totals = loader?.value?.totals {
-                FinKPIGrid {
-                    OKPICard(title: "Valor bruto", value: BR.money(totals.gross), icon: .receipt, tone: .primary)
-                    OKPICard(title: "Valor líquido", value: BR.money(totals.net), icon: .moneyBill, tone: .primary)
-                    OKPICard(title: "Recebido", value: BR.money(totals.paid), icon: .checkCircle, tone: .success)
-                }
-            }
-        }
-        .padding(.horizontal, OSpace.page)
-        .padding(.vertical, OSpace.sm)
-    }
-
-    @ViewBuilder
-    private func rows(_ loader: Loader<FinBillList>) -> some View {
-        switch loader.state {
-        case .idle, .loading:
-            Section { OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface) }
-        case let .failed(error):
-            OErrorState(error: error) { await loader.load() }.finBareRow()
-        case let .loaded(list):
-            if list.items.isEmpty {
-                OEmptyState(icon: .receipt, title: "Nenhuma fatura neste mês", message: "Gere faturas na opção \"A faturar\".")
-                    .finBareRow()
-            } else {
-                Section {
-                    ForEach(list.items) { bill in
-                        NavigationLink {
-                            FinBillDetailView(billId: bill.id, lookups: lookups)
-                        } label: {
-                            FinBillRow(bill: bill)
-                        }
-                        .finCardRow()
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct FinBillRow: View {
-    let bill: FinBill
-
-    var body: some View {
-        HStack(spacing: OSpace.md) {
-            IconView(.receipt).foregroundStyle(Color.oTextMuted)
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Fatura nº \(bill.number)").font(.oHeadline).foregroundStyle(Color.oText)
-                Text(bill.client?.name ?? "—").font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
-                Text("Vence em \(BR.date(bill.dueDate))").font(.oFootnote).foregroundStyle(Color.oTextSubtle)
-            }
-            Spacer(minLength: OSpace.sm)
-            VStack(alignment: .trailing, spacing: 4) {
-                Text(BR.money(bill.netValue)).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText)
-                OBadge(bill.label, tone: FinTone.bill(bill.status))
-            }
-        }
-        .padding(.vertical, OSpace.md)
-        .accessibilityElement(children: .combine)
+        .background(Color.orvyaCanvas)
     }
 }
 
 // MARK: - A faturar
 
-private struct FinToBillClientsView: View {
-    let lookups: FinLookupStore
+struct FinToBillListView: View {
+    let lookups: FinLookups
     @Environment(SessionStore.self) private var session
-    @State private var query = ""
-    @State private var loader: Loader<FinToBillList>?
+    @State private var state = FinState<FinToBillList>()
+    @State private var q = ""
+
+    var body: some View {
+        List {
+            Group {
+                if let data = state.value {
+                    let rows = data.items.filter { q.isEmpty || $0.clientName.localizedCaseInsensitiveContains(q) }
+                    Section {
+                        FinKpiGrid {
+                            FinKpi(label: "Honorários", value: BR.money(data.totals.honoraries))
+                            FinKpi(label: "Despesas", value: BR.money(data.totals.expenses))
+                        }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 8, leading: OrvyaLayout.margin, bottom: 8, trailing: OrvyaLayout.margin))
+                    }
+                    if rows.isEmpty {
+                        // Com a busca, o vazio é "nenhum cliente encontrado", e não "nada a faturar".
+                        EmptyStateView(title: q.isEmpty ? "Nenhum item a faturar" : "Nenhum cliente encontrado",
+                                       message: q.isEmpty ? "Honorários e despesas ficam aqui até entrarem numa fatura." : "Ajuste a busca.", systemImage: "doc.text")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        Section("Clientes") {
+                            ForEach(rows) { r in
+                                NavigationLink {
+                                    FinToBillClientView(clientId: r.clientId, clientName: r.clientName, lookups: lookups) { Task { await load() } }
+                                } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(r.clientName).font(.orvya(.body, weight: .medium))
+                                            Text("\(r.itemsCount) \(r.itemsCount == 1 ? "item" : "itens") · honorários \(BR.money(r.honoraries)) · despesas \(BR.money(r.expenses))")
+                                                .font(.orvya(.caption)).foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        Text(BR.money(r.total)).font(.orvya(.body).monospacedDigit().weight(.semibold))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                }
+            }
+            .orvyaRowDividers()
+        }
+        .orvyaCanvas()
+        .listStyle(.insetGrouped)
+        .orvyaSearch(text: $q, prompt: "Buscar faturamentos")
+        .task { await load() }
+        .refreshable { await load() }
+        .accessibilityIdentifier("financial.afaturar")
+    }
+
+    private func load() async {
+        await state.load { try await session.finService.toBill() }
+    }
+}
+
+/// Itens a faturar de um cliente: seleção de honorários e despesas e "Gerar fatura".
+struct FinToBillClientView: View {
+    let clientId: String
+    let clientName: String
+    let lookups: FinLookups
+    var onIssued: () -> Void
+
+    @Environment(SessionStore.self) private var session
+    @State private var state = FinState<FinToBillClient>()
+    @State private var honoraries = Set<String>()
+    @State private var expenses = Set<String>()
+    @State private var generating = false
+    @State private var issued: FinBill?
 
     var body: some View {
         Group {
-            if let loader {
-                List {
-                    VStack(alignment: .leading, spacing: OSpace.md) {
-                        OSearchField(text: $query, placeholder: "Pesquisar cliente", identifier: "financial.tobill.search")
-                        if let totals = loader.value?.totals {
-                            FinKPIGrid {
-                                OKPICard(title: "Honorários", value: BR.money(totals.honoraries), icon: .moneyBill, tone: .primary)
-                                OKPICard(title: "Despesas", value: BR.money(totals.expenses), icon: .receipt, tone: .warning)
-                                OKPICard(title: "Total a faturar", value: BR.money(totals.total), icon: .handHoldingUsd, tone: .success)
+            if let d = state.value {
+                content(d)
+            } else if let error = state.error {
+                ErrorStateView(error: error) { await load() }
+            } else {
+                LoadingStateView()
+            }
+        }
+        .navigationTitle(clientName)
+        .navigationBarTitleDisplayMode(.inline)
+        .task { if state.value == nil { await load() } }
+        .sheet(isPresented: $generating) {
+            FinGenerateBillSheet(clientId: clientId, clientName: clientName, honoraryIds: Array(honoraries), expenseIds: Array(expenses)) { bill in
+                issued = bill
+                onIssued()
+                Task { await load() }
+            }
+        }
+        .navigationDestination(item: $issued) { bill in FinBillDetailView(billId: bill.id, lookups: lookups) { onIssued() } }
+    }
+
+    private func content(_ d: FinToBillClient) -> some View {
+        let honorarySum: Decimal = d.honoraries.filter { honoraries.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.value) }
+        let expenseSum: Decimal = d.expenses.filter { expenses.contains($0.id) }.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.value) }
+        let sum = honorarySum + expenseSum
+        let count = honoraries.count + expenses.count
+        let canWrite = session.finAccess.canWrite
+        return List {
+            Group {
+                if d.honoraries.isEmpty && d.expenses.isEmpty {
+                    EmptyStateView(title: "Nenhum item a faturar para este cliente", systemImage: "doc.text")
+                        .listRowBackground(Color.clear)
+                }
+                if !d.honoraries.isEmpty {
+                    Section {
+                        ForEach(d.honoraries) { h in
+                            selectableRow(selected: honoraries.contains(h.id), title: h.description, sub: [BR.date(h.dueDate), h.matter?.label ?? h.consultation?.label ?? ""],
+                                          value: h.value) { honoraries = toggled(honoraries, h.id) }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Honorários")
+                            Spacer()
+                            Button(honoraries.count == d.honoraries.count ? "Limpar" : "Todos") {
+                                honoraries = honoraries.count == d.honoraries.count ? [] : Set(d.honoraries.map(\.id))
                             }
+                            .font(.orvya(.caption))
                         }
                     }
-                    .padding(.vertical, OSpace.sm)
-                    .finBareRow()
-                    content(loader)
                 }
-                .finListStyle()
-                .refreshable { await loader.load() }
-            } else {
-                OLoadingView()
+                if !d.expenses.isEmpty {
+                    Section {
+                        ForEach(d.expenses) { e in
+                            selectableRow(selected: expenses.contains(e.id), title: e.description, sub: [BR.date(e.date), e.matter?.label ?? e.consultation?.label ?? ""],
+                                          value: e.value) { expenses = toggled(expenses, e.id) }
+                        }
+                    } header: {
+                        HStack {
+                            Text("Despesas (reembolso)")
+                            Spacer()
+                            Button(expenses.count == d.expenses.count ? "Limpar" : "Todas") {
+                                expenses = expenses.count == d.expenses.count ? [] : Set(d.expenses.map(\.id))
+                            }
+                            .font(.orvya(.caption))
+                        }
+                    }
+                }
             }
+            .orvyaRowDividers()
         }
-        .task(id: query) {
-            if loader != nil {
-                try? await Task.sleep(nanoseconds: 300_000_000)
-                guard !Task.isCancelled else { return }
+        .orvyaCanvas()
+        .listStyle(.insetGrouped)
+        // O total escolhido e "Gerar fatura" fixos embaixo, na barra das folhas (botão azul em largura total).
+        .orvyaBottomBar {
+            VStack(alignment: .leading) {
+                Text("\(count) \(count == 1 ? "item" : "itens")").font(.orvya(.caption)).foregroundStyle(.secondary)
+                Text("\(BR.money(sum)) bruto").font(.orvya(.headline).monospacedDigit())
             }
-            let service = FinancialService(client: session.client)
-            let q = query
-            let newLoader = Loader { try await service.toBill(q: q) }
-            loader = newLoader
-            await newLoader.load()
-        }
-        .onChange(of: ChangeFeed.shared.version(for: .financial)) { _, _ in
-            Task { await loader?.load() }
+            .layoutPriority(1)
+            .accessibilityElement(children: .combine)
+            .orvyaBottomBarLeading()
+            Button("Gerar fatura") { generating = true }
+                .buttonStyle(.orvyaPrimary)
+                .disabled(count == 0 || !canWrite)
+                .accessibilityIdentifier("financial.gerarFatura")
         }
     }
 
-    @ViewBuilder
-    private func content(_ loader: Loader<FinToBillList>) -> some View {
-        switch loader.state {
-        case .idle, .loading:
-            Section { OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface) }
-        case let .failed(error):
-            OErrorState(error: error) { await loader.load() }.finBareRow()
-        case let .loaded(list):
-            if list.items.isEmpty {
-                OEmptyState(icon: .checkCircle, title: "Nada a faturar", message: "Honorários e despesas a faturar aparecem aqui, agrupados por cliente.")
-                    .finBareRow()
-            } else {
-                Section {
-                    ForEach(list.items) { row in
-                        NavigationLink {
-                            FinNewBillView(clientId: row.clientId, clientName: row.clientName, lookups: lookups)
-                        } label: {
-                            OListRow(row.clientName, subtitle: "Honorários \(BR.money(row.honoraries)) · Despesas \(BR.money(row.expenses))",
-                                     detail: FinFmt.plural(row.itemsCount, "item", "itens")) {
-                                OAvatar(name: row.clientName, size: 36)
-                            } trailing: {
-                                Text(BR.money(row.total)).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText)
-                            }
-                        }
-                        .finCardRow()
-                    }
+    private func selectableRow(selected: Bool, title: String, sub: [String], value: String?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? Color.brandPrimary : Color.secondary)
+                    .imageScale(.large)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(Color.orvyaInk)
+                    Text(sub.filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
                 }
+                Spacer()
+                Text(BR.money(value)).font(.orvya(.body).monospacedDigit()).foregroundStyle(Color.orvyaInk)
             }
+        }
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func toggled(_ set: Set<String>, _ id: String) -> Set<String> {
+        var out = set
+        if out.contains(id) { out.remove(id) } else { out.insert(id) }
+        return out
+    }
+
+    private func load() async {
+        await state.load { try await session.finService.toBillClient(clientId) }
+        if let d = state.value {
+            let today = session.finAccess.today
+            honoraries = Set(d.honoraries.filter { $0.dueDate.map { $0 <= today } ?? true }.map(\.id))
+            expenses = Set(d.expenses.map(\.id))
         }
     }
 }
 
-/// Emissão da fatura de um cliente: escolha dos itens, prévia das retenções, vencimento e observações.
-private struct FinNewBillView: View {
+/// "Gerar fatura": vencimento, observações e prévia das retenções.
+struct FinGenerateBillSheet: View {
     let clientId: String
     let clientName: String
-    let lookups: FinLookupStore
+    let honoraryIds: [String]
+    let expenseIds: [String]
+    var onIssued: (FinBill) -> Void
+
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dismiss) private var dismiss
-    @State private var loader: Loader<FinToBillClient>?
-    @State private var honoraryIds: Set<String> = []
-    @State private var expenseIds: Set<String> = []
-    @State private var preview: FinBillPreview?
-    @State private var dueDate = Date()
-    @State private var notes = ""
     @State private var runner = ActionRunner()
-    @State private var selectedOnce = false
-
-    private var perms: FinPerms { session.finPerms }
-    private var selectionKey: String { honoraryIds.sorted().joined(separator: ",") + "|" + expenseIds.sorted().joined(separator: ",") }
+    @State private var dueDate = LocalDate.today.adding(days: 10)
+    @State private var notes = ""
+    @State private var preview = FinState<FinBillPreview>()
 
     var body: some View {
-        Group {
-            if let loader {
-                OAsyncContent(loader) { data in content(data) }
-            } else {
-                OLoadingView()
-            }
-        }
-        .oScreenBackground(.oCanvas)
-        .navigationTitle(clientName)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            if loader == nil {
-                let service = FinancialService(client: session.client)
-                let id = clientId
-                let newLoader = Loader { try await service.toBillClient(id) }
-                loader = newLoader
-                dueDate = perms.today.adding(days: 10).localDate
-                await newLoader.load()
-                if let data = newLoader.value, !selectedOnce {
-                    selectedOnce = true
-                    honoraryIds = Set(data.honoraries.map(\.id))
-                    expenseIds = Set(data.expenses.map(\.id))
-                }
-            }
-        }
-        .task(id: selectionKey) { await loadPreview() }
-    }
-
-    private func content(_ data: FinToBillClient) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: OSpace.lg) {
-                if let error = runner.error { OBanner(error.userMessage, tone: .danger) }
-                if !data.honoraries.isEmpty {
-                    OSectionCard("Honorários", icon: .moneyBill) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(data.honoraries.enumerated()), id: \.offset) { index, h in
-                                if index > 0 { ODivider() }
-                                FinBillItemToggle(title: h.description, subtitle: h.dueDate.map { "Vence em \(BR.date($0))" } ?? h.statusLabel,
-                                                  value: h.value, isOn: binding(h.id, in: $honoraryIds))
+        NavigationStack {
+            Form {
+                Group {
+                    FinFormError(runner: runner)
+                    Section {
+                        DatePicker("Vencimento", selection: $dueDate.finDate, displayedComponents: .date)
+                        TextField("Observações", text: $notes, prompt: Text("Aparecem na fatura impressa"), axis: .vertical)
+                            .lineLimit(2...5)
+                    } header: {
+                        Text("Cliente: \(clientName)")
+                    }
+                    Section {
+                        if let p = preview.value {
+                            FinTotalRow(label: "Honorários", value: p.honoraries)
+                            FinTotalRow(label: "Despesas (sem retenção)", value: p.expenses)
+                            FinTotalRow(label: "Valor bruto", value: p.gross, bold: true)
+                            ForEach(p.taxes.items ?? [], id: \.name) { t in
+                                FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)\(t.applied ? "" : " — não aplicada")",
+                                            value: t.applied ? t.value.raw : "0", negative: t.applied)
                             }
+                            if p.taxes.simplesNacional == true { Text("Isento de retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                            FinTotalRow(label: "Valor líquido", value: p.net, bold: true)
+                        } else if let error = preview.error {
+                            ErrorStateView(error: error) { await loadPreview() }
+                        } else {
+                            HStack { Spacer(); ProgressView(); Spacer() }
                         }
+                    } header: {
+                        Text("Resumo da fatura")
+                    } footer: {
+                        Text("Gera um lançamento \"A receber\" na conta padrão.")
                     }
                 }
-                if !data.expenses.isEmpty {
-                    OSectionCard("Despesas", icon: .receipt) {
-                        VStack(spacing: 0) {
-                            ForEach(Array(data.expenses.enumerated()), id: \.offset) { index, e in
-                                if index > 0 { ODivider() }
-                                FinBillItemToggle(title: e.description, subtitle: "\(e.isAdvance ? "Adiantamento" : "Despesa") · \(BR.date(e.date))",
-                                                  value: e.value, isOn: binding(e.id, in: $expenseIds))
-                            }
-                        }
-                    }
-                }
-                if let preview { previewCard(preview) }
-                OSectionCard("Fatura", icon: .calendar) {
-                    VStack(alignment: .leading, spacing: OSpace.md) {
-                        ODateField("Vencimento", date: $dueDate, required: true, error: runner.message(for: "dueDate"))
-                        OTextArea("Observações", text: $notes, placeholder: "Aparecem no PDF da fatura", minHeight: 72)
-                    }
-                }
-                if perms.canWrite {
-                    OButton("Gerar fatura", icon: .receipt, fullWidth: true, isLoading: runner.isRunning) { Task { await create() } }
-                        .disabled(honoraryIds.isEmpty && expenseIds.isEmpty)
-                        .accessibilityIdentifier("financial.bill.create")
-                }
+                .orvyaRowDividers()
             }
-            .padding(OSpace.page)
-            .oReadableWidth()
-        }
-    }
-
-    private func previewCard(_ p: FinBillPreview) -> some View {
-        OSectionCard("Resumo", icon: .calculator) {
-            VStack(spacing: 0) {
-                FinTotalLine(label: "Honorários", value: BR.money(p.honoraries))
-                FinTotalLine(label: "Despesas", value: BR.money(p.expenses))
-                FinTotalLine(label: "Valor bruto", value: BR.money(p.gross))
-                ForEach(Array((p.taxes.items ?? []).enumerated()), id: \.offset) { _, tax in
-                    if tax.applied {
-                        FinTotalLine(label: "\(tax.name) (\(FinFmt.percent(tax.pct.double)))", value: "− " + BR.money(tax.value.double), color: .oDangerText)
-                    }
-                }
-                ODivider()
-                FinTotalLine(label: "Valor líquido", value: BR.money(p.net), bold: true)
+            .orvyaCanvas()
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Gerar fatura")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(runner.isRunning) }.orvyaHeaderTint() }
+            }
+            .orvyaBottomAction("Gerar fatura", isEnabled: preview.value != nil, isLoading: runner.isRunning, identifier: "financial.salvar") {
+                Task { await create() }
+            }
+            .task {
+                dueDate = session.finAccess.today.adding(days: 10)
+                await loadPreview()
             }
         }
-    }
-
-    private func binding(_ id: String, in set: Binding<Set<String>>) -> Binding<Bool> {
-        Binding(get: { set.wrappedValue.contains(id) }, set: { on in
-            if on { set.wrappedValue.insert(id) } else { set.wrappedValue.remove(id) }
-        })
     }
 
     private func loadPreview() async {
-        guard selectedOnce, !(honoraryIds.isEmpty && expenseIds.isEmpty) else { preview = nil; return }
-        let service = FinancialService(client: session.client)
-        preview = try? await service.previewBill(clientId: clientId, honoraryIds: Array(honoraryIds), expenseIds: Array(expenseIds))
+        await preview.load { try await session.finService.previewBill(clientId: clientId, honoraryIds: honoraryIds, expenseIds: expenseIds) }
     }
 
     private func create() async {
-        let service = FinancialService(client: session.client)
-        let id = clientId
-        let honoraries = Array(honoraryIds)
-        let expenses = Array(expenseIds)
-        let day = dueDate.finLocal
-        let text = notes
+        let svc = session.finService
         var bill: FinBill?
         let ok = await runner.run { _ in
-            bill = try await service.createBill(clientId: id, honoraryIds: honoraries, expenseIds: expenses, dueDate: day, notes: text)
+            bill = try await svc.createBill(clientId: clientId, honoraryIds: honoraryIds, expenseIds: expenseIds, dueDate: dueDate, notes: notes)
         }
         guard ok, let bill else { return }
         toasts.success("Fatura nº \(bill.number) gerada.")
-        ChangeFeed.shared.bump(.financial)
         dismiss()
+        onIssued(bill)
     }
 }
 
-private struct FinBillItemToggle: View {
-    let title: String
-    let subtitle: String
+struct FinTotalRow: View {
+    let label: String
     let value: String?
-    @Binding var isOn: Bool
+    var bold = false
+    var negative = false
 
     var body: some View {
-        Button { isOn.toggle() } label: {
-            HStack(spacing: OSpace.md) {
-                IconView(isOn ? .checkSquare : .square, size: 20).foregroundStyle(isOn ? Color.oPrimary : Color.oTextMuted)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.oCallout).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
-                    Text(subtitle).font(.oFootnote).foregroundStyle(Color.oTextMuted)
-                }
-                Spacer(minLength: OSpace.sm)
-                Text(BR.money(value)).font(.oCallout).monospacedDigit().foregroundStyle(Color.oText)
-            }
-            .padding(.vertical, OSpace.sm)
-            .contentShape(Rectangle())
+        HStack {
+            Text(label).font(.orvya(.body, weight: bold ? .semibold : .regular))
+            Spacer()
+            Text((negative ? "− " : "") + BR.money(value)).font(.orvya(.body, weight: bold ? .semibold : .regular).monospacedDigit())
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityElement(children: .combine)
     }
 }
 
-// MARK: - Detalhe da fatura
+// MARK: - Faturas emitidas
 
-private enum FinBillSheet: Identifiable {
-    case pay, emitCharge
-    var id: Int { hashValue }
-}
-
-struct FinBillDetailView: View {
-    let billId: String
-    let lookups: FinLookupStore
+struct FinIssuedBills: View {
+    let lookups: FinLookups
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
-    @State private var loader: Loader<FinBill>?
-    @State private var charge: FinChargeResult?
-    @State private var sheet: FinBillSheet?
+    @State private var year: Int
+    @State private var month: Int
+    @State private var status = ""
+    @State private var q = ""
+    @State private var state = FinState<FinBillList>()
+    @State private var editMode: EditMode = .inactive
+    @State private var selection = Set<String>()
+    @State private var bulkPaying = false
+    @State private var confirmReopen = false
+    @State private var confirmCancel = false
+    @State private var paying: FinBill?
+    @State private var files: FinFilesSheet?
+    @State private var previewer = FilePreviewer()
+    @State private var running = false
+
+    init(lookups: FinLookups) {
+        self.lookups = lookups
+        let today = LocalDate(Date(), timeZone: .saoPaulo)
+        _year = State(initialValue: today.year)
+        _month = State(initialValue: today.month)
+    }
+
+    private var key: String { "\(year)-\(month)-\(status)" }
+
+    var body: some View {
+        List(selection: $selection) {
+            Group {
+                Section {
+                    FinMonthNav(year: $year, month: $month)
+                    if let t = state.value {
+                        Text("\(t.count) \(t.count == 1 ? "fatura" : "faturas") · \(BR.money(t.totals.net)) líquido · \(BR.money(t.totals.paid)) pago")
+                            .font(.orvya(.footnote)).foregroundStyle(.secondary)
+                    }
+                }
+                .selectionDisabled()
+                if state.value != nil {
+                    let rows = visibleBills
+                    if rows.isEmpty {
+                        // Com a busca ou a situação, o vazio é "nenhuma encontrada", e não "nenhuma emitida no mês".
+                        let filtered = !q.isEmpty || !status.isEmpty
+                        EmptyStateView(title: filtered ? "Nenhuma fatura encontrada" : "Nenhuma fatura emitida neste mês",
+                                       message: filtered ? "Ajuste a busca ou a situação." : "Gere faturas a partir da aba A faturar.", systemImage: "doc.text")
+                            .listRowBackground(Color.clear)
+                            .selectionDisabled()
+                    }
+                    ForEach(rows) { b in
+                        NavigationLink {
+                            FinBillDetailView(billId: b.id, lookups: lookups) { Task { await load() } }
+                        } label: {
+                            FinBillRow(bill: b)
+                        }
+                        .tag(b.id)
+                        .contextMenu { rowMenu(b) }
+                        .swipeActions {
+                            if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
+                                Button { paying = b } label: { Label("Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
+                            }
+                        }
+                    }
+                } else if let error = state.error {
+                    ErrorStateView(error: error) { await load() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                } else {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                        .listRowBackground(Color.clear)
+                        .selectionDisabled()
+                }
+            }
+            .orvyaRowDividers()
+        }
+        .orvyaCanvas()
+        .listStyle(.insetGrouped)
+        .accessibilityIdentifier("financial.faturas")
+        .environment(\.editMode, $editMode)
+        .orvyaSearch(text: $q, prompt: "Buscar faturas")
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) { Group {
+                if editMode.isEditing {
+                    Button("OK") {
+                        editMode = .inactive
+                        selection = []
+                    }
+                    .accessibilityIdentifier("financial.faturas.selecaoFim")
+                } else {
+                    // Sem o filtro de situação (saiu do Financeiro em 30/11/2026, decisão do dono do produto).
+                    if !visibleBills.isEmpty {
+                        Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
+                            .accessibilityIdentifier("financial.faturas.selecionar")
+                    }
+                }
+            }.orvyaHeaderTint() }
+        }
+        .orvyaBottomInset { if editMode.isEditing { bulkBar } }
+        .task(id: key) { await load() }
+        .refreshable { await load() }
+        .filePreview(previewer)
+        .sheet(item: $files) { $0 }
+        .sheet(item: $paying) { b in
+            FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar pagamento", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+                await markPaid(b, date: date, accountId: accountId)
+            }
+        }
+        .sheet(isPresented: $bulkPaying) {
+            FinSettleSheet(title: "Marcar como pagas", confirmLabel: "Confirmar pagamentos", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
+                Task { await bulk(.paid(date, accountId)) }
+                return true
+            }
+        }
+        .confirmationDialog("Desfazer pagamentos?", isPresented: $confirmReopen, titleVisibility: .visible) {
+            Button("Desfazer pagamentos") { Task { await bulk(.reopen) } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { Text("As faturas voltarão a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.") }
+        .confirmationDialog("Cancelar faturas?", isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button("Cancelar faturas", role: .destructive) { Task { await bulk(.cancel) } }
+            Button("Voltar", role: .cancel) {}
+        } message: { Text("Os itens voltarão para A faturar e os lançamentos a receber serão excluídos. Os números das faturas não serão reutilizados.") }
+    }
+
+    @ViewBuilder
+    private func rowMenu(_ b: FinBill) -> some View {
+        Button { Task { await previewer.open({ try await session.finService.billPDF(b.id, layout: "grouped", number: b.number) }, toasts: toasts) } } label: {
+            Label("Imprimir agrupada", systemImage: "printer")
+        }
+        Button { Task { await previewer.open({ try await session.finService.billPDF(b.id, layout: "separated", number: b.number) }, toasts: toasts) } } label: {
+            Label("Imprimir separada", systemImage: "printer")
+        }
+        if session.finAccess.canWrite && b.isOpen && b.chargeExternalId == nil {
+            Button { paying = b } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
+        }
+    }
+
+    private var bulkBar: some View {
+        // "Selecionar todas" pega só as faturas visíveis: com a busca, as escondidas não entram nas ações em lote.
+        let visible = Set(visibleBills.map(\.id))
+        let allSelected = !visible.isEmpty && visible.isSubset(of: selection)
+        return SelectionBottomBar {
+            Button(allSelected ? "Limpar seleção" : "Selecionar todas") {
+                selection = allSelected ? [] : visible
+            }
+            .disabled(visible.isEmpty)
+            Spacer()
+            Menu {
+                Button { Task { await downloadPDFs("grouped") } } label: { Label("Baixar faturas agrupadas", systemImage: "arrow.down.doc") }
+                Button { Task { await downloadPDFs("separated") } } label: { Label("Baixar faturas separadas", systemImage: "arrow.down.doc") }
+                if session.finAccess.canWrite {
+                    Button { bulkPaying = true } label: { Label("Marcar como pagas", systemImage: OrvyaIcon.complete) }
+                    Button { confirmReopen = true } label: { Label("Desfazer pagamentos", systemImage: OrvyaIcon.reopen) }
+                    Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar faturas", systemImage: "xmark") }
+                }
+            } label: {
+                Label("Ações (\(selectedBills.count))", systemImage: OrvyaIcon.more)
+            }
+            .disabled(selectedBills.isEmpty || running)
+        }
+    }
+
+    private func load() async {
+        let m = String(format: "%04d-%02d", year, month)
+        let st = status.isEmpty ? [] : [status]
+        await state.load { try await session.finService.bills(month: m, status: st) }
+        selection = []
+    }
+
+    private func markPaid(_ b: FinBill, date: LocalDate, accountId: String?) async -> Bool {
+        do {
+            _ = try await session.finService.markBillPaid(b.id, date: date, accountId: accountId)
+            toasts.success("Fatura marcada como paga.")
+            await load()
+            return true
+        } catch {
+            toasts.error(error)
+            return false
+        }
+    }
+
+    /// Faturas do mês que passam pela busca (cliente ou número).
+    private var visibleBills: [FinBill] {
+        (state.value?.items ?? []).filter { q.isEmpty || ($0.client?.name ?? "").localizedCaseInsensitiveContains(q) || String($0.number) == q.trimmingCharacters(in: .whitespaces) }
+    }
+
+    /// Faturas marcadas e visíveis: as ações em lote não alcançam as que a busca esconde.
+    private var selectedBills: [FinBill] { visibleBills.filter { selection.contains($0.id) } }
+
+    private func downloadPDFs(_ layout: String) async {
+        running = true
+        defer { running = false }
+        var urls: [URL] = []
+        for b in selectedBills {
+            do {
+                let file = try await session.finService.billPDF(b.id, layout: layout, number: b.number)
+                urls.append(try TemporaryFiles.write(file))
+            } catch {
+                toasts.error(error)
+            }
+        }
+        if !urls.isEmpty { files = FinFilesSheet(title: "Faturas", urls: urls) }
+    }
+
+    private enum Bulk { case paid(LocalDate, String?), reopen, cancel }
+
+    private func bulk(_ action: Bulk) async {
+        let rows: [FinBill]
+        switch action {
+        case .paid: rows = selectedBills.filter { $0.isOpen && $0.chargeExternalId == nil }
+        case .reopen: rows = selectedBills.filter { $0.status == "PAID" }
+        case .cancel: rows = selectedBills.filter(\.isOpen)
+        }
+        guard !rows.isEmpty else {
+            toasts.error("Nenhuma das faturas selecionadas aceita esta ação.")
+            return
+        }
+        running = true
+        defer { running = false }
+        var ok = 0
+        var firstError: Error?
+        for b in rows {
+            do {
+                switch action {
+                case let .paid(date, accountId): _ = try await session.finService.markBillPaid(b.id, date: date, accountId: accountId)
+                case .reopen: _ = try await session.finService.reopenBill(b.id)
+                case .cancel: _ = try await session.finService.cancelBill(b.id)
+                }
+                ok += 1
+            } catch {
+                firstError = firstError ?? error
+            }
+        }
+        if ok == rows.count {
+            toasts.success(ok == 1 ? "1 fatura processada." : "\(ok) faturas processadas.")
+        } else {
+            toasts.error("\(ok) de \(rows.count) faturas processadas. \((firstError as? APIError)?.userMessage ?? "")")
+        }
+        editMode = .inactive
+        await load()
+    }
+}
+
+struct FinBillRow: View {
+    let bill: FinBill
+
+    private var dates: String {
+        var s = "Vencimento " + BR.date(bill.dueDate)
+        if let paid = bill.paidAt { s += " · pago em " + BR.date(paid) }
+        return s
+    }
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Nº \(bill.number) · \(bill.client?.name ?? "")").font(.orvya(.body, weight: .medium)).lineLimit(2)
+                Text(dates).font(.orvya(.caption)).foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    StatusBadge(text: bill.label, tone: .finBill(bill.status))
+                    if let cs = bill.chargeStatus { StatusBadge(text: "Cobrança: \(FinChargeLabels.status(cs))", tone: .info) }
+                }
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(BR.money(bill.netValue)).font(.orvya(.body).monospacedDigit().weight(.semibold))
+                if Decimal(finAPI: bill.netValue) != Decimal(finAPI: bill.grossValue) {
+                    Text("bruto \(BR.money(bill.grossValue))").font(.orvya(.caption2)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Detalhe da fatura: itens, retenções, cobrança e ações (pagar, desfazer, cancelar, emitir boleto/Pix, PDF).
+struct FinBillDetailView: View {
+    let billId: String
+    let lookups: FinLookups
+    var onChange: () -> Void = {}
+
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var state = FinState<FinBill>()
+    @State private var paying = false
     @State private var confirmCancel = false
     @State private var confirmReopen = false
-    @State private var confirmCancelCharge = false
+    @State private var emitted: FinChargeResult?
     @State private var previewer = FilePreviewer()
-
-    private var perms: FinPerms { session.finPerms }
-    private var service: FinancialService { FinancialService(client: session.client) }
+    @State private var running = false
 
     var body: some View {
         Group {
-            if let loader {
-                OAsyncContent(loader) { bill in content(bill) }
+            if let b = state.value {
+                content(b)
+            } else if let error = state.error {
+                ErrorStateView(error: error) { await load() }
             } else {
-                OLoadingView()
+                LoadingStateView()
             }
         }
-        .oScreenBackground(.oCanvas)
-        .navigationTitle(loader?.value.map { "Fatura nº \($0.number)" } ?? "Fatura")
+        .navigationTitle(state.value.map { "Fatura nº \($0.number)" } ?? "Fatura")
         .navigationBarTitleDisplayMode(.inline)
+        .task { await load() }
+        .refreshable { await load() }
         .filePreview(previewer)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if let bill = loader?.value { actionsMenu(bill) }
+            ToolbarItem(placement: .topBarTrailing) { Group {
+                Menu {
+                    Button("Agrupada") { printPDF("grouped") }
+                    Button("Separada") { printPDF("separated") }
+                } label: { Label("Imprimir", systemImage: "printer") }
+                    .disabled(state.value == nil)
+                    .accessibilityIdentifier("financial.imprimir")
+            }.orvyaHeaderTint() }
+        }
+        .sheet(isPresented: $paying) {
+            if let b = state.value {
+                FinSettleSheet(title: "Marcar como paga", confirmLabel: "Confirmar pagamento", defaultAccountId: b.entry?.accountId, accounts: lookups.activeAccounts) { date, accountId in
+                    await act("mark-paid") { try await session.finService.markBillPaid(billId, date: date, accountId: accountId) }
+                }
             }
         }
-        .task {
-            if loader == nil {
-                let service = self.service
-                let id = billId
-                let newLoader = Loader { try await service.bill(id) }
-                loader = newLoader
-                await newLoader.load()
-            }
-            await loadCharge()
-        }
-        .sheet(item: $sheet) { item in sheetContent(item) }
-        .confirmationDialog("Cancelar fatura?", isPresented: $confirmCancel, titleVisibility: .visible) {
-            Button("Cancelar fatura", role: .destructive) { Task { await run("Fatura cancelada.") { try await $0.cancelBill(billId) } } }
+        .sheet(item: $emitted) { FinChargeResultSheet(charge: $0) }
+        .confirmationDialog(state.value.map { "Cancelar a fatura nº \($0.number)?" } ?? "Cancelar a fatura?", isPresented: $confirmCancel, titleVisibility: .visible) {
+            Button("Cancelar fatura", role: .destructive) { Task { _ = await act("cancel") { try await session.finService.cancelBill(billId) } } }
             Button("Voltar", role: .cancel) {}
-        } message: { Text("Os honorários e despesas voltam a ficar a faturar.") }
-        .confirmationDialog("Reabrir fatura?", isPresented: $confirmReopen, titleVisibility: .visible) {
-            Button("Reabrir fatura") { Task { await run("Fatura reaberta.") { try await $0.reopenBill(billId) } } }
-            Button("Voltar", role: .cancel) {}
-        } message: { Text("A baixa da fatura é desfeita e ela volta a ficar em aberto.") }
-        .confirmationDialog("Cancelar cobrança?", isPresented: $confirmCancelCharge, titleVisibility: .visible) {
-            Button("Cancelar cobrança", role: .destructive) { Task { await cancelCharge() } }
-            Button("Voltar", role: .cancel) {}
-        }
+        } message: { Text("Os itens voltam para \"A faturar\" e o lançamento a receber é excluído. O número não será reutilizado.") }
+        .confirmationDialog(state.value.map { "Desfazer pagamento da fatura nº \($0.number)?" } ?? "Desfazer pagamento?", isPresented: $confirmReopen, titleVisibility: .visible) {
+            Button("Desfazer pagamento") { Task { _ = await act("reopen") { try await session.finService.reopenBill(billId) } } }
+            Button("Cancelar", role: .cancel) {}
+        } message: { Text("A fatura voltará a ficar em aberto. Pagamentos no provedor precisam ser tratados no fluxo de estorno.") }
     }
 
-    private func content(_ bill: FinBill) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: OSpace.lg) {
-                VStack(alignment: .leading, spacing: OSpace.md) {
-                    FinDetailHeader(title: bill.client?.name ?? "Fatura", value: BR.money(bill.netValue), subtitle: "Fatura nº \(bill.number)") {
-                        OBadge(bill.label, tone: FinTone.bill(bill.status))
+    private func content(_ b: FinBill) -> some View {
+        let canWrite = session.finAccess.canWrite
+        return List {
+            Group {
+                Section {
+                    LabeledContent("Situação") { StatusBadge(text: b.label, tone: .finBill(b.status)) }
+                    InfoRow(label: "Cliente", value: b.client?.name)
+                    InfoRow(label: "Emissão", value: BR.date(b.issueDate))
+                    InfoRow(label: "Vencimento", value: BR.date(b.dueDate))
+                    InfoRow(label: "Pagamento", value: b.paidAt.map { BR.date($0) } ?? "—")
+                    InfoRow(label: "Conta", value: b.entry?.account?.name ?? lookups.account(b.entry?.accountId)?.name ?? "—")
+                }
+                Section("Itens da fatura") {
+                    let items = FinBillItemRow.rows(b)
+                    if items.isEmpty {
+                        Text("Os itens desta fatura foram devolvidos para A faturar").foregroundStyle(.secondary)
                     }
-                    FinQuickActionsRow {
-                        FinQuickAction(title: "PDF", icon: .filePdf) { Task { await pdf(bill, layout: "grouped") } }
-                        if perms.canWrite && bill.isOpen {
-                            FinQuickAction(title: "Paga", icon: .check) { sheet = .pay }
-                            if (charge ?? bill.charge) == nil {
-                                FinQuickAction(title: "Cobrança", icon: .qrcode) { sheet = .emitCharge }
+                    ForEach(items) { it in
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(it.description)
+                                Text([it.type, it.date, it.matter].filter { !$0.isEmpty }.joined(separator: " · ")).font(.orvya(.caption)).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Text(BR.money(it.value)).font(.orvya(.body).monospacedDigit())
+                        }
+                    }
+                }
+                Section("Totais") {
+                    FinTotalRow(label: "Valor bruto", value: b.grossValue, bold: true)
+                    ForEach((b.taxes?.items ?? []).filter(\.applied), id: \.name) { t in
+                        FinTotalRow(label: "Retenção \(t.name) (\(t.pct.raw.replacingOccurrences(of: ".", with: ","))%)", value: t.value.raw, negative: true)
+                    }
+                    if b.taxes?.simplesNacional == true { Text("Sem retenções (Simples Nacional)").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                    FinTotalRow(label: "Valor líquido", value: b.netValue, bold: true)
+                }
+                if let notes = b.notes, !notes.isEmpty {
+                    Section("Observações") { Text(notes) }
+                }
+                if let c = b.charge { FinChargeInfoSection(charge: c) }
+                if b.isOpen && b.charge == nil, let acc = b.entry?.account, acc.chargeEnabled != true {
+                    Section { Text("Credencie a conta \"\(acc.name)\" em Configurações › Contas para emitir boleto/Pix.").font(.orvya(.footnote)).foregroundStyle(.secondary) }
+                }
+                if canWrite {
+                    Section {
+                        if b.isOpen {
+                            Button { paying = true } label: { Label("Marcar como paga", systemImage: OrvyaIcon.complete) }
+                                .accessibilityIdentifier("financial.fatura.pagar")
+                            if b.charge == nil {
+                                Button { Task { await emit() } } label: { Label("Emitir boleto/Pix", systemImage: "qrcode") }
+                                    .disabled(running)
+                                    .accessibilityIdentifier("financial.fatura.boleto")
                             }
                         }
-                    }
-                }
-                .oCard()
-                OSectionCard("Dados da fatura", icon: .receipt) {
-                    VStack(alignment: .leading, spacing: OSpace.md) {
-                        NavigationLink(value: AppRoute.contact(id: bill.clientId)) {
-                            FinLinkRow(label: "Cliente", value: bill.client?.name ?? "Cliente", icon: .user)
+                        if b.status == "PAID" {
+                            Button { confirmReopen = true } label: { Label("Desfazer pagamento", systemImage: OrvyaIcon.reopen) }
                         }
-                        .buttonStyle(.plain)
-                        OInfoRow("Emissão", BR.date(bill.issueDate), icon: .calendar)
-                        OInfoRow("Vencimento", BR.date(bill.dueDate), icon: .clock)
-                        if let paid = bill.paidAt { OInfoRow("Pagamento", BR.date(paid), icon: .calendarCheck) }
-                        if let notes = bill.notes, !notes.isEmpty { OInfoRow("Observações", notes, icon: .commentAlt) }
-                        if let entryId = bill.entryId {
-                            NavigationLink(value: AppRoute.financialEntry(id: entryId)) {
-                                FinLinkRow(label: "Lançamento", value: "Abrir o lançamento da fatura", icon: .exchange)
-                            }
-                            .buttonStyle(.plain)
+                        if b.isOpen {
+                            Button(role: .destructive) { confirmCancel = true } label: { DestructiveLabel("Cancelar fatura", systemImage: "xmark") }
+                                .accessibilityIdentifier("financial.fatura.cancelar")
                         }
                     }
                 }
-                totalsCard(bill)
-                itemsCard(bill)
-                if let current = charge ?? bill.charge {
-                    FinChargeResultCard(charge: current, onCancel: perms.canWrite && bill.isOpen ? { confirmCancelCharge = true } : nil)
-                }
             }
-            .padding(OSpace.page)
-            .oReadableWidth()
+            .orvyaRowDividers()
         }
-        .refreshable {
-            await loader?.load()
-            await loadCharge()
-        }
+        .orvyaCanvas()
+        .listStyle(.insetGrouped)
+        .accessibilityIdentifier("financial.fatura.detalhe")
     }
 
-    private func totalsCard(_ bill: FinBill) -> some View {
-        OSectionCard("Valores", icon: .calculator) {
-            VStack(spacing: 0) {
-                FinTotalLine(label: "Valor bruto", value: BR.money(bill.grossValue))
-                ForEach(Array((bill.taxes?.items ?? []).enumerated()), id: \.offset) { _, tax in
-                    if tax.applied {
-                        FinTotalLine(label: "\(tax.name) (\(FinFmt.percent(tax.pct.double)))", value: "− " + BR.money(tax.value.double), color: .oDangerText)
-                    }
-                }
-                if bill.taxes?.simplesNacional == true {
-                    Text("Optante pelo Simples Nacional: sem retenções.").font(.oFootnote).foregroundStyle(Color.oTextMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 4)
-                }
-                ODivider()
-                FinTotalLine(label: "Valor líquido", value: BR.money(bill.netValue), bold: true)
-            }
-        }
+    private func load() async {
+        await state.load { try await session.finService.bill(billId) }
     }
 
-    @ViewBuilder
-    private func itemsCard(_ bill: FinBill) -> some View {
-        let honoraries = bill.honoraries ?? []
-        let expenses = bill.expenses ?? []
-        if !honoraries.isEmpty || !expenses.isEmpty {
-            OSectionCard("Itens", icon: .listUl) {
-                VStack(spacing: 0) {
-                    ForEach(Array(honoraries.enumerated()), id: \.offset) { index, h in
-                        if index > 0 { ODivider() }
-                        FinTotalLine(label: h.description, value: BR.money(h.value))
-                    }
-                    if !honoraries.isEmpty && !expenses.isEmpty { ODivider() }
-                    ForEach(Array(expenses.enumerated()), id: \.offset) { index, e in
-                        if index > 0 { ODivider() }
-                        FinTotalLine(label: "\(e.description) · \(BR.date(e.date))", value: BR.money(e.value))
-                    }
-                }
-            }
-        }
+    private func printPDF(_ layout: String) {
+        let number = state.value?.number
+        Task { await previewer.open({ try await session.finService.billPDF(billId, layout: layout, number: number) }, toasts: toasts) }
     }
 
-    private func actionsMenu(_ bill: FinBill) -> some View {
-        Menu {
-            Button { Task { await pdf(bill, layout: "grouped") } } label: { Label("Baixar PDF", icon: .filePdf) }
-            Button { Task { await pdf(bill, layout: "separated") } } label: { Label("PDF com itens separados", icon: .fileAlt) }
-            if perms.canWrite {
-                if bill.isOpen {
-                    Button { sheet = .pay } label: { Label("Marcar como paga", icon: .check) }
-                    if (charge ?? bill.charge) == nil {
-                        Button { sheet = .emitCharge } label: { Label("Emitir cobrança", icon: .qrcode) }
-                    }
-                    Button(role: .destructive) { confirmCancel = true } label: { Label("Cancelar fatura", icon: .ban) }
-                } else if bill.status == "PAID" {
-                    Button { confirmReopen = true } label: { Label("Reabrir fatura", icon: .undo) }
-                }
-            }
-        } label: {
-            IconView(.ellipsisV, size: 20)
-        }
-        .accessibilityLabel("Ações da fatura")
-        .accessibilityIdentifier("financial.bill.actions")
-    }
-
-    @ViewBuilder
-    private func sheetContent(_ item: FinBillSheet) -> some View {
-        switch item {
-        case .pay:
-            if let bill = loader?.value {
-                FinBillPaySheet(bill: bill, lookups: lookups) { updated in loader?.set(updated) }
-            }
-        case .emitCharge:
-            FinEmitChargeSheet(defaultDueDate: max(loader?.value?.dueDate ?? perms.today, perms.today)) { billingType, dueDate, notify in
-                let service = FinancialService(client: session.client)
-                charge = try await service.chargeBill(billId, billingType: billingType, dueDate: dueDate, notifyClient: notify)
-                await loader?.load()
-            }
-        }
-    }
-
-    private func loadCharge() async {
-        guard loader?.value?.chargeExternalId != nil else { return }
-        if let result = try? await service.billCharge(billId) { charge = result }
-    }
-
-    private func run(_ message: String, _ action: (FinancialService) async throws -> FinBill) async {
+    @discardableResult
+    private func act(_ path: String, _ call: () async throws -> FinBill) async -> Bool {
+        running = true
+        defer { running = false }
         do {
-            loader?.set(try await action(service))
-            toasts.success(message)
-            ChangeFeed.shared.bump(.financial)
+            state.set(try await call())
+            toasts.success(path == "mark-paid" ? "Fatura marcada como paga." : path == "cancel" ? "Fatura cancelada. Os itens voltaram para \"A faturar\"." : "Pagamento desfeito.")
+            onChange()
+            return true
+        } catch {
+            toasts.error(error)
+            return false
+        }
+    }
+
+    private func emit() async {
+        running = true
+        defer { running = false }
+        do {
+            emitted = try await session.finService.chargeBill(billId, billingType: "UNDEFINED")
+            toasts.success("Cobrança emitida.")
+            await load()
+            onChange()
         } catch {
             toasts.error(error)
         }
-    }
-
-    private func cancelCharge() async {
-        do {
-            try await service.cancelBillCharge(billId)
-            charge = nil
-            await loader?.load()
-            toasts.success("Cobrança cancelada.")
-            ChangeFeed.shared.bump(.charges)
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private func pdf(_ bill: FinBill, layout: String) async {
-        let service = self.service
-        let id = bill.id
-        let number = bill.number
-        await previewer.open({ try await service.billPDF(id, layout: layout, number: number) }, toasts: toasts)
     }
 }
 
-/// Baixa da fatura: data e conta.
-private struct FinBillPaySheet: View {
-    let bill: FinBill
-    let lookups: FinLookupStore
-    var onDone: (FinBill) -> Void
-    @Environment(SessionStore.self) private var session
-    @Environment(ToastCenter.self) private var toasts
-    @Environment(\.dismiss) private var dismiss
-    @State private var runner = ActionRunner()
-    @State private var date = Date()
-    @State private var accountId = ""
-    @State private var ready = false
+/// Linha de item da fatura (honorário ou despesa).
+struct FinBillItemRow: Identifiable {
+    let id: String
+    let type: String
+    let date: String
+    let description: String
+    let matter: String
+    let value: String?
 
-    var body: some View {
-        OFormSheet("Marcar como paga", confirmTitle: "Confirmar", isSaving: runner.isRunning, canConfirm: !accountId.isEmpty,
-                   error: runner.error?.userMessage) {
-            Task { await save() }
-        } content: {
-            Text("Fatura nº \(bill.number) · \(BR.money(bill.netValue))").font(.oHeadline).foregroundStyle(Color.oText)
-            ODateField("Paga em", date: $date, required: true, error: runner.message(for: "date"))
-            OSelectField("Conta", selection: $accountId, options: lookups.accountOptions(current: accountId), required: true,
-                         error: runner.message(for: "accountId"))
+    static func rows(_ b: FinBill) -> [FinBillItemRow] {
+        var out: [FinBillItemRow] = []
+        for h in b.honoraries ?? [] {
+            out.append(FinBillItemRow(id: h.id, type: "Honorário", date: BR.date(h.dueDate), description: h.description, matter: h.matter?.label ?? "", value: h.value))
         }
-        .onAppear {
-            guard !ready else { return }
-            ready = true
-            date = session.finPerms.today.localDate
-            accountId = bill.entry?.accountId ?? lookups.defaultAccount?.id ?? ""
+        for e in b.expenses ?? [] {
+            out.append(FinBillItemRow(id: e.id, type: "Despesa", date: BR.date(e.date), description: e.description, matter: e.matter?.label ?? "", value: e.value))
         }
-    }
-
-    private func save() async {
-        let service = FinancialService(client: session.client)
-        let id = bill.id
-        let day = date.finLocal
-        let account = accountId
-        var updated: FinBill?
-        let ok = await runner.run { _ in updated = try await service.markBillPaid(id, date: day, accountId: account) }
-        guard ok, let updated else { return }
-        toasts.success("Fatura marcada como paga.")
-        ChangeFeed.shared.bump(.financial)
-        onDone(updated)
-        dismiss()
+        return out
     }
 }
