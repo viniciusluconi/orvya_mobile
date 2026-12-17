@@ -2,11 +2,10 @@ import Observation
 import OrvyaKit
 import SwiftUI
 
-/// Ações em lote sobre as atividades selecionadas (`ActivityBulk` do web): cada item vai ao mesmo endpoint da ação
-/// individual, um por vez, com o progresso e o "Desfazer" depois de excluir.
+/// Ações em lote sobre as atividades selecionadas: cada item vai ao mesmo endpoint da ação individual (`ActivityBulk` do web).
 @MainActor
 @Observable
-final class ActsBulkCenter {
+final class ActivityBulkCenter {
     enum Action: String, Identifiable {
         case priority, responsible, reschedule
         var id: String { rawValue }
@@ -25,10 +24,10 @@ final class ActsBulkCenter {
         var ineligible = 0
         var reason = ""
 
-        func note() -> String {
+        func note(_ verb: (Int) -> String) -> String {
             var parts: [String] = []
-            if denied > 0 { parts.append(" \(ActsText.plural(denied)) sem permissão \(denied == 1 ? "não foi alterada" : "não foram alteradas").") }
-            if ineligible > 0 { parts.append(" \(ActsText.plural(ineligible)) \(ineligible == 1 ? "não foi alterada" : "não foram alteradas"): \(reason).") }
+            if denied > 0 { parts.append(" \(ActivityText.plural(denied)) sem permissão para esta ação \(verb(denied)).") }
+            if ineligible > 0 { parts.append(" \(ActivityText.plural(ineligible)) \(verb(ineligible)): \(reason).") }
             return parts.joined()
         }
     }
@@ -51,20 +50,19 @@ final class ActsBulkCenter {
     private(set) var running = false
     private(set) var progress = ""
 
+    nonisolated static func notChanged(_ n: Int) -> String { n == 1 ? "não foi alterada" : "não foram alteradas" }
+
     /// Separa as atividades em que a ação se aplica das que não se aplicam e das sem permissão.
-    func pick(_ chosen: [Activity], session: SessionStore, fits: (Activity) -> Bool, reason: String,
-              allowed: (ActivityPermissions) -> Bool) -> ([Activity], Skip) {
+    func pick(_ chosen: [Activity], session: SessionStore, fits: (Activity) -> Bool, reason: String, allowed: (ActivityPermissions) -> Bool) -> ([Activity], Skip) {
         let eligible = chosen.filter(fits)
-        let rows = eligible.filter { allowed(ActsPerms.of($0, session)) }
+        let rows = eligible.filter { allowed(session.activityPermissions($0)) }
         return (rows, Skip(denied: eligible.count - rows.count, ineligible: chosen.count - eligible.count, reason: reason))
     }
 
     func open(_ action: Action, chosen: [Activity], session: SessionStore, toasts: ToastCenter) {
-        let (rows, skip) = pick(chosen, session: session, fits: { !$0.isRecord && $0.isOpen },
-                                reason: "registros e atividades encerradas não mudam por aqui", allowed: { $0.canEdit })
+        let (rows, skip) = pick(chosen, session: session, fits: { !$0.isRecord }, reason: "registros só mudam pelo próprio formulário", allowed: { $0.canEdit })
         guard !rows.isEmpty else {
-            toasts.error(skip.denied > 0 ? "Você não tem permissão para esta ação nas atividades selecionadas."
-                : "Esta ação não se aplica às atividades selecionadas.")
+            toasts.error(skip.denied > 0 ? "Você não tem permissão para esta ação nas atividades selecionadas." : "Esta ação não se aplica às atividades selecionadas: \(skip.reason).")
             return
         }
         pending = Pending(action: action, rows: rows, skip: skip)
@@ -72,22 +70,19 @@ final class ActsBulkCenter {
 
     /// Envia um a um; devolve os ids que falharam (continuam selecionados).
     @discardableResult
-    func apply(_ rows: [Activity], skip: Skip, label: String, client: APIClient, toasts: ToastCenter,
-               send: (ActivitiesService, Activity) async throws -> Void) async -> [String] {
+    func apply(_ rows: [Activity], skip: Skip, label: String, session: SessionStore, toasts: ToastCenter,
+               send: @escaping (ActivitiesService, Activity) async throws -> Void) async -> [String] {
         guard !rows.isEmpty else {
-            toasts.error("Esta ação não se aplica às atividades selecionadas.")
+            toasts.error(skip.denied > 0 ? "Você não tem permissão para esta ação nas atividades selecionadas." : "Esta ação não se aplica às atividades selecionadas: \(skip.reason).")
             return []
         }
         running = true
-        defer {
-            running = false
-            progress = ""
-        }
-        let svc = ActivitiesService(client: client)
+        defer { running = false; progress = "" }
+        let svc = ActivitiesService(client: session.client)
         var ok: [String] = []
         var failed: [(String, Error)] = []
         for (i, a) in rows.enumerated() {
-            progress = "\(label) \(ActsText.plural(rows.count))… \(i + 1) de \(rows.count)"
+            progress = "\(label) \(ActivityText.plural(rows.count))… \(i + 1) de \(rows.count)"
             do {
                 try await send(svc, a)
                 ok.append(a.id)
@@ -95,9 +90,9 @@ final class ActsBulkCenter {
                 failed.append((a.id, error))
             }
         }
-        ChangeFeed.shared.bump(.activities)
-        let note = skip.note()
-        let firstError = failed.first.map { ActsText.errorMessage($0.1) } ?? ""
+        ActivityEvents.shared.changed()
+        let note = skip.note(Self.notChanged)
+        let firstError = failed.first.map { ($0.1 as? APIError)?.userMessage ?? APIError.genericMessage } ?? ""
         if failed.isEmpty {
             toasts.success("\(ok.count == 1 ? "1 atividade atualizada" : "\(ok.count) atividades atualizadas").\(note)")
         } else if !ok.isEmpty {
@@ -109,23 +104,17 @@ final class ActsBulkCenter {
     }
 
     func complete(_ chosen: [Activity], session: SessionStore, toasts: ToastCenter) async -> [String] {
-        let (rows, skip) = pick(chosen, session: session, fits: { $0.isOpen && !$0.isRecord }, reason: "já estava concluída ou cancelada",
-                                allowed: { $0.canComplete })
-        return await apply(rows, skip: skip, label: "Concluindo", client: session.client, toasts: toasts) { svc, a in
-            _ = try await svc.complete(id: a.id, result: nil)
-        }
+        let (rows, skip) = pick(chosen, session: session, fits: { $0.isOpen && !$0.isRecord }, reason: "já estava concluída ou cancelada", allowed: { $0.canComplete })
+        return await apply(rows, skip: skip, label: "Concluindo", session: session, toasts: toasts) { svc, a in _ = try await svc.complete(id: a.id, result: nil) }
     }
 
     func reopen(_ chosen: [Activity], session: SessionStore, toasts: ToastCenter) async -> [String] {
-        let (rows, skip) = pick(chosen, session: session, fits: { !$0.isOpen && !$0.isRecord }, reason: "já estava em aberto",
-                                allowed: { $0.canComplete })
-        return await apply(rows, skip: skip, label: "Reabrindo", client: session.client, toasts: toasts) { svc, a in
-            _ = try await svc.reopen(id: a.id)
-        }
+        let (rows, skip) = pick(chosen, session: session, fits: { !$0.isOpen }, reason: "já estava em aberto", allowed: { $0.canComplete })
+        return await apply(rows, skip: skip, label: "Reabrindo", session: session, toasts: toasts) { svc, a in _ = try await svc.reopen(id: a.id) }
     }
 
     func askDelete(_ chosen: [Activity], session: SessionStore, toasts: ToastCenter) {
-        let rows = chosen.filter { ActsPerms.of($0, session).canDelete }
+        let rows = chosen.filter { session.activityPermissions($0).canDelete }
         guard !rows.isEmpty else {
             toasts.error("Você não tem permissão para excluir as atividades selecionadas.")
             return
@@ -133,39 +122,39 @@ final class ActsBulkCenter {
         confirmDelete = rows
     }
 
-    func delete(_ rows: [Activity], total: Int, client: APIClient, toasts: ToastCenter) async -> [String] {
-        let failed = await apply(rows, skip: Skip(denied: total - rows.count), label: "Excluindo", client: client, toasts: toasts) { svc, a in
+    func delete(_ rows: [Activity], total: Int, session: SessionStore, toasts: ToastCenter) async -> [String] {
+        let failed = await apply(rows, skip: Skip(denied: total - rows.count), label: "Excluindo", session: session, toasts: toasts) { svc, a in
             _ = try await svc.delete(id: a.id)
         }
         let done = rows.map(\.id).filter { !failed.contains($0) }
-        if !done.isEmpty { undo = Undo(message: "\(ActsText.plural(done.count)) na lixeira.", ids: done) }
+        if !done.isEmpty { undo = Undo(message: "\(ActivityText.plural(done.count)) na lixeira.", ids: done) }
         return failed
     }
 
-    func performUndo(client: APIClient, toasts: ToastCenter) async {
+    func performUndo(session: SessionStore, toasts: ToastCenter) async {
         guard let undo else { return }
         self.undo = nil
         running = true
         defer { running = false }
-        let svc = ActivitiesService(client: client)
+        let svc = ActivitiesService(client: session.client)
         var failed = 0
         for id in undo.ids {
             do { _ = try await svc.restore(id: id) } catch { failed += 1 }
         }
-        ChangeFeed.shared.bump(.activities)
+        ActivityEvents.shared.changed()
         if failed == 0 { toasts.success("Ação desfeita.") } else { toasts.error("\(failed) de \(undo.ids.count) atividades não puderam ser restauradas.") }
     }
 }
 
 extension View {
-    /// Folhas, confirmação, progresso e "Desfazer" das ações em lote; `onFinished` recebe os ids que falharam.
-    func actsBulk(_ bulk: ActsBulkCenter, total: Int, onFinished: @escaping ([String]) -> Void) -> some View {
-        modifier(ActsBulkPresenter(bulk: bulk, total: total, onFinished: onFinished))
+    /// Folhas, confirmação e "Desfazer" das ações em lote; `onFinished` recebe os ids que falharam.
+    func activityBulk(_ bulk: ActivityBulkCenter, total: Int, onFinished: @escaping ([String]) -> Void) -> some View {
+        modifier(ActivityBulkPresenter(bulk: bulk, total: total, onFinished: onFinished))
     }
 }
 
-private struct ActsBulkPresenter: ViewModifier {
-    @Bindable var bulk: ActsBulkCenter
+private struct ActivityBulkPresenter: ViewModifier {
+    @Bindable var bulk: ActivityBulkCenter
     let total: Int
     let onFinished: ([String]) -> Void
     @Environment(SessionStore.self) private var session
@@ -174,21 +163,19 @@ private struct ActsBulkPresenter: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(item: $bulk.pending) { p in
-                ActsBulkSheet(pending: p) { send in
-                    let client = session.client
+                ActivityBulkSheet(pending: p) { send in
                     Task {
-                        let failed = await bulk.apply(p.rows, skip: p.skip, label: "Atualizando", client: client, toasts: toasts, send: send)
+                        let failed = await bulk.apply(p.rows, skip: p.skip, label: "Atualizando", session: session, toasts: toasts, send: send)
                         onFinished(failed)
                     }
                 }
             }
-            .confirmationDialog(bulk.confirmDelete.map { "Deseja excluir \(ActsText.plural($0.count))?" } ?? "Excluir",
-                                isPresented: isPresent($bulk.confirmDelete), titleVisibility: .visible,
-                                presenting: bulk.confirmDelete) { rows in
+            .confirmationDialog(bulk.confirmDelete.map { "Deseja excluir \(ActivityText.plural($0.count))?" } ?? "Excluir",
+                                isPresented: Binding(get: { bulk.confirmDelete != nil }, set: { if !$0 { bulk.confirmDelete = nil } }),
+                                titleVisibility: .visible, presenting: bulk.confirmDelete) { rows in
                 Button("Excluir", role: .destructive) {
-                    let client = session.client
                     Task {
-                        let failed = await bulk.delete(rows, total: total, client: client, toasts: toasts)
+                        let failed = await bulk.delete(rows, total: total, session: session, toasts: toasts)
                         onFinished(failed)
                     }
                 }
@@ -196,70 +183,33 @@ private struct ActsBulkPresenter: ViewModifier {
             } message: { _ in
                 Text("As atividades ficarão na lixeira por 30 dias e poderão ser restauradas.")
             }
-            .safeAreaInset(edge: .bottom) { overlay }
-    }
-
-    @ViewBuilder private var overlay: some View {
-        VStack(spacing: OSpace.sm) {
-            if bulk.running, !bulk.progress.isEmpty {
-                HStack(spacing: OSpace.sm) {
-                    ProgressView().tint(Color.oPrimary)
-                    Text(bulk.progress).font(.oFootnote).foregroundStyle(Color.oText)
-                }
-                .padding(.horizontal, OSpace.lg)
-                .padding(.vertical, OSpace.sm)
-                .background(Capsule().fill(Color.oSurface))
-                .overlay(Capsule().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
-            }
-            if let undo = bulk.undo {
-                ActsUndoBar(message: undo.message) {
-                    let client = session.client
-                    Task { await bulk.performUndo(client: client, toasts: toasts) }
-                } dismiss: {
-                    bulk.undo = nil
-                }
-                .task(id: undo) {
-                    try? await Task.sleep(for: .seconds(10))
-                    if bulk.undo == undo { bulk.undo = nil }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 0) {
+                    if bulk.running, !bulk.progress.isEmpty {
+                        HStack { ProgressView(); Text(bulk.progress).font(.orvya(.footnote)) }
+                            .padding(10)
+                            .orvyaSurface(Capsule())
+                    }
+                    if let undo = bulk.undo {
+                        UndoBar(message: undo.message) {
+                            Task { await bulk.performUndo(session: session, toasts: toasts) }
+                        } dismiss: {
+                            bulk.undo = nil
+                        }
+                        .task(id: undo) {
+                            try? await Task.sleep(for: .seconds(10))
+                            if bulk.undo == undo { bulk.undo = nil }
+                        }
+                    }
                 }
             }
-        }
-        .padding(.bottom, OSpace.sm)
-    }
-}
-
-/// Barra "Desfazer" depois de uma exclusão em lote.
-struct ActsUndoBar: View {
-    let message: String
-    let undo: () -> Void
-    let dismiss: () -> Void
-
-    var body: some View {
-        HStack(spacing: OSpace.md) {
-            Text(message).font(.oSubheadline).foregroundStyle(Color.oText).frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: undo) {
-                Text("Desfazer").oButtonText().foregroundStyle(Color.oPrimaryText).frame(minHeight: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("activities.undo")
-            Button(action: dismiss) {
-                IconView(.times, size: 20).foregroundStyle(Color.oText).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Fechar")
-        }
-        .padding(.leading, OSpace.lg)
-        .padding(.trailing, OSpace.xs)
-        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
-        .padding(.horizontal, OSpace.page)
     }
 }
 
 /// Menu "Ações" da barra inferior no modo de seleção.
-struct ActsBulkMenu: View {
+struct ActivityBulkMenu: View {
     let chosen: [Activity]
-    let bulk: ActsBulkCenter
+    let bulk: ActivityBulkCenter
     let onFinished: ([String]) -> Void
 
     @Environment(SessionStore.self) private var session
@@ -267,104 +217,118 @@ struct ActsBulkMenu: View {
 
     var body: some View {
         Menu {
-            Button { Task { onFinished(await bulk.complete(chosen, session: session, toasts: toasts)) } } label: { Label("Concluir", icon: .check) }
+            Button { Task { onFinished(await bulk.complete(chosen, session: session, toasts: toasts)) } } label: { Label("Concluir", systemImage: OrvyaIcon.complete) }
                 .disabled(!chosen.contains { $0.isOpen })
-            Button { Task { onFinished(await bulk.reopen(chosen, session: session, toasts: toasts)) } } label: { Label("Reabrir", icon: .undo) }
+            Button { Task { onFinished(await bulk.reopen(chosen, session: session, toasts: toasts)) } } label: { Label("Reabrir", systemImage: OrvyaIcon.reopen) }
                 .disabled(!chosen.contains { !$0.isOpen })
             Divider()
-            Button { bulk.open(.responsible, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar responsável", icon: .userEdit) }
-            Button { bulk.open(.reschedule, chosen: chosen, session: session, toasts: toasts) } label: { Label("Reagendar", icon: .calendarAlt) }
-            Button { bulk.open(.priority, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar prioridade", icon: .flag) }
+            Button { bulk.open(.responsible, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar responsável", systemImage: OrvyaIcon.responsible) }
+            Button { bulk.open(.reschedule, chosen: chosen, session: session, toasts: toasts) } label: { Label("Reagendar", systemImage: OrvyaIcon.reschedule) }
+            Button { bulk.open(.priority, chosen: chosen, session: session, toasts: toasts) } label: { Label("Alterar prioridade", systemImage: OrvyaIcon.priority) }
             Divider()
-            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { Label("Excluir", icon: .trashAlt) }
+            Button(role: .destructive) { bulk.askDelete(chosen, session: session, toasts: toasts) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
         } label: {
-            HStack(spacing: 6) {
-                Text(chosen.isEmpty ? "Ações" : "Ações (\(chosen.count))")
-                IconView(.angleUp, size: 12)
-            }
-            .oButtonText()
-            .foregroundStyle(Color.oOnPrimary)
-            .padding(.horizontal, OSpace.xl)
-            .frame(minHeight: OSize.control)
-            .background(Capsule().fill(Color.oPrimary))
+            Text(chosen.isEmpty ? "Ações" : "Ações (\(chosen.count))")
         }
         .disabled(chosen.isEmpty || bulk.running)
-        .opacity(chosen.isEmpty || bulk.running ? 0.45 : 1)
-        .accessibilityIdentifier("activities.bulk")
+        .accessibilityIdentifier("activities.lote")
     }
 }
 
-private struct ActsBulkSheet: View {
-    let pending: ActsBulkCenter.Pending
+private struct ActivityBulkSheet: View {
+    let pending: ActivityBulkCenter.Pending
     let onApply: (@escaping (ActivitiesService, Activity) async throws -> Void) -> Void
 
     @Environment(SessionStore.self) private var session
     @Environment(\.dismiss) private var dismiss
-    @State private var directory = ActsDirectory.shared
+    @State private var directory = ActivityDirectory.shared
     @State private var priority = 0
-    @State private var responsible: ActsResponsible?
+    @State private var responsible: ResponsibleChoice?
     @State private var date = Date()
     @State private var time = Date()
     @State private var useTime = false
     @State private var clearDate = false
 
-    private var tz: TimeZone { session.me?.timeZone ?? .current }
-
     var body: some View {
         let rows = pending.rows
+        let tz = session.activityTimeZone
         let onlyTasks = rows.allSatisfy { $0.type == .task }
         let onlyTimed = !rows.isEmpty && rows.allSatisfy(\.hasScheduledTime)
-        OFormSheet(pending.action.title, confirmTitle: "Aplicar",
-                   canConfirm: !(pending.action == .responsible && responsible == nil),
-                   onConfirm: { submit(onlyTimed: onlyTimed) }) {
-            OBanner("\(ActsText.plural(rows.count)) \(rows.count == 1 ? "será alterada" : "serão alteradas").\(pending.skip.note())")
-            switch pending.action {
-            case .priority:
-                OSelectField("Prioridade", selection: $priority,
-                             options: ActivityPriority.levels.map { ($0, ActivityPriority.label($0)) })
-            case .responsible:
-                OSelectField("Responsável", selection: $responsible, options: responsibleOptions)
-            case .reschedule:
-                ODateField("Nova data", date: $date)
-                    .disabled(clearDate)
-                if onlyTimed {
-                    OToggleRow("Definir hora de início", subtitle: "Sem hora, cada atividade mantém o horário atual.", isOn: $useTime)
-                    if useTime { ODateField("Hora de início", date: $time, components: [.hourAndMinute]) }
+        NavigationStack {
+            Form {
+                Group {
+                    Section {
+                        Text("\(ActivityText.plural(rows.count)) \(rows.count == 1 ? "será alterada" : "serão alteradas").\(pending.skip.note { $0 == 1 ? "ficará como está" : "ficarão como estão" })")
+                    }
+                    switch pending.action {
+                    case .priority:
+                        Picker("Prioridade", selection: $priority) {
+                            ForEach(ActivityPriority.levels, id: \.self) { Text(ActivityPriority.text($0)).tag($0) }
+                        }
+                        .pickerStyle(.inline)
+                    case .responsible:
+                        Section("Responsável") {
+                            Picker("Responsável", selection: $responsible) {
+                                Text("Selecione").tag(ResponsibleChoice?.none)
+                                ForEach(directory.activeMembers) { m in Text(m.name).tag(ResponsibleChoice?.some(.user(m.userId))) }
+                                ForEach(directory.assignableTeams) { t in Text(t.name).tag(ResponsibleChoice?.some(.team(t.id))) }
+                            }
+                        }
+                    case .reschedule:
+                        Section {
+                            DatePicker("Nova data", selection: $date, displayedComponents: [.date]).disabled(clearDate)
+                            if onlyTimed {
+                                Toggle("Definir hora de início", isOn: $useTime)
+                                if useTime { DatePicker("Hora de início", selection: $time, displayedComponents: [.hourAndMinute]) }
+                            }
+                            if onlyTasks { Toggle("Remover a data", isOn: $clearDate) }
+                        } footer: {
+                            Text(onlyTimed ? "Sem hora, cada atividade mantém o horário atual." : "Eventos e audiências mantêm o horário e a duração.")
+                        }
+                    }
                 }
-                if onlyTasks { OToggleRow("Remover a data", isOn: $clearDate) }
+                .orvyaRowDividers()
             }
+            .orvyaCanvas()
+            .environment(\.timeZone, tz)
+            .navigationTitle(pending.action.title)
+            .navigationBarTitleDisplayMode(.inline)
+            // A ação fixa embaixo com o mesmo texto do título ("Alterar prioridade", "Reagendar"...); o progresso do lote
+            // aparece na lista, depois que a folha fecha.
+            .orvyaBottomAction(pending.action.title, isEnabled: !(pending.action == .responsible && responsible == nil),
+                               identifier: "activities.lote.aplicar") {
+                submit(tz: tz, onlyTimed: onlyTimed)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
+            }
+            .task { await directory.ensure(session) }
         }
-        .environment(\.timeZone, tz)
         .presentationDetents([.medium, .large])
-        .task { await directory.ensure(session) }
     }
 
-    private var responsibleOptions: [(ActsResponsible?, String)] {
-        var list: [(ActsResponsible?, String)] = [(nil, "Selecione")]
-        list += directory.activeMembers.map { (ActsResponsible.user($0.userId), $0.name) }
-        list += directory.assignableTeams.map { (ActsResponsible.team($0.id), "Equipe: \($0.name)") }
-        return list
-    }
-
-    private func submit(onlyTimed: Bool) {
+    private func submit(tz: TimeZone, onlyTimed: Bool) {
         switch pending.action {
         case .priority:
             let value = priority
             onApply { svc, a in _ = try await svc.quick(id: a.id, ActivityQuickPatch(priority: value)) }
         case .responsible:
             guard let choice = responsible else { return }
-            let patch = choice.patch
-            onApply { svc, a in _ = try await svc.quick(id: a.id, patch) }
+            onApply { svc, a in
+                switch choice {
+                case let .user(id): _ = try await svc.quick(id: a.id, ActivityQuickPatch(responsibleId: id))
+                case let .team(id): _ = try await svc.quick(id: a.id, ActivityQuickPatch(responsibleTeamId: id))
+                }
+            }
         case .reschedule:
             if clearDate {
                 onApply { svc, a in _ = try await svc.reschedule(id: a.id, .none) }
             } else {
-                let zone = tz
-                let day = LocalDate(date, timeZone: zone)
-                let hm = ActsClock.hourMinute(time, zone)
+                let day = LocalDate(date, timeZone: tz)
+                let hm = ActivityClock.hourMinute(time, tz)
                 let withTime = onlyTimed && useTime
                 onApply { svc, a in
-                    let start: Date? = withTime && a.hasScheduledTime ? ActsClock.instant(day, hour: hm.hour, minute: hm.minute, zone) : nil
+                    let start: Date? = withTime && a.hasScheduledTime ? ActivityClock.instant(day, hour: hm.hour, minute: hm.minute, tz) : nil
                     _ = try await svc.reschedule(id: a.id, to: day, startAt: start)
                 }
             }
