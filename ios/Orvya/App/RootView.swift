@@ -1,6 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
+/// Raiz do app: abertura, entrada, escritório (menu lateral), portal do cliente e bloqueio por Face ID.
 struct RootView: View {
     @Environment(SessionStore.self) private var session
     @Environment(\.scenePhase) private var scenePhase
@@ -12,29 +13,23 @@ struct RootView: View {
             case .launching:
                 SplashView()
             case .signedOut:
-                AuthFlowView()
+                LoginScreen()
             case let .failed(message):
-                StateMessageView(title: "Não foi possível abrir o Orvya", message: message, systemImage: "exclamationmark.triangle") {
-                    VStack(spacing: 8) {
-                        Button("Tentar novamente") { Task { await session.refresh() } }
-                            .buttonStyle(.orvyaPrimary)
-                        Button("Sair") { Task { await session.logout() } }
-                            .buttonStyle(.orvyaSecondary)
-                    }
-                    .frame(maxWidth: 280)
-                    .padding(.top, 8)
+                VStack(spacing: OSpace.lg) {
+                    OEmptyState(icon: .exclamationTriangle, title: "Não foi possível abrir o Orvya", message: message)
+                    OButton("Tentar novamente", size: .large) { Task { await session.refresh() } }
+                    OButton("Sair", variant: .ghost) { Task { await session.logout() } }
+                    Spacer()
                 }
-                .background(Color.orvyaCanvas)
+                .oScreenBackground()
             case let .signedIn(me):
                 if me.isPortal {
-                    PortalRootView()
+                    PortalRootScreen()
                         .id(session.contextVersion)
-                } else if me.tenant == nil, me.user.isPlatformStaff {
-                    PlatformOnlyView()
                 } else if me.tenant == nil {
                     NoTenantView()
                 } else {
-                    MainShellView()
+                    AppShell()
                         .id(session.contextVersion)
                 }
             }
@@ -54,67 +49,37 @@ struct RootView: View {
 
 struct SplashView: View {
     var body: some View {
-        VStack(spacing: 24) {
-            Image("Symbol").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
-            ProgressView()
+        VStack(spacing: OSpace.xxl) {
+            OrvyaSymbol(size: 64)
+            ProgressView().tint(Color.oPrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.orvyaCanvas)
+        .oScreenBackground()
+        .accessibilityElement(children: .ignore)
         .accessibilityLabel("Carregando o Orvya")
     }
 }
 
-/// Conta sem escritório ativo (vínculos removidos): só sair ou trocar de conta.
+/// Conta sem escritório ativo (vínculos removidos ou conta só da plataforma): sair ou excluir a conta.
 struct NoTenantView: View {
     @Environment(SessionStore.self) private var session
+    @State private var showDeletion = false
 
     var body: some View {
         NavigationStack {
-            StateMessageView(title: "Nenhum escritório ativo",
-                             message: "Sua conta não tem vínculo ativo com um escritório. Peça um novo convite ao administrador do escritório.",
-                             systemImage: "building.2") {
-                Button("Sair") { Task { await session.logout() } }
-                    .buttonStyle(.orvyaSecondary)
-                    .frame(maxWidth: 260)
-                    .padding(.top, 6)
+            VStack(spacing: OSpace.lg) {
+                OEmptyState(icon: .building, title: "Nenhum escritório ativo",
+                            message: "Sua conta não tem vínculo ativo com um escritório. Peça um novo convite ao administrador do escritório.")
+                OButton("Sair", variant: .secondary) { Task { await session.logout() } }
+                    .accessibilityIdentifier("noTenant.logout")
+                OButton("Excluir minha conta", variant: .dangerGhost) { showDeletion = true }
+                Spacer()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.orvyaCanvas)
+            .padding(OSpace.page)
+            .oScreenBackground()
             .navigationTitle("Orvya")
-            // Título compacto e central, como nas demais telas (sem o título grande do sistema).
             .navigationBarTitleDisplayMode(.inline)
-        }
-    }
-}
-
-/// Conta só da plataforma (sem escritório): o Super Admin não faz parte do app do iPhone.
-struct PlatformOnlyView: View {
-    @Environment(SessionStore.self) private var session
-    @Environment(AppRouter.self) private var router
-    @State private var confirmLogout = false
-
-    /// Quem só tem acesso à plataforma (sem escritório) abre direto no Super Admin do iPhone: consulta do painel e o
-    /// Atendimento completo. Links e pushes do Atendimento abrem em tela inteira, como no app do escritório.
-    var body: some View {
-        @Bindable var router = router
-        NavigationStack {
-            SuperAdminHomeView()
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) { Group {
-                        Button { confirmLogout = true } label: { Label("Sair", systemImage: "rectangle.portrait.and.arrow.right") }
-                            .accessibilityIdentifier("platform.logout")
-                    }.orvyaHeaderTint() }
-                }
-        }
-        .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
-            RouteSheetView(sheet: sheet)
-        }
-        .fullScreenCover(item: $router.fullScreen) { sheet in
-            RouteSheetView(sheet: sheet)
-        }
-        .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
-            Button("Sair", role: .destructive) { Task { await session.logout() } }
-            Button("Cancelar", role: .cancel) {}
+            .sheet(isPresented: $showDeletion) { NavigationStack { AccountDeletionScreen() } }
         }
     }
 }

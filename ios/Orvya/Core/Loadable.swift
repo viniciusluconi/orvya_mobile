@@ -133,66 +133,6 @@ final class PagedLoader<Item: Decodable & Sendable & Identifiable> {
     }
 }
 
-/// Conteúdo padrão de uma lista paginada: carregando, erro, vazio e rolagem infinita.
-struct PagedList<Item: Decodable & Sendable & Identifiable, Row: View>: View {
-    let loader: PagedLoader<Item>
-    var emptyTitle = "Nada por aqui"
-    var emptyMessage: String?
-    var emptyImage = "tray"
-    @ViewBuilder let row: (Item) -> Row
-
-    var body: some View {
-        Group {
-            if !loader.loadedOnce && loader.isLoading {
-                LoadingStateView()
-            } else if let error = loader.error, loader.items.isEmpty {
-                ErrorStateView(error: error) { await loader.reload() }
-            } else if loader.items.isEmpty && loader.loadedOnce {
-                EmptyStateView(title: emptyTitle, message: emptyMessage, systemImage: emptyImage)
-            } else {
-                List {
-                    Group {
-                        ForEach(loader.items) { item in
-                            row(item)
-                                .task { await loader.loadMoreIfNeeded(current: item) }
-                        }
-                        if loader.isLoadingMore {
-                            HStack { Spacer(); ProgressView(); Spacer() }
-                                .listRowSeparator(.hidden)
-                        } else if loader.hasMore, loader.loadMoreError != nil {
-                            LoadMoreRetryRow { await loader.loadMore() }
-                        }
-                    }
-                    .orvyaRowDividers()
-                }
-                .orvyaCanvas()
-                .listStyle(.plain)
-            }
-        }
-        .refreshable { await loader.reload() }
-    }
-}
-
-/// Rodapé da lista paginada quando a próxima página falhou: aviso e "Tentar novamente".
-struct LoadMoreRetryRow: View {
-    let retry: () async -> Void
-
-    var body: some View {
-        VStack(spacing: 6) {
-            Text("Não foi possível carregar mais itens.")
-                .font(.orvya(.footnote))
-                .foregroundStyle(Color.graphite)
-            Button("Tentar novamente") { Task { await retry() } }
-                .font(.orvya(.footnote))
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("lista.carregarMais")
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .listRowSeparator(.hidden)
-    }
-}
-
 /// Executa uma ação com indicador e retorno visual; guarda a chave de idempotência até o sucesso.
 @MainActor
 @Observable

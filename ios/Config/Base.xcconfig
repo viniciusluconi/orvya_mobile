@@ -1,6 +1,6 @@
 // Configuração comum do app iOS do Orvya.
-MARKETING_VERSION = 1.0.14
-CURRENT_PROJECT_VERSION = 23
+MARKETING_VERSION = 1.1.0
+CURRENT_PROJECT_VERSION = 1
 PRODUCT_BUNDLE_IDENTIFIER = net.orvya.ios
 DEVELOPMENT_TEAM = X23B5MZ5FB
 // iOS 17: inclui os iPads que pararam no iPadOS 17 (iPad 6ª geração, iPad Pro 10,5" e 12,9" 2ª geração).

@@ -37,8 +37,7 @@ final class PushCoordinator: NSObject {
     func sessionDidStart(_ me: Me) {
         registeredForSession = false
         currentTenantId = me.tenant?.id
-        // A equipe da plataforma também recebe push sem escritório (mensagens novas do Atendimento).
-        sessionAllowsPush = !me.isPortal && me.impersonation == nil && (me.tenant != nil || me.user.isPlatformStaff)
+        sessionAllowsPush = !me.isPortal && me.impersonation == nil && me.tenant != nil
         guard sessionAllowsPush, !AppEnvironment.shared.isUITesting else { return }
         Task {
             await refreshAuthorization()
@@ -93,9 +92,7 @@ final class PushCoordinator: NSObject {
     }
 
     fileprivate func refreshBadge() async {
-        await AlertsBadge.shared.refresh()
-        // Publicações capturadas chegam como aviso: o contador da aba acompanha.
-        await PublicationsBadge.shared.refresh()
+        await Badges.shared.refresh()
     }
 
     fileprivate func handle(userInfo: [AnyHashable: Any]) {
@@ -104,18 +101,15 @@ final class PushCoordinator: NSObject {
         if let alertId = payload.alertId, let client, payload.tenantId == nil || payload.tenantId == currentTenantId {
             Task {
                 _ = try? await AlertsService(client: client).markRead(id: alertId)
-                await AlertsBadge.shared.refresh()
+                await Badges.shared.refreshAlerts()
             }
         }
-        if let conversationId = payload.supportConversationId {
-            // Mensagem do Atendimento: abre a conversa (sem aviso a marcar como lido).
-            if SupportChatPresence.openConversationId != conversationId { router?.navigate(to: .supportConversation(id: conversationId)) }
-        } else if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
+        if let link = payload.link, let comps = URLComponents(string: link), AppRouter.route(fromPath: comps.path, query: comps.query) != nil {
             router?.open(link: link)
         } else if let matterId = payload.movementMatterId {
             router?.navigate(to: .matter(id: matterId, tab: "events"))
         } else {
-            router?.navigate(to: .module("alerts"))
+            router?.navigate(to: .alerts)
         }
     }
 }
@@ -123,10 +117,6 @@ final class PushCoordinator: NSObject {
 extension PushCoordinator: UNUserNotificationCenterDelegate {
     /// Com o app aberto o aviso também aparece como banner, e o contador da aba Notificações é atualizado na hora.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        // Mensagem do Atendimento com a própria conversa aberta: ela já aparece na tela, sem banner.
-        let conversationId = notification.request.content.userInfo["supportConversationId"] as? String
-        if let conversationId, await SupportChatPresence.isOpen(conversationId) { return [] }
-        if conversationId != nil { return [.banner, .list, .sound] }
         await refreshBadge()
         return [.banner, .list, .sound, .badge]
     }
@@ -150,12 +140,4 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {}
-}
-
-/// Conversa do Atendimento aberta na tela (o push dela não mostra banner nem reabre a conversa).
-@MainActor
-enum SupportChatPresence {
-    static var openConversationId: String?
-
-    static func isOpen(_ id: String) -> Bool { openConversationId == id }
 }
