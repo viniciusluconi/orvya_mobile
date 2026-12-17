@@ -320,7 +320,11 @@ final class AppRouter {
         case "documents": return id.map { .document(id: $0) } ?? .module("documents")
         case "consultations": return id.map { .consultation(id: $0) } ?? .module("consultations")
         case "charges": return id.map { .charge(id: $0) } ?? .module("charges")
-        case "calculations": return id.map { .calculation(id: $0) } ?? .module("calculations")
+        // "/app/calculos" é o caminho do web; as subpáginas que não são um cálculo abrem a lista.
+        case "calculations", "calculos":
+            let pages: Set = ["atualizacao", "novo", "new", "meus", "rgps"]
+            if let id, !pages.contains(id) { return .calculation(id: id) }
+            return .module("calculations")
         case "captain": return .captain(nil)
         default: return .module(first)
         }
