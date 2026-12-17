@@ -296,7 +296,7 @@ private struct FinAccountFormSheet: View {
                            identifier: "financial.account.name")
                 OSelectField("Tipo", selection: $kind, options: [("CHECKING", "Conta corrente"), ("OTHER", "Outros")])
                 OOptionalDateField("Data de início", date: $startDate)
-                OMoneyField("Saldo inicial", value: $openingBalance, error: runner.message(for: "openingBalance"))
+                OMoneyField("Saldo inicial", value: $openingBalance, error: runner.message(for: "openingBalance"), allowsNegative: true)
             }
             OFormSection("Dados bancários") {
                 OTextField("Código do banco", text: $bankCode, placeholder: "Ex.: 001", keyboard: .numberPad)

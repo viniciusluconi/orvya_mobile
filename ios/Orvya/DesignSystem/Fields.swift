@@ -292,42 +292,88 @@ struct OOptionalDateField: View {
     }
 }
 
-/// Valor em reais (texto com a máscara do web, guardado como "1234.56").
+/// Valor em reais (texto com a máscara do web, guardado como "1234.56"). Mantém o sinal de valores negativos e, com
+/// `allowsNegative`, mostra o botão de trocar o sinal (saldos). Acompanha mudanças do valor feitas fora do campo.
 struct OMoneyField: View {
     let label: String?
     @Binding var value: String
     var required = false
     var error: String?
+    var allowsNegative = false
     @State private var display = ""
+    @State private var negative = false
+    @State private var lastWritten: String?
     @FocusState private var focused: Bool
 
-    init(_ label: String?, value: Binding<String>, required: Bool = false, error: String? = nil) {
+    init(_ label: String?, value: Binding<String>, required: Bool = false, error: String? = nil, allowsNegative: Bool = false) {
         self.label = label
         _value = value
         self.required = required
         self.error = error
+        self.allowsNegative = allowsNegative
     }
 
     var body: some View {
         OFieldFrame(label: label, required: required, error: error, isFocused: focused) {
             HStack(spacing: 6) {
+                if allowsNegative || negative {
+                    Button {
+                        negative.toggle()
+                        write()
+                    } label: {
+                        Text(negative ? "−" : "+").font(.oCalloutMedium).foregroundStyle(negative ? Color.oDanger : Color.oTextMuted)
+                            .frame(width: 24, height: 24)
+                            .background(Color.oSubtle, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!allowsNegative)
+                    .accessibilityLabel(negative ? "Valor negativo" : "Valor positivo")
+                }
                 Text("R$").font(.oCallout).foregroundStyle(Color.oTextMuted)
                 TextField("0,00", text: $display)
                     .font(.oCallout)
+                    .foregroundStyle(negative ? Color.oDanger : Color.oText)
                     .keyboardType(.numberPad)
                     .focused($focused)
                     .accessibilityLabel(label ?? "Valor")
                     .onChange(of: display) { _, new in
-                        let digits = new.filter(\.isNumber)
-                        let cents = Decimal(string: digits.isEmpty ? "0" : digits) ?? 0
-                        let amount = cents / 100
-                        let formatted = Self.format(amount)
-                        if formatted != new { display = formatted }
-                        value = BR.decimalString(amount)
+                        let formatted = Self.format(Self.amount(fromDigits: new))
+                        if formatted != new {
+                            display = formatted
+                            return
+                        }
+                        write()
                     }
             }
         }
-        .onAppear { display = Self.format(Decimal(string: value) ?? 0) }
+        .onAppear { sync(from: value) }
+        .onChange(of: value) { _, new in
+            if new != lastWritten { sync(from: new) }
+        }
+    }
+
+    /// Valor vindo de fora (abertura, busca no tribunal, outro campo): atualiza o texto sem tratar como edição.
+    private func sync(from raw: String) {
+        let amount = Decimal(string: raw) ?? 0
+        negative = amount < 0
+        let formatted = Self.format(amount < 0 ? -amount : amount)
+        lastWritten = raw
+        display = formatted
+    }
+
+    private func write() {
+        var amount = Self.amount(fromDigits: display)
+        if negative { amount = -amount }
+        let current = Decimal(string: value) ?? 0
+        guard amount != current else { return }
+        let text = BR.decimalString(amount)
+        lastWritten = text
+        value = text
+    }
+
+    private static func amount(fromDigits text: String) -> Decimal {
+        let digits = text.filter(\.isNumber)
+        return (Decimal(string: digits.isEmpty ? "0" : digits) ?? 0) / 100
     }
 
     private static func format(_ d: Decimal) -> String {
