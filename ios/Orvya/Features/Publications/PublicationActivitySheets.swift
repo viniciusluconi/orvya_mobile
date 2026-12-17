@@ -191,7 +191,7 @@ private struct PubAssignRowEditor: View {
         VStack(alignment: .leading, spacing: OSpace.md) {
             HStack {
                 OCheckbox(title: "Criar esta atividade", isOn: $row.checked)
-                OIconButton(.trashAlt, label: "Remover da lista", size: 18, tint: .oDanger, action: onRemove)
+                OIconButton(.trashAlt, label: "Remover da lista", size: 20, tint: .oDanger, action: onRemove)
             }
             OSelectField("Tipo", selection: $row.type, options: types)
             OTextField("Título", text: $row.title, required: true,
@@ -199,7 +199,7 @@ private struct PubAssignRowEditor: View {
             dateField
             OMemberField("Responsável", selection: $row.responsibleId, allowsNone: false, required: true)
             if let r = row.reason, !r.isEmpty {
-                Text(r).font(.oCaption).foregroundStyle(Color.oTextMuted)
+                Text(r).font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
         }
         .oCard(padding: OSpace.md)
@@ -262,7 +262,7 @@ struct PubBulkActivitiesFlow: View {
                     .navigationTitle("Publicação \(index + 1) de \(queue.ids.count)")
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                        ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
                     }
                 }
             }
@@ -495,7 +495,7 @@ private struct PubTitlePickerSheet: View {
             .navigationTitle("Título")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
             .task {
                 if query.isEmpty { query = initialQuery }
@@ -533,7 +533,7 @@ private struct PubTitlePickerSheet: View {
                         .foregroundStyle(Color.oPrimaryText)
                     }
                     .disabled(creating)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                 }
                 ForEach(filtered) { item in
                     Button {
@@ -543,15 +543,17 @@ private struct PubTitlePickerSheet: View {
                         OListRow(item.name, subtitle: item.defaultDescription)
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                 }
                 if filtered.isEmpty, !canCreate {
                     Text("Nenhum título cadastrado para \(type.label.lowercased()).").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
-                        .listRowBackground(Color.oBackground)
+                        .listRowBackground(Color.clear)
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
+            .listRowSeparatorTint(Color.oBorderSubtle)
         }
     }
 

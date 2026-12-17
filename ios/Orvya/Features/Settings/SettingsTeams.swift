@@ -26,17 +26,18 @@ struct CfgTeamsScreen: View {
 
     var body: some View {
         List {
-            AcctFootnote("Use equipes para restringir o acesso aos processos: um processo com acesso \"Equipe\" só aparece para os membros dela.")
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.md)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                AcctFootnote("Use equipes para restringir o acesso aos processos: um processo com acesso \"Equipe\" só aparece para os membros dela.")
+                    .padding(.vertical, OSpace.md)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .navigationTitle("Equipe")
         .navigationBarTitleDisplayMode(.inline)
@@ -67,24 +68,24 @@ struct CfgTeamsScreen: View {
     private var rows: some View {
         switch teams {
         case .idle, .loading:
-            OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .users, title: "Nenhuma equipe cadastrada", message: "Crie equipes para organizar quem vê cada processo.",
                             actionTitle: readOnly ? nil : "Adicionar equipe") { form = .new }
-                    .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { t in
                 Button { if !readOnly { form = .edit(t) } } label: {
                     OListRow(t.name, subtitle: t.members.isEmpty ? "Sem membros" : t.members.map(\.name).joined(separator: ", "),
-                             leading: { IconTile(icon: .users, tone: .primary, size: 36) },
+                             leading: { IconView(.users, size: 16).foregroundStyle(Color.oTextMuted) },
                              trailing: { OCounter(value: t.members.count, tone: .neutral) })
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                .listRowBackground(Color.oBackground)
+                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                .listRowBackground(Color.oSurface)
                 .listRowSeparatorTint(Color.oBorderSubtle)
                 .swipeActions(edge: .trailing) {
                     if !readOnly {

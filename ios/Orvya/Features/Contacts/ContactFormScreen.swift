@@ -236,7 +236,7 @@ struct ContactFormScreen: View {
         return HStack(alignment: .bottom, spacing: OSpace.sm) {
             OTextField("Site", text: url, placeholder: "www.exemplo.com.br", required: true, error: err("websites.\(i).url"),
                        keyboard: .URL, contentType: .URL, autocapitalization: .never)
-            OIconButton(.trashAlt, label: "Remover site", size: 18, tint: .oDanger) {
+            OIconButton(.trashAlt, label: "Remover site", size: 20, tint: .oDanger) {
                 if i < input.websites.count { input.websites.remove(at: i) }
             }
         }
@@ -587,7 +587,7 @@ private struct ContactFormItemCard<Content: View>: View {
                 Spacer()
                 Button(action: onRemove) {
                     HStack(spacing: 4) {
-                        IconView(.trashAlt, size: 14)
+                        IconView(.trashAlt, size: 12)
                         Text("Remover").font(.oFootnoteMedium)
                     }
                     .foregroundStyle(Color.oDanger)

@@ -24,6 +24,7 @@ struct CalculationDetailScreen: View {
                 OLoadingView()
             }
         }
+        .oScreenBackground()
         .navigationTitle("Cálculo de débitos")
         .navigationBarTitleDisplayMode(.inline)
         .task { if model == nil { model = CalcsDetailModel(id: id, client: session.client) } }
@@ -131,7 +132,7 @@ private struct CalcsDetailContent: View {
 
     private func notComputed(_ detail: CalcDetail) -> some View {
         VStack(spacing: OSpace.md) {
-            IconTile(icon: .calculator, tone: .primary, size: 48)
+            IconView(.calculator, size: 32).foregroundStyle(Color.oTextMuted)
             Text("Este cálculo ainda não foi calculado").font(.oHeadline).foregroundStyle(Color.oText)
             Text("Use “Calcular” para gerar o resultado e a memória de cálculo.")
                 .font(.oSubheadline).foregroundStyle(Color.oTextMuted).multilineTextAlignment(.center)
@@ -257,7 +258,7 @@ private struct CalcsDetailHeader: View {
                 CalcsStatusBadge(status: detail.status)
             }
             Text(detail.input.description.isEmpty ? "Cálculo sem descrição" : detail.input.description)
-                .font(.oTitle3)
+                .font(.oTitle)
                 .foregroundStyle(Color.oText)
                 .fixedSize(horizontal: false, vertical: true)
             Text("Atualizado até \(BR.date(detail.input.updateDate)) · \(CalcCatalog.indexLabel(detail.input.index))")
@@ -267,7 +268,7 @@ private struct CalcsDetailHeader: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Total geral").oOverlineText()
                     Text(CalcDecimal.formatBRL(summary.grandTotalDisplay))
-                        .font(.inter(28, .bold, relativeTo: .title))
+                        .font(.inter(24, .semibold, relativeTo: .title))
                         .monospacedDigit()
                         .foregroundStyle(Color.oText)
                         .minimumScaleFactor(0.6)
@@ -283,17 +284,19 @@ private struct CalcsDetailHeader: View {
         .oCard()
     }
 
+    /// Ações rápidas em círculos com o rótulo embaixo.
     private var buttons: some View {
-        HStack(spacing: OSpace.sm) {
+        HStack(alignment: .top, spacing: OSpace.sm) {
             if editable {
-                OButton("Editar", icon: .edit, variant: .secondary, size: .small, action: onEdit)
+                CalcsQuickAction(title: "Editar", icon: .edit, action: onEdit)
                     .accessibilityIdentifier("calculations.editar")
-                OButton(detail.lastResult == nil ? "Calcular" : "Recalcular", icon: .syncAlt, variant: .secondary, size: .small, action: onRun)
+                CalcsQuickAction(title: detail.lastResult == nil ? "Calcular" : "Recalcular", icon: .syncAlt, action: onRun)
             }
             if detail.lastResult != nil {
-                OButton("PDF", icon: .download, variant: .secondary, size: .small, action: onPdf)
+                CalcsQuickAction(title: "PDF", icon: .download, action: onPdf)
                     .accessibilityIdentifier("calculations.pdf")
             }
+            Spacer(minLength: 0)
         }
     }
 }
@@ -323,7 +326,7 @@ private struct CalcsDetailLinks: View {
 
     private func linkRow(icon: OIcon, label: String, value: String) -> some View {
         HStack(spacing: OSpace.md) {
-            IconView(icon, size: 18).foregroundStyle(Color.oTextMuted)
+            IconView(icon, size: 16).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 2) {
                 Text(label).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 Text(value).font(.oCallout).foregroundStyle(Color.oPrimaryText).lineLimit(2)

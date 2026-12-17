@@ -9,10 +9,10 @@ struct OBadge: View {
     enum Style { case outline, soft, solid }
     let text: String
     var tone: OTone = .primary
-    var style: Style = .soft
+    var style: Style = .outline
     var icon: OIcon?
 
-    init(_ text: String, tone: OTone = .primary, style: Style = .soft, icon: OIcon? = nil) {
+    init(_ text: String, tone: OTone = .primary, style: Style = .outline, icon: OIcon? = nil) {
         self.text = text
         self.tone = tone
         self.style = style
@@ -26,10 +26,10 @@ struct OBadge: View {
         }
         .font(.oMicro)
         .textCase(.uppercase)
-        .tracking(0.3)
         .foregroundStyle(foreground)
         .padding(.horizontal, 7)
-        .padding(.vertical, 3)
+        .padding(.vertical, 2)
+        .frame(minHeight: 18)
         .background(background, in: RoundedRectangle(cornerRadius: ORadius.badge, style: .continuous))
         .overlay {
             if style == .outline {
@@ -57,21 +57,27 @@ struct OBadge: View {
     }
 }
 
-/// Contador numérico (o `Counter` do web): azul claro no menu, vermelho sólido no sino.
+/// Contador do web (`Counter`): por padrão o neutro, fundo branco com contorno fino #CCCCCC e o número em grafite
+/// escuro (11 pt, 20 pt de altura, raio 4); `solid` é o selo cheio na cor do tom com o número branco (o vermelho do sino).
 struct OCounter: View {
     let value: Int
-    var tone: OTone = .primary
+    var tone: OTone = .neutral
     var solid = false
 
     var body: some View {
         if value > 0 {
             Text(value > 99 ? "99+" : "\(value)")
-                .font(.inter(11, .semibold, relativeTo: .caption2))
+                .font(.inter(11, .regular, relativeTo: .caption2))
                 .monospacedDigit()
-                .foregroundStyle(solid ? Color.white : tone.text)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(Capsule().fill(solid ? tone.color : (tone == .primary ? Color.oPrimary100 : tone.soft)))
+                .foregroundStyle(solid ? Color.white : Color.oTextSecondary)
+                .padding(.horizontal, solid ? 4 : 6)
+                .frame(minWidth: solid ? 15 : 20, minHeight: solid ? 15 : 20)
+                .background(solid ? tone.color : Color.oBackground, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                .overlay {
+                    if !solid {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1)
+                    }
+                }
                 .accessibilityLabel("\(value)")
         }
     }
@@ -83,7 +89,7 @@ struct OAvatar: View {
     var size: CGFloat = 32
 
     private static let palette: [Color] = [
-        Color(uiColor: .dynamic(0x006ED5, 0x82B6FA)), Color(uiColor: .dynamic(0x067D4D, 0x4CC38A)),
+        Color(uiColor: .dynamic(0x2781F6, 0x82B6FA)), Color(uiColor: .dynamic(0x067D4D, 0x4CC38A)),
         Color(uiColor: .dynamic(0xA24E00, 0xFFB56F)), Color(uiColor: .dynamic(0x7C3AED, 0xC4B5FD)),
         Color(uiColor: .dynamic(0x0E7490, 0x67E8F9)), Color(uiColor: .dynamic(0xBA3630, 0xE36B63)),
     ]
@@ -128,8 +134,8 @@ extension View {
         frame(maxWidth: width).frame(maxWidth: .infinity)
     }
 
-    /// Fundo padrão das telas.
-    func oScreenBackground(_ color: Color = .oBackground) -> some View {
+    /// Fundo padrão das telas: o cinza claro, com o conteúdo em cartões brancos.
+    func oScreenBackground(_ color: Color = .oCanvas) -> some View {
         background(color.ignoresSafeArea())
     }
 }
@@ -198,7 +204,7 @@ struct OSectionHeader: View {
 struct ODivider: View {
     var inset: CGFloat = 0
     var body: some View {
-        Rectangle().fill(Color.oBorderSubtle).frame(height: 1).padding(.leading, inset)
+        Rectangle().fill(Color.oBorder).frame(height: 1).padding(.leading, inset)
     }
 }
 
@@ -229,7 +235,7 @@ struct OInfoRow: View {
             }
             Spacer(minLength: 0)
             if copyable, let value, !value.isEmpty {
-                Button { UIPasteboard.general.string = value } label: { IconView(.copy, size: 15).foregroundStyle(Color.oTextMuted) }
+                Button { UIPasteboard.general.string = value } label: { IconView(.copy, size: 16).foregroundStyle(Color.oTextMuted) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Copiar \(label)")
             }
@@ -303,7 +309,7 @@ struct OKPICard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                if let icon { IconView(icon, size: 15).foregroundStyle(tone.text) }
+                if let icon { IconView(icon, size: 16).foregroundStyle(tone.text) }
                 Text(title).font(.oFootnoteMedium).foregroundStyle(Color.oTextMuted).lineLimit(2)
             }
             Text(value).font(.inter(22, .bold, relativeTo: .title2)).foregroundStyle(Color.oText).lineLimit(1).minimumScaleFactor(0.6)
@@ -342,13 +348,13 @@ struct OTabs<Value: Hashable>: View {
                         } label: {
                             HStack(spacing: 6) {
                                 Text(tab.title)
-                                    .font(active ? .oSubheadlineMedium : .oSubheadline)
+                                    .font(active ? .inter(14, .semibold, relativeTo: .subheadline) : .oSubheadline)
                                     .foregroundStyle(active ? Color.oText : Color.oTextMuted)
                                 if let count = tab.count, count > 0 { OCounter(value: count) }
                             }
                             .padding(.vertical, OSpace.md)
                             .overlay(alignment: .bottom) {
-                                Rectangle().fill(active ? Color.oPrimary : .clear).frame(height: 3)
+                                Rectangle().fill(active ? Color.oText : .clear).frame(height: 3)
                             }
                             .contentShape(Rectangle())
                         }
@@ -385,24 +391,26 @@ struct OChips<Value: Hashable>: View {
     }
 }
 
-/// Ficha única (filtro, opção).
+/// Ficha de filtro: pílula branca com contorno (e a seta quando abre opções); selecionada, fica no azul claro.
 struct OChip: View {
     let title: String
     var icon: OIcon?
     var isSelected = false
+    var showsChevron = false
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 5) {
-                if let icon { IconView(icon, size: 14) }
-                Text(title).font(.oFootnoteMedium).lineLimit(1)
+                if let icon { IconView(icon, size: 12) }
+                Text(title).font(.oSubheadline).lineLimit(1)
+                if showsChevron { IconView(.angleDown, size: 12) }
             }
             .foregroundStyle(isSelected ? Color.oPrimaryText : Color.oText)
             .padding(.horizontal, 12)
             .frame(minHeight: 32)
-            .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSubtle))
-            .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.5) : .clear, lineWidth: 1))
+            .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSurface))
+            .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.6) : Color.oBorder, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -436,10 +444,10 @@ struct OEmptyState: View {
 
     var body: some View {
         VStack(spacing: OSpace.md) {
-            IconView(icon, size: 26)
-                .foregroundStyle(Color.oPrimary)
-                .frame(width: 60, height: 60)
-                .background(Circle().fill(Color.oPrimarySoft))
+            IconView(icon, size: 32)
+                .foregroundStyle(Color.oTextMuted)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Color.oSubtle))
             Text(title).font(.oHeadline).foregroundStyle(Color.oText).multilineTextAlignment(.center)
             if let message {
                 Text(message).font(.oSubheadline).foregroundStyle(Color.oTextMuted).multilineTextAlignment(.center)

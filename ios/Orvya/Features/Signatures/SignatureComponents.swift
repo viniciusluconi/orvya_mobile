@@ -71,7 +71,7 @@ struct SigEnvelopeRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: OSpace.md) {
-            IconTile(icon: SigTone.icon(envelope.status), tone: SigTone.envelope(envelope.status), size: 36)
+            IconTile(icon: SigTone.icon(envelope.status), tone: .neutral, size: 32)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
                     Text(envelope.subject.isEmpty ? "Sem assunto" : envelope.subject)
@@ -80,7 +80,7 @@ struct SigEnvelopeRow: View {
                         .lineLimit(2)
                     Spacer(minLength: OSpace.xs)
                     if let date = envelope.deletedAt ?? envelope.updatedAt {
-                        Text(BR.date(date, timeZone: timeZone)).font(.oFootnote).foregroundStyle(Color.oTextSubtle)
+                        Text(BR.date(date, timeZone: timeZone)).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                     }
                 }
                 Text(envelope.recipientsText.isEmpty ? "Sem destinatários" : "Para: \(envelope.recipientsText)")
@@ -147,7 +147,7 @@ struct SigNotConnectedView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: OSpace.lg) {
-                IconView(.odsign, size: 30)
+                IconView(.odsign, size: 32)
                     .foregroundStyle(Color.oODSign)
                     .frame(width: 64, height: 64)
                     .background(Circle().fill(Color.oODSign.opacity(0.12)))

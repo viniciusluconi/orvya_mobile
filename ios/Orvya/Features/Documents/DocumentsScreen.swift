@@ -125,9 +125,6 @@ private struct DocLibListView: View {
     private var base: some View {
         content
             .toolbar { toolbar }
-            .overlay(alignment: .bottomTrailing) {
-                if !readOnly && !selecting && !showsEmptyIntro { addMenu }
-            }
             .safeAreaInset(edge: .bottom) {
                 if selecting { selectionBar }
             }
@@ -167,6 +164,8 @@ private struct DocLibListView: View {
             VStack(spacing: 0) {
                 header
                 OSkeletonList()
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                    .padding(.horizontal, OSpace.page)
                 Spacer(minLength: 0)
             }
             .oScreenBackground()
@@ -193,36 +192,42 @@ private struct DocLibListView: View {
 
     private var list: some View {
         List(selection: $selection) {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-                .selectionDisabled()
+            Section {
+                // Busca e filtros na largura toda, sobre o fundo cinza (fora dos cartões).
+                header
+                    .padding(.horizontal, -OSpace.page)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
+            }
             if loader.items.isEmpty {
                 OEmptyState(icon: .search, title: "Nenhum documento encontrado", message: "Tente outros termos ou limpe os filtros.",
                             actionTitle: "Limpar filtros", action: { model.clearFilters() })
                     .frame(minHeight: 320)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
                     .selectionDisabled()
-            }
-            ForEach(loader.items) { d in
-                row(d)
+            } else {
+                // Linhas num cartão branco arredondado, com divisórias finas.
+                Section {
+                    ForEach(loader.items) { d in
+                        row(d)
+                    }
+                }
             }
             if loader.isLoadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
                     .selectionDisabled()
             }
-            Color.clear.frame(height: 72)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-                .selectionDisabled()
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
         .environment(\.defaultMinListRowHeight, 1)
         .scrollDismissesKeyboard(.immediately)
@@ -235,9 +240,9 @@ private struct DocLibListView: View {
             DocLibRow(document: d, responsible: MembersCache.shared.name(for: d.responsibleId) ?? memberName(d.responsibleId), timeZone: timeZone)
         }
         .tag(d.id)
-        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
+        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
         .listRowSeparatorTint(Color.oBorderSubtle)
-        .listRowBackground(Color.oBackground)
+        .listRowBackground(Color.oSurface)
         .accessibilityIdentifier("documents.row.\(d.id)")
         .task { await loader.loadMoreIfNeeded(current: d) }
         .swipeActions(edge: .leading) {
@@ -266,7 +271,7 @@ private struct DocLibListView: View {
             OSearchField(text: $model.filters.q, placeholder: "Buscar documentos", identifier: "documents.search")
                 .padding(.horizontal, OSpace.page)
                 .padding(.top, OSpace.sm)
-            OChips(selection: $model.filters.kind, options: [("", "Todos"), ("FILE", "Arquivos"), ("STANDARD", "Documentos padrão"), ("LINK", "Links")])
+            chipsRow
             activeChips
             if model.filters.isFiltering || selecting {
                 HStack {
@@ -281,6 +286,24 @@ private struct DocLibListView: View {
                 .padding(.horizontal, OSpace.page)
                 .padding(.bottom, OSpace.sm)
             }
+        }
+    }
+
+    private static let kindOptions: [(String, String)] = [("", "Todos"), ("FILE", "Arquivos"), ("STANDARD", "Documentos padrão"), ("LINK", "Links")]
+
+    /// Tipo (Todos, Arquivos, Documentos padrão, Links) e a ficha "Filtros" com a seta, que abre o painel de filtros.
+    private var chipsRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                ForEach(Array(Self.kindOptions.enumerated()), id: \.offset) { _, option in
+                    OChip(title: option.1, isSelected: model.filters.kind == option.0) { model.filters.kind = option.0 }
+                }
+                OChip(title: model.panelFilterCount > 0 ? "Filtros (\(model.panelFilterCount))" : "Filtros", icon: .filter,
+                      isSelected: model.panelFilterCount > 0, showsChevron: true) { showFilters = true }
+                    .accessibilityIdentifier("documents.filters.chip")
+            }
+            .padding(.horizontal, OSpace.page)
+            .padding(.vertical, OSpace.sm)
         }
     }
 
@@ -357,6 +380,16 @@ private struct DocLibListView: View {
 
     private var optionsMenu: some View {
         Menu {
+            if !readOnly {
+                Section("Novo documento") {
+                    Button { form = .upload } label: { Label("Enviar documento", icon: .fileUpload) }
+                        .accessibilityIdentifier("documents.add.upload")
+                    Button { form = .generate } label: { Label("Gerar documento", icon: .fileEdit) }
+                        .accessibilityIdentifier("documents.add.generate")
+                    Button { form = .link } label: { Label("Adicionar link", icon: .link) }
+                        .accessibilityIdentifier("documents.add.link")
+                }
+            }
             Section("Ordenar") {
                 Picker("Ordenar", selection: $model.filters.sort) {
                     ForEach(DocumentSort.allCases, id: \.self) { s in Text(s.label).tag(s) }
@@ -379,17 +412,6 @@ private struct DocLibListView: View {
         }
         .accessibilityLabel("Opções dos documentos")
         .accessibilityIdentifier("documents.options")
-    }
-
-    private var addMenu: some View {
-        DocLibFloatingMenu(label: "Novo documento", identifier: "documents.add") {
-            Button { form = .upload } label: { Label("Enviar documento", icon: .fileUpload) }
-                .accessibilityIdentifier("documents.add.upload")
-            Button { form = .generate } label: { Label("Gerar documento", icon: .fileEdit) }
-                .accessibilityIdentifier("documents.add.generate")
-            Button { form = .link } label: { Label("Adicionar link", icon: .link) }
-                .accessibilityIdentifier("documents.add.link")
-        }
     }
 
     @ViewBuilder
@@ -449,10 +471,9 @@ private struct DocLibListView: View {
         .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.sm)
         .background {
-            Color.oSurface
-                .shadow(color: .black.opacity(0.08), radius: 6, y: -2)
-                .ignoresSafeArea(edges: .bottom)
+            Color.oSurface.ignoresSafeArea(edges: .bottom)
         }
+        .overlay(alignment: .top) { ODivider() }
     }
 
     @ViewBuilder

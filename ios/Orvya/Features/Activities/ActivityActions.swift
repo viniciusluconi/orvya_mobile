@@ -258,7 +258,7 @@ struct ActsCloseSheet: View {
 
     var body: some View {
         OFormSheet(canceling ? "Cancelar \(activity.type.noun)" : "Concluir \(activity.type.noun)",
-                   confirmTitle: canceling ? "Cancelar \(activity.type.noun)" : "Concluir",
+                   confirmTitle: canceling ? "Confirmar" : "Concluir",
                    isSaving: runner.isRunning,
                    canConfirm: result.count <= Self.maxResult,
                    error: errorText,
@@ -408,9 +408,9 @@ struct ActsResponsibleList: View {
         List {
             Section {
                 OSearchField(text: $query, placeholder: "Buscar pessoa ou equipe")
-                    .listRowInsets(EdgeInsets(top: OSpace.sm, leading: OSpace.page, bottom: OSpace.sm, trailing: OSpace.page))
+                    .listRowInsets(EdgeInsets(top: OSpace.sm, leading: 0, bottom: OSpace.sm, trailing: 0))
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             }
             if directory.members.isEmpty {
                 Group {
@@ -420,7 +420,7 @@ struct ActsResponsibleList: View {
                         HStack { Spacer(); ProgressView(); Spacer() }
                     }
                 }
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.oSurface)
             }
             Section {
                 ForEach(users) { m in
@@ -429,7 +429,7 @@ struct ActsResponsibleList: View {
                     }
                 }
             } header: {
-                Text("Usuários").oOverlineText()
+                Text("Usuários").font(.oFootnote).foregroundStyle(Color.oTextMuted).textCase(nil)
             }
             if !teams.isEmpty {
                 Section {
@@ -438,13 +438,14 @@ struct ActsResponsibleList: View {
                             selected: current == .team(t.id)) { onSelect(.team(t.id)) }
                     }
                 } header: {
-                    Text("Equipes").oOverlineText()
+                    Text("Equipes").font(.oFootnote).foregroundStyle(Color.oTextMuted).textCase(nil)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
         .scrollContentBackground(.hidden)
-        .oScreenBackground()
+        .background(Color.oCanvas)
         .task { await directory.ensure(session) }
     }
 
@@ -453,11 +454,12 @@ struct ActsResponsibleList: View {
             OListRow(title, subtitle: subtitle) {
                 OAvatar(name: title, size: 32)
             } trailing: {
-                if selected { IconView(.check, size: 18).foregroundStyle(Color.oPrimary) }
+                if selected { IconView(.check, size: 16).foregroundStyle(Color.oPrimary) }
             }
         }
         .buttonStyle(.plain)
-        .listRowBackground(Color.oBackground)
+        .listRowBackground(Color.oSurface)
+        .listRowSeparatorTint(Color.oBorderSubtle)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -488,7 +490,7 @@ struct ActsResponsibleSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }.disabled(busy)
+                    OCloseButton { dismiss() }.disabled(busy)
                 }
                 if busy {
                     ToolbarItem(placement: .confirmationAction) { ProgressView() }

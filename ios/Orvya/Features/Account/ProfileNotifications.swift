@@ -78,7 +78,7 @@ struct ProfNotificationsScreen: View {
                 }
                 .padding(.horizontal, OSpace.page)
                 .padding(.vertical, OSpace.md)
-                .background(Color.oBackground.shadow(.drop(color: .black.opacity(0.08), radius: 8, y: -2)))
+                .background(Color.oCanvas.ignoresSafeArea(edges: .bottom))
             }
         }
     }

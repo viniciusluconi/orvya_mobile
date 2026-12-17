@@ -12,13 +12,8 @@ struct FinBillsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Picker("Faturas", selection: $mode) {
-                Text("Faturas emitidas").tag(FinBillsMode.issued)
-                Text("A faturar").tag(FinBillsMode.toBill)
-            }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, OSpace.page)
-            .padding(.vertical, OSpace.sm)
+            OChips(selection: $mode, options: [(FinBillsMode.issued, "Faturas emitidas"), (FinBillsMode.toBill, "A faturar")])
+                .accessibilityIdentifier("financial.bills.mode")
             switch mode {
             case .issued: FinIssuedBillsList(lookups: lookups)
             case .toBill: FinToBillClientsView(lookups: lookups)
@@ -45,17 +40,15 @@ private struct FinIssuedBillsList: View {
         Group {
             if let loader {
                 List {
-                    header.listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    Section { header.padding(.horizontal, -OSpace.page).finBareRow() }
                     rows(loader)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .finListStyle()
                 .refreshable { await loader.load() }
             } else {
                 OLoadingView()
             }
         }
-        .background(Color.oBackground)
         .task(id: key) {
             if !ready {
                 ready = true
@@ -105,22 +98,23 @@ private struct FinIssuedBillsList: View {
     private func rows(_ loader: Loader<FinBillList>) -> some View {
         switch loader.state {
         case .idle, .loading:
-            OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            Section { OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface) }
         case let .failed(error):
-            OErrorState(error: error) { await loader.load() }.listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await loader.load() }.finBareRow()
         case let .loaded(list):
             if list.items.isEmpty {
                 OEmptyState(icon: .receipt, title: "Nenhuma fatura neste mês", message: "Gere faturas na opção \"A faturar\".")
-                    .listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .finBareRow()
             } else {
-                ForEach(list.items) { bill in
-                    NavigationLink {
-                        FinBillDetailView(billId: bill.id, lookups: lookups)
-                    } label: {
-                        FinBillRow(bill: bill)
+                Section {
+                    ForEach(list.items) { bill in
+                        NavigationLink {
+                            FinBillDetailView(billId: bill.id, lookups: lookups)
+                        } label: {
+                            FinBillRow(bill: bill)
+                        }
+                        .finCardRow()
                     }
-                    .listRowBackground(Color.oBackground)
-                    .listRowSeparatorTint(Color.oBorderSubtle)
                 }
             }
         }
@@ -132,7 +126,7 @@ private struct FinBillRow: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: .receipt, tone: FinTone.bill(bill.status), size: 36)
+            IconView(.receipt).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 3) {
                 Text("Fatura nº \(bill.number)").font(.oHeadline).foregroundStyle(Color.oText)
                 Text(bill.client?.name ?? "—").font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
@@ -144,7 +138,7 @@ private struct FinBillRow: View {
                 OBadge(bill.label, tone: FinTone.bill(bill.status))
             }
         }
-        .padding(.vertical, OSpace.sm)
+        .padding(.vertical, OSpace.md)
         .accessibilityElement(children: .combine)
     }
 }
@@ -171,19 +165,16 @@ private struct FinToBillClientsView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, OSpace.page)
                     .padding(.vertical, OSpace.sm)
-                    .listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .finBareRow()
                     content(loader)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                .finListStyle()
                 .refreshable { await loader.load() }
             } else {
                 OLoadingView()
             }
         }
-        .background(Color.oBackground)
         .task(id: query) {
             if loader != nil {
                 try? await Task.sleep(nanoseconds: 300_000_000)
@@ -204,27 +195,28 @@ private struct FinToBillClientsView: View {
     private func content(_ loader: Loader<FinToBillList>) -> some View {
         switch loader.state {
         case .idle, .loading:
-            OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            Section { OSkeletonList(rows: 4).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface) }
         case let .failed(error):
-            OErrorState(error: error) { await loader.load() }.listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await loader.load() }.finBareRow()
         case let .loaded(list):
             if list.items.isEmpty {
                 OEmptyState(icon: .checkCircle, title: "Nada a faturar", message: "Honorários e despesas a faturar aparecem aqui, agrupados por cliente.")
-                    .listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .finBareRow()
             } else {
-                ForEach(list.items) { row in
-                    NavigationLink {
-                        FinNewBillView(clientId: row.clientId, clientName: row.clientName, lookups: lookups)
-                    } label: {
-                        OListRow(row.clientName, subtitle: "Honorários \(BR.money(row.honoraries)) · Despesas \(BR.money(row.expenses))",
-                                 detail: FinFmt.plural(row.itemsCount, "item", "itens")) {
-                            OAvatar(name: row.clientName, size: 36)
-                        } trailing: {
-                            Text(BR.money(row.total)).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText)
+                Section {
+                    ForEach(list.items) { row in
+                        NavigationLink {
+                            FinNewBillView(clientId: row.clientId, clientName: row.clientName, lookups: lookups)
+                        } label: {
+                            OListRow(row.clientName, subtitle: "Honorários \(BR.money(row.honoraries)) · Despesas \(BR.money(row.expenses))",
+                                     detail: FinFmt.plural(row.itemsCount, "item", "itens")) {
+                                OAvatar(name: row.clientName, size: 36)
+                            } trailing: {
+                                Text(BR.money(row.total)).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText)
+                            }
                         }
+                        .finCardRow()
                     }
-                    .listRowBackground(Color.oBackground)
-                    .listRowSeparatorTint(Color.oBorderSubtle)
                 }
             }
         }
@@ -464,8 +456,19 @@ struct FinBillDetailView: View {
     private func content(_ bill: FinBill) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
-                FinDetailHeader(title: bill.client?.name ?? "Fatura", value: BR.money(bill.netValue), subtitle: "Fatura nº \(bill.number)") {
-                    OBadge(bill.label, tone: FinTone.bill(bill.status))
+                VStack(alignment: .leading, spacing: OSpace.md) {
+                    FinDetailHeader(title: bill.client?.name ?? "Fatura", value: BR.money(bill.netValue), subtitle: "Fatura nº \(bill.number)") {
+                        OBadge(bill.label, tone: FinTone.bill(bill.status))
+                    }
+                    FinQuickActionsRow {
+                        FinQuickAction(title: "PDF", icon: .filePdf) { Task { await pdf(bill, layout: "grouped") } }
+                        if perms.canWrite && bill.isOpen {
+                            FinQuickAction(title: "Paga", icon: .check) { sheet = .pay }
+                            if (charge ?? bill.charge) == nil {
+                                FinQuickAction(title: "Cobrança", icon: .qrcode) { sheet = .emitCharge }
+                            }
+                        }
+                    }
                 }
                 .oCard()
                 OSectionCard("Dados da fatura", icon: .receipt) {

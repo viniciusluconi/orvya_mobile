@@ -37,7 +37,7 @@ struct SupportScreen: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             contactCard
-            Text("Central de ajuda").oOverlineText().padding(.top, OSpace.xs)
+            Text("Central de ajuda").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader).padding(.top, OSpace.xs)
             ORowGroup {
                 ForEach(Array(Self.topics.enumerated()), id: \.offset) { index, t in
                     if index > 0 { ODivider() }
@@ -50,7 +50,7 @@ struct SupportScreen: View {
             videos
             VStack(spacing: 4) {
                 Text("Orvya para iPhone").font(.oFootnoteMedium).foregroundStyle(Color.oTextMuted)
-                Text("Versão \(AppEnvironment.appVersion)").font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                Text("Versão \(AppEnvironment.appVersion)").font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             .frame(maxWidth: .infinity)
             .padding(.top, OSpace.md)
@@ -97,7 +97,7 @@ struct SupportScreen: View {
     @ViewBuilder
     private var videos: some View {
         if let list = settings?.videos, !list.isEmpty {
-            Text("Aprenda mais sobre o Orvya").oOverlineText().padding(.top, OSpace.xs)
+            Text("Aprenda mais sobre o Orvya").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader).padding(.top, OSpace.xs)
             ORowGroup {
                 ForEach(Array(list.enumerated()), id: \.offset) { index, v in
                     if index > 0 { ODivider() }
@@ -108,16 +108,16 @@ struct SupportScreen: View {
                             AsyncImage(url: v.thumbnail.flatMap(URL.init(string:))) { image in
                                 image.resizable().scaledToFill()
                             } placeholder: {
-                                IconView(.playCircle, size: 22).foregroundStyle(Color.oPrimary)
+                                IconView(.playCircle, size: 20).foregroundStyle(Color.oTextMuted)
                                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                    .background(Color.oPrimarySoft)
+                                    .background(Color.oSubtle)
                             }
                             .frame(width: 88, height: 50)
                             .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                             .accessibilityHidden(true)
                             Text(v.title).font(.oCallout).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                             Spacer(minLength: 0)
-                            IconView(.play, size: 14).foregroundStyle(Color.oTextMuted)
+                            IconView(.play, size: 16).foregroundStyle(Color.oTextMuted)
                         }
                         .padding(.vertical, OSpace.md)
                         .contentShape(Rectangle())

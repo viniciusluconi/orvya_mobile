@@ -110,17 +110,18 @@ struct CfgTagsScreen: View {
 
     var body: some View {
         List {
-            AcctFootnote("Organize contatos, processos e atendimentos. Aplique na ficha ou em lote, pela lista.")
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.md)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                AcctFootnote("Organize contatos, processos e atendimentos. Aplique na ficha ou em lote, pela lista.")
+                    .padding(.vertical, OSpace.md)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .navigationTitle("Etiquetas")
         .navigationBarTitleDisplayMode(.inline)
@@ -151,13 +152,13 @@ struct CfgTagsScreen: View {
     private var rows: some View {
         switch tags {
         case .idle, .loading:
-            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .tag, title: "Nenhuma etiqueta cadastrada", actionTitle: readOnly ? nil : "Nova etiqueta") { form = .new }
-                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { t in
                 Button { if !readOnly { form = .edit(t) } } label: {
@@ -170,8 +171,8 @@ struct CfgTagsScreen: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                .listRowBackground(Color.oBackground)
+                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                .listRowBackground(Color.oSurface)
                 .listRowSeparatorTint(Color.oBorderSubtle)
                 .swipeActions(edge: .trailing) {
                     if !readOnly {
@@ -285,7 +286,7 @@ private struct CfgColorOption: View {
                 Circle().fill(CfgTagColor.style(value).background).frame(width: 14, height: 14)
                 Text(label).font(.oFootnoteMedium).foregroundStyle(Color.oText)
                 Spacer(minLength: 0)
-                if isSelected { IconView(.check, size: 14).foregroundStyle(Color.oPrimary) }
+                if isSelected { IconView(.check, size: 12).foregroundStyle(Color.oPrimary) }
             }
             .padding(.horizontal, 10)
             .frame(minHeight: 36)
@@ -341,21 +342,23 @@ struct CfgTrashScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            OTabs(selection: $type, tabs: Self.types).background(Color.oBackground)
+            OTabs(selection: $type, tabs: Self.types).background(Color.oCanvas)
             List {
-                AcctFootnote("Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez.")
-                    .padding(.horizontal, OSpace.page)
-                    .padding(.vertical, OSpace.md)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
-                rows
+                Section {
+                    AcctFootnote("Contatos, processos e atendimentos excluídos ficam aqui por 30 dias. Depois, são apagados de vez.")
+                        .padding(.vertical, OSpace.md)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                Section {
+                    rows
+                }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .acctCardList()
             .refreshable { await load() }
         }
-        .background(Color.oBackground)
+        .oScreenBackground()
         .navigationTitle("Lixeira")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: type) {
@@ -368,21 +371,21 @@ struct CfgTrashScreen: View {
     private var rows: some View {
         switch items {
         case .idle, .loading:
-            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .trashAlt, title: "Nada na lixeira.")
-                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { item in
                 CfgTrashRow(item: item, timeZone: session.acctTimeZone, isRestoring: restoring == item.id,
                             disabled: restoring != nil || session.me?.isReadOnly == true) {
                     Task { await restore(item) }
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                .listRowBackground(Color.oBackground)
+                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                .listRowBackground(Color.oSurface)
                 .listRowSeparatorTint(Color.oBorderSubtle)
             }
         }
@@ -436,7 +439,7 @@ private struct CfgTrashRow: View {
                     Text(subtitle).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
                 Text("Excluído em \(BR.dateTime(item.deletedAt, timeZone: timeZone))\(item.deletedByName.map { " por \($0)" } ?? "")")
-                    .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 if let purge = item.purgeAt {
                     Text("Apagado de vez em \(BR.date(purge, timeZone: timeZone))").font(.oCaption).foregroundStyle(Color.oWarningText)
                 }

@@ -95,23 +95,26 @@ private struct AssistantHomeList: View {
     var body: some View {
         List {
             AssistantWelcome(model: model)
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: OSpace.xl, trailing: OSpace.page))
+                .padding(.top, OSpace.xl)
+                .padding(.bottom, OSpace.lg)
+                .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
             VStack(alignment: .leading, spacing: OSpace.sm) {
-                Text("Conversas").oOverlineText().accessibilityAddTraits(.isHeader)
+                Text("Conversas").font(.oTitle3).foregroundStyle(Color.oText).accessibilityAddTraits(.isHeader)
                 OSearchField(text: $history.search, placeholder: "Pesquise no seu histórico", identifier: "assistant.history.search") {
                     Task { await history.commitSearch() }
                 }
             }
-            .padding(.top, OSpace.sm)
-            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: OSpace.sm, trailing: OSpace.page))
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
+            .listRowBackground(Color.clear)
             AssistantHistoryContent(history: history, timeZone: timeZone, open: open)
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
         .scrollContentBackground(.hidden)
+        .background(Color.oCanvas)
         .scrollDismissesKeyboard(.interactively)
         .environment(\.defaultMinListRowHeight, 1)
         .refreshable {

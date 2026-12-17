@@ -139,13 +139,12 @@ struct EnvelopeComposeSheet: View {
                     OLoadingView()
                 }
             }
-            .oScreenBackground(.oCanvas)
+            .oScreenBackground()
             .navigationTitle("Configurar envelope")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if isDirty { confirmDiscard = true } else { dismiss() } }
-                        .foregroundStyle(Color.oTextMuted)
+                    OCloseButton { if isDirty { confirmDiscard = true } else { dismiss() } }
                         .disabled(submitting != nil)
                         .accessibilityIdentifier("compose.cancel")
                 }
@@ -263,10 +262,9 @@ struct EnvelopeComposeSheet: View {
         .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.sm)
         .background {
-            Color.oSurface
-                .shadow(color: .black.opacity(0.08), radius: 6, y: -2)
-                .ignoresSafeArea(edges: .bottom)
+            Color.oSurface.ignoresSafeArea(edges: .bottom)
         }
+        .overlay(alignment: .top) { ODivider() }
     }
 
     // MARK: Documentos
@@ -312,7 +310,7 @@ struct EnvelopeComposeSheet: View {
                 if i < docs.count - 1 { Button { move(i, 1) } label: { Label("Mover para baixo", icon: .arrowDown) } }
                 Button(role: .destructive) { removeDocument(i) } label: { Label("Remover", icon: .trashAlt) }
             } label: {
-                IconView(.ellipsisH, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 44, height: 44).contentShape(Rectangle())
+                IconView(.ellipsisH, size: 20).foregroundStyle(Color.oText).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Ações de \(d.name)")
         }
@@ -369,7 +367,7 @@ struct EnvelopeComposeSheet: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("compose.recipient.\(i)")
             if recipients.count > 1 && !soleSigner {
-                OIconButton(.times, label: "Remover destinatário \(i + 1)", size: 16, tint: .oTextMuted) { removeRecipient(i) }
+                OIconButton(.times, label: "Remover destinatário \(i + 1)", size: 20, tint: .oText) { removeRecipient(i) }
             }
         }
         .oCard(padding: OSpace.md)
@@ -762,7 +760,7 @@ struct SigRecipientEditor: View {
             .oReadableWidth(680)
         }
         .scrollDismissesKeyboard(.interactively)
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle("Destinatário \(index + 1)")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: contact) { _, option in
@@ -918,7 +916,7 @@ struct SigRecipientEditor: View {
             HStack {
                 Text("Documento \(j + 1)").font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                 Spacer()
-                OIconButton(.trashAlt, label: "Remover documento pedido \(j + 1)", size: 16, tint: .oTextMuted) {
+                OIconButton(.trashAlt, label: "Remover documento pedido \(j + 1)", size: 20, tint: .oText) {
                     if draft.attachments.indices.contains(j) { draft.attachments.remove(at: j) }
                 }
             }
@@ -990,7 +988,7 @@ struct SigFieldEditor: View {
                     .font(.oSubheadlineMedium)
                     .foregroundStyle(Color.oText)
                 Spacer()
-                OIconButton(.trashAlt, label: "Remover campo", size: 16, tint: .oTextMuted, action: onRemove)
+                OIconButton(.trashAlt, label: "Remover campo", size: 20, tint: .oText, action: onRemove)
             }
             OSelectField("Destinatário", selection: $field.recipientIndex,
                          options: recipients.enumerated().map { ($0.offset, $0.element.name.isEmpty ? "Destinatário \($0.offset + 1)" : $0.element.name) })
@@ -1065,7 +1063,7 @@ struct SigOrvyaDocumentsSheet: View {
             .navigationTitle("Documentos do Orvya")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(picked.isEmpty ? "Adicionar" : "Adicionar (\(picked.count))") {
                         onPick(rows.filter { picked.contains($0.id) })
@@ -1094,14 +1092,20 @@ struct SigOrvyaDocumentsSheet: View {
             OEmptyState(icon: .fileAlt, title: "Nenhum documento com arquivo encontrado",
                         message: query.isEmpty ? nil : "Tente outra descrição ou outro nome de arquivo.")
         } else {
-            List(rows) { d in
-                row(d)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .listRowBackground(Color.oBackground)
+            List {
+                Section {
+                    ForEach(rows) { d in
+                        row(d)
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                            .listRowSeparatorTint(Color.oBorderSubtle)
+                            .listRowBackground(Color.oSurface)
+                    }
+                }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
             .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
             .scrollDismissesKeyboard(.immediately)
         }
     }

@@ -446,7 +446,7 @@ extension ContactsUI {
                 }
                 Spacer(minLength: 0)
                 if !readOnly {
-                    OIconButton(.trashAlt, label: "Remover notificação", size: 18, tint: .oDanger) { removing = n }
+                    OIconButton(.trashAlt, label: "Remover notificação", size: 20, tint: .oDanger) { removing = n }
                 }
             }
             .padding(.vertical, OSpace.sm)
@@ -531,7 +531,7 @@ private struct ContactChannelsList: View {
             Spacer(minLength: 0)
             ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
                 if let url = action.url {
-                    OIconButton(action.icon, label: action.label, size: 18, tint: .oPrimaryText, filled: true) { openURL(url) }
+                    OIconButton(action.icon, label: action.label, size: 20, tint: .oText) { openURL(url) }
                 }
             }
         }

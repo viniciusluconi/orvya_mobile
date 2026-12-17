@@ -104,12 +104,15 @@ struct PubSettingsScreen: View {
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .background(Color.oCanvas)
+        .listRowSeparatorTint(Color.oBorderSubtle)
         .refreshable { await load() }
         .overlay {
             if busy {
                 ProgressView()
                     .padding(OSpace.xl)
                     .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
             }
         }
         .accessibilityIdentifier("publications.searches")
@@ -142,7 +145,7 @@ struct PubSettingsScreen: View {
 
     private func emptyState(_ data: PublicationSearchList) -> some View {
         VStack(spacing: OSpace.md) {
-            IconView(.newspaper, size: 26)
+            IconView(.newspaper, size: 32)
                 .foregroundStyle(Color.oPrimary)
                 .frame(width: 60, height: 60)
                 .background(Circle().fill(Color.oPrimarySoft))
@@ -234,7 +237,7 @@ private struct PubSearchRow: View {
                 Text("Quem recebe: \(recipients)").font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             if let last = s.lastSyncAt {
-                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                Text("Última captura: \(BR.dateTime(last, timeZone: tz))").font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
         }
         .padding(.vertical, OSpace.xs)

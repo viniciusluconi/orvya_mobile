@@ -41,7 +41,7 @@ struct ContactDetailScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle(loader?.value?.name ?? "Contato")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -86,11 +86,11 @@ struct ContactDetailScreen: View {
                 ContactDetailHeader(contact: c, timeZone: session.me?.timeZone ?? .current) {
                     router.push(.assistantChat(id: nil, draft: .contact(id: c.id, name: c.name)))
                 }
+                .oCard()
                 .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.lg)
-                .background(Color.oBackground)
+                .padding(.top, OSpace.sm)
+                .padding(.bottom, OSpace.xs)
                 OTabs(selection: $tab, tabs: tabs)
-                    .background(Color.oBackground)
                     .accessibilityIdentifier("contact.tabs")
                 tabContent(c)
                     .padding(OSpace.page)
@@ -245,38 +245,36 @@ private enum ContactDetailSheet: Identifiable {
 
 // MARK: - Cabeçalho
 
-/// Avatar, nome, selos (perfil e tipo), criação e os atalhos de contato no estilo do app Contatos do iOS.
+/// Cabeçalho do detalhe num cartão: avatar, nome, selos (perfil e tipo), criação e as ações rápidas em círculos com o
+/// rótulo embaixo (ligar, WhatsApp, e-mail, mapa e Assistente), como os apps nativos de referência.
 private struct ContactDetailHeader: View {
     let contact: Contact
     let timeZone: TimeZone
     let onAskAssistant: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: OSpace.md) {
+        VStack(alignment: .leading, spacing: OSpace.lg) {
             HStack(alignment: .center, spacing: OSpace.md) {
                 OAvatar(name: contact.name, size: 56)
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text(contact.name)
-                        .font(.oTitle3)
+                        .font(.oTitle)
                         .foregroundStyle(Color.oText)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
+                    if let created = createdText {
+                        Text(created).font(.oFootnote).foregroundStyle(Color.oTextMuted)
+                    }
                     HStack(spacing: 6) {
                         OBadge(contact.profileLabel, tone: contact.isClient ? .primary : .neutral)
-                        OBadge(contact.kindLabel, tone: .neutral, style: .outline, icon: contact.isPerson ? OIcon.user : OIcon.building)
+                        OBadge(contact.kindLabel, tone: .neutral, icon: contact.isPerson ? OIcon.user : OIcon.building)
                         if contact.isDeceased { OBadge("Falecido", tone: .neutral) }
                     }
+                    .padding(.top, 2)
                 }
                 Spacer(minLength: 0)
             }
-            if let created = createdText {
-                Text(created).font(.oFootnote).foregroundStyle(Color.oTextMuted)
-            }
             quickActions
-            if Badges.shared.assistantVisible {
-                OButton("Perguntar ao Assistente", icon: .captain, variant: .outline, size: .small, action: onAskAssistant)
-                    .accessibilityIdentifier("contact.header.assistant")
-            }
         }
         .accessibilityIdentifier("contact.header")
     }
@@ -292,34 +290,27 @@ private struct ContactDetailHeader: View {
         let phone = contact.phones.first?.number
         let email = contact.emails.first?.address.nilIfBlank
         let address = contact.addresses.first
-        if phone != nil || email != nil || address != nil {
-            HStack(spacing: OSpace.sm) {
+        let assistant = Badges.shared.assistantVisible
+        if phone != nil || email != nil || address != nil || assistant {
+            HStack(alignment: .top, spacing: OSpace.sm) {
                 if let phone, let url = ContactsUI.telURL(phone) {
-                    quickAction("Ligar", icon: .phone, url: url)
+                    ContactsUI.CircleAction("Ligar", icon: .phone, url: url)
                 }
                 if let phone, let url = ContactsUI.whatsappURL(phone) {
-                    quickAction("WhatsApp", icon: .whatsapp, url: url)
+                    ContactsUI.CircleAction("WhatsApp", icon: .whatsapp, url: url)
                 }
                 if let email, let url = URL(string: "mailto:\(email)") {
-                    quickAction("E-mail", icon: .envelope, url: url)
+                    ContactsUI.CircleAction("E-mail", icon: .envelope, url: url)
                 }
                 if let address, let url = ContactsUI.mapsURL(address) {
-                    quickAction("Mapa", icon: .mapMarkerAlt, url: url)
+                    ContactsUI.CircleAction("Mapa", icon: .mapMarkerAlt, url: url)
                 }
+                if assistant {
+                    ContactsUI.CircleAction("Assistente", icon: .captain, action: onAskAssistant)
+                        .accessibilityIdentifier("contact.header.assistant")
+                }
+                Spacer(minLength: 0)
             }
         }
-    }
-
-    private func quickAction(_ title: String, icon: OIcon, url: URL) -> some View {
-        Link(destination: url) {
-            VStack(spacing: 4) {
-                IconView(icon, size: 18)
-                Text(title).font(.oCaptionMedium)
-            }
-            .foregroundStyle(Color.oPrimaryText)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(Color.oPrimarySoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-        }
-        .accessibilityLabel(title)
     }
 }

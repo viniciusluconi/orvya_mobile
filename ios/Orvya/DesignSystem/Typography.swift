@@ -21,33 +21,35 @@ extension Font {
         .custom(weight.postScriptName, size: size, relativeTo: style)
     }
 
-    /// Título grande das páginas (heading-sm do web).
-    static let oLargeTitle = inter(28, .bold, relativeTo: .largeTitle)
-    /// Título de página e de folha.
-    static let oTitle = inter(22, .bold, relativeTo: .title2)
-    /// Título de seção ou cartão.
-    static let oTitle3 = inter(18, .semibold, relativeTo: .title3)
-    /// Título de linha de lista, rótulos fortes.
-    static let oHeadline = inter(16, .semibold, relativeTo: .headline)
+    // Escala do web (tokens `text`/`heading`): texto de 14 px, rótulos do menu de 15 px, títulos de página de 24 px no
+    // peso 500 e de seção de 16–20 px; um degrau a mais onde o iOS pede leitura confortável.
+    /// Título grande das páginas (PageTitle: 24 px, peso 500).
+    static let oLargeTitle = inter(24, .medium, relativeTo: .title)
+    /// Título de folha, detalhe e cartão de destaque (heading-xs 20 px).
+    static let oTitle = inter(20, .semibold, relativeTo: .title2)
+    /// Título de seção.
+    static let oTitle3 = inter(16, .semibold, relativeTo: .title3)
+    /// Título de linha de lista e rótulos fortes.
+    static let oHeadline = inter(15, .medium, relativeTo: .headline)
     /// Texto corrido.
-    static let oBody = inter(16, .regular, relativeTo: .body)
-    static let oBodyMedium = inter(16, .medium, relativeTo: .body)
-    /// Texto secundário e campos (text-md do web).
-    static let oCallout = inter(15, .regular, relativeTo: .callout)
-    static let oCalloutMedium = inter(15, .medium, relativeTo: .callout)
-    /// Metadados de linhas.
+    static let oBody = inter(15, .regular, relativeTo: .body)
+    static let oBodyMedium = inter(15, .medium, relativeTo: .body)
+    /// Texto padrão do web (text-sm 14 px): campos, menus e linhas.
+    static let oCallout = inter(14, .regular, relativeTo: .callout)
+    static let oCalloutMedium = inter(14, .medium, relativeTo: .callout)
+    /// Metadados de linhas (14 px no cinza).
     static let oSubheadline = inter(14, .regular, relativeTo: .subheadline)
     static let oSubheadlineMedium = inter(14, .medium, relativeTo: .subheadline)
     static let oFootnote = inter(13, .regular, relativeTo: .footnote)
     static let oFootnoteMedium = inter(13, .medium, relativeTo: .footnote)
     static let oCaption = inter(12, .regular, relativeTo: .caption)
     static let oCaptionMedium = inter(12, .medium, relativeTo: .caption)
-    /// Selos (11 px em caixa alta).
-    static let oMicro = inter(11, .medium, relativeTo: .caption2)
-    /// Botões: 12–13 px no peso 600, em caixa alta (com `tracking` de 0,6).
-    static let oButton = inter(13, .semibold, relativeTo: .subheadline)
-    /// Rótulos de seção em caixa alta (cabeçalhos de grupo do menu e das listas).
-    static let oOverline = inter(12, .semibold, relativeTo: .caption)
+    /// Selos e contadores (11 px).
+    static let oMicro = inter(11, .regular, relativeTo: .caption2)
+    /// Botões: 12 px no peso 600, em caixa alta, com 0,7 px entre as letras.
+    static let oButton = inter(12, .semibold, relativeTo: .footnote)
+    /// Rótulos de seção em caixa alta.
+    static let oOverline = inter(12, .medium, relativeTo: .caption)
 }
 
 extension UIFont {
@@ -60,7 +62,7 @@ extension UIFont {
 extension View {
     /// Texto de botão do web: caixa alta com 0,6 pt entre as letras.
     func oButtonText() -> some View {
-        font(.oButton).textCase(.uppercase).tracking(0.6)
+        font(.oButton).textCase(.uppercase).tracking(0.7)
     }
 
     /// Rótulo de seção em caixa alta, no cinza.
@@ -73,8 +75,9 @@ extension View {
 @MainActor
 enum OChrome {
     static func configure() {
-        UINavigationBar.appearance().standardAppearance = navigationAppearance(shadow: .oBorderSubtle)
-        UINavigationBar.appearance().compactAppearance = navigationAppearance(shadow: .oBorderSubtle)
+        // Barra no mesmo cinza da tela, sem linha: os botões redondos do topo (vidro no iOS 26) ficam soltos sobre ela.
+        UINavigationBar.appearance().standardAppearance = navigationAppearance(shadow: .clear)
+        UINavigationBar.appearance().compactAppearance = navigationAppearance(shadow: .clear)
         UINavigationBar.appearance().scrollEdgeAppearance = navigationAppearance(shadow: .clear)
         UINavigationBar.appearance().tintColor = .oPrimary
 
@@ -87,12 +90,12 @@ enum OChrome {
     private static func navigationAppearance(shadow: UIColor) -> UINavigationBarAppearance {
         let nav = UINavigationBarAppearance()
         nav.configureWithOpaqueBackground()
-        nav.backgroundColor = .oBackground
+        nav.backgroundColor = .dynamic(0xF5F5F5, 0x141414)
         nav.shadowColor = shadow
-        nav.titleTextAttributes = [.font: UIFont.inter(17, .semibold, style: .headline), .foregroundColor: UIColor.oText]
-        nav.largeTitleTextAttributes = [.font: UIFont.inter(30, .bold, style: .largeTitle), .foregroundColor: UIColor.oText]
+        nav.titleTextAttributes = [.font: UIFont.inter(16, .semibold, style: .headline), .foregroundColor: UIColor.oText]
+        nav.largeTitleTextAttributes = [.font: UIFont.inter(24, .medium, style: .largeTitle), .foregroundColor: UIColor.oText]
         let button = UIBarButtonItemAppearance()
-        button.normal.titleTextAttributes = [.font: UIFont.inter(16, .medium, style: .body)]
+        button.normal.titleTextAttributes = [.font: UIFont.inter(15, .medium, style: .body)]
         nav.buttonAppearance = button
         nav.doneButtonAppearance = button
         nav.backButtonAppearance = button

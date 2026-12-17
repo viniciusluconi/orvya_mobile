@@ -123,22 +123,21 @@ struct AssistantChatRow: View {
         HStack(spacing: OSpace.md) {
             IconView(.commentAlt, size: 16)
                 .foregroundStyle(Color.oTextMuted)
-                .frame(width: 20)
             VStack(alignment: .leading, spacing: 3) {
                 Text(chat.title)
-                    .font(.oCallout)
+                    .font(.oHeadline)
                     .foregroundStyle(Color.oText)
                     .lineLimit(2)
                 if let at = chat.lastMessageAt ?? chat.createdAt {
                     Text(BR.dateTime(at, timeZone: timeZone))
-                        .font(.oCaption)
+                        .font(.oFootnote)
                         .monospacedDigit()
                         .foregroundStyle(Color.oTextMuted)
                 }
             }
             Spacer(minLength: OSpace.sm)
             if chat.pinned {
-                IconView(.pin, size: 14)
+                IconView(.pin, size: 12)
                     .foregroundStyle(Color.oTextMuted)
                     .accessibilityLabel("Fixada")
             }
@@ -166,8 +165,8 @@ struct AssistantHistoryRows: View {
                         AssistantChatRow(chat: chat, timeZone: timeZone)
                     }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                         Button { history.deleting = chat } label: { Label { Text("Excluir") } icon: { Image(OIcon.trashAlt) } }
@@ -188,10 +187,9 @@ struct AssistantHistoryRows: View {
                 }
             } header: {
                 Text(group.label)
-                    .oOverlineText()
-                    .padding(.horizontal, OSpace.page)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .listRowInsets(EdgeInsets())
+                    .font(.oFootnote)
+                    .foregroundStyle(Color.oTextMuted)
+                    .textCase(nil)
             }
         }
     }
@@ -278,15 +276,16 @@ struct AssistantHistorySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
                         dismiss()
                         newChat()
                     } label: {
-                        Label("Novo chat", icon: .penToSquare)
+                        IconView(.penToSquare, size: 20).foregroundStyle(Color.oText)
                     }
+                    .accessibilityLabel("Novo chat")
                     .accessibilityIdentifier("assistant.history.new")
                 }
             }
@@ -308,13 +307,15 @@ private struct AssistantHistoryList: View {
             OSearchField(text: $history.search, placeholder: "Pesquise no seu histórico", identifier: "assistant.history.search") {
                 Task { await history.commitSearch() }
             }
-            .listRowInsets(EdgeInsets(top: OSpace.sm, leading: OSpace.page, bottom: OSpace.sm, trailing: OSpace.page))
+            .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
+            .listRowBackground(Color.clear)
             AssistantHistoryContent(history: history, timeZone: timeZone, open: open)
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
         .scrollContentBackground(.hidden)
+        .background(Color.oCanvas)
         .refreshable { await history.load() }
         .task { if history.chats == nil { await history.load() } }
         .task(id: history.search) {
@@ -341,9 +342,9 @@ struct AssistantHistoryContent: View {
                     .font(.oSubheadline)
                     .foregroundStyle(Color.oTextMuted)
                     .padding(.vertical, OSpace.lg)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
             } else {
                 AssistantHistoryRows(history: history, timeZone: timeZone, open: open)
             }
@@ -351,12 +352,12 @@ struct AssistantHistoryContent: View {
             OErrorState(error: error) { await history.load() }
                 .frame(minHeight: 240)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else {
             OSkeletonList(rows: 4)
                 .listRowInsets(EdgeInsets())
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.oSurface)
         }
     }
 }

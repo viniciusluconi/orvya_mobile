@@ -104,13 +104,14 @@ enum AppRoute: Hashable, Sendable {
 
 /// Folhas abertas por cima de tudo: o "Adicionar" do topo, a pesquisa global e as notificações.
 enum AppSheet: Identifiable, Hashable {
-    case quickAdd(QuickAddKind)
+    /// O "Adicionar" do topo: sem tipo, a folha de escolha; com tipo, direto o formulário.
+    case quickAdd(QuickAddKind?)
     case search
     case alerts
 
     var id: String {
         switch self {
-        case let .quickAdd(kind): "add.\(kind.rawValue)"
+        case let .quickAdd(kind): "add.\(kind?.rawValue ?? "menu")"
         case .search: "search"
         case .alerts: "alerts"
         }
@@ -147,6 +148,15 @@ enum QuickAddKind: String, Hashable, CaseIterable, Sendable {
         }
     }
 
+    /// Rótulo curto dos círculos da folha "Adicionar".
+    var shortTitle: String {
+        switch self {
+        case .matter: "Processo"
+        case .lawsuitSearch: "Busca automática"
+        default: title
+        }
+    }
+
     var activityType: ActivityType? {
         switch self {
         case .task: .task
@@ -166,6 +176,8 @@ final class AppRouter {
     var path = NavigationPath()
     var sheet: AppSheet?
     var isMenuOpen = false
+    /// O Assistente em tela cheia, aberto pela cápsula do rodapé.
+    var isAssistantOpen = false
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
 
@@ -174,6 +186,7 @@ final class AppRouter {
         path = NavigationPath()
         sheet = nil
         isMenuOpen = false
+        isAssistantOpen = false
     }
 
     /// Toque num item do menu: abre a seção na raiz e fecha o menu.
@@ -187,6 +200,8 @@ final class AppRouter {
 
     /// Empilha um registro na seção atual.
     func push(_ route: AppRoute) {
+        // Um registro aberto de dentro do Assistente em tela cheia aparece na seção, atrás dele: fecha o Assistente.
+        isAssistantOpen = false
         path.append(route)
     }
 
@@ -194,6 +209,7 @@ final class AppRouter {
     func navigate(to route: AppRoute) {
         sheet = nil
         isMenuOpen = false
+        isAssistantOpen = false
         if case let .section(section) = route {
             select(section)
         } else {

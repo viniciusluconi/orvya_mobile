@@ -4,8 +4,7 @@ import UIKit
 
 /// Excluir minha conta (App Review 5.1.1(v)): explica o que acontece conforme o modo do servidor
 /// (`GET /me/account-deletion`), pede a senha (ou o e-mail, para contas sem senha própria) e confirma antes de excluir.
-/// Abre empilhada (Meu perfil, portal) ou numa folha com `NavigationStack` (conta sem escritório), quando mostra
-/// "Cancelar".
+/// Abre empilhada (Meu perfil, portal) ou numa folha com `NavigationStack` (conta sem escritório), quando mostra o "x".
 struct AccountDeletionScreen: View {
     @Environment(SessionStore.self) private var session
     @Environment(ToastCenter.self) private var toasts
@@ -18,7 +17,7 @@ struct AccountDeletionScreen: View {
     @State private var confirming = false
     @State private var runner = ActionRunner()
     @State private var requested = false
-    /// Raiz de uma folha (sem tela anterior na pilha): mostra "Cancelar".
+    /// Raiz de uma folha (sem tela anterior na pilha): mostra o "x".
     @State private var isSheetRoot = false
 
     init() {}
@@ -36,8 +35,7 @@ struct AccountDeletionScreen: View {
         .toolbar {
             if isSheetRoot {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
-                        .foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                         .disabled(runner.isRunning)
                 }
             }
@@ -75,8 +73,8 @@ struct AccountDeletionScreen: View {
 
     private var requestedCard: some View {
         VStack(alignment: .leading, spacing: OSpace.md) {
-            IconTile(icon: .checkCircle, tone: .success, size: 48)
-            Text("Pedido enviado").font(.oTitle3).foregroundStyle(Color.oText)
+            IconView(.checkCircle, size: 32).foregroundStyle(Color.oSuccess)
+            Text("Pedido enviado").font(.oTitle).foregroundStyle(Color.oText)
             Text("Enviamos a confirmação para \(session.me?.user.email ?? "o seu e-mail"). A equipe de suporte vai combinar com você o destino dos dados do escritório e concluir a exclusão em até 15 dias.")
                 .font(.oCallout).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
         }

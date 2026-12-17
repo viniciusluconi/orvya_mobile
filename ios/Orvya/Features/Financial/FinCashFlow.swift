@@ -76,14 +76,11 @@ struct FinCashFlowView: View {
     private var controls: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
             FinYearBar(year: $year)
-            Picker("Valores", selection: $forecast) {
-                Text("Realizado").tag(false)
-                Text("Previsto").tag(true)
-            }
-            .pickerStyle(.segmented)
+            OChips(selection: $forecast, options: [(false, "Realizado"), (true, "Previsto")])
+                .padding(.horizontal, -OSpace.page)
             if let name = lookups.account(accountId)?.name {
                 HStack(spacing: OSpace.sm) {
-                    IconView(.filter, size: 14).foregroundStyle(Color.oTextMuted)
+                    IconView(.filter, size: 12).foregroundStyle(Color.oTextMuted)
                     Text(name).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                     Spacer(minLength: 0)
                     OTextLink("Todas as contas") { accountId = "" }.font(.oFootnoteMedium)

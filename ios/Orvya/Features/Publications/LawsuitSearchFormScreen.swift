@@ -163,10 +163,10 @@ struct LawsuitSearchFormScreen: View {
                 HStack(spacing: OSpace.sm) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(c.label).font(.oCallout).foregroundStyle(Color.oText)
-                        if let sub = c.sublabel { Text(sub).font(.oCaption).foregroundStyle(Color.oTextMuted) }
+                        if let sub = c.sublabel { Text(sub).font(.oFootnote).foregroundStyle(Color.oTextMuted) }
                     }
                     Spacer(minLength: 0)
-                    OIconButton(.times, label: "Remover \(c.label)", size: 16, tint: .oTextMuted) {
+                    OIconButton(.times, label: "Remover \(c.label)", size: 20, tint: .oTextMuted) {
                         courts.removeAll { $0.id == c.id }
                     }
                 }

@@ -19,9 +19,9 @@ enum OButtonSize: Sendable {
 
     var padding: CGFloat {
         switch self {
-        case .small: 14
+        case .small: 16
         case .regular: 20
-        case .large: 24
+        case .large: 20
         }
     }
 }
@@ -47,11 +47,6 @@ struct OButtonStyle: ButtonStyle {
                     Capsule(style: .continuous).fill(background)
                 }
             }
-            .overlay {
-                if variant == .outline {
-                    Capsule(style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1)
-                }
-            }
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.75 : 1) : 0.45)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -69,7 +64,7 @@ struct OButtonStyle: ButtonStyle {
         case .primary: .oPrimary
         case .secondary: .oSubtle
         case .danger: .oDanger
-        case .outline: .oSurface
+        case .outline: .oSubtle
         default: .clear
         }
     }
@@ -77,7 +72,7 @@ struct OButtonStyle: ButtonStyle {
     private var foreground: Color {
         switch variant {
         case .primary: .oOnPrimary
-        case .secondary, .outline: .oText
+        case .secondary, .outline: .oTextSecondary
         case .ghost: .oPrimaryText
         case .cancel: .oTextMuted
         case .danger: .white
@@ -178,7 +173,7 @@ struct OFloatingAddButton: View {
 
     var body: some View {
         Button(action: action) {
-            IconView(.plus, size: 24)
+            IconView(.plus, size: 20)
                 .foregroundStyle(Color.oOnPrimary)
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(Color.oPrimary))
@@ -206,12 +201,50 @@ struct OTextLink: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if let icon { IconView(icon, size: 15) }
+                if let icon { IconView(icon, size: 16) }
                 Text(title)
             }
             .foregroundStyle(Color.oPrimaryText)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Fechar uma folha: o "x" no canto, no lugar do texto "Fechar" (padrão do app).
+struct OCloseButton: View {
+    var label = "Fechar"
+    let action: () -> Void
+
+    init(label: String = "Fechar", action: @escaping () -> Void) {
+        self.label = label
+        self.action = action
+    }
+
+    var body: some View {
+        Button(action: action) {
+            IconView(.times, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Voltar com a seta "<" (folhas que empilham telas sem a barra do sistema).
+struct OBackButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            IconView(.angleLeft, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Voltar")
     }
 }

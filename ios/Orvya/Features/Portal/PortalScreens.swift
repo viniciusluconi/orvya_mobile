@@ -34,34 +34,38 @@ struct PtlMattersScreen: View {
     private func list(_ all: [PortalMatter]) -> some View {
         let shown = all.filter { filter == "ALL" || (filter == "ACTIVE" ? $0.isActive : !$0.isActive) }
         return List {
-            VStack(alignment: .leading, spacing: OSpace.sm) {
-                if let office {
-                    Text("Portal do Cliente · \(office)").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
-                        .padding(.horizontal, OSpace.page)
+            Section {
+                VStack(alignment: .leading, spacing: OSpace.sm) {
+                    if let office {
+                        Text("Portal do Cliente · \(office)").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
+                            .padding(.horizontal, OSpace.page)
+                    }
+                    OChips(selection: $filter, options: [("ACTIVE", "Ativos"), ("CLOSED", "Encerrados"), ("ALL", "Todos")])
                 }
-                OChips(selection: $filter, options: [("ACTIVE", "Ativos"), ("CLOSED", "Encerrados"), ("ALL", "Todos")])
+                .padding(.horizontal, -OSpace.page)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
-            .padding(.top, OSpace.md)
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
             if shown.isEmpty {
                 OEmptyState(icon: .folder, title: "Nenhum processo disponível",
                             message: "Os processos que o escritório compartilhar com você aparecem aqui.")
                     .frame(minHeight: 320)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
-            }
-            ForEach(shown) { m in
-                NavigationLink(value: PtlRoute.matter(id: m.id, title: m.title)) { PtlMatterRow(matter: m) }
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .accessibilityIdentifier("portal.processo.\(m.id)")
+                    .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(shown) { m in
+                        NavigationLink(value: PtlRoute.matter(id: m.id, title: m.title)) { PtlMatterRow(matter: m) }
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                            .listRowBackground(Color.oSurface)
+                            .listRowSeparatorTint(Color.oBorderSubtle)
+                            .accessibilityIdentifier("portal.processo.\(m.id)")
+                    }
+                }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .acctCardList()
         .refreshable { await loader?.load() }
     }
 }
@@ -85,8 +89,8 @@ private struct PtlMatterRow: View {
                 .font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(2)
             HStack(spacing: OSpace.md) {
                 if let last = m.lastMovementAt {
-                    Label { Text("Último andamento \(BR.date(last, timeZone: session.acctTimeZone))") } icon: { IconView(.history, size: 13) }
-                        .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    Label { Text("Último andamento \(BR.date(last, timeZone: session.acctTimeZone))") } icon: { IconView(.history, size: 12) }
+                        .font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 }
                 if let shared = m.sharedMovements, shared > 0 {
                     Text(shared == 1 ? "1 andamento compartilhado" : "\(shared) andamentos compartilhados")
@@ -134,12 +138,16 @@ struct PtlMatterDetailScreen: View {
         let tz = session.acctTimeZone
         return AcctScroll {
             VStack(alignment: .leading, spacing: OSpace.sm) {
-                Text(d.title).font(.oTitle3).foregroundStyle(Color.oText)
+                Text(d.title).font(.oTitle).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
+                if let cnj = d.cnjFormatted ?? d.cnjNumber {
+                    Text(cnj).font(.oSubheadline).foregroundStyle(Color.oTextMuted).monospacedDigit()
+                }
                 HStack(spacing: OSpace.sm) {
                     OBadge(PortalLabels.matterStatus(d.status), tone: d.status == "ACTIVE" ? .success : .neutral)
-                    OBadge(PortalLabels.matterType(d.type), tone: .neutral, style: .outline)
+                    OBadge(PortalLabels.matterType(d.type), tone: .neutral)
                 }
             }
+            .oCard()
             OSectionCard("Andamentos", icon: .history) {
                 if d.movements.isEmpty {
                     Text("Nenhum andamento compartilhado. O escritório compartilha aqui os andamentos relevantes.")
@@ -200,7 +208,7 @@ private struct PtlMovementRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(BR.dateTime(movement.occurredAt, timeZone: timeZone)).font(.oCaptionMedium).foregroundStyle(Color.oTextMuted)
+            Text(BR.dateTime(movement.occurredAt, timeZone: timeZone)).font(.oFootnoteMedium).foregroundStyle(Color.oTextMuted)
             if let explanation = movement.explanation {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(explanation.text).font(.oCallout).foregroundStyle(Color.oText).textSelection(.enabled)
@@ -209,12 +217,12 @@ private struct PtlMovementRow: View {
                 }
                 .padding(OSpace.md)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.oPrimarySoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
                 if let html = movement.contentHtml {
                     Button { withAnimation { showText.toggle() } } label: {
                         HStack(spacing: 4) {
                             Text(showText ? "Ocultar o texto do andamento" : "Ver o texto do andamento")
-                            IconView(showText ? .angleUp : .angleDown, size: 13)
+                            IconView(showText ? .angleUp : .angleDown, size: 12)
                         }
                         .font(.oFootnoteMedium)
                         .foregroundStyle(Color.oPrimaryText)
@@ -264,10 +272,10 @@ struct PtlDocumentRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: OSpace.md) {
-                IconTile(icon: document.isLink ? .link : PtlFileIcon.of(document), tone: .primary, size: 36)
+                IconView(document.isLink ? .link : PtlFileIcon.of(document), size: 16).foregroundStyle(Color.oTextMuted)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(document.description).font(.oCalloutMedium).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
-                    Text(detail).font(.oCaption).foregroundStyle(Color.oTextMuted)
+                    Text(document.description).font(.oHeadline).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
+                    Text(detail).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 }
                 Spacer(minLength: 0)
                 IconView(document.isLink ? .externalLink : .download, size: 16).foregroundStyle(Color.oTextMuted)
@@ -336,27 +344,30 @@ struct PtlDocumentsScreen: View {
 
     private func list(_ docs: [PortalDocument]) -> some View {
         List {
-            AcctFootnote("Documentos compartilhados pelo escritório sem ligação com um processo. Os documentos de cada processo ficam na ficha dele.")
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.md)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+            Section {
+                AcctFootnote("Documentos compartilhados pelo escritório sem ligação com um processo. Os documentos de cada processo ficam na ficha dele.")
+                    .padding(.top, OSpace.sm)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
             if docs.isEmpty {
                 OEmptyState(icon: .fileAlt, title: "Nenhum documento compartilhado")
                     .frame(minHeight: 300)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
-            }
-            ForEach(docs) { doc in
-                PtlDocumentRow(document: doc, previewer: previewer)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
-                    .listRowSeparatorTint(Color.oBorderSubtle)
+                    .listRowBackground(Color.clear)
+            } else {
+                Section {
+                    ForEach(docs) { doc in
+                        PtlDocumentRow(document: doc, previewer: previewer)
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                            .listRowBackground(Color.oSurface)
+                            .listRowSeparatorTint(Color.oBorderSubtle)
+                    }
+                }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .acctCardList()
         .refreshable { await loader?.load() }
     }
 }
@@ -392,20 +403,19 @@ struct PtlPaymentsScreen: View {
                 OEmptyState(icon: .receipt, title: "Nenhuma fatura por aqui")
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             }
             ForEach(invoices) { inv in
                 Button { selected = inv } label: { PtlInvoiceRow(invoice: inv) }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .accessibilityIdentifier("portal.fatura.\(inv.id)")
                     .accessibilityHint(inv.isPaid ? "" : "Ver opções de pagamento")
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .acctCardList()
         .refreshable { await loader?.load() }
     }
 }
@@ -472,7 +482,7 @@ private struct PtlPaymentSheet: View {
             .navigationTitle("Fatura nº \(invoice.number.map(String.init) ?? "—")")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])
@@ -553,7 +563,7 @@ struct PtlNewsScreen: View {
             ForEach(items) { n in
                 VStack(alignment: .leading, spacing: OSpace.sm) {
                     Text(n.title).font(.oHeadline).foregroundStyle(Color.oText)
-                    if let d = n.localDate { Text(BR.date(d)).font(.oCaption).foregroundStyle(Color.oTextMuted) }
+                    if let d = n.localDate { Text(BR.date(d)).font(.oFootnote).foregroundStyle(Color.oTextMuted) }
                     if let body = n.body { Text(body).font(.oCallout).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true) }
                     if let raw = n.link, let url = URL(string: raw) {
                         OTextLink("Saiba mais", icon: .externalLink) { openURL(url) }
@@ -601,7 +611,7 @@ struct PtlProfileScreen: View {
             HStack(spacing: OSpace.lg) {
                 OAvatar(name: p.name, size: 56)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(p.name).font(.oTitle3).foregroundStyle(Color.oText)
+                    Text(p.name).font(.oTitle).foregroundStyle(Color.oText)
                     Text("Acesso com \(session.me?.user.email ?? "")").font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
                     if let office = header?.office?.name {
                         Text(office).font(.oFootnote).foregroundStyle(Color.oTextMuted)
@@ -645,7 +655,7 @@ struct PtlProfileScreen: View {
                 .accessibilityIdentifier("portal.deleteAccount")
             }
             Text("Orvya para iPhone \(AppEnvironment.appVersion)")
-                .font(.oCaption).foregroundStyle(Color.oTextSubtle).frame(maxWidth: .infinity)
+                .font(.oFootnote).foregroundStyle(Color.oTextMuted).frame(maxWidth: .infinity)
         }
         .refreshable { await loader?.load() }
         .sheet(isPresented: $editing) {
@@ -758,7 +768,7 @@ private struct PtlProfileForm: View {
     }
 
     private func removeButton(_ label: String, action: @escaping () -> Void) -> some View {
-        OIconButton(.trashAlt, label: label, size: 18, tint: .oDanger, action: action)
+        OIconButton(.trashAlt, label: label, size: 20, tint: .oDanger, action: action)
     }
 
     private func save() async {
@@ -784,7 +794,7 @@ private struct PtlAddressFields: View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
             HStack(alignment: .top, spacing: OSpace.sm) {
                 OSelectField(nil, selection: $address.type, options: PortalLabels.emailTypes.map { ($0.code, $0.label) })
-                OIconButton(.trashAlt, label: "Remover endereço", size: 18, tint: .oDanger, action: onRemove)
+                OIconButton(.trashAlt, label: "Remover endereço", size: 20, tint: .oDanger, action: onRemove)
             }
             OTextField("CEP", text: $address.zipCode, error: err("zipCode"), keyboard: .numberPad, contentType: .postalCode)
                 .onChange(of: address.zipCode) { _, cep in Task { await fillCep(cep) } }
@@ -800,8 +810,7 @@ private struct PtlAddressFields: View {
                     .frame(width: 100)
             }
         }
-        .padding(OSpace.md)
-        .background(Color.oSubtle.opacity(0.5), in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+        .oCard(padding: OSpace.md)
     }
 
     private func err(_ key: String) -> String? { runner.message(for: "addresses.\(index).\(key)") }

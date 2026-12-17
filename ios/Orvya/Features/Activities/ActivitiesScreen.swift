@@ -217,13 +217,10 @@ private struct ActsListContent: View {
         VStack(spacing: 0) {
             OTabs(selection: $model.tab, tabs: tabItems)
                 .accessibilityIdentifier("activities.tabs")
-            HStack(spacing: OSpace.sm) {
-                OSearchField(text: $model.search, placeholder: "Pesquisar atividades", identifier: "activities.search")
-                filterButton
-            }
-            .padding(.horizontal, OSpace.page)
-            .padding(.vertical, OSpace.sm)
-            activeFilters
+            OSearchField(text: $model.search, placeholder: "Pesquisar atividades", identifier: "activities.search")
+                .padding(.horizontal, OSpace.page)
+                .padding(.top, OSpace.md)
+            filterChips
             list
         }
         .oScreenBackground()
@@ -269,44 +266,98 @@ private struct ActsListContent: View {
         .accessibilityIdentifier("activities.list")
     }
 
-    private var filterButton: some View {
-        Button { showFilters = true } label: {
-            ZStack(alignment: .topTrailing) {
-                IconView(.filter, size: 18)
-                    .foregroundStyle(model.filters.count > 0 ? Color.oPrimary : Color.oText)
-                    .frame(width: 40, height: 40)
-                    .background(Color.oField, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                if model.filters.count > 0 {
-                    OCounter(value: model.filters.count).offset(x: 6, y: -6)
+    /// Fichas de filtro como no web: "Filtros" abre a folha completa; Tipo, Responsável e Prioridade abrem as opções.
+    private var filterChips: some View {
+        let f = model.filters
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                OChip(title: f.count > 0 ? "Filtros (\(f.count))" : "Filtros", icon: .filter, isSelected: f.count > 0) {
+                    showFilters = true
+                }
+                .accessibilityLabel(f.count > 0 ? "Filtros, \(f.count) ativos" : "Filtros")
+                .accessibilityIdentifier("activities.filters")
+                typeChip
+                responsibleChip
+                priorityChip
+                if f.count > 0 {
+                    OChip(title: "Limpar", icon: .funnelX) { model.filters = ActsListFilters() }
+                        .accessibilityLabel("Limpar filtros")
                 }
             }
+            .padding(.horizontal, OSpace.page)
+            .padding(.vertical, OSpace.sm)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(model.filters.count > 0 ? "Filtros, \(model.filters.count) ativos" : "Filtros")
-        .accessibilityIdentifier("activities.filters")
     }
 
-    @ViewBuilder private var activeFilters: some View {
-        let f = model.filters
-        if f.count > 0 {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: OSpace.sm) {
-                    if !f.types.isEmpty {
-                        ActsFilterTag(title: ActivityType.scheduled.filter { f.types.contains($0) }.map(\.plural).joined(separator: ", ")) {
-                            model.filters.types = []
-                        }
-                    }
-                    if let r = f.responsible {
-                        ActsFilterTag(title: "Responsável: \(responsibleTitle(r))") { model.filters.responsible = nil }
-                    }
-                    if let p = f.priority {
-                        ActsFilterTag(title: "Prioridade: \(ActivityPriority.label(p))") { model.filters.priority = nil }
+    private var typeChip: some View {
+        let types = model.filters.types
+        let chosen = ActivityType.scheduled.filter { types.contains($0) }
+        return Menu {
+            Button { model.filters.types = [] } label: {
+                if types.isEmpty { Label("Todos os tipos", icon: .check) } else { Text("Todos os tipos") }
+            }
+            Divider()
+            ForEach(ActivityType.scheduled, id: \.self) { t in
+                Button {
+                    if types.contains(t) { model.filters.types.remove(t) } else { model.filters.types.insert(t) }
+                } label: {
+                    if types.contains(t) { Label(t.plural, icon: .check) } else { Text(t.plural) }
+                }
+            }
+        } label: {
+            ActsChipLabel(title: chosen.isEmpty ? "Tipo" : chosen.map(\.plural).joined(separator: ", "), isSelected: !chosen.isEmpty)
+        }
+        .accessibilityLabel("Tipo")
+    }
+
+    private var responsibleChip: some View {
+        let current = model.filters.responsible
+        let me = session.me?.user.id
+        return Menu {
+            Button { model.filters.responsible = nil } label: {
+                if current == nil { Label("Todos", icon: .check) } else { Text("Todos") }
+            }
+            if let me {
+                Button { model.filters.responsible = .user(me) } label: {
+                    if current == .user(me) { Label("Eu", icon: .check) } else { Text("Eu") }
+                }
+            }
+            Divider()
+            ForEach(directory.activeMembers.filter { $0.userId != me }) { m in
+                Button { model.filters.responsible = .user(m.userId) } label: {
+                    if current == .user(m.userId) { Label(m.name, icon: .check) } else { Text(m.name) }
+                }
+            }
+            if !directory.assignableTeams.isEmpty {
+                Divider()
+                ForEach(directory.assignableTeams) { t in
+                    Button { model.filters.responsible = .team(t.id) } label: {
+                        if current == .team(t.id) { Label("Equipe: \(t.name)", icon: .check) } else { Text("Equipe: \(t.name)") }
                     }
                 }
-                .padding(.horizontal, OSpace.page)
-                .padding(.bottom, OSpace.sm)
             }
+        } label: {
+            ActsChipLabel(title: current.map { "Responsável: \(responsibleTitle($0))" } ?? "Responsável", isSelected: current != nil)
         }
+        .accessibilityLabel("Responsável")
+    }
+
+    private var priorityChip: some View {
+        let current = model.filters.priority
+        return Menu {
+            Button { model.filters.priority = nil } label: {
+                if current == nil { Label("Todas", icon: .check) } else { Text("Todas") }
+            }
+            Divider()
+            ForEach(ActivityPriority.levels, id: \.self) { level in
+                Button { model.filters.priority = level } label: {
+                    if current == level { Label(ActivityPriority.label(level), icon: .check) } else { Text(ActivityPriority.label(level)) }
+                }
+            }
+        } label: {
+            ActsChipLabel(title: current.map { "Prioridade: \(ActivityPriority.label($0))" } ?? "Prioridade", isSelected: current != nil)
+        }
+        .accessibilityLabel("Prioridade")
     }
 
     private func responsibleTitle(_ r: ActsResponsible) -> String {
@@ -328,7 +379,7 @@ private struct ActsListContent: View {
                     Button {
                         model.sort = s
                     } label: {
-                        if model.sort == s { Label(s.title, systemImage: "checkmark") } else { Text(s.title) }
+                        if model.sort == s { Label(s.title, icon: .check) } else { Text(s.title) }
                     }
                 }
             } label: { Label("Ordenar", icon: .sortAlt) }
@@ -351,10 +402,14 @@ private struct ActsListContent: View {
 
     private var selectionBar: some View {
         HStack(spacing: OSpace.md) {
-            OButton("Cancelar", variant: .cancel, size: .small) {
+            OCloseButton(label: "Sair da seleção") {
                 selecting = false
                 selected = []
             }
+            Text(selected.isEmpty ? "Nenhuma selecionada" : (selected.count == 1 ? "1 selecionada" : "\(selected.count) selecionadas"))
+                .font(.oSubheadline)
+                .foregroundStyle(Color.oTextMuted)
+                .lineLimit(1)
             Spacer(minLength: 0)
             let all = model.loader.items
             OButton(selected.count == all.count && !all.isEmpty ? "Limpar" : "Todas", variant: .ghost, size: .small) {
@@ -387,28 +442,6 @@ private struct ActsListContent: View {
                 return try await svc.exportSpreadsheet(q)
             }, toasts: toasts)
         }
-    }
-}
-
-/// Selo de filtro ativo com o X para limpar.
-private struct ActsFilterTag: View {
-    let title: String
-    let onRemove: () -> Void
-
-    var body: some View {
-        Button(action: onRemove) {
-            HStack(spacing: 6) {
-                Text(title).font(.oFootnoteMedium).lineLimit(1)
-                IconView(.times, size: 12)
-            }
-            .foregroundStyle(Color.oPrimaryText)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 30)
-            .background(Capsule().fill(Color.oPrimarySoft))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remover filtro \(title)")
     }
 }
 

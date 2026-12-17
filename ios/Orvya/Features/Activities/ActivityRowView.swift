@@ -48,7 +48,7 @@ struct ActsSelectableRow: View {
                         .fill(isSelected ? Color.oPrimary : Color.oSurface)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(isSelected ? Color.oPrimary : Color.oBorder, lineWidth: 1.5)
-                    if isSelected { IconView(.check, size: 13).foregroundStyle(Color.oOnPrimary) }
+                    if isSelected { IconView(.check, size: 12).foregroundStyle(Color.oOnPrimary) }
                 }
                 .frame(width: 22, height: 22)
                 .padding(.top, 2)
@@ -72,9 +72,9 @@ struct ActsCompletionButton: View {
 
     var body: some View {
         if activity.isRecord {
-            IconView(.fileAlt, size: 20)
+            IconView(.fileAlt, size: 16)
                 .foregroundStyle(Color.oTextMuted)
-                .frame(width: 28, height: 28)
+                .frame(width: 32, height: 32)
         } else {
             Button(action: action) {
                 ZStack {
@@ -82,9 +82,9 @@ struct ActsCompletionButton: View {
                         .strokeBorder(borderColor, lineWidth: 1.5)
                         .background(Circle().fill(fillColor))
                     if activity.isDone {
-                        IconView(.check, size: 14).foregroundStyle(Color.white)
+                        IconView(.check, size: 12).foregroundStyle(Color.oOnPrimary)
                     } else if activity.isCanceled {
-                        IconView(.times, size: 13).foregroundStyle(Color.oTextMuted)
+                        IconView(.times, size: 12).foregroundStyle(Color.oTextMuted)
                     }
                 }
                 .frame(width: 24, height: 24)
@@ -164,11 +164,11 @@ struct ActsRowContent: View {
     @ViewBuilder private var statusBadge: some View {
         let a = activity
         if a.isDone {
-            OBadge("Concluída", tone: .success, style: .solid)
+            OBadge("Concluída", tone: .success)
         } else if a.isCanceled {
-            OBadge("Cancelada", tone: .danger, style: .solid)
+            OBadge("Cancelada", tone: .neutral)
         } else if a.isLate {
-            OBadge("Atrasada", tone: .danger, style: .soft)
+            OBadge("Atrasada", tone: .danger)
         }
     }
 

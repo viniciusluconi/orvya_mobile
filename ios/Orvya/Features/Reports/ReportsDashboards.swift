@@ -15,7 +15,6 @@ struct ReportsDashboardsScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             OTabs(selection: $tab, tabs: ReportsDashTab.allCases.map { ($0, $0.title) })
-                .background(Color.oBackground)
                 .accessibilityIdentifier("dashboards.abas")
             switch tab {
             case .overview: ReportsOverviewTab()

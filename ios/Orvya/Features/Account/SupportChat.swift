@@ -289,7 +289,7 @@ struct AcctSupportChatScreen: View {
                 .disabled(model.status?.preview == true)
             }
             .padding(OSpace.page)
-            .background(Color.oBackground)
+            .background(Color.oCanvas.ignoresSafeArea(edges: .bottom))
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .bottom, spacing: OSpace.sm) {
@@ -298,10 +298,11 @@ struct AcctSupportChatScreen: View {
                         .lineLimit(1...5)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
-                        .background(Color.oField, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
                         .accessibilityIdentifier("support.message")
                     Button { Task { await submit(model, guided: guided) } } label: {
-                        IconView(.paperPlane, size: 18)
+                        IconView(.paperPlane, size: 16)
                             .foregroundStyle(Color.oOnPrimary)
                             .frame(width: 40, height: 40)
                             .background(Circle().fill(Color.oPrimary))
@@ -318,7 +319,7 @@ struct AcctSupportChatScreen: View {
             }
             .padding(.horizontal, OSpace.page)
             .padding(.vertical, OSpace.sm)
-            .background(Color.oBackground)
+            .background(Color.oCanvas.ignoresSafeArea(edges: .bottom))
         }
     }
 
@@ -388,9 +389,10 @@ struct AcctChatBubble: View {
                     .padding(.vertical, 9)
                     .foregroundStyle(mine ? Color.oOnPrimary : Color.oText)
                     .tint(mine ? Color.oOnPrimary : Color.oPrimaryText)
-                    .background(mine ? Color.oPrimary : Color.oSubtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background(mine ? Color.oPrimary : Color.oSurface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(mine ? Color.clear : Color.oBorderSubtle, lineWidth: 1))
                     .textSelection(.enabled)
-                if let at { Text(BR.time(at, timeZone: session.acctTimeZone)).font(.oCaption).foregroundStyle(Color.oTextSubtle) }
+                if let at { Text(BR.time(at, timeZone: session.acctTimeZone)).font(.oFootnote).foregroundStyle(Color.oTextMuted) }
             }
             if !mine { Spacer(minLength: 48) }
         }

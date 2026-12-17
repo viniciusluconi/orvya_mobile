@@ -25,8 +25,7 @@ struct ActsTrashScreen: View {
             if let error, items.isEmpty {
                 OErrorState(error: error) { await load() }
             } else if !loaded {
-                OSkeletonList()
-                Spacer()
+                ActsSkeletonCard()
             } else if items.isEmpty {
                 OEmptyState(icon: .trashAlt, title: "Lixeira vazia", message: "As atividades excluídas ficam aqui por 30 dias.")
             } else {
@@ -60,19 +59,20 @@ struct ActsTrashScreen: View {
             Section {
                 ForEach(items) { a in
                     row(a, readOnly: readOnly)
-                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                        .listRowBackground(Color.oBackground)
+                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                        .listRowBackground(Color.oSurface)
                         .listRowSeparatorTint(Color.oBorderSubtle)
                 }
             } footer: {
                 Text("As atividades ficam aqui por 30 dias e depois são removidas definitivamente.")
                     .font(.oFootnote)
                     .foregroundStyle(Color.oTextMuted)
-                    .padding(.top, OSpace.sm)
+                    .padding(.top, OSpace.xs)
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
+        .background(Color.oCanvas)
         .disabled(busy)
     }
 
@@ -80,11 +80,11 @@ struct ActsTrashScreen: View {
     private func row(_ a: Activity, readOnly: Bool) -> some View {
         let content = HStack(alignment: .top, spacing: OSpace.md) {
             if selecting {
-                IconView(selection.contains(a.id) ? OIcon.checkSquare : OIcon.square, size: 20)
+                IconView(selection.contains(a.id) ? OIcon.checkSquare : OIcon.square, size: 16)
                     .foregroundStyle(selection.contains(a.id) ? Color.oPrimary : Color.oTextMuted)
                     .padding(.top, 2)
             } else {
-                IconTile(icon: ActsStyle.icon(a.type), tone: ActsStyle.tone(a.type), size: 32)
+                IconTile(icon: ActsStyle.icon(a.type), tone: .neutral, size: 24)
             }
             VStack(alignment: .leading, spacing: 3) {
                 Text(a.title).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
@@ -190,8 +190,7 @@ struct ActsRecentCommentsScreen: View {
             if let error, rows.isEmpty {
                 OErrorState(error: error) { await load() }
             } else if !loaded {
-                OSkeletonList()
-                Spacer()
+                ActsSkeletonCard()
             } else if rows.isEmpty {
                 OEmptyState(icon: .comments, title: "Nenhum comentário recente",
                             message: "Comentários e menções nas suas atividades aparecem aqui.")
@@ -200,11 +199,12 @@ struct ActsRecentCommentsScreen: View {
                     NavigationLink(value: AppRoute.activity(id: c.activity.id)) {
                         ActsRecentCommentRow(comment: c)
                     }
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                 }
-                .listStyle(.plain)
+                .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
+                .background(Color.oCanvas)
             }
         }
         .oScreenBackground()
@@ -283,6 +283,7 @@ struct ActsHistoryScreen: View {
                                     ActsHistoryRow(entry: c, isLast: index == rows.count - 1)
                                 }
                             }
+                            .oCard()
                             .padding(OSpace.page)
                             .oReadableWidth()
                         }
@@ -314,7 +315,7 @@ private struct ActsHistoryRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: OSpace.md) {
             VStack(spacing: 0) {
-                Circle().fill(Color.oPrimary).frame(width: 9, height: 9).padding(.top, 5)
+                Circle().fill(Color.oTextMuted).frame(width: 8, height: 8).padding(.top, 5)
                 if !isLast { Rectangle().fill(Color.oBorderSubtle).frame(width: 1).frame(maxHeight: .infinity) }
             }
             .frame(width: 12)
@@ -359,7 +360,7 @@ struct ActsIcalSheet: View {
             .navigationTitle("Assinar no calendário")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
             .confirmationDialog("Gerar novo link", isPresented: $confirmRotate, titleVisibility: .visible) {
                 Button("Gerar novo link", role: .destructive) { Task { await rotate() } }

@@ -24,7 +24,7 @@ struct SigSettingsScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle("Configurações do ODSign")
         .navigationBarTitleDisplayMode(.inline)
         .task {

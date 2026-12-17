@@ -32,30 +32,26 @@ enum DocLibFileType {
         }
     }
 
-    /// Cor do ícone: PDF em vermelho, Word em azul, planilhas em verde, imagens em laranja e o resto em cinza.
+    /// Cor do ícone como o `FileTypeIcon` do web: PDF e Word com as cores próprias (vermelho e azul); os demais tipos,
+    /// links incluídos, no cinza das linhas.
     static func tint(_ icon: OIcon) -> Color {
         switch icon {
         case .filePdf: .oDanger
         case .fileWord: .oPrimary
-        case .fileExcel, .fileCsv: .oSuccess
-        case .fileImage: .oWarning
-        case .link: .oPrimaryText
         default: .oTextMuted
         }
     }
 }
 
-/// Quadrado com o ícone do tipo de arquivo, na cor do tipo.
+/// Ícone do tipo de arquivo solto (sem fundo, como no web), na cor do tipo, centrado numa caixa de `size`.
 struct DocLibFileIcon: View {
     let icon: OIcon
-    var size: CGFloat = 40
+    var size: CGFloat = 32
 
     var body: some View {
-        let tint = DocLibFileType.tint(icon)
-        IconView(icon, size: size * 0.5)
-            .foregroundStyle(tint)
+        IconView(icon, size: size >= 28 ? 20 : 16)
+            .foregroundStyle(DocLibFileType.tint(icon))
             .frame(width: size, height: size)
-            .background(tint.opacity(0.1), in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -68,7 +64,7 @@ struct DocLibRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: OSpace.md) {
-            DocLibFileIcon(icon: DocLibFileType.icon(for: document))
+            DocLibFileIcon(icon: DocLibFileType.icon(for: document), size: 28)
             VStack(alignment: .leading, spacing: 3) {
                 Text(document.description.isEmpty ? "Sem descrição" : document.description)
                     .font(.oHeadline)
@@ -224,11 +220,13 @@ struct DocLibShareSheet: View {
                 }
                 .padding(OSpace.page)
             }
-            .oScreenBackground(.oCanvas)
+            .oScreenBackground()
             .navigationTitle(files.urls.count == 1 ? "Arquivo baixado" : "Arquivos baixados")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    OCloseButton { dismiss() }.accessibilityIdentifier("documents.share.close")
+                }
             }
         }
         .presentationDetents([.medium, .large])
@@ -252,25 +250,45 @@ enum DocLibHTML {
     }
 }
 
-/// Botão flutuante "+" que abre um menu (o "Novo documento" do web).
-struct DocLibFloatingMenu<Items: View>: View {
-    var label = "Adicionar"
-    var identifier: String
-    @ViewBuilder var items: () -> Items
+/// Ação rápida dos cabeçalhos de detalhe (visualizar, compartilhar, assinar...): círculo branco de 44 pt com contorno
+/// fino, ícone de 20 no centro e o rótulo embaixo, como os apps nativos de referência.
+struct DocLibCircleAction: View {
+    let title: String
+    let icon: OIcon
+    var isLoading = false
+    let action: () -> Void
+
+    init(_ title: String, icon: OIcon, isLoading: Bool = false, action: @escaping () -> Void) {
+        self.title = title
+        self.icon = icon
+        self.isLoading = isLoading
+        self.action = action
+    }
 
     var body: some View {
-        Menu {
-            items()
-        } label: {
-            IconView(.plus, size: 24)
-                .foregroundStyle(Color.oOnPrimary)
-                .frame(width: 56, height: 56)
-                .background(Circle().fill(Color.oPrimary))
-                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(Color.oSurface)
+                    Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1)
+                    if isLoading {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        IconView(icon, size: 20).foregroundStyle(Color.oText)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                Text(title)
+                    .font(.oCaption)
+                    .foregroundStyle(Color.oText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(minWidth: 64)
+            .contentShape(Rectangle())
         }
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(identifier)
-        .padding(.trailing, OSpace.xl)
-        .padding(.bottom, OSpace.xl)
+        .buttonStyle(.plain)
+        .disabled(isLoading)
+        .accessibilityLabel(title)
     }
 }

@@ -53,7 +53,7 @@ enum MattersTexts {
 struct MattersMonitorIcon: View {
     let monitored: Bool
     let status: String?
-    var size: CGFloat = 14
+    var size: CGFloat = 16
     var showsOff = false
 
     var body: some View {
@@ -92,6 +92,33 @@ struct MattersStatusBadges: View {
             if isCase { OBadge("Extrajudicial", tone: .primary, style: .outline) }
             if status == "ACTIVE", idleDays >= 30 { OBadge("Parado há \(idleDays) dias", tone: .warning) }
         }
+    }
+}
+
+/// Rótulo de `Menu` no desenho do `OChip` com a seta "˅": ficha branca com contorno; no azul claro quando há filtro.
+struct MattersMenuChipLabel: View {
+    let title: String
+    var icon: OIcon?
+    var isSelected = false
+
+    init(_ title: String, icon: OIcon? = nil, isSelected: Bool = false) {
+        self.title = title
+        self.icon = icon
+        self.isSelected = isSelected
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon { IconView(icon, size: 12) }
+            Text(title).font(.oSubheadline).lineLimit(1)
+            IconView(.angleDown, size: 12)
+        }
+        .foregroundStyle(isSelected ? Color.oPrimaryText : Color.oText)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
+        .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSurface))
+        .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.6) : Color.oBorder, lineWidth: 1))
+        .contentShape(Capsule())
     }
 }
 
@@ -256,7 +283,7 @@ struct MattersSuggestSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
             .task(id: query) {
                 try? await Task.sleep(nanoseconds: 250_000_000)
@@ -289,7 +316,7 @@ struct MattersSuggestSheet: View {
                         dismiss()
                     } label: {
                         HStack(spacing: OSpace.md) {
-                            IconTile(icon: .plus, tone: .primary, size: 32)
+                            IconView(.plus, size: 16).foregroundStyle(Color.oPrimaryText)
                             Text("Adicionar “\(trimmed)”").font(.oCalloutMedium).foregroundStyle(Color.oPrimaryText)
                             Spacer(minLength: 0)
                         }
@@ -297,7 +324,7 @@ struct MattersSuggestSheet: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                     .accessibilityIdentifier("matters.suggest.create")
                 }
                 ForEach(results.filter { $0.id != excludeId }) { option in
@@ -308,10 +335,13 @@ struct MattersSuggestSheet: View {
                         OListRow(option.label, subtitle: option.sublabel)
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
+            .listRowSeparatorTint(Color.oBorderSubtle)
             .scrollDismissesKeyboard(.immediately)
         }
     }

@@ -27,7 +27,7 @@ struct FinNavLabel: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            if let icon { IconView(icon, size: 18).foregroundStyle(Color.oTextMuted) }
+            if let icon { IconView(icon, size: 16).foregroundStyle(Color.oTextMuted) }
             Text(title).font(.oCallout).foregroundStyle(Color.oText)
             Spacer(minLength: 0)
             if let value { Text(value).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1) }
@@ -101,21 +101,21 @@ struct FinAccountsSettingsView: View {
         List {
             if lookups.accounts.isEmpty {
                 OEmptyState(icon: .moneyBill, title: "Nenhuma conta", message: "Cadastre as contas bancárias e caixas do escritório.")
-                    .listRowSeparator(.hidden).listRowBackground(Color.oBackground)
-            }
-            ForEach(lookups.accounts) { account in
-                NavigationLink {
-                    FinAccountDetailView(accountId: account.id, lookups: lookups)
-                } label: {
-                    FinAccountRow(account: account)
+                    .finBareRow()
+            } else {
+                Section {
+                    ForEach(lookups.accounts) { account in
+                        NavigationLink {
+                            FinAccountDetailView(accountId: account.id, lookups: lookups)
+                        } label: {
+                            FinAccountRow(account: account)
+                        }
+                        .finCardRow()
+                    }
                 }
-                .listRowBackground(Color.oBackground)
-                .listRowSeparatorTint(Color.oBorderSubtle)
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .oScreenBackground()
+        .finListStyle()
         .navigationTitle("Contas")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await lookups.load(client: session.client, force: true) }
@@ -136,7 +136,7 @@ private struct FinAccountRow: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: account.kind == "CHECKING" ? .landmark : .wallet, tone: account.isActive ? .primary : .neutral, size: 36)
+            IconView(account.kind == "CHECKING" ? .landmark : .wallet).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 4) {
                 Text(account.name).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(1)
                 HStack(spacing: OSpace.xs) {
@@ -152,7 +152,7 @@ private struct FinAccountRow: View {
                     .foregroundStyle(FinFmt.isNegative(balance) ? Color.oDangerText : Color.oText)
             }
         }
-        .padding(.vertical, OSpace.sm)
+        .padding(.vertical, OSpace.md)
         .accessibilityElement(children: .combine)
     }
 }
@@ -204,6 +204,7 @@ private struct FinAccountDetailView: View {
     private func content(_ account: FinAccount) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
+                FinAccountHeader(account: account)
                 FinKPIGrid {
                     OKPICard(title: "Saldo", value: BR.money(account.balance), icon: .wallet, tone: FinFmt.isNegative(account.balance) ? .danger : .primary)
                     OKPICard(title: "Saldo previsto", value: BR.money(account.forecastBalance), icon: .chartLine, tone: .primary)
@@ -252,6 +253,25 @@ private struct FinAccountDetailView: View {
         } catch {
             toasts.error(error)
         }
+    }
+}
+
+/// Cabeçalho do detalhe da conta: nome, tipo e selos.
+private struct FinAccountHeader: View {
+    let account: FinAccount
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OSpace.sm) {
+            Text(account.name).font(.oTitle).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
+            Text(account.kindLabel).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
+            HStack(spacing: OSpace.xs) {
+                OBadge(account.isActive ? "Ativa" : "Inativa", tone: account.isActive ? .success : .neutral)
+                if account.isDefault { OBadge("Padrão", tone: .primary) }
+                if account.isChargeEnabled { OBadge(FinChargeLabels.provider(account.chargeProvider), tone: .success, icon: .qrcode) }
+            }
+        }
+        .oCard()
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -349,9 +369,7 @@ private struct FinCategoriesSettingsView: View {
                 }
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .oScreenBackground(.oCanvas)
+        .finListStyle()
         .navigationTitle("Categorias")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await lookups.load(client: session.client, force: true) }
@@ -489,31 +507,30 @@ private struct FinCostCentersSettingsView: View {
         List {
             if lookups.costCenters.isEmpty {
                 OEmptyState(icon: .sitemap, title: "Nenhum centro de custo", message: "Use centros de custo para separar receitas e despesas por área.")
-                    .listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .finBareRow()
             }
-            ForEach(lookups.costCenters) { center in
-                Button {
-                    if canWrite { editing = center }
-                } label: {
-                    OListRow(center.name, subtitle: center.entriesCount.map { FinFmt.plural($0, "lançamento", "lançamentos") }) {
-                        IconTile(icon: .sitemap, tone: center.isActive ? .primary : .neutral, size: 32)
-                    } trailing: {
-                        if !center.isActive { OBadge("Inativo", tone: .neutral) }
+            Section {
+                ForEach(lookups.costCenters) { center in
+                    Button {
+                        if canWrite { editing = center }
+                    } label: {
+                        OListRow(center.name, subtitle: center.entriesCount.map { FinFmt.plural($0, "lançamento", "lançamentos") }) {
+                            IconView(.sitemap).foregroundStyle(Color.oTextMuted)
+                        } trailing: {
+                            if !center.isActive { OBadge("Inativo", tone: .neutral) }
+                        }
                     }
-                }
-                .buttonStyle(.plain)
-                .listRowBackground(Color.oBackground)
-                .listRowSeparatorTint(Color.oBorderSubtle)
-                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                    if canWrite {
-                        Button { deleting = center } label: { Label("Excluir", icon: .trashAlt) }.tint(Color.oDanger)
+                    .buttonStyle(.plain)
+                    .finCardRow()
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        if canWrite {
+                            Button { deleting = center } label: { Label("Excluir", icon: .trashAlt) }.tint(Color.oDanger)
+                        }
                     }
                 }
             }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .oScreenBackground()
+        .finListStyle()
         .navigationTitle("Centros de custo")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await lookups.load(client: session.client, force: true) }
@@ -638,7 +655,7 @@ private struct FinBillingSettingsView: View {
                             VStack(alignment: .leading, spacing: OSpace.sm) {
                                 HStack(alignment: .bottom) {
                                     OTextField("Imposto", text: $tax.name, placeholder: "Ex.: IRRF")
-                                    OIconButton(.trashAlt, label: "Remover \(tax.name)", size: 16, tint: .oDanger) {
+                                    OIconButton(.trashAlt, label: "Remover \(tax.name)", tint: .oTextMuted) {
                                         taxes.removeAll { $0.id == tax.id }
                                     }
                                 }

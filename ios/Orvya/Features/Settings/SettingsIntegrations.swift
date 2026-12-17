@@ -8,7 +8,7 @@ struct CfgIntegrationsScreen: View {
 
     var body: some View {
         AcctScroll {
-            Text("Do escritório").oOverlineText()
+            Text("Do escritório").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader)
             if session.me?.flag("odsign") == true {
                 CfgOdsignCard()
             }
@@ -18,7 +18,7 @@ struct CfgIntegrationsScreen: View {
             if session.me?.flag("odsign") != true && session.member?.can(.financialAccess) != true {
                 AcctFootnote("Nenhuma integração do escritório disponível para o seu acesso.")
             }
-            Text("Pessoais").oOverlineText().padding(.top, OSpace.sm)
+            Text("Pessoais").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader).padding(.top, OSpace.sm)
             ORowGroup {
                 AcctNavLink("Agenda no calendário", subtitle: "Apple Calendar, Google Agenda e Outlook", icon: .calendarAlt) {
                     ProfCalendarScreen()

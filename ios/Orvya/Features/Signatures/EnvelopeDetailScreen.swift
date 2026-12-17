@@ -22,7 +22,7 @@ struct EnvelopeDetailScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle("Envelope")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -69,7 +69,6 @@ private struct SigEnvelopeDetailContent: View {
             VStack(alignment: .leading, spacing: OSpace.lg) {
                 header
                 banners
-                primaryButtons
                 linksCard
                 OTabs(selection: $tab, tabs: tabs)
                 .padding(.horizontal, -OSpace.page)
@@ -129,7 +128,7 @@ private struct SigEnvelopeDetailContent: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: OSpace.md) {
             Text(e.subject.isEmpty ? "Sem assunto" : e.subject)
-                .font(.oTitle3)
+                .font(.oTitle)
                 .foregroundStyle(Color.oText)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
@@ -156,6 +155,7 @@ private struct SigEnvelopeDetailContent: View {
                     OInfoRow("Identificador no ODSign", e.odsignId, icon: .tag, copyable: true)
                 }
             }
+            quickActions
         }
         .oCard()
         .accessibilityIdentifier("envelope.header")
@@ -203,17 +203,35 @@ private struct SigEnvelopeDetailContent: View {
         }
     }
 
+    /// Ações rápidas em círculos com o rótulo embaixo: a principal da situação, salvar no Orvya, copiar e vincular.
     @ViewBuilder
-    private var primaryButtons: some View {
-        if let p = center.primary(e, connected: connected, readOnly: readOnly) {
-            HStack(spacing: OSpace.sm) {
-                OButton(p.label, icon: p.icon, fullWidth: true, isLoading: center.busy) { Task { await runPrimary(p.key) } }
-                    .accessibilityIdentifier("envelope.primary")
-                if e.isActive, writable, e.status == "completed", e.signedDocumentId == nil {
-                    OButton("Salvar no Orvya", icon: .archive, variant: .secondary, fullWidth: true) { Task { await archive() } }
-                        .accessibilityIdentifier("envelope.archive")
+    private var quickActions: some View {
+        let primary = center.primary(e, connected: connected, readOnly: readOnly)
+        let canArchive = e.isActive && writable && e.status == "completed" && e.signedDocumentId == nil
+        let canCopy = e.isActive && !readOnly && primary?.key != "copy"
+        let canLink = e.isActive && !readOnly
+        if primary != nil || canArchive || canCopy || canLink {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(alignment: .top, spacing: OSpace.sm) {
+                    if let p = primary {
+                        DocLibCircleAction(p.label, icon: p.icon, isLoading: center.busy) { Task { await runPrimary(p.key) } }
+                            .accessibilityIdentifier("envelope.primary")
+                    }
+                    if canArchive {
+                        DocLibCircleAction("Salvar no Orvya", icon: .archive) { Task { await archive() } }
+                            .accessibilityIdentifier("envelope.archive")
+                    }
+                    if canCopy {
+                        DocLibCircleAction("Copiar", icon: .copy) { center.compose = SigComposeSeed(copyFrom: e.id) }
+                            .accessibilityIdentifier("envelope.copy")
+                    }
+                    if canLink {
+                        DocLibCircleAction("Vincular", icon: .link) { center.linking = detail }
+                            .accessibilityIdentifier("envelope.header.link")
+                    }
                 }
             }
+            .padding(.top, OSpace.xs)
         }
     }
 
@@ -594,7 +612,7 @@ private struct SigRecipientCard: View {
                     HStack(spacing: 6) {
                         Text(r.name.isEmpty ? "Destinatário" : r.name).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
                         if signingOrder { OBadge("Ordem \(r.routingOrder)", tone: .neutral, style: .outline) }
-                        if r.current { OBadge("Na vez", tone: .primary, style: .solid) }
+                        if r.current { OBadge("Na vez", tone: .primary) }
                     }
                     Text(typeLabel)
                         .font(.oFootnote)

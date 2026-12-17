@@ -93,7 +93,9 @@ struct ActivityDetailScreen: View {
         let p = ActsPerms.of(d, session)
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
-                ActsDetailHeader(activity: a, when: ActsText.when(a, tz).nilIfBlank ?? "Sem data")
+                ActsDetailHeader(activity: a, when: ActsText.when(a, tz).nilIfBlank ?? "Sem data") {
+                    quickActions(d, p: p)
+                }
                 if a.isRecord {
                     OSectionCard("Registro", icon: .fileAlt) {
                         Text(ActsText.plainText(fromHTML: a.description).nilIfBlank ?? "Sem texto")
@@ -119,7 +121,7 @@ struct ActivityDetailScreen: View {
                     ActsHistoryScreen(activityId: a.id)
                 } label: {
                     HStack(spacing: OSpace.md) {
-                        IconView(.history, size: 18).foregroundStyle(Color.oTextMuted)
+                        IconView(.history, size: 16).foregroundStyle(Color.oTextMuted)
                         Text("Histórico").font(.oCallout).foregroundStyle(Color.oText)
                         Spacer(minLength: 0)
                         OChevron()
@@ -138,7 +140,6 @@ struct ActivityDetailScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await load() }
-        .safeAreaInset(edge: .bottom) { actionBar(a, p: p) }
         .accessibilityIdentifier("activity.detail")
     }
 
@@ -211,38 +212,41 @@ struct ActivityDetailScreen: View {
 
     // MARK: Ações
 
+    /// Ações rápidas em círculos abaixo do título (como os detalhes do app de referência): concluir ou reabrir, editar,
+    /// reagendar e o lembrete por WhatsApp.
     @ViewBuilder
-    private func actionBar(_ a: Activity, p: ActivityPermissions) -> some View {
+    private func quickActions(_ d: ActivityDetail, p: ActivityPermissions) -> some View {
+        let a = d.activity
         let busy = center.busyIds.contains(a.id)
-        if a.isRecord {
-            if p.canEdit {
-                barContainer {
-                    OButton("Editar", icon: .penToSquare, fullWidth: true) { center.edit(a) }
+        let reminder = a.isRecord ? nil : ActsReminder.whatsappURL(d, directory: directory, tz: tz)
+        let showsComplete = p.canComplete && !a.isRecord
+        let showsReschedule = p.canEdit && !a.isRecord && a.isOpen
+        if showsComplete || p.canEdit || reminder != nil {
+            HStack(alignment: .top, spacing: OSpace.sm) {
+                if showsComplete {
+                    ActsQuickAction(title: a.isOpen ? "Concluir" : "Reabrir", icon: a.isOpen ? OIcon.check : OIcon.undo, isBusy: busy) {
+                        center.toggleCompletion(a)
+                    }
+                    .disabled(busy)
+                    .accessibilityIdentifier(a.isOpen ? "activity.complete" : "activity.reopen")
+                }
+                if p.canEdit {
+                    ActsQuickAction(title: "Editar", icon: .penToSquare) { center.edit(a) }
                         .accessibilityIdentifier("activity.edit")
                 }
-            }
-        } else if p.canComplete {
-            barContainer {
-                if a.isOpen {
-                    OButton("Cancelar \(a.type.noun)", icon: .timesCircle, variant: .outline, fullWidth: true) { center.cancel(a) }
+                if showsReschedule {
+                    ActsQuickAction(title: "Reagendar", icon: .calendarAlt) { center.reschedule(a) }
                         .disabled(busy)
-                        .accessibilityIdentifier("activity.cancel")
+                        .accessibilityIdentifier("activity.reschedule")
                 }
-                OButton(a.isOpen ? "Concluir" : "Reabrir", icon: a.isOpen ? OIcon.check : OIcon.undo, fullWidth: true, isLoading: busy) {
-                    center.toggleCompletion(a)
+                if let reminder {
+                    ActsQuickAction(title: "Lembrete", icon: .whatsapp) { openURL(reminder) }
+                        .accessibilityLabel("Lembrete por WhatsApp")
                 }
-                .accessibilityIdentifier(a.isOpen ? "activity.complete" : "activity.reopen")
             }
-        }
-    }
-
-    private func barContainer<C: View>(@ViewBuilder _ content: () -> C) -> some View {
-        HStack(spacing: OSpace.sm) { content() }
-            .padding(.horizontal, OSpace.page)
-            .padding(.vertical, OSpace.sm)
             .frame(maxWidth: .infinity)
-            .background(Color.oSurface.ignoresSafeArea())
-            .overlay(alignment: .top) { ODivider() }
+            .padding(.top, OSpace.xs)
+        }
     }
 
     @ToolbarContentBuilder
@@ -253,7 +257,7 @@ struct ActivityDetailScreen: View {
                     Button {
                         router.push(.assistantChat(id: nil, draft: .activity(id: d.activity.id, title: d.activity.title)))
                     } label: {
-                        IconView(.captain, size: 20).foregroundStyle(Color.oCaptain).frame(width: 32, height: 32)
+                        IconView(.captain, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32)
                     }
                     .accessibilityLabel("Perguntar ao Assistente")
                     .accessibilityIdentifier("activity.assistant")
@@ -286,7 +290,7 @@ struct ActivityDetailScreen: View {
                         Button {
                             Task { await center.setPriority(a, level, client: session.client, toasts: toasts) }
                         } label: {
-                            if level == a.priority { Label(ActivityPriority.label(level), systemImage: "checkmark") } else { Text(ActivityPriority.label(level)) }
+                            if level == a.priority { Label(ActivityPriority.label(level), icon: .check) } else { Text(ActivityPriority.label(level)) }
                         }
                     }
                 } label: { Label("Prioridade", icon: .flag) }
@@ -298,6 +302,12 @@ struct ActivityDetailScreen: View {
                 UIPasteboard.general.string = a.title
                 toasts.success("Título copiado.")
             } label: { Label("Copiar título", icon: .copy) }
+            if p.canComplete, !a.isRecord, a.isOpen {
+                Divider()
+                Button(role: .destructive) { center.cancel(a) } label: { Label("Cancelar \(a.type.noun)", icon: .timesCircle) }
+                    .disabled(center.busyIds.contains(a.id))
+                    .accessibilityIdentifier("activity.cancel")
+            }
             if p.canDelete {
                 Divider()
                 Button(role: .destructive) { center.delete(a) } label: { Label("Excluir", icon: .trashAlt) }
@@ -313,42 +323,73 @@ struct ActivityDetailScreen: View {
 
 // MARK: - Cabeçalho
 
-private struct ActsDetailHeader: View {
+private struct ActsDetailHeader<Actions: View>: View {
     let activity: Activity
     let when: String
+    @ViewBuilder var actions: () -> Actions
 
     var body: some View {
         let a = activity
-        HStack(alignment: .top, spacing: OSpace.md) {
-            ActsTypeStripe(type: a.type, width: 4)
-            VStack(alignment: .leading, spacing: OSpace.sm) {
-                HStack(spacing: 6) {
-                    ActsTypeBadge(type: a.type)
-                    if !a.isRecord {
-                        OBadge(ActsText.statusLabel(a), tone: ActsText.statusTone(a), style: a.isOpen && !a.isLate ? OBadge.Style.outline : OBadge.Style.soft)
-                    }
-                    if a.isRecurring { OBadge("Recorrente", tone: .neutral, icon: .`repeat`) }
-                    ActsPriorityFlag(value: a.isRecord ? 0 : a.priority)
+        VStack(alignment: .leading, spacing: OSpace.sm) {
+            HStack(spacing: 6) {
+                ActsTypeBadge(type: a.type)
+                if !a.isRecord {
+                    OBadge(ActsText.statusLabel(a), tone: ActsText.statusTone(a))
                 }
-                Text(a.title)
-                    .font(.oTitle)
-                    .foregroundStyle(a.isOpen || a.isRecord ? Color.oText : Color.oTextMuted)
-                    .strikethrough(a.isDone)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("activity.title")
-                HStack(spacing: 6) {
-                    IconView(.calendarAlt, size: 15)
-                    Text(when)
-                }
-                .font(.oSubheadlineMedium)
-                .foregroundStyle(a.isLate ? Color.oDanger : Color.oTextMuted)
+                if a.isRecurring { OBadge("Recorrente", tone: .neutral, icon: .`repeat`) }
+                ActsPriorityFlag(value: a.isRecord ? 0 : a.priority)
             }
-            Spacer(minLength: 0)
+            Text(a.title)
+                .font(.oTitle)
+                .foregroundStyle(a.isOpen || a.isRecord ? Color.oText : Color.oTextMuted)
+                .strikethrough(a.isDone)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("activity.title")
+            HStack(spacing: 6) {
+                IconView(.calendarAlt, size: 16)
+                Text(when)
+            }
+            .font(.oSubheadline)
+            .foregroundStyle(a.isLate ? Color.oDanger : Color.oTextMuted)
+            actions()
         }
-        .fixedSize(horizontal: false, vertical: true)
         .oCard()
+    }
+}
+
+/// Ação rápida do cabeçalho: círculo branco de 44 pt com contorno, ícone e o rótulo embaixo.
+private struct ActsQuickAction: View {
+    let title: String
+    let icon: OIcon
+    var isBusy = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(Color.oSurface)
+                    Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1)
+                    if isBusy {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        IconView(icon, size: 20).foregroundStyle(Color.oText)
+                    }
+                }
+                .frame(width: 44, height: 44)
+                Text(title)
+                    .font(.oCaption)
+                    .foregroundStyle(Color.oText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 
@@ -384,7 +425,7 @@ private struct ActsDetailInfo: View {
                                 Text("Acessar sala virtual").font(.oCalloutMedium).foregroundStyle(Color.oPrimaryText)
                             }
                             Spacer(minLength: 0)
-                            IconView(.externalLink, size: 15).foregroundStyle(Color.oPrimaryText)
+                            IconView(.externalLink, size: 16).foregroundStyle(Color.oPrimaryText)
                         }
                     }
                     .accessibilityIdentifier("activity.meeting")
@@ -550,7 +591,7 @@ private struct ActsAttachmentsCard: View {
 
     var body: some View {
         let list = detail.attachments
-        OSectionCard("Anexos", icon: .paperclip, trailing: { OCounter(value: list.count, tone: .neutral) }) {
+        OSectionCard("Anexos", icon: .paperclip, trailing: { OCounter(value: list.count) }) {
             if list.isEmpty && !canEdit {
                 Text("Nenhum anexo").font(.oCallout).foregroundStyle(Color.oTextMuted)
             }
@@ -591,7 +632,7 @@ private struct ActsAttachmentsCard: View {
                 Task { await previewer.open({ try await svc.downloadAttachment(activityId: activityId, attachment: att) }, toasts: toasts) }
             } label: {
                 HStack(spacing: OSpace.md) {
-                    IconView(icon(att), size: 20).foregroundStyle(Color.oTextMuted)
+                    IconView(icon(att), size: 16).foregroundStyle(Color.oTextMuted)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(att.fileName).font(.oCallout).foregroundStyle(Color.oText).lineLimit(2).truncationMode(.middle)
                         Text(meta(att)).font(.oCaption).foregroundStyle(Color.oTextMuted)
@@ -606,7 +647,7 @@ private struct ActsAttachmentsCard: View {
             .accessibilityLabel("Abrir \(att.fileName)")
             if canEdit {
                 Button { removing = att } label: {
-                    IconView(.trashAlt, size: 16).foregroundStyle(Color.oDanger).frame(width: 36, height: 36).contentShape(Rectangle())
+                    IconView(.trashAlt, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Excluir \(att.fileName)")
@@ -729,7 +770,7 @@ private struct ActsChecklistsCard: View {
                 Spacer(minLength: 0)
                 if canEdit {
                     Button { deleting = list } label: {
-                        IconView(.trashAlt, size: 15).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
+                        IconView(.trashAlt, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Excluir checklist \(list.title)")
@@ -750,7 +791,7 @@ private struct ActsChecklistsCard: View {
                         .padding(.horizontal, OSpace.md)
                         .frame(minHeight: 40)
                         .background(Color.oField, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                    OIconButton(.plus, label: "Adicionar item", size: 18, tint: .oPrimary) { Task { await addItem(list) } }
+                    OIconButton(.plus, label: "Adicionar item", size: 20, tint: .oPrimary) { Task { await addItem(list) } }
                         .disabled((drafts[list.id] ?? "").nilIfBlank == nil)
                 }
             }
@@ -762,7 +803,7 @@ private struct ActsChecklistsCard: View {
         HStack(spacing: OSpace.sm) {
             Button { Task { await toggle(list, item) } } label: {
                 HStack(spacing: OSpace.sm) {
-                    IconView(item.done ? OIcon.checkSquare : OIcon.square, size: 20)
+                    IconView(item.done ? OIcon.checkSquare : OIcon.square, size: 16)
                         .foregroundStyle(item.done ? Color.oSuccess : Color.oTextMuted)
                     Text(item.text)
                         .font(.oCallout)
@@ -779,7 +820,7 @@ private struct ActsChecklistsCard: View {
             .accessibilityAddTraits(item.done ? .isSelected : [])
             if canEdit {
                 Button { Task { await removeItem(list, item) } } label: {
-                    IconView(.times, size: 14).foregroundStyle(Color.oTextSubtle).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.times, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(item.text)")
@@ -870,7 +911,7 @@ private struct ActsCommentsCard: View {
     @State private var directory = ActsDirectory.shared
 
     var body: some View {
-        OSectionCard("Comentários", icon: .comments, trailing: { OCounter(value: comments.count, tone: .neutral) }) {
+        OSectionCard("Comentários", icon: .comments, trailing: { OCounter(value: comments.count) }) {
             if !loaded {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if let error, comments.isEmpty {
@@ -942,7 +983,7 @@ private struct ActsCommentsCard: View {
                         Button(m.name) { insertMention(m) }
                     }
                 } label: {
-                    IconView(.userTag, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 40).contentShape(Rectangle())
+                    IconView(.userTag, size: 20).foregroundStyle(Color.oText).frame(width: 36, height: 40).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Mencionar pessoa")
                 TextField("Escreva um comentário… Use @ para mencionar", text: $text, axis: .vertical)
@@ -957,7 +998,7 @@ private struct ActsCommentsCard: View {
                         if sending {
                             ProgressView().tint(Color.oOnPrimary)
                         } else {
-                            IconView(.paperPlane, size: 16).foregroundStyle(Color.oOnPrimary)
+                            IconView(.paperPlane, size: 20).foregroundStyle(Color.oOnPrimary)
                         }
                     }
                     .frame(width: 40, height: 40)

@@ -65,18 +65,22 @@ struct MatterHistoryTab: View {
     var body: some View {
         List {
             if fields.count > 1 {
-                OSelectField("Campo", selection: $field, options: [("", "Todos os campos")] + fields)
-                    .padding(.horizontal, OSpace.page)
-                    .padding(.vertical, OSpace.sm)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                Section {
+                    OSelectField("Campo", selection: $field, options: [("", "Todos os campos")] + fields)
+                        .padding(.vertical, OSpace.xs)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
             }
             content
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
+        .environment(\.defaultMinListRowHeight, 1)
         .refreshable { await load() }
         .task(id: model.refreshToken) { await load() }
         .confirmationDialog(restoreTitle, isPresented: isPresent($restoring), titleVisibility: .visible, presenting: restoring) { item in
@@ -96,26 +100,30 @@ struct MatterHistoryTab: View {
     @ViewBuilder
     private var content: some View {
         if !loaded {
-            OSkeletonList(rows: 5)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+            Section {
+                OSkeletonList(rows: 5)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.oSurface)
+            }
         } else if let error, items.isEmpty {
             OErrorState(error: error) { await load() }
                 .frame(minHeight: 300)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else if shown.isEmpty {
             OEmptyState(icon: .history, title: "Nenhuma alteração registrada")
                 .frame(minHeight: 300)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else {
-            ForEach(shown) { item in
-                row(item)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .listRowBackground(Color.oBackground)
+            Section {
+                ForEach(shown) { item in
+                    row(item)
+                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                        .listRowSeparatorTint(Color.oBorderSubtle)
+                        .listRowBackground(Color.oSurface)
+                }
             }
         }
     }
@@ -124,14 +132,14 @@ struct MatterHistoryTab: View {
         HStack(alignment: .top, spacing: OSpace.md) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Text(item.label).font(.oCalloutMedium).foregroundStyle(Color.oText)
+                    Text(item.label).font(.oHeadline).foregroundStyle(Color.oText)
                     if item.restored == true { OBadge("Restaurado", tone: .primary) }
                     if item.kind == "CREATE" { OBadge("Cadastro", tone: .neutral) }
                 }
                 if item.kind == "CHANGE" {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
                         valueText(item.beforeText)
-                        IconView(.arrowRight, size: 13).foregroundStyle(Color.oTextMuted).accessibilityLabel("para")
+                        IconView(.arrowRight, size: 12).foregroundStyle(Color.oTextMuted).accessibilityLabel("para")
                         valueText(item.afterText)
                     }
                     .font(.oSubheadline)

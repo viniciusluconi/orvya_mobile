@@ -178,7 +178,7 @@ struct AcctNavLink<Destination: View>: View {
     }
 }
 
-/// Conteúdo de uma linha de configuração (ícone em quadrado suave, título, subtítulo, valor e seta).
+/// Conteúdo de uma linha de configuração (ícone solto no cinza, título, subtítulo, valor e seta).
 struct AcctRowLabel: View {
     let title: String
     var subtitle: String?
@@ -190,9 +190,9 @@ struct AcctRowLabel: View {
     var body: some View {
         HStack(spacing: OSpace.md) {
             if let icon {
-                IconView(icon, size: 18)
+                IconView(icon, size: 16)
                     .foregroundStyle(tint == .oText ? Color.oTextMuted : tint)
-                    .frame(width: 24)
+                    .frame(width: 20)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.oCallout).foregroundStyle(tint)
@@ -293,6 +293,22 @@ struct AcctScroll<Content: View>: View {
     }
 }
 
+// MARK: - Listas
+
+extension View {
+    /// `List` no desenho das listas do app (o mesmo do `OPagedList`): seções em cartões brancos arredondados sobre o
+    /// fundo cinza, com divisórias finas. Linhas com `.listRowBackground(Color.oSurface)`; cabeçalhos, vazios e erros com
+    /// `.listRowBackground(Color.clear)` (e `.padding(.horizontal, -OSpace.page)` para ocupar a largura toda).
+    func acctCardList() -> some View {
+        listStyle(.insetGrouped)
+            .listSectionSpacing(OSpace.md)
+            .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
+            .environment(\.defaultMinListRowHeight, 1)
+    }
+}
+
 // MARK: - Confirmação digitada
 
 /// Confirmação que pede para digitar um texto (zona de perigo: "LIMPAR" ou o nome do escritório).
@@ -336,7 +352,7 @@ struct AcctTypeToConfirmSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
             }
         }

@@ -49,7 +49,7 @@ struct ToastOverlay: View {
                         .font(.oSubheadlineMedium)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
-                    IconView(.times, size: 14).opacity(0.8)
+                    IconView(.times, size: 12).opacity(0.8)
                 }
                 .foregroundStyle(.white)
                 .padding(.horizontal, 16)
@@ -89,7 +89,7 @@ struct ToastOverlay: View {
         switch kind {
         case .success: Color(uiColor: .dynamic(0x067D4D, 0x067D4D))
         case .error: Color(uiColor: .dynamic(0xBA3630, 0xBA3630))
-        case .info: Color(uiColor: .dynamic(0x006ED5, 0x006ED5))
+        case .info: Color(uiColor: .dynamic(0x2781F6, 0x2781F6))
         }
     }
 }

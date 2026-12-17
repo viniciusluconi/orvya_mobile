@@ -126,7 +126,7 @@ struct ReportsDetailScreen: View {
                     .accessibilityIdentifier("reports.contagem")
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
-                    Text(BR.integer(count.count)).font(.inter(32, .bold, relativeTo: .largeTitle)).monospacedDigit().foregroundStyle(Color.oText)
+                    Text(BR.integer(count.count)).font(.inter(24, .semibold, relativeTo: .title)).monospacedDigit().foregroundStyle(Color.oText)
                     Text(count.text).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
                 }
                 .accessibilityElement(children: .combine)
@@ -478,7 +478,7 @@ private struct ReportsEntityList: View {
                         HStack {
                             Text(labels["\(type.rawValue):\(id)"] ?? "Selecionado").font(.oCallout).foregroundStyle(Color.oText).lineLimit(1)
                             Spacer()
-                            OIconButton(.times, label: "Remover", size: 15, tint: .oTextMuted) { ids.removeAll { $0 == id } }
+                            OIconButton(.times, label: "Remover", tint: .oTextMuted) { ids.removeAll { $0 == id } }
                         }
                     }
                 }

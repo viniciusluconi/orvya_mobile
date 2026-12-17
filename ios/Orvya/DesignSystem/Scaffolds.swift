@@ -58,37 +58,53 @@ struct OPagedList<Item: Decodable & Sendable & Identifiable, Row: View, Header: 
 
     var body: some View {
         List {
-            header()
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            if !loader.loadedOnce && loader.isLoading {
-                OSkeletonList()
+            Section {
+                // O cabeçalho (busca, filtros) ocupa a largura toda, sem a margem dos cartões.
+                header()
+                    .padding(.horizontal, -OSpace.page)
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
+            }
+            if !loader.loadedOnce && loader.isLoading {
+                Section {
+                    OSkeletonList()
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.oSurface)
+                }
             } else if let error = loader.error, loader.items.isEmpty {
                 OErrorState(error: error) { await loader.reload() }
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             } else if loader.items.isEmpty && loader.loadedOnce {
                 OEmptyState(icon: emptyIcon, title: emptyTitle, message: emptyMessage)
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             } else {
-                ForEach(loader.items) { item in
-                    row(item)
-                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                        .listRowSeparatorTint(Color.oBorderSubtle)
-                        .listRowBackground(Color.oBackground)
-                        .task { await loader.loadMoreIfNeeded(current: item) }
+                // Linhas num cartão branco arredondado sobre o fundo cinza, com divisórias finas.
+                Section {
+                    ForEach(loader.items) { item in
+                        row(item)
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                            .listRowSeparatorTint(Color.oBorderSubtle)
+                            .listRowBackground(Color.oSurface)
+                            .task { await loader.loadMoreIfNeeded(current: item) }
+                    }
+                } header: {
+                    if let total = loader.total {
+                        Text(total == 1 ? "1 resultado" : "\(BR.integer(total)) resultados")
+                            .font(.oFootnote)
+                            .foregroundStyle(Color.oTextMuted)
+                            .textCase(nil)
+                    }
                 }
                 if loader.isLoadingMore {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
-                        .listRowBackground(Color.oBackground)
+                        .listRowBackground(Color.clear)
                 } else if loader.hasMore, loader.loadMoreError != nil {
                     VStack(spacing: 6) {
                         Text("Não foi possível carregar mais itens.").font(.oFootnote).foregroundStyle(Color.oTextMuted)
@@ -96,13 +112,15 @@ struct OPagedList<Item: Decodable & Sendable & Identifiable, Row: View, Header: 
                     }
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .environment(\.defaultMinListRowHeight, 1)
         .refreshable { await loader.reload() }
         .task { if !loader.loadedOnce, !loader.isLoading { await loader.reload() } }
@@ -157,8 +175,7 @@ struct OFormSheet<Content: View>: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }
-                        .foregroundStyle(Color.oTextMuted)
+                    OCloseButton(label: "Cancelar") { dismiss() }
                         .accessibilityIdentifier("form.cancel")
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -205,7 +222,7 @@ struct ORowGroup<Content: View>: View {
         VStack(spacing: 0) { content() }
             .padding(.horizontal, OSpace.lg)
             .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
     }
 }
 
@@ -230,7 +247,7 @@ struct ONavRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: OSpace.md) {
-                if let icon { IconView(icon, size: 18).foregroundStyle(tint == .oText ? Color.oTextMuted : tint) }
+                if let icon { IconView(icon, size: 16).foregroundStyle(tint == .oText ? Color.oTextMuted : tint) }
                 Text(title).font(.oCallout).foregroundStyle(tint)
                 Spacer(minLength: 0)
                 if let value { Text(value).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1) }

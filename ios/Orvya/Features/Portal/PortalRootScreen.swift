@@ -97,7 +97,7 @@ struct PortalRootScreen: View {
                             section = s
                         } label: {
                             if s == section {
-                                Label(s.title, systemImage: "checkmark")
+                                Label(s.title, icon: .check)
                             } else {
                                 Label(s.title, icon: s.icon)
                             }
@@ -108,7 +108,7 @@ struct PortalRootScreen: View {
                     Button(role: .destructive) { confirmLogout = true } label: { Label("Sair", icon: .signOut) }
                 }
             } label: {
-                IconView(.bars, size: 22).foregroundStyle(Color.oText).frame(width: 36, height: 36).contentShape(Rectangle())
+                IconView(.bars, size: 20).foregroundStyle(Color.oText).frame(width: 36, height: 36).contentShape(Rectangle())
             }
             .accessibilityLabel("Menu do portal")
             .accessibilityIdentifier("portal.menu")

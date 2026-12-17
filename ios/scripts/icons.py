@@ -16,7 +16,7 @@ os.makedirs(out, exist_ok=True)
 json.dump({"info":{"author":"xcode","version":1},"properties":{"provides-namespace":True}}, open(f"{out}/Contents.json","w"))
 for name,(vb,d,stroke) in icons.items():
     vbs = vb.split(); w = float(vbs[2])
-    sw = 2 * w / 22 if stroke else 0
+    sw = 1.6 * w / 22 if stroke else 0
     if stroke:
         path = f'<path d="{d}" fill="none" stroke="#000000" stroke-width="{sw:g}" stroke-linecap="round" stroke-linejoin="round"/>'
     else:

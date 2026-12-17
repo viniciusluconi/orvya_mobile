@@ -258,29 +258,45 @@ private struct LsDetailView: View {
         .accessibilityIdentifier("lawsuitSearch.detail")
     }
 
+    /// Cabeçalho num cartão: selo, título, tipo e fonte, data e as ações rápidas em círculos (copiar o número e abrir o
+    /// processo).
     private func summary(_ s: LawsuitSearch) -> some View {
-        VStack(alignment: .leading, spacing: OSpace.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
-                Text(s.title).font(.oTitle3).monospacedDigit().foregroundStyle(Color.oText).textSelection(.enabled)
-                Spacer(minLength: 0)
-                if s.isPending { ProgressView() }
-                OBadge(s.situation.label, tone: PubStyle.tone(s.situation.tone), style: .soft)
+        let number = s.cnjFormatted?.nilIfBlank
+        let matterId = s.isLink || s.kind == .cnj ? s.matterId : nil
+        return VStack(alignment: .leading, spacing: OSpace.sm) {
+            HStack(spacing: OSpace.sm) {
+                OBadge(s.situation.label, tone: PubStyle.tone(s.situation.tone))
+                if s.isPending { ProgressView().controlSize(.small) }
             }
+            Text(s.title).font(.oTitle).monospacedDigit().foregroundStyle(Color.oText).textSelection(.enabled)
+                .accessibilityAddTraits(.isHeader)
             Text([s.kindLabel, s.sourceLabel].compactMap { $0 }.joined(separator: " · "))
                 .font(.oSubheadline).foregroundStyle(Color.oTextMuted)
             if let at = s.createdAt {
                 Text("\(s.isLink ? "Monitorado desde" : "Solicitada em") \(BR.dateTime(at, timeZone: tz))")
-                    .font(.oFootnote).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
-            if let m = s.matterId, s.isLink || s.kind == .cnj {
-                NavigationLink(value: AppRoute.matter(id: m)) {
-                    HStack(spacing: 4) {
-                        IconView(.folder, size: 14)
-                        Text(s.matterTitle ?? "Abrir processo").font(.oFootnoteMedium).lineLimit(2)
+            if matterId != nil, let title = s.matterTitle?.nilIfBlank {
+                Text(title).font(.oSubheadline).foregroundStyle(Color.oText).lineLimit(2)
+            }
+            if number != nil || matterId != nil {
+                HStack(alignment: .top, spacing: OSpace.lg) {
+                    if let number {
+                        Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
+                            LsHeaderActionLabel(title: "Copiar nº", icon: .copy)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Copiar número do processo")
                     }
-                    .foregroundStyle(Color.oPrimaryText)
+                    if let matterId {
+                        NavigationLink(value: AppRoute.matter(id: matterId)) {
+                            LsHeaderActionLabel(title: "Processo", icon: .folder)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Abrir processo")
+                    }
                 }
-                .buttonStyle(.plain)
+                .padding(.top, OSpace.xs)
             }
             if s.oabRerunFailed {
                 OBanner(s.errorMessage ?? "A última releitura semanal da OAB não foi concluída.", tone: .warning)
@@ -472,7 +488,7 @@ private struct LsDetailView: View {
             }
             if model.pickAll && model.pickIds.isEmpty {
                 Text("Todos os \(model.importable) processos a importar estão selecionados, inclusive os ainda não carregados.")
-                    .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             OButton("Importar selecionados", icon: .download, size: .small, isLoading: model.batchRunning) {
                 confirmBatch = true
@@ -533,7 +549,7 @@ private struct LsDetailView: View {
                     if index > 0 { ODivider() }
                     VStack(alignment: .leading, spacing: 4) {
                         LsResultInfo(result: r, fallbackTitle: nil)
-                        Text(state(r)).font(.oCaption).foregroundStyle(r.isImported ? Color.oSuccessText : Color.oTextMuted)
+                        Text(state(r)).font(.oFootnote).foregroundStyle(r.isImported ? Color.oSuccessText : Color.oTextMuted)
                         if let mid = r.importedMatterId {
                             NavigationLink(value: AppRoute.matter(id: mid)) {
                                 Text("Abrir processo").font(.oFootnoteMedium).foregroundStyle(Color.oPrimaryText)
@@ -679,6 +695,25 @@ private struct LsDetailView: View {
     }
 }
 
+/// Ação rápida do cabeçalho: círculo branco de 44 pt com contorno fino, ícone 20 e o rótulo embaixo.
+private struct LsHeaderActionLabel: View {
+    let title: String
+    let icon: OIcon
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconView(icon, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.oSurface))
+                .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            Text(title).font(.oCaption).foregroundStyle(Color.oText).lineLimit(1)
+        }
+        .frame(minWidth: 56)
+        .contentShape(Rectangle())
+    }
+}
+
 /// Dados de um processo encontrado: título, número, classe, juízo, distribuição e fonte.
 private struct LsResultInfo: View {
     let result: LawsuitSearchResult
@@ -688,24 +723,24 @@ private struct LsResultInfo: View {
         let r = result
         VStack(alignment: .leading, spacing: 3) {
             Text(PubText.nameCase(r.title).nilIfBlank ?? fallbackTitle ?? "Processo cadastrado")
-                .font(.oSubheadlineMedium).foregroundStyle(Color.oText)
+                .font(.oHeadline).foregroundStyle(Color.oText)
             if let n = r.cnjFormatted {
                 Text(n).font(.oFootnote).monospacedDigit().foregroundStyle(Color.oText).textSelection(.enabled)
             }
             if let a = r.actionType?.nilIfBlank {
-                Text(PubText.nameCase(a)).font(.oCaption).foregroundStyle(Color.oTextMuted)
+                Text(PubText.nameCase(a)).font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             if let c = r.courtLabel {
-                Text(PubText.nameCase(c)).font(.oCaption).foregroundStyle(Color.oTextMuted)
+                Text(PubText.nameCase(c)).font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             if let d = r.distributedOn {
-                Text("Distribuição: \(BR.date(d))").font(.oCaption).foregroundStyle(Color.oTextMuted)
+                Text("Distribuição: \(BR.date(d))").font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             if let source = sourceLine {
-                Text(source).font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                Text(source).font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             if let e = r.importError?.nilIfBlank, !r.isImported {
-                Text(e).font(.oCaption).foregroundStyle(Color.oDangerText)
+                Text(e).font(.oFootnote).foregroundStyle(Color.oDangerText)
             }
         }
         .padding(.vertical, OSpace.sm)
