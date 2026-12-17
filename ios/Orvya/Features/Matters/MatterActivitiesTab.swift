@@ -1,548 +1,259 @@
 import OrvyaKit
 import SwiftUI
 
-/// Atividades do processo (inclui os registros): sempre todas, sem filtros nem delimitações (decisão do dono do produto,
-/// 28/11/2026), na ordem padrão do servidor e com rolagem contínua.
+/// Aba Atividades do processo: situação, tipo, pesquisa, lista paginada e "Adicionar" (prazo, audiência, tarefa, evento
+/// e registro), já vinculados ao processo.
 struct MatterActivitiesTab: View {
     let matter: MatterDetail
-    let refreshToken: Int
-    let open: (MatterSheet) -> Void
-
-    @Environment(SessionStore.self) var session
-    @State var query: MatterActivityQuery
-    @State var items: [MatterActivityRow] = []
-    @State var total: Int? = nil
-    @State var cursor: String? = nil
-    @State var loading = false
-    @State var loadingMore = false
-    @State var error: Error? = nil
-    @State var members: [MemberLookup] = []
-
-    init(matter: MatterDetail, initialStatus: String?, refreshToken: Int, open: @escaping (MatterSheet) -> Void) {
-        self.matter = matter
-        self.refreshToken = refreshToken
-        self.open = open
-        // Sempre todas as atividades: o filtro inicial (ex.: "atrasadas" vindo da visão geral) não se aplica.
-        var q = MatterActivityQuery()
-        q.status = "ALL"
-        _query = State(initialValue: q)
-    }
-
-    private var linked: MattersLinkedService { MattersLinkedService(client: session.client) }
-    private var tz: TimeZone { session.matterTimeZone }
-
-    private var createTypes: [String] {
-        guard !session.matterReadOnly else { return [] }
-        return ["TASK", "EVENT", "DEADLINE", "HEARING", "RECORD"].filter { t in
-            ActivityType(rawValue: t).map { session.member?.canCreateActivity($0) ?? false } ?? false
-        }
-    }
+    let model: MatterDetailModel
+    let open: (MatterDetailSheet) -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var list: MatterActivitiesModel? = nil
 
     var body: some View {
-        List {
-            Group {
-                Section {
-                    if loading && items.isEmpty {
-                        HStack { Spacer(); ProgressView(); Spacer() }
-                    } else if let error, items.isEmpty {
-                        ErrorStateView(error: error) { await reload() }
-                            .listRowBackground(Color.clear)
-                    } else if items.isEmpty {
-                        EmptyStateView(title: "Nenhuma atividade", systemImage: "checklist")
-                            .listRowBackground(Color.clear)
-                    }
-                    ForEach(items) { a in
-                        RouteLink(AppRoute.activity(id: a.id)) {
-                            MatterActivityRowView(activity: a, responsibleName: responsibleName(a), timeZone: tz)
-                        }
-                        .task { await loadMore(a) }
-                    }
-                    if loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                } header: {
-                    MatterSectionHeader(title: total.map { $0 == 1 ? "1 atividade" : "\(BR.integer($0)) atividades" } ?? "Atividades") {
-                        if !createTypes.isEmpty {
-                            Menu {
-                                ForEach(createTypes, id: \.self) { t in
-                                    Button {
-                                        open(t == "RECORD" ? .record : .activity(type: t, movementId: nil, suggestion: nil))
-                                    } label: {
-                                        Label(MatterActivityLabels.type(t), systemImage: MatterActivityIcons.symbol(t))
-                                    }
-                                }
-                            } label: {
-                                MatterHeaderIcon("plus")
-                            }
-                            .accessibilityLabel("Adicionar atividade")
-                            .accessibilityIdentifier("matters.atividades.adicionar")
-                        }
-                    }
-                }
+        Group {
+            if let list {
+                MatterActivitiesList(list: list, matter: matter, open: open)
+            } else {
+                OLoadingView()
             }
-            .orvyaRowDividers()
         }
-        .orvyaCanvas()
-        .listStyle(.insetGrouped)
-        .environment(\.locale, BR.locale)
-        .refreshable { await reload() }
-        .task(id: reloadKey) { await reload() }
-        .task { if members.isEmpty { members = (try? await LookupService(client: session.client).members()) ?? [] } }
-        .accessibilityIdentifier("matters.atividades")
-    }
-
-    private var reloadKey: String { "\(matter.id)|\(refreshToken)" }
-
-    private var effective: MatterActivityQuery { query }
-
-    private func reload() async {
-        loading = true
-        defer { loading = false }
-        do {
-            let page = try await linked.activities(matterId: matter.id, query: effective)
-            items = page.items
-            total = page.total
-            cursor = page.nextCursor
-            error = nil
-        } catch APIError.cancelled {
-        } catch {
-            self.error = error
+        .task {
+            if list == nil {
+                list = MatterActivitiesModel(client: session.client, matterId: matter.id, status: model.activityStatus)
+                model.activityStatus = nil
+            } else if let status = model.activityStatus {
+                list?.query.status = status
+                model.activityStatus = nil
+            }
         }
-    }
-
-    private func loadMore(_ a: MatterActivityRow) async {
-        guard a.id == items.last?.id, let next = cursor, !loadingMore else { return }
-        loadingMore = true
-        defer { loadingMore = false }
-        if let page = try? await linked.activities(matterId: matter.id, query: effective, cursor: next) {
-            let known = Set(items.map(\.id))
-            items += page.items.filter { !known.contains($0.id) }
-            cursor = page.nextCursor
+        .onChange(of: model.refreshToken) { _, _ in
+            Task { await list?.loader.reload() }
         }
-    }
-
-    private func responsibleName(_ a: MatterActivityRow) -> String? {
-        if let team = a.responsibleTeam { return "Equipe \(team.name)" }
-        guard let id = a.responsibleId else { return nil }
-        if id == session.me?.user.id { return session.me?.user.name }
-        return members.first { $0.userId == id }?.name
     }
 }
 
-/// Linha da atividade: tipo, título, data (vermelha se atrasada), situação e responsável.
-struct MatterActivityRowView: View {
+@MainActor
+@Observable
+final class MatterActivitiesModel {
+    let linked: MattersLinkedService
+    let matterId: String
+    var query = MatterActivityQuery()
+    @ObservationIgnored private(set) var loader: PagedLoader<MatterActivityRow>!
+
+    init(client: APIClient, matterId: String, status: String?) {
+        linked = MattersLinkedService(client: client)
+        self.matterId = matterId
+        if let status { query.status = status }
+        loader = PagedLoader { [weak self] cursor in
+            guard let self else { return Page(items: [], nextCursor: nil, total: 0) }
+            return try await self.linked.activities(matterId: self.matterId, query: self.query, cursor: cursor)
+        }
+    }
+}
+
+private struct MatterActivitiesList: View {
+    @Bindable var list: MatterActivitiesModel
+    let matter: MatterDetail
+    let open: (MatterDetailSheet) -> Void
+    @Environment(SessionStore.self) private var session
+    @State private var search = ""
+
+    private var readOnly: Bool { session.me?.isReadOnly ?? false }
+    private var tz: TimeZone { session.me?.timeZone ?? .current }
+
+    var body: some View {
+        OPagedList(list.loader, emptyIcon: .checkSquare, emptyTitle: list.query.isFiltering ? "Nenhuma atividade encontrada" : "Nenhuma atividade",
+                   emptyMessage: list.query.isFiltering ? "Revise a pesquisa ou os filtros." : "Prazos, audiências, tarefas e eventos do processo aparecem aqui.") {
+            header
+        } row: { a in
+            NavigationLink(value: AppRoute.activity(id: a.id)) {
+                MatterActivityRowView(activity: a, timeZone: tz)
+            }
+        }
+        .task(id: search) {
+            guard search != list.query.q else { return }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+            guard !Task.isCancelled else { return }
+            list.query.q = search
+        }
+        .onChange(of: list.query) { _, _ in Task { await list.loader.reload() } }
+        .accessibilityIdentifier("matter.activities")
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: OSpace.sm) {
+            HStack(spacing: OSpace.sm) {
+                OSearchField(text: $search, placeholder: "Pesquisar atividades", identifier: "matter.activities.search")
+                typeMenu
+                if !readOnly { addMenu }
+            }
+            .padding(.horizontal, OSpace.page)
+            OChips(selection: $list.query.status, options: MatterActivityLabels.statuses.map { ($0.value, $0.label) })
+            if let total = list.loader.total, list.loader.loadedOnce, total > 0 {
+                Text(total == 1 ? "1 atividade" : "\(BR.integer(total)) atividades")
+                    .font(.oFootnote)
+                    .foregroundStyle(Color.oTextMuted)
+                    .padding(.horizontal, OSpace.page)
+            }
+        }
+        .padding(.vertical, OSpace.sm)
+    }
+
+    private var typeMenu: some View {
+        Menu {
+            Picker("Tipo", selection: $list.query.type) {
+                Text("Todos os tipos").tag(String?.none)
+                ForEach(ActivityType.allCases, id: \.self) { t in
+                    Text(t.label).tag(Optional(t.rawValue))
+                }
+            }
+            Picker("Ordenar", selection: $list.query.sort) {
+                ForEach(Array(MatterActivityLabels.sorts.enumerated()), id: \.offset) { _, s in
+                    Text(s.label).tag(s.value)
+                }
+            }
+        } label: {
+            IconView(.filter, size: 18)
+                .foregroundStyle(list.query.type == nil ? Color.oTextMuted : Color.oPrimary)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(list.query.type == nil ? Color.oSubtle : Color.oPrimarySoft))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("Tipo e ordenação")
+    }
+
+    private var addMenu: some View {
+        Menu {
+            ForEach([ActivityType.deadline, .hearing, .task, .event].filter { session.member?.canCreateActivity($0) ?? false }, id: \.self) { type in
+                Button { open(.activity(type, nil)) } label: { Label(type.label, icon: MattersActivityStyle.icon(type)) }
+            }
+            Button { open(.record) } label: { Label("Registro", icon: .fileEdit) }
+        } label: {
+            IconView(.plus, size: 18)
+                .foregroundStyle(Color.oPrimaryText)
+                .frame(width: 40, height: 40)
+                .background(Circle().fill(Color.oPrimarySoft))
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("Adicionar atividade")
+        .accessibilityIdentifier("matter.activities.add")
+    }
+}
+
+/// Linha da atividade do processo: tipo, título, data, responsável e situação.
+private struct MatterActivityRowView: View {
     let activity: MatterActivityRow
-    let responsibleName: String?
     let timeZone: TimeZone
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: MatterActivityIcons.symbol(activity.type))
-                .foregroundStyle(Color.orvyaIcon)
-                .frame(width: 22)
-                .accessibilityHidden(true)
+        HStack(alignment: .top, spacing: OSpace.md) {
+            IconTile(icon: MattersActivityStyle.icon(raw: activity.type), tone: MattersActivityStyle.tone(raw: activity.type), size: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(activity.title)
-                    .foregroundStyle(Color.orvyaInk)
+                    .font(.oCalloutMedium)
+                    .foregroundStyle(Color.oText)
                     .strikethrough(activity.status == "CANCELED")
                     .lineLimit(2)
-                if activity.type == "RECORD", let d = activity.description?.nilIfBlank {
-                    Text(MatterHTML.plainText(d)).font(.orvya(.footnote)).foregroundStyle(Color.graphite).lineLimit(3)
-                }
                 HStack(spacing: 6) {
-                    Text(MatterActivityLabels.type(activity.type))
-                    if let when { Text(when).foregroundStyle(activity.overdue == true ? Color.statusDanger : Color.graphite) }
+                    Text(MatterActivityLabels.type(activity.type)).font(.oFootnote).foregroundStyle(Color.oTextMuted)
+                    if let when {
+                        Text("· \(when)")
+                            .font(.oFootnote)
+                            .foregroundStyle(activity.overdue == true ? Color.oDanger : Color.oTextMuted)
+                            .monospacedDigit()
+                    }
                 }
-                .font(.orvya(.footnote))
-                .foregroundStyle(Color.graphite)
-                HStack(spacing: 6) {
-                    if activity.type != "RECORD" {
-                        StatusBadge(text: activity.overdue == true ? "Atrasada" : MatterActivityLabels.status(activity.status),
-                                    tone: activity.overdue == true ? .danger : activity.status == "DONE" ? .success : .neutral)
-                    }
-                    if let p = activity.priority, p > 0 {
-                        StatusBadge(text: MatterActivityLabels.priorities.first { $0.value == p }?.label ?? "", tone: p == 3 ? .danger : .warning)
-                    }
-                    if let responsibleName { Text(responsibleName).font(.orvya(.caption)).foregroundStyle(Color.graphite).lineLimit(1) }
+                if let responsible {
+                    Text(responsible).font(.oCaption).foregroundStyle(Color.oTextSubtle).lineLimit(1)
                 }
             }
+            Spacer(minLength: 0)
+            badge
         }
+        .padding(.vertical, OSpace.md)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder
+    private var badge: some View {
+        if activity.overdue == true && activity.status == "OPEN" {
+            OBadge("Vencida", tone: .danger)
+        } else if activity.status == "DONE" {
+            OBadge("Concluída", tone: .success)
+        } else if activity.status == "CANCELED" {
+            OBadge("Cancelada", tone: .neutral)
+        } else if activity.priority == 3 {
+            OBadge("Alta", tone: .warning)
+        }
+    }
+
     private var when: String? {
-        if let s = activity.startAt, activity.allDay != true, activity.type != "DEADLINE" { return BR.dateTime(s, timeZone: timeZone) }
-        if let d = activity.dueDate { return BR.date(d) }
-        if let s = activity.startAt { return BR.date(s, timeZone: timeZone) }
+        if let start = activity.startAt {
+            return activity.allDay == true ? BR.date(start, timeZone: .utc) : BR.dateTime(start, timeZone: timeZone)
+        }
+        if let due = activity.dueDate { return BR.date(due) }
         return nil
     }
-}
 
-/// Prazo, audiência, tarefa ou evento já vinculado ao processo (e ao andamento de origem, quando houver).
-struct MatterActivityFormView: View {
-    let matter: MatterChoice
-    let type: String
-    let movementId: String?
-    let suggestion: MatterHearingSuggestion?
-    let onSaved: () -> Void
-
-    @Environment(SessionStore.self) var session
-    @Environment(ToastCenter.self) var toasts
-    @Environment(\.dismiss) var dismiss
-
-    @State var titleItems: [MatterActivityTitleItem] = []
-    @State var titleItemId = ""
-    @State var newTitle = ""
-    @State var creatingTitle = false
-    @State var taskLists: [MatterTaskList] = []
-    @State var taskListId = ""
-    @State var responsible: SuggestOption? = nil
-    @State var priority = 0
-    @State var due = Date()
-    @State var taskDue: LocalDate? = nil
-    @State var start = Date()
-    @State var end = Date().addingTimeInterval(3600)
-    @State var allDay = false
-    @State var modality = ""
-    @State var location = ""
-    @State var courthouse = ""
-    @State var courtRoom = ""
-    @State var meetingUrl = ""
-    @State var description = ""
-    @State var runner = ActionRunner()
-    @State var loadError: Error? = nil
-    @State var localErrors: [String: String] = [:]
-    @State var prepared = false
-    @State var baseline = FormBaseline()
-    @State var confirmDiscard = false
-
-    private var typeLabel: String { MatterActivityLabels.type(type) }
-
-    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
-    private struct Snapshot: Equatable {
-        let texts: [String]
-        let responsibleId: String?
-        let priority: Int
-        let dates: [Date]
-        let taskDue: LocalDate?
-        let allDay: Bool
-    }
-
-    private var snapshot: Snapshot {
-        Snapshot(texts: [titleItemId, newTitle, modality, location, courthouse, courtRoom, meetingUrl, description],
-                 responsibleId: responsible?.id, priority: priority, dates: [due, start, end], taskDue: taskDue, allDay: allDay)
-    }
-
-    private var dirty: Bool { baseline.isDirty(snapshot) }
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    if let error = runner.error, error.fieldMessages.isEmpty {
-                        Section { FieldErrorText(message: error.userMessage) }
-                    }
-                    if let loadError {
-                        Section { ErrorStateView(error: loadError) { await retryPrepare() } }
-                    }
-                    Section {
-                        LabeledContent("Processo", value: matter.title)
-                        if let suggestion {
-                            Text("Sugestão do tribunal: \(suggestion.title)").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
-                        }
-                    }
-                    Section("Título") {
-                        Picker("Título", selection: $titleItemId) {
-                            Text("Selecione").tag("")
-                            ForEach(titleItems) { item in Text(item.name).tag(item.id) }
-                        }
-                        .accessibilityIdentifier("matters.atividade.titulo")
-                        FieldErrorText(message: localErrors["titleItemId"] ?? runner.message(for: "titleItemId") ?? runner.message(for: "title"))
-                        TextField("Novo título", text: $newTitle)
-                            .submitLabel(.done)
-                            .onSubmit { Task { await createTitle() } }
-                        // Campo cinza de adicionar, na linha de baixo do novo título (sem o texto azul de link).
-                        Button { Task { await createTitle() } } label: {
-                            Label("Adicionar", systemImage: "plus")
-                        }
-                        .orvyaAddField()
-                        .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty || creatingTitle)
-                    }
-                    dateSection
-                    if type == "HEARING" { hearingSection }
-                    Section {
-                        MatterSuggestField(title: "Responsável", type: .responsible, selection: $responsible, placeholder: "Usuário ou equipe", identifier: "matters.atividade.responsavel")
-                        FieldErrorText(message: localErrors["responsibleId"] ?? runner.message(for: "responsibleId"))
-                        Picker("Prioridade", selection: $priority) {
-                            ForEach(MatterActivityLabels.priorities, id: \.value) { Text($0.label).tag($0.value) }
-                        }
-                        // Tarefa vai para a lista padrão (obrigatória no backend), sem escolha na tela.
-                        if type == "TASK" { FieldErrorText(message: runner.message(for: "taskListId")) }
-                    }
-                    Section("Descrição") {
-                        TextField("Observações", text: $description, axis: .vertical)
-                            .lineLimit(3...10)
-                    }
-                }
-                .orvyaRowDividers()
-            }
-            .orvyaCanvas()
-            .navigationTitle("Adicionar \(typeLabel.lowercased())")
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollDismissesKeyboard(.interactively)
-            .environment(\.locale, BR.locale)
-            .disabled(runner.isRunning)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group {
-                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
-                }.orvyaHeaderTint() }
-            }
-            // Fixo embaixo, com o mesmo texto do título ("Adicionar prazo", "Adicionar audiência"...).
-            .orvyaBottomAction("Adicionar \(typeLabel.lowercased())", isLoading: runner.isRunning, identifier: "matters.atividade.salvar") {
-                Task { await save() }
-            }
-            .task {
-                await prepare(force: false)
-                // Depois do responsável padrão e da sugestão do tribunal: o preenchimento automático não conta como alteração.
-                baseline.capture(snapshot)
-            }
-            .onChange(of: titleItemId) { _, id in
-                if description.isEmpty, let d = titleItems.first(where: { $0.id == id })?.defaultDescription { description = d }
-            }
-            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
-        }
-    }
-
-    @ViewBuilder
-    private var dateSection: some View {
-        Section("Data") {
-            switch type {
-            case "DEADLINE":
-                DatePicker("Prazo", selection: $due, displayedComponents: .date)
-                    .accessibilityIdentifier("matters.atividade.prazo")
-                FieldErrorText(message: runner.message(for: "dueDate"))
-            case "TASK":
-                MatterOptionalDateField(title: "Data", date: $taskDue)
-            case "EVENT":
-                Toggle("Dia inteiro", isOn: $allDay)
-                DatePicker("Início", selection: $start, displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
-                DatePicker("Término", selection: $end, in: start..., displayedComponents: allDay ? [.date] : [.date, .hourAndMinute])
-                FieldErrorText(message: runner.message(for: "startAt") ?? runner.message(for: "endAt"))
-            default:
-                DatePicker("Data e hora", selection: $start, displayedComponents: [.date, .hourAndMinute])
-                FieldErrorText(message: runner.message(for: "startAt"))
-            }
-        }
-    }
-
-    private var hearingSection: some View {
-        Section("Local") {
-            Picker("Modalidade", selection: $modality) {
-                Text("Não informada").tag("")
-                ForEach(MatterActivityLabels.modalities, id: \.value) { Text($0.label).tag($0.value) }
-            }
-            TextField("Local", text: $location)
-            TextField("Fórum", text: $courthouse)
-            TextField("Sala", text: $courtRoom)
-            TextField("Link da sala virtual (https://)", text: $meetingUrl)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-            FieldErrorText(message: runner.message(for: "meetingUrl"))
-        }
-    }
-
-    private func prepare(force: Bool) async {
-        guard force || !prepared else { return }
-        prepared = true
-        let linked = MattersLinkedService(client: session.client)
-        if responsible == nil, let me = session.me {
-            responsible = SuggestOption(id: me.user.id, label: me.user.name, kind: "USER")
-        }
-        do {
-            titleItems = try await linked.titleItems(type: type)
-            if type == "TASK" {
-                taskLists = try await linked.taskLists()
-                taskListId = taskLists.first { $0.isDefault == true }?.id ?? taskLists.first?.id ?? ""
-            }
-            loadError = nil
-        } catch {
-            loadError = error
-        }
-        if let s = suggestion { applySuggestion(s) }
-    }
-
-    /// Nova tentativa depois de um erro de carga: se a pessoa ainda não mexeu em nada, o retrato passa a incluir o que a
-    /// carga preencheu (sugestão do tribunal), para isso não contar como alteração.
-    private func retryPrepare() async {
-        let clean = !dirty
-        await prepare(force: true)
-        if clean { baseline.capture(snapshot, force: true) }
-    }
-
-    /// Formulário preenchido com o que o andamento trouxe (data, hora, modalidade, local, link).
-    private func applySuggestion(_ s: MatterHearingSuggestion) {
-        if let item = titleItems.first(where: { $0.name.caseInsensitiveCompare(s.title) == .orderedSame }) {
-            titleItemId = item.id
-        } else {
-            newTitle = s.title
-        }
-        if let d = s.date.flatMap(LocalDate.init(iso:)) {
-            let parts = (s.time ?? "09:00").split(separator: ":").compactMap { Int($0) }
-            start = matterInstant(d, hour: parts.first ?? 9, minute: parts.count > 1 ? parts[1] : 0, timeZone: session.matterTimeZone)
-        }
-        modality = s.modality ?? ""
-        location = s.location ?? ""
-        courthouse = s.courthouse ?? ""
-        courtRoom = s.courtRoom ?? ""
-        meetingUrl = s.meetingUrl ?? ""
-        if description.isEmpty, let e = s.excerpt { description = e }
-    }
-
-    private func createTitle() async {
-        let name = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty else { return }
-        creatingTitle = true
-        defer { creatingTitle = false }
-        do {
-            let item = try await MattersLinkedService(client: session.client).createTitleItem(type: type, name: name)
-            titleItems.append(item)
-            titleItems.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-            titleItemId = item.id
-            newTitle = ""
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private func save() async {
-        var errs: [String: String] = [:]
-        if titleItemId.isEmpty { errs["titleItemId"] = newTitle.isEmpty ? "Selecione um título cadastrado." : "Toque em Adicionar para cadastrar o título." }
-        if responsible == nil { errs["responsibleId"] = "Obrigatório" }
-        localErrors = errs
-        guard errs.isEmpty, let item = titleItems.first(where: { $0.id == titleItemId }) else { return }
-        var input = MatterActivityInput(type: type, title: item.name, titleItemId: item.id, description: description, priority: priority,
-                                        matterId: matter.id, sourceMovementId: movementId ?? suggestion?.movementId)
-        if responsible?.kind == "TEAM" { input.responsibleTeamId = responsible?.id } else { input.responsibleId = responsible?.id }
-        switch type {
-        case "DEADLINE":
-            input.dueDate = matterLocalDate(due)
-        case "TASK":
-            input.dueDate = taskDue
-            input.taskListId = taskListId.isEmpty ? nil : taskListId
-        case "EVENT":
-            input.allDay = allDay
-            input.startAt = start
-            input.endAt = max(end, start)
-        default:
-            input.startAt = start
-            input.modality = modality.isEmpty ? nil : modality
-            input.location = location
-            input.courthouse = courthouse
-            input.courtRoom = courtRoom
-            input.meetingUrl = meetingUrl
-        }
-        let linked = MattersLinkedService(client: session.client)
-        let body = input
-        let ok = await runner.run { _ in _ = try await linked.createActivity(body) }
-        guard ok else { return }
-        toasts.success("\(typeLabel) adicionad\(type == "TASK" || type == "HEARING" ? "a" : "o").")
-        // A Agenda aberta na aba também mostra a atividade nova.
-        ActivityEvents.shared.changed()
-        onSaved()
-        dismiss()
+    private var responsible: String? {
+        if let team = activity.responsibleTeam { return "Equipe \(team.name)" }
+        return MembersCache.shared.name(for: activity.responsibleId)
     }
 }
 
-/// Registro do processo (texto, responsável, data e hora), que só existe na aba Atividades.
-struct MatterRecordFormView: View {
-    let matter: MatterChoice
+// MARK: - Registro
+
+/// Registro do processo (`RECORD`): o que aconteceu, data, horário opcional e responsável.
+struct MatterRecordFormSheet: View {
+    let matter: MatterDetail
     let onSaved: () -> Void
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    @State private var date = Date()
+    @State private var hasTime = false
+    @State private var time = Date()
+    @State private var responsible: String? = nil
+    @State private var runner = ActionRunner()
+    @State private var localError: String? = nil
 
-    @Environment(SessionStore.self) var session
-    @Environment(ToastCenter.self) var toasts
-    @Environment(\.dismiss) var dismiss
-    @State var text = ""
-    @State var responsibleId: String? = nil
-    @State var day = Date()
-    @State var hasTime = false
-    @State var time = Date()
-    @State var runner = ActionRunner()
-    @State var emptyError: String? = nil
-    @State var baseline = FormBaseline()
-    @State var confirmDiscard = false
-
-    /// O que a pessoa preenche no formulário, para perguntar antes de descartar.
-    private struct Snapshot: Equatable {
-        let text: String
-        let responsibleId: String?
-        let dates: [Date]
-        let hasTime: Bool
+    init(matter: MatterDetail, onSaved: @escaping () -> Void) {
+        self.matter = matter
+        self.onSaved = onSaved
     }
-
-    private var snapshot: Snapshot {
-        Snapshot(text: text, responsibleId: responsibleId, dates: [day, time], hasTime: hasTime)
-    }
-
-    private var dirty: Bool { baseline.isDirty(snapshot) }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    if let error = runner.error, error.fieldMessages.isEmpty {
-                        Section { FieldErrorText(message: error.userMessage) }
-                    }
-                    Section { LabeledContent("Processo", value: matter.title) }
-                    Section("Registro") {
-                        TextField("Texto do registro", text: $text, axis: .vertical)
-                            .lineLimit(4...14)
-                            .accessibilityIdentifier("matters.registro.texto")
-                        FieldErrorText(message: emptyError ?? runner.message(for: "contentHtml"))
-                    }
-                    Section {
-                        MatterMemberField(title: "Responsável", userId: $responsibleId)
-                        DatePicker("Data", selection: $day, displayedComponents: .date)
-                        Toggle("Informar hora", isOn: $hasTime)
-                        if hasTime { DatePicker("Hora", selection: $time, displayedComponents: .hourAndMinute) }
-                    }
-                }
-                .orvyaRowDividers()
+        OFormSheet("Adicionar registro", isSaving: runner.isRunning, error: localError ?? runner.error?.userMessage) {
+            Task { await save() }
+        } content: {
+            Text(matter.title).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
+            OTextArea("Registro", text: $text, placeholder: "Descreva o que aconteceu", minHeight: 140,
+                      error: runner.message(for: "contentHtml"), identifier: "matter.record.text")
+            ODateField("Data", date: $date, required: true)
+            OToggleRow("Informar horário", isOn: $hasTime)
+            if hasTime {
+                ODateField("Horário", date: $time, components: [.hourAndMinute])
             }
-            .orvyaCanvas()
-            .navigationTitle("Adicionar registro")
-            .navigationBarTitleDisplayMode(.inline)
-            .scrollDismissesKeyboard(.interactively)
-            .environment(\.locale, BR.locale)
-            .disabled(runner.isRunning)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group {
-                    SheetCloseButton("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
-                }.orvyaHeaderTint() }
-            }
-            .orvyaBottomAction("Adicionar registro", isLoading: runner.isRunning, identifier: "matters.registro.salvar") {
-                Task { await save() }
-            }
-            .task {
-                if responsibleId == nil { responsibleId = session.me?.user.id }
-                baseline.capture(snapshot)
-            }
-            .orvyaDiscardGuard(isDirty: dirty, isBusy: runner.isRunning, isPresented: $confirmDiscard) { dismiss() }
+            OMemberField("Responsável", selection: $responsible)
         }
+        .task { if responsible == nil { responsible = session.me?.user.id } }
     }
 
     private func save() async {
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            emptyError = "Obrigatório"
+        guard let body = text.nilIfBlank else {
+            localError = "Descreva o registro."
             return
         }
-        emptyError = nil
-        let input = MatterRecordInput(contentHtml: MatterHTML.fromPlainText(text), matterId: matter.id, responsibleId: responsibleId,
-                                      date: matterLocalDate(day), time: hasTime ? matterTimeString(time) : nil)
+        localError = nil
+        let input = MatterRecordInput(contentHtml: MatterHTML.fromPlainText(body), matterId: matter.id, responsibleId: responsible,
+                                      date: LocalDate(date), time: hasTime ? BR.time(time) : nil)
         let linked = MattersLinkedService(client: session.client)
         let ok = await runner.run { _ in _ = try await linked.createRecord(input) }
         guard ok else { return }
         toasts.success("Registro adicionado.")
-        ActivityEvents.shared.changed()
         onSaved()
         dismiss()
     }

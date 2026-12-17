@@ -1,656 +1,444 @@
 import OrvyaKit
 import SwiftUI
 
-/// Filtros da lista de lançamentos (mês, conta, categoria, centro de custo, tipo e situação).
-struct FinEntryListFilters: Equatable {
+// Financeiro › Lançamentos (EntriesTab do web): período por mês, filtros, totais, lista com baixa/estorno/exclusão.
+
+@MainActor
+@Observable
+final class FinEntriesModel {
+    let service: FinancialService
     var year: Int
     var month: Int
-    var q = ""
+    var direction = ""
+    var status = ""
     var accountId = ""
     var categoryId = ""
     var costCenterId = ""
-    var direction = ""
-    var status = ""
+    var query = ""
+    private(set) var totals: FinEntriesTotals?
+    private(set) var loader: PagedLoader<FinEntry>
+    private(set) var appliedKey = ""
 
-    var activeCount: Int { [accountId, categoryId, costCenterId, direction, status].filter { !$0.isEmpty }.count }
+    init(client: APIClient, today: LocalDate) {
+        service = FinancialService(client: client)
+        year = today.year
+        month = today.month
+        loader = PagedLoader { _ in Page(items: [], nextCursor: nil, total: 0) }
+        rebuild()
+    }
 
-    var api: FinEntryFilters {
+    var filters: FinEntryFilters {
         let bounds = FinEntryFilters.month(year, month)
-        return FinEntryFilters(q: q, from: bounds.from, to: bounds.to, accountIds: accountId.isEmpty ? [] : [accountId],
-                               categoryIds: categoryId.isEmpty ? [] : [categoryId], costCenterIds: costCenterId.isEmpty ? [] : [costCenterId],
-                               direction: direction.isEmpty ? nil : direction, status: status.isEmpty ? nil : status)
+        return FinEntryFilters(q: query.nilIfBlank, from: bounds.from, to: bounds.to,
+                               accountIds: accountId.isEmpty ? [] : [accountId],
+                               categoryIds: categoryId.isEmpty ? [] : [categoryId],
+                               costCenterIds: costCenterId.isEmpty ? [] : [costCenterId],
+                               direction: direction.isEmpty ? nil : direction,
+                               status: status.isEmpty ? nil : status)
+    }
+
+    var filterKey: String {
+        "\(year)-\(month)|\(direction)|\(status)|\(accountId)|\(categoryId)|\(costCenterId)|\(query)"
+    }
+
+    var hasExtraFilters: Bool { !accountId.isEmpty || !categoryId.isEmpty || !costCenterId.isEmpty }
+
+    func clearExtraFilters() {
+        accountId = ""
+        categoryId = ""
+        costCenterId = ""
+    }
+
+    func rebuild() {
+        let f = filters
+        let service = self.service
+        appliedKey = filterKey
+        loader = PagedLoader { [weak self] cursor in
+            let page = try await service.entries(f, cursor: cursor)
+            if cursor == nil { self?.totals = page.totals }
+            return page.page
+        }
     }
 }
 
-/// O que o menu "Adicionar" abre.
-enum FinAddKind: String, Identifiable {
-    case income, expense, transfer, honorary, honorarySuccess, billingExpense
-    var id: String { rawValue }
-}
-
-/// Lançamentos: saldo, totais do mês, filtros, busca, lista por cursor, baixa, exclusão e ações em lote.
-struct FinEntriesSection: View {
-    let lookups: FinLookups
-
+/// Aba Lançamentos.
+struct FinEntriesView: View {
+    let lookups: FinLookupStore
     @Environment(SessionStore.self) private var session
-    @Environment(ToastCenter.self) private var toasts
-    @State private var filters: FinEntryListFilters
-    @State private var list = FinCursorList<FinEntry, FinEntriesTotals>()
-    @State private var hasAny: Bool?
-    @State private var adding: FinAddKind?
-    @State private var editing: FinEntry?
-    @State private var settling: FinEntry?
-    @State private var deleting: FinEntry?
-    @State private var unsettling: FinEntry?
-    @State private var charge: FinChargeResult?
-    @State private var editMode: EditMode = .inactive
-    @State private var selection = Set<String>()
-    @State private var selectingAll = false
-    @State private var allRows: [FinEntry] = []
-    @State private var bulkSettle = false
-    @State private var bulkUnsettle = false
-    @State private var bulkDelete = false
-    @State private var bulkRunning = false
-
-    init(lookups: FinLookups) {
-        self.lookups = lookups
-        let today = LocalDate(Date(), timeZone: .saoPaulo)
-        _filters = State(initialValue: FinEntryListFilters(year: today.year, month: today.month))
-    }
-
-    private var access: FinAccess { session.finAccess }
+    @State private var model: FinEntriesModel?
 
     var body: some View {
         Group {
-            if hasAny == false && list.items.isEmpty && filters.q.isEmpty && filters.activeCount == 0 && list.loadedOnce && list.error == nil {
-                OrvyaUnavailableView {
-                    Label("Organize o financeiro do escritório", systemImage: "banknote")
-                } description: {
-                    Text("Registre entradas, saídas e transferências e acompanhe o fluxo de caixa.")
-                } actions: {
-                    if access.canWrite { addMenu(selectable: false).buttonStyle(.borderedProminent) }
-                }
+            if let model {
+                FinEntriesList(model: model, lookups: lookups)
             } else {
-                listContent
+                OLoadingView()
             }
         }
-        .orvyaSearch(text: $filters.q, prompt: "Buscar lançamentos")
-        .toolbar { toolbar }
-        .environment(\.editMode, $editMode)
-        .task(id: filters) {
-            if !filters.q.isEmpty { try? await Task.sleep(nanoseconds: 300_000_000) }
-            guard !Task.isCancelled else { return }
-            await reload()
+        .task {
+            if model == nil { model = FinEntriesModel(client: session.client, today: session.finPerms.today) }
         }
-        .refreshable {
-            await lookups.load(session, force: true)
-            await reload()
-        }
-        .sheet(item: $adding) { kind in addSheet(kind) }
-        .sheet(item: $editing) { e in
-            FinEntryFormView(direction: e.direction, editing: e, lookups: lookups) { _ in Task { await reload() } }
-        }
-        .sheet(item: $settling) { e in
-            FinSettleSheet(title: e.isIn ? "Marcar como recebida" : "Marcar como paga", confirmLabel: e.isIn ? "Confirmar recebimento" : "Confirmar pagamento",
-                           defaultAccountId: e.accountId, accounts: lookups.activeAccounts) { date, accountId in
-                await settle(e, date: date, accountId: accountId)
-            }
-        }
-        .sheet(isPresented: $bulkSettle) {
-            FinSettleSheet(title: "Registrar baixas", confirmLabel: "Registrar baixas", defaultAccountId: nil, accounts: lookups.activeAccounts) { date, accountId in
-                Task { await runBulk(.settle(date, accountId)) }
-                return true
-            }
-        }
-        .sheet(item: $charge) { FinChargeResultSheet(charge: $0) }
-        .finEntryDeleteDialog($deleting) { e, scope in await remove(e, scope: scope) }
-        .confirmationDialog("Desfazer baixa deste lançamento?", isPresented: Binding(get: { unsettling != nil }, set: { if !$0 { unsettling = nil } }), titleVisibility: .visible, presenting: unsettling) { e in
-            Button("Desfazer baixa") { Task { await unsettle(e) } }
-            Button("Cancelar", role: .cancel) {}
-        } message: { _ in
-            Text("O lançamento voltará a ficar em aberto. O saldo da conta será recalculado; esta ação não estorna um pagamento no provedor.")
-        }
-        // Como na baixa desfeita de um lançamento só (e nas faturas): confirma antes de reabrir os selecionados.
-        .confirmationDialog("Desfazer as baixas dos lançamentos selecionados?", isPresented: $bulkUnsettle, titleVisibility: .visible) {
-            Button("Desfazer baixas") { Task { await runBulk(.unsettle) } }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Os lançamentos voltarão a ficar em aberto. O saldo das contas será recalculado; esta ação não estorna pagamentos no provedor.")
-        }
-        .confirmationDialog("Excluir os lançamentos selecionados?", isPresented: $bulkDelete, titleVisibility: .visible) {
-            Button("Excluir lançamentos", role: .destructive) { Task { await runBulk(.delete) } }
-            Button("Cancelar", role: .cancel) {}
-        } message: {
-            Text("Somente as ocorrências selecionadas serão excluídas. Em transferências, os dois lançamentos serão excluídos.")
-        }
-    }
-
-    // MARK: - Lista
-
-    private var listContent: some View {
-        List(selection: $selection) {
-            Group {
-                // O mês (e os filtros ativos) numa seção e os indicadores, de fundo transparente, em outra: na mesma seção, a
-                // última linha transparente deixava a cápsula do mês sem os cantos de baixo.
-                Section {
-                    // Setas com 44 pt de toque e sem recuo: o desenho da seta fica na margem do app.
-                    FinMonthNav(year: $filters.year, month: $filters.month)
-                        .listRowInsets(EdgeInsets())
-                    if filters.activeCount > 0 { activeChips }
-                }
-                .selectionDisabled()
-                Section {
-                    kpis
-                        .listRowInsets(EdgeInsets(top: 0, leading: OrvyaLayout.margin, bottom: 0, trailing: OrvyaLayout.margin))
-                        .listRowBackground(Color.clear)
-                }
-                .selectionDisabled()
-
-                // Estados sem o fundo de linha: soltos sobre a tela, como nas demais listas.
-                if !list.loadedOnce && list.loading {
-                    HStack { Spacer(); ProgressView(); Spacer() }
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
-                } else if let error = list.error, list.items.isEmpty {
-                    ErrorStateView(error: error) { await reload() }
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
-                } else if list.items.isEmpty {
-                    EmptyStateView(title: "Nenhum lançamento encontrado", message: "Ajuste o mês ou a busca.", systemImage: "line.3.horizontal.decrease")
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
-                } else {
-                    Section {
-                        ForEach(list.items) { e in
-                            NavigationLink {
-                                FinEntryDetailView(entryId: e.id, lookups: lookups) { Task { await reload() } }
-                            } label: {
-                                FinEntryRow(entry: e, showAccount: lookups.accounts.count > 1 && filters.accountId.isEmpty)
-                            }
-                            .tag(e.id)
-                            .accessibilityIdentifier("financial.lancamento")
-                            .swipeActions(edge: .leading) {
-                                if access.canWrite && !e.transfer {
-                                    if e.settled {
-                                        Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }.tint(Color.statusWarning)
-                                    } else {
-                                        Button { settling = e } label: { Label(e.isIn ? "Recebida" : "Paga", systemImage: OrvyaIcon.complete) }.tint(Color.statusSuccess)
-                                    }
-                                }
-                            }
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                if access.canWrite {
-                                    Button(role: .destructive) { askDelete(e) } label: { Label("Excluir", systemImage: OrvyaIcon.delete) }
-                                    if !e.transfer {
-                                        Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }.tint(Color.brandPrimary)
-                                    }
-                                }
-                            }
-                            .contextMenu { rowMenu(e) }
-                            .task { await list.loadMore(after: e) }
-                        }
-                        if list.loadingMore { HStack { Spacer(); ProgressView(); Spacer() } }
-                    } header: {
-                        Text("\(list.total ?? list.items.count) \((list.total ?? list.items.count) == 1 ? "lançamento" : "lançamentos")")
-                    }
-                }
-            }
-            .orvyaRowDividers()
-        }
-        .orvyaCanvas()
-        .listStyle(.insetGrouped)
-        .accessibilityIdentifier("financial.lista")
-        .orvyaBottomInset { if editMode.isEditing { bulkBar } }
-    }
-
-    @ViewBuilder
-    private func rowMenu(_ e: FinEntry) -> some View {
-        if let c = e.charge { Button { charge = c } label: { Label("Ver cobrança", systemImage: "qrcode") } }
-        if access.canWrite {
-            if !e.transfer {
-                if e.settled {
-                    Button { unsettling = e } label: { Label("Desfazer baixa", systemImage: OrvyaIcon.reopen) }
-                } else {
-                    Button { settling = e } label: { Label(e.isIn ? "Marcar como recebida" : "Marcar como paga", systemImage: OrvyaIcon.complete) }
-                }
-                Button { editing = e } label: { Label("Editar", systemImage: OrvyaIcon.edit) }
-            }
-            Button(role: .destructive) { askDelete(e) } label: { DestructiveLabel("Excluir", systemImage: OrvyaIcon.delete) }
-        }
-    }
-
-    private var kpis: some View {
-        let accounts = lookups.activeAccounts.filter { filters.accountId.isEmpty || $0.id == filters.accountId }
-        let balance = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.balance) }
-        let forecast = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.forecastBalance) }
-        let t = list.meta
-        return FinKpiGrid {
-            FinKpi(label: "Saldo", value: BR.money(balance), hint: "\(BR.money(forecast)) previsto", tone: balance < 0 ? .danger : .info)
-            FinKpi(label: "Realizado", value: BR.money(t?.settledBalance), hint: count(t?.settledCount), tone: FinFormat.isNegative(t?.settledBalance) ? .danger : .success)
-            FinKpi(label: "A receber", value: BR.money(t?.inPending), hint: count(t?.inPendingCount), tone: .warning)
-            FinKpi(label: "A pagar", value: BR.money(t?.outPending), hint: count(t?.outPendingCount), tone: .warning)
-        }
-        .accessibilityIdentifier("financial.totais")
-    }
-
-    private func count(_ n: Int?) -> String {
-        let n = n ?? 0
-        return "\(n) \(n == 1 ? "lançamento" : "lançamentos")"
-    }
-
-    private var activeChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(lookups.account(filters.accountId)?.name, clear: { filters.accountId = "" })
-                chip(lookups.category(filters.categoryId)?.name, clear: { filters.categoryId = "" })
-                chip(lookups.costCenters.first { $0.id == filters.costCenterId }?.name, clear: { filters.costCenterId = "" })
-                chip(filters.direction.isEmpty ? nil : (filters.direction == "IN" ? "Entradas" : "Saídas"), clear: { filters.direction = "" })
-                chip(filters.status.isEmpty ? nil : FinEntryFiltersSheet.statuses.first { $0.value == filters.status }?.label, clear: { filters.status = "" })
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func chip(_ label: String?, clear: @escaping () -> Void) -> some View {
-        if let label {
-            Button(action: clear) {
-                Label(label, systemImage: "xmark.circle.fill")
-                    .font(.orvya(.caption))
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 32)
-                    .background(Color(.secondarySystemFill), in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Remover filtro \(label)")
-        }
-    }
-
-    private var bulkBar: some View {
-        let total = list.total ?? list.items.count
-        let allSelected = !selection.isEmpty && selection.count >= total
-        return SelectionBottomBar {
-            Button(selectingAll ? "Carregando…" : allSelected ? "Limpar seleção" : "Selecionar todos (\(total))") {
-                if allSelected {
-                    selection = []
-                    allRows = []
-                } else {
-                    Task { await selectAll() }
-                }
-            }
-            .disabled(selectingAll || bulkRunning)
-            Spacer()
-            Menu {
-                Button { bulkSettle = true } label: { Label("Registrar baixas", systemImage: OrvyaIcon.complete) }
-                Button { bulkUnsettle = true } label: { Label("Desfazer baixas", systemImage: OrvyaIcon.reopen) }
-                Button(role: .destructive) { bulkDelete = true } label: { DestructiveLabel("Excluir lançamentos", systemImage: OrvyaIcon.delete) }
-            } label: {
-                Label("Ações (\(selection.count))", systemImage: OrvyaIcon.more)
-            }
-            .disabled(selection.isEmpty || bulkRunning)
-            .accessibilityIdentifier("financial.lote")
-        }
-    }
-
-    // MARK: - Barra
-
-    @ToolbarContentBuilder
-    private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .topBarTrailing) { Group {
-            if editMode.isEditing {
-                // A seleção termina pelo topo, como nas demais listas (antes, só pelo menu "Mais").
-                Button("OK") {
-                    editMode = .inactive
-                    selection = []
-                    allRows = []
-                }
-                .accessibilityIdentifier("financial.selecaoFim")
-            } else {
-                // Filtros saíram do Financeiro a pedido do dono do produto (30/11/2026); as etiquetas de filtros que chegam
-                // por link continuam removíveis.
-                if access.canWrite { addMenu(selectable: !list.items.isEmpty) }
-            }
-        }.orvyaHeaderTint() }
-    }
-
-    /// Menu "Adicionar" (o "+" do topo); com lançamentos na lista, traz também "Selecionar", como em Contatos. O menu
-    /// "Mais" só com "Selecionar" saiu do topo.
-    private func addMenu(selectable: Bool) -> some View {
-        Menu {
-            if access.honoraries && access.planBilling { Button("Honorário") { adding = .honorary } }
-            Button("Outras Entradas") { adding = .income }
-            Button("Saída") { adding = .expense }
-            Button("Transferência") { adding = .transfer }
-            if selectable {
-                Divider()
-                Button { editMode = .active } label: { Label("Selecionar", systemImage: OrvyaIcon.select) }
-                    .accessibilityIdentifier("financial.selecionar")
-            }
-        } label: {
-            Label("Adicionar", systemImage: "plus")
-        }
-        .accessibilityIdentifier("financial.novo")
-    }
-
-    @ViewBuilder
-    private func addSheet(_ kind: FinAddKind) -> some View {
-        switch kind {
-        case .income: FinEntryFormView(direction: "IN", editing: nil, lookups: lookups) { _ in Task { await reload() } }
-        case .expense: FinEntryFormView(direction: "OUT", editing: nil, lookups: lookups) { _ in Task { await reload() } }
-        case .transfer: FinTransferFormView(lookups: lookups) { Task { await reload() } }
-        case .honorary: FinHonoraryFormView(kind: "FIXED", editing: nil) { Task { await reload() } }
-        case .honorarySuccess: FinHonoraryFormView(kind: "SUCCESS_PERCENTAGE", editing: nil) { Task { await reload() } }
-        case .billingExpense: FinExpenseFormView(editing: nil) { Task { await reload() } }
-        }
-    }
-
-    // MARK: - Ações
-
-    private func reload() async {
-        let svc = session.finService
-        let f = filters.api
-        list.fetch = { cursor in
-            let p = try await svc.entries(f, cursor: cursor, limit: 50)
-            return (p.page, p.totals)
-        }
-        if hasAny != true {
-            // Recalcula enquanto o escritório não tem lançamentos: o primeiro pode ter sido criado em outro mês, e o
-            // convite "Organize o financeiro" ficava na tela.
-            hasAny = ((try? await svc.entries(limit: 1))?.total ?? 1) > 0
-        }
-        selection = []
-        allRows = []
-        await list.reload()
-    }
-
-    private func askDelete(_ e: FinEntry) {
-        if e.billId != nil {
-            toasts.error("Este lançamento foi gerado por uma fatura. Cancele a fatura em Faturas.")
-            return
-        }
-        deleting = e
-    }
-
-    private func settle(_ e: FinEntry, date: LocalDate, accountId: String?) async -> Bool {
-        do {
-            let updated = try await session.finService.settleEntry(e.id, date: date, accountId: accountId)
-            list.replace(updated)
-            toasts.success("Baixa registrada.")
-            await lookups.reloadAccounts(session)
-            await list.reload()
-            return true
-        } catch {
-            toasts.error(error)
-            return false
-        }
-    }
-
-    private func unsettle(_ e: FinEntry) async {
-        do {
-            let updated = try await session.finService.unsettleEntry(e.id)
-            list.replace(updated)
-            toasts.success("Baixa desfeita.")
-            await lookups.reloadAccounts(session)
-            await list.reload()
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private func remove(_ e: FinEntry, scope: String) async {
-        do {
-            try await session.finService.deleteEntry(e.id, scope: scope)
-            list.remove(e.id)
-            toasts.success("O lançamento foi excluído.")
-            await lookups.reloadAccounts(session)
-            await list.reload()
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private func selectAll() async {
-        selectingAll = true
-        defer { selectingAll = false }
-        do {
-            allRows = try await session.finService.allEntries(filters.api)
-            selection = Set(allRows.map(\.id))
-        } catch {
-            toasts.error(error)
-        }
-    }
-
-    private enum Bulk { case settle(LocalDate, String?), unsettle, delete }
-
-    private func runBulk(_ action: Bulk) async {
-        let known = Dictionary((allRows + list.items).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var rows = selection.compactMap { known[$0] }
-        switch action {
-        case .settle: rows = rows.filter { $0.status != "settled" && $0.billId == nil && !$0.transfer }
-        case .unsettle: rows = rows.filter { $0.status == "settled" && $0.billId == nil && !$0.transfer }
-        case .delete:
-            rows = rows.filter { $0.billId == nil }
-            var seen = Set<String>()
-            rows = rows.filter { seen.insert($0.transferId ?? $0.id).inserted }
-        }
-        guard !rows.isEmpty else {
-            toasts.error("Nenhum dos lançamentos selecionados aceita esta ação.")
-            return
-        }
-        bulkRunning = true
-        defer { bulkRunning = false }
-        let svc = session.finService
-        var ok = 0
-        var failed: [String] = []
-        var firstError: Error?
-        for (i, e) in rows.enumerated() {
-            toasts.info("Processando \(i + 1) de \(rows.count)…")
-            do {
-                switch action {
-                case let .settle(date, accountId): _ = try await svc.settleEntry(e.id, date: date, accountId: accountId)
-                case .unsettle: _ = try await svc.unsettleEntry(e.id)
-                case .delete: try await svc.deleteEntry(e.id, scope: "this")
-                }
-                ok += 1
-            } catch {
-                failed.append(e.id)
-                firstError = firstError ?? error
-            }
-        }
-        if failed.isEmpty {
-            toasts.success(ok == 1 ? "1 lançamento processado." : "\(ok) lançamentos processados.")
-        } else {
-            toasts.error("\(ok) de \(rows.count) processados. \((firstError as? APIError)?.userMessage ?? "")")
-        }
-        await lookups.reloadAccounts(session)
-        await reload()
-        selection = Set(failed)
-        if failed.isEmpty { editMode = .inactive }
     }
 }
 
-/// Linha do lançamento: vencimento, descrição, contato, categoria, valor e situação.
+private enum FinEntrySheet: Identifiable {
+    case create(direction: String)
+    case transfer
+    case honorary
+    case settle(FinEntry)
+
+    var id: String {
+        switch self {
+        case let .create(direction): "create.\(direction)"
+        case .transfer: "transfer"
+        case .honorary: "honorary"
+        case let .settle(entry): "settle.\(entry.id)"
+        }
+    }
+}
+
+private struct FinEntriesList: View {
+    @Bindable var model: FinEntriesModel
+    let lookups: FinLookupStore
+    @Environment(SessionStore.self) private var session
+    @Environment(ToastCenter.self) private var toasts
+    @State private var sheet: FinEntrySheet?
+    @State private var deleting: FinEntry?
+    @State private var unsettling: FinEntry?
+
+    private var perms: FinPerms { session.finPerms }
+
+    var body: some View {
+        OPagedList(model.loader, emptyIcon: .exchange, emptyTitle: "Nenhum lançamento encontrado",
+                   emptyMessage: "Não há lançamentos neste período com os filtros escolhidos.") {
+            FinEntriesHeader(model: model, lookups: lookups)
+        } row: { entry in
+            NavigationLink(value: AppRoute.financialEntry(id: entry.id)) {
+                FinEntryRow(entry: entry, showAccount: model.accountId.isEmpty && lookups.accounts.count > 1)
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: true) { leadingActions(entry) }
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) { trailingActions(entry) }
+            .contextMenu { contextActions(entry) }
+        }
+        .accessibilityIdentifier("financial.entries.list")
+        .overlay(alignment: .bottomTrailing) {
+            if perms.canWrite {
+                FinAddMenuButton(label: "Adicionar lançamento") { addItems }
+            }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { filtersMenu }
+        }
+        .task(id: model.filterKey) {
+            guard model.appliedKey != model.filterKey else { return }
+            try? await Task.sleep(nanoseconds: 300_000_000)
+            guard !Task.isCancelled else { return }
+            model.rebuild()
+            await model.loader.reload()
+        }
+        .onChange(of: ChangeFeed.shared.version(for: .financial)) { _, _ in
+            Task { await model.loader.reload() }
+        }
+        .sheet(item: $sheet) { item in sheetContent(item) }
+        .confirmationDialog("Excluir lançamento?", isPresented: isPresent($deleting), titleVisibility: .visible, presenting: deleting) { entry in
+            deleteButtons(entry)
+        } message: { entry in
+            Text(entry.transfer ? "A transferência será excluída nas duas contas." : "O lançamento \"\(entry.description)\" será excluído.")
+        }
+        .confirmationDialog("Desfazer baixa?", isPresented: isPresent($unsettling), titleVisibility: .visible, presenting: unsettling) { entry in
+            Button("Desfazer baixa") { Task { await unsettle(entry) } }
+            Button("Voltar", role: .cancel) {}
+        } message: { entry in
+            Text("O lançamento \"\(entry.description)\" volta a ficar em aberto.")
+        }
+    }
+
+    @ViewBuilder
+    private var addItems: some View {
+        if perms.planBilling && perms.honoraries {
+            Button { sheet = .honorary } label: { Label("Honorário", icon: .moneyBill) }
+        }
+        Button { sheet = .create(direction: "IN") } label: { Label("Outras entradas", icon: .arrowDown) }
+        Button { sheet = .create(direction: "OUT") } label: { Label("Saída", icon: .arrowUp) }
+        Button { sheet = .transfer } label: { Label("Transferência", icon: .exchange) }
+    }
+
+    private var filtersMenu: some View {
+        Menu {
+            Picker("Conta", selection: $model.accountId) {
+                Text("Todas as contas").tag("")
+                ForEach(lookups.accounts) { a in Text(a.name).tag(a.id) }
+            }
+            .pickerStyle(.menu)
+            Picker("Categoria", selection: $model.categoryId) {
+                Text("Todas as categorias").tag("")
+                ForEach(lookups.allCategories) { c in Text(c.parentId == nil ? c.name : "   \(c.name)").tag(c.id) }
+            }
+            .pickerStyle(.menu)
+            Picker("Centro de custo", selection: $model.costCenterId) {
+                Text("Todos os centros de custo").tag("")
+                ForEach(lookups.costCenters) { c in Text(c.name).tag(c.id) }
+            }
+            .pickerStyle(.menu)
+            if model.hasExtraFilters {
+                Button(role: .destructive) { model.clearExtraFilters() } label: { Label("Limpar filtros", icon: .funnelX) }
+            }
+        } label: {
+            IconView(.ellipsisV, size: 20)
+        }
+        .accessibilityLabel("Filtros dos lançamentos")
+        .accessibilityIdentifier("financial.entries.filters")
+    }
+
+    @ViewBuilder
+    private func leadingActions(_ entry: FinEntry) -> some View {
+        if perms.canWrite && !entry.transfer {
+            if entry.settled {
+                Button { unsettling = entry } label: { Label("Desfazer baixa", icon: .undo) }
+                    .tint(Color.oWarning)
+            } else {
+                Button { sheet = .settle(entry) } label: { Label(entry.isIn ? "Recebida" : "Paga", icon: .check) }
+                    .tint(Color.oSuccess)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func trailingActions(_ entry: FinEntry) -> some View {
+        if perms.canWrite {
+            Button { deleting = entry } label: { Label("Excluir", icon: .trashAlt) }
+                .tint(Color.oDanger)
+        }
+    }
+
+    @ViewBuilder
+    private func contextActions(_ entry: FinEntry) -> some View {
+        if perms.canWrite && !entry.transfer {
+            if entry.settled {
+                Button { unsettling = entry } label: { Label("Desfazer baixa", icon: .undo) }
+            } else {
+                Button { sheet = .settle(entry) } label: { Label(entry.isIn ? "Marcar como recebida" : "Marcar como paga", icon: .check) }
+            }
+        }
+        if perms.canWrite {
+            Button(role: .destructive) { deleting = entry } label: { Label("Excluir", icon: .trashAlt) }
+        }
+    }
+
+    @ViewBuilder
+    private func deleteButtons(_ entry: FinEntry) -> some View {
+        if entry.isRecurringSeries {
+            Button("Excluir somente este", role: .destructive) { Task { await delete(entry, scope: "this") } }
+            Button("Excluir este e os próximos", role: .destructive) { Task { await delete(entry, scope: "following") } }
+        } else {
+            Button("Excluir", role: .destructive) { Task { await delete(entry, scope: "this") } }
+        }
+        Button("Cancelar", role: .cancel) {}
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ item: FinEntrySheet) -> some View {
+        switch item {
+        case let .create(direction):
+            FinEntryFormSheet(direction: direction, editing: nil, lookups: lookups) { _ in }
+        case .transfer:
+            FinTransferFormSheet(lookups: lookups)
+        case .honorary:
+            FinHonoraryFormSheet(kind: "FIXED", editing: nil)
+        case let .settle(entry):
+            FinSettleSheet(entry: entry, lookups: lookups) { _ in }
+        }
+    }
+
+    private func delete(_ entry: FinEntry, scope: String) async {
+        do {
+            try await model.service.deleteEntry(entry.id, scope: scope)
+            model.loader.remove(id: entry.id)
+            toasts.success(entry.transfer ? "Transferência excluída." : "Lançamento excluído.")
+            ChangeFeed.shared.bump(.financial)
+        } catch {
+            toasts.error(error)
+        }
+    }
+
+    private func unsettle(_ entry: FinEntry) async {
+        do {
+            let updated = try await model.service.unsettleEntry(entry.id)
+            model.loader.replace(updated)
+            toasts.success("Baixa desfeita.")
+            ChangeFeed.shared.bump(.financial)
+        } catch {
+            toasts.error(error)
+        }
+    }
+}
+
+/// Cabeçalho da lista: período, busca, tipo, situação e totais do período.
+private struct FinEntriesHeader: View {
+    @Bindable var model: FinEntriesModel
+    let lookups: FinLookupStore
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: OSpace.md) {
+            FinMonthBar(year: $model.year, month: $model.month) {
+                let today = session.finPerms.today
+                model.year = today.year
+                model.month = today.month
+            }
+            OSearchField(text: $model.query, placeholder: "Pesquisar lançamentos", identifier: "financial.entries.search")
+            VStack(spacing: 0) {
+                OChips(selection: $model.direction, options: [("", "Entradas e saídas"), ("IN", "Entradas"), ("OUT", "Saídas")])
+                OChips(selection: $model.status, options: [("", "Todas as situações"), ("pending", "Em aberto"), ("overdue", "Vencidas"), ("settled", "Liquidadas")])
+            }
+            .padding(.horizontal, -OSpace.page)
+            if model.hasExtraFilters { activeFilters }
+            Text("Totais do período").oOverlineText()
+            FinKPIGrid {
+                OKPICard(title: "Saldo", value: BR.money(balance.current), caption: "\(BR.money(balance.forecast)) previsto",
+                         icon: .wallet, tone: balance.current < 0 ? .danger : .primary)
+                OKPICard(title: "Realizado", value: BR.money(model.totals?.settledBalance),
+                         caption: FinFmt.plural(model.totals?.settledCount ?? 0, "lançamento", "lançamentos"),
+                         icon: .checkCircle, tone: FinFmt.isNegative(model.totals?.settledBalance) ? .danger : .success)
+                OKPICard(title: "A receber", value: BR.money(model.totals?.inPending),
+                         caption: FinFmt.plural(model.totals?.inPendingCount ?? 0, "lançamento", "lançamentos"),
+                         icon: .arrowDown, tone: .warning)
+                OKPICard(title: "A pagar", value: BR.money(model.totals?.outPending),
+                         caption: FinFmt.plural(model.totals?.outPendingCount ?? 0, "lançamento", "lançamentos"),
+                         icon: .arrowUp, tone: .warning)
+            }
+        }
+        .padding(.horizontal, OSpace.page)
+        .padding(.top, OSpace.sm)
+        .padding(.bottom, OSpace.md)
+    }
+
+    private var balance: (current: Decimal, forecast: Decimal) {
+        let accounts = model.accountId.isEmpty ? lookups.activeAccounts : lookups.accounts.filter { $0.id == model.accountId }
+        let current = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.balance) }
+        let forecast = accounts.reduce(Decimal(0)) { $0 + Decimal(finAPI: $1.forecastBalance) }
+        return (current, forecast)
+    }
+
+    private var activeFilters: some View {
+        let names: [String] = [
+            lookups.account(model.accountId)?.name,
+            lookups.category(model.categoryId)?.name,
+            lookups.costCenters.first { $0.id == model.costCenterId }?.name,
+        ].compactMap { $0 }
+        return HStack(spacing: OSpace.sm) {
+            IconView(.filter, size: 14).foregroundStyle(Color.oTextMuted)
+            Text(names.joined(separator: " · ")).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(2)
+            Spacer(minLength: 0)
+            OTextLink("Limpar") { model.clearExtraFilters() }.font(.oFootnoteMedium)
+        }
+    }
+}
+
+/// Linha do lançamento: direção, descrição, contato/categoria, vencimento, valor e situação.
 struct FinEntryRow: View {
     let entry: FinEntry
     var showAccount = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    if entry.transfer { Image(systemName: "arrow.left.arrow.right").font(.orvya(.caption)).accessibilityLabel("Transferência") }
-                    if entry.recurrenceGroupId != nil { Image(systemName: "repeat").font(.orvya(.caption)).accessibilityLabel("Lançamento mensal") }
-                    Text(entry.description).font(.orvya(.body, weight: .medium)).lineLimit(2)
+        HStack(alignment: .center, spacing: OSpace.md) {
+            IconTile(icon: icon, tone: tone, size: 36)
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 4) {
+                    Text(entry.description).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
+                    if entry.recurrenceGroupId != nil {
+                        IconView(.syncAlt, size: 12).foregroundStyle(Color.oTextMuted).accessibilityLabel("Lançamento mensal")
+                    }
+                    if !(entry.attachments ?? []).isEmpty {
+                        IconView(.paperclip, size: 12).foregroundStyle(Color.oTextMuted).accessibilityLabel("Com anexos")
+                    }
                 }
-                Text(meta).font(.orvya(.caption)).foregroundStyle(.secondary).lineLimit(2)
-                HStack(spacing: 6) {
-                    StatusBadge(text: entry.statusLabel, tone: .finEntry(entry.status))
-                    if let cs = entry.chargeStatus { StatusBadge(text: "Boleto: \(FinChargeLabels.status(cs))", tone: .info) }
+                if !subtitle.isEmpty {
+                    Text(subtitle).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
+                Text(dateLine).font(.oFootnote).foregroundStyle(Color.oTextSubtle).lineLimit(1)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: OSpace.sm)
             VStack(alignment: .trailing, spacing: 4) {
-                Text(FinFormat.signedMoney(entry.value, direction: entry.direction))
-                    .font(.orvya(.body).monospacedDigit().weight(.semibold))
-                    .foregroundStyle(entry.isIn ? Color.statusSuccess : Color.statusDanger)
-                Text(BR.date(entry.dueDate)).font(.orvya(.caption)).foregroundStyle(.secondary)
-                if entry.settled, let s = entry.settledAt, s != entry.dueDate {
-                    Text("\(entry.isIn ? "Recebida" : "Paga") em \(BR.date(s))").font(.orvya(.caption2)).foregroundStyle(.secondary)
-                }
+                FinAmountText(value: entry.value, direction: entry.direction, font: .oCalloutMedium)
+                OBadge(entry.statusLabel, tone: FinTone.entry(entry.status))
             }
         }
+        .padding(.vertical, OSpace.md)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("financial.entry.\(entry.id)")
     }
 
-    private var meta: String {
+    private var icon: OIcon {
+        if entry.transfer { return .exchange }
+        return entry.isIn ? .arrowDown : .arrowUp
+    }
+
+    private var tone: OTone {
+        if entry.transfer { return .neutral }
+        return entry.isIn ? .success : .danger
+    }
+
+    private var subtitle: String {
         var parts: [String] = []
-        if let c = entry.counterpart?.name { parts.append(c) }
-        parts.append(entry.transfer ? "Transferência" : (entry.category?.name ?? ""))
-        if let b = entry.bill { parts.append("Fatura nº \(b.number)") }
-        if let d = entry.documentNumber, !d.isEmpty { parts.append("Doc. \(d)") }
-        if let cc = entry.costCenter?.name { parts.append(cc) }
-        if showAccount, let a = entry.account?.name { parts.append(a) }
-        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        if let name = entry.counterpart?.name { parts.append(name) }
+        if let category = entry.category?.name { parts.append(category) }
+        if showAccount, let account = entry.account?.name { parts.append(account) }
+        return parts.joined(separator: " · ")
     }
-}
 
-/// Filtros dos lançamentos num sheet (aplicados juntos, como o botão único do web).
-struct FinEntryFiltersSheet: View {
-    @Binding var filters: FinEntryListFilters
-    let lookups: FinLookups
-    @Environment(\.dismiss) private var dismiss
-    @State private var draft = FinEntryListFilters(year: 2000, month: 1)
-
-    static let statuses: [FinOption] = [FinOption("", "Todas as situações"), FinOption("pending", "A receber / a pagar"), FinOption("overdue", "Vencidas"), FinOption("settled", "Recebidas / pagas")]
-
-    var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    Picker("Conta", selection: $draft.accountId) {
-                        Text("Todas as contas").tag("")
-                        ForEach(lookups.accounts) { Text($0.name).tag($0.id) }
-                    }
-                    Picker("Categoria", selection: $draft.categoryId) {
-                        Text("Todas as categorias").tag("")
-                        ForEach(lookups.categories?.items ?? []) { c in
-                            Text(c.name).tag(c.id)
-                            ForEach(c.children ?? []) { k in Text("\(c.name) › \(k.name)").tag(k.id) }
-                        }
-                    }
-                    Picker("Centro de custo", selection: $draft.costCenterId) {
-                        Text("Todos os centros de custo").tag("")
-                        ForEach(lookups.costCenters) { Text($0.name).tag($0.id) }
-                    }
-                    Picker("Tipo", selection: $draft.direction) {
-                        Text("Entradas e saídas").tag("")
-                        Text("Entradas").tag("IN")
-                        Text("Saídas").tag("OUT")
-                    }
-                    Picker("Situação", selection: $draft.status) {
-                        ForEach(Self.statuses) { Text($0.label).tag($0.value) }
-                    }
-                    if draft.activeCount > 0 {
-                        Button("Limpar filtros", role: .destructive) {
-                            draft.accountId = ""
-                            draft.categoryId = ""
-                            draft.costCenterId = ""
-                            draft.direction = ""
-                            draft.status = ""
-                        }
-                    }
-                }
-                .orvyaRowDividers()
-            }
-            .orvyaCanvas()
-            .navigationTitle("Filtros")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() } }.orvyaHeaderTint() }
-            }
-            .orvyaBottomAction("Aplicar filtros", identifier: "financial.aplicar") {
-                filters = draft
-                dismiss()
-            }
-            .onAppear { draft = filters }
+    private var dateLine: String {
+        if entry.settled, let settledAt = entry.settledAt {
+            return "\(entry.isIn ? "Recebida" : "Paga") em \(BR.date(settledAt))"
         }
-        .presentationDetents([.medium, .large])
+        return "Vence em \(BR.date(entry.dueDate))"
     }
 }
 
-/// Baixa (data + conta), como `SettleDialog` do web.
+/// Baixa do lançamento: data e conta (`settle` do web).
 struct FinSettleSheet: View {
-    let title: String
-    var confirmLabel = "Confirmar"
-    let defaultAccountId: String?
-    let accounts: [FinAccount]
-    let onConfirm: (LocalDate, String?) async -> Bool
-
-    @Environment(\.dismiss) private var dismiss
+    let entry: FinEntry
+    let lookups: FinLookupStore
+    var onDone: (FinEntry) -> Void
     @Environment(SessionStore.self) private var session
-    @State private var date = LocalDate.today
+    @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dismiss) private var dismiss
+    @State private var runner = ActionRunner()
+    @State private var date = Date()
     @State private var accountId = ""
-    @State private var running = false
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Group {
-                    DatePicker("Data", selection: $date.finDate, displayedComponents: .date)
-                        .accessibilityIdentifier("financial.baixa.data")
-                    Picker("Conta", selection: $accountId) {
-                        Text("Manter a conta do lançamento").tag("")
-                        ForEach(accounts) { Text($0.name).tag($0.id) }
-                    }
-                }
-                .orvyaRowDividers()
+        OFormSheet(entry.isIn ? "Marcar como recebida" : "Marcar como paga", confirmTitle: "Confirmar",
+                   isSaving: runner.isRunning, canConfirm: !accountId.isEmpty, error: runner.error?.userMessage) {
+            Task { await save() }
+        } content: {
+            VStack(alignment: .leading, spacing: OSpace.xs) {
+                Text(entry.description).font(.oHeadline).foregroundStyle(Color.oText)
+                FinAmountText(value: entry.value, direction: entry.direction, font: .oTitle3)
             }
-            .orvyaCanvas()
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { dismiss() }.disabled(running) }.orvyaHeaderTint() }
-            }
-            .orvyaBottomAction(confirmLabel, isLoading: running, identifier: "financial.baixa.confirmar") {
-                running = true
-                Task {
-                    let ok = await onConfirm(date, accountId.isEmpty ? nil : accountId)
-                    running = false
-                    if ok { dismiss() }
-                }
-            }
-            .onAppear {
-                date = session.finAccess.today
-                accountId = defaultAccountId ?? ""
-            }
+            ODateField(entry.isIn ? "Recebida em" : "Paga em", date: $date, required: true, error: runner.message(for: "date"))
+            OSelectField("Conta", selection: $accountId, options: lookups.accountOptions(current: accountId), required: true,
+                         error: runner.message(for: "accountId"))
         }
-        // Também em tela cheia: com o texto grande do sistema, a metade da tela cortava a conta.
-        .presentationDetents([.medium, .large])
+        .onAppear {
+            date = session.finPerms.today.localDate
+            accountId = entry.accountId
+        }
     }
-}
 
-extension View {
-    /// Exclusão de lançamento: confirmação simples ou escolha do escopo na série mensal (`DeleteScopeDialog`).
-    func finEntryDeleteDialog(_ entry: Binding<FinEntry?>, perform: @escaping (FinEntry, String) async -> Void) -> some View {
-        let e = entry.wrappedValue
-        let series = e?.isRecurringSeries == true
-        let title = series ? "Excluir lançamento recorrente" : (e?.transfer == true ? "Deseja excluir esta transferência?" : "Deseja excluir este lançamento?")
-        return confirmationDialog(title, isPresented: Binding(get: { entry.wrappedValue != nil }, set: { if !$0 { entry.wrappedValue = nil } }),
-                                  titleVisibility: .visible, presenting: e) { item in
-            if series {
-                Button("Somente este lançamento", role: .destructive) { Task { await perform(item, "this") } }
-                Button("Este e os próximos em aberto (encerra a série)", role: .destructive) { Task { await perform(item, "following") } }
-            } else {
-                Button("Excluir", role: .destructive) { Task { await perform(item, "this") } }
-            }
-            Button("Cancelar", role: .cancel) {}
-        } message: { item in
-            if series {
-                Text("Este lançamento faz parte de uma série mensal. O que deseja excluir?")
-            } else if item.transfer {
-                Text("Os dois lançamentos da transferência (saída e entrada) serão excluídos.")
-            } else {
-                Text(item.description)
-            }
+    private func save() async {
+        let service = FinancialService(client: session.client)
+        let day = date.finLocal
+        let account = accountId == entry.accountId ? nil : accountId
+        var updated: FinEntry?
+        let ok = await runner.run { _ in
+            updated = try await service.settleEntry(entry.id, date: day, accountId: account)
         }
+        guard ok, let updated else { return }
+        toasts.success(entry.isIn ? "Lançamento marcado como recebido." : "Lançamento marcado como pago.")
+        ChangeFeed.shared.bump(.financial)
+        onDone(updated)
+        dismiss()
     }
 }

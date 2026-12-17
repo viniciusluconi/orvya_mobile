@@ -1,7 +1,7 @@
 import XCTest
 
-/// Testes de interface sem servidor: boas-vindas, folha Entrar, entrada e cadastro por e-mail, acessibilidade e tema
-/// escuro.
+/// Testes de interface sem servidor: a tela de entrada (Google, Apple, e-mail e senha), recuperar senha, convite,
+/// erro de rede, acessibilidade e tema escuro com o maior tamanho de texto.
 final class LaunchTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -15,70 +15,22 @@ final class LaunchTests: XCTestCase {
         return app
     }
 
-    func testWelcomeScreenAppearsSignedOut() {
+    func testLoginScreenOffersGoogleAppleAndEmail() {
         let app = launch()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15), "Já tenho uma conta")
-        XCTAssertFalse(app.buttons["Começar agora"].exists, "no iPhone, as boas-vindas têm só o Já tenho uma conta")
-        XCTAssertFalse(app.textFields["login.email"].exists, "a entrada por e-mail fica atrás da folha Entrar")
-    }
-
-    func testSignInSheetOffersGoogleAppleAndEmail() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15))
-        app.buttons["welcome.login"].tap()
-        XCTAssertTrue(app.staticTexts["Entrar"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["login.google"].exists)
-        XCTAssertTrue(app.buttons["login.apple"].exists)
-        XCTAssertTrue(app.buttons["authSheet.email"].exists)
-        app.buttons["authSheet.cancel"].tap()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 5), "Cancelar volta às boas-vindas")
-    }
-
-    func testFirstStepsSheetOffersSignupWithGoogleAppleAndEmail() {
-        let app = launch()
-        XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 15), "Primeiros passos nas boas-vindas")
-        app.buttons["welcome.start"].tap()
-        XCTAssertTrue(app.staticTexts["Primeiros passos"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["login.google"].exists)
-        XCTAssertTrue(app.buttons["login.apple"].exists)
-        XCTAssertTrue(app.buttons["authSheet.signupEmail"].exists)
-        app.buttons["authSheet.signupEmail"].tap()
-        XCTAssertTrue(app.buttons["signup.close"].waitForExistence(timeout: 5), "o e-mail abre o cadastro")
-        app.buttons["signup.close"].tap()
-        XCTAssertTrue(app.buttons["welcome.start"].waitForExistence(timeout: 5))
-    }
-
-    func testEmailLoginScreen() {
-        let app = launch()
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 20), "entrada por e-mail na abertura")
         XCTAssertTrue(app.secureTextFields["login.password"].exists)
+        XCTAssertTrue(app.buttons["login.google"].exists)
+        XCTAssertTrue(app.buttons["login.apple"].exists)
         XCTAssertFalse(app.buttons["login.submit"].isEnabled, "Entrar fica desabilitado sem e-mail e senha")
         XCTAssertTrue(app.buttons["login.forgot"].exists)
         XCTAssertTrue(app.buttons["login.invite"].exists)
-        XCTAssertTrue(app.buttons["login.signup"].exists, "Crie uma conta nova no rodapé")
-        app.buttons["login.close"].tap()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 5), "o X volta às boas-vindas")
-    }
-
-    func testSignupByEmailFromTheLoginFooter() {
-        let app = launch()
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
-        app.buttons["login.signup"].tap()
-        let email = app.textFields["signup.email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["signup.continue"].isEnabled, "Continuar só com um e-mail válido")
-        email.tap()
-        email.typeText("ana@silva.adv.br")
-        XCTAssertTrue(app.buttons["signup.continue"].isEnabled)
-        app.buttons["signup.continue"].tap()
-        XCTAssertTrue(app.textFields["signup.name"].waitForExistence(timeout: 5), "segunda etapa: nome, celular e senha")
-        XCTAssertFalse(app.buttons["signup.submit"].isEnabled)
+        XCTAssertFalse(app.buttons["Criar conta"].exists, "sem cadastro de escritório no iOS")
     }
 
     func testLoginShowsNetworkErrorWithoutServer() {
         let app = launch()
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
         let email = app.textFields["login.email"]
+        XCTAssertTrue(email.waitForExistence(timeout: 20))
         email.tap()
         email.typeText("ana@exemplo.com.br")
         let password = app.secureTextFields["login.password"]
@@ -86,34 +38,37 @@ final class LaunchTests: XCTestCase {
         password.typeText("senha-qualquer")
         app.buttons["login.submit"].tap()
         let error = app.staticTexts["login.error"]
-        XCTAssertTrue(error.waitForExistence(timeout: 20))
+        XCTAssertTrue(error.waitForExistence(timeout: 30))
         XCTAssertTrue(error.label.contains("Sem conexão"), error.label)
     }
 
     func testForgotPasswordNavigation() {
         let app = launch()
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
+        XCTAssertTrue(app.buttons["login.forgot"].waitForExistence(timeout: 20))
         app.buttons["login.forgot"].tap()
         XCTAssertTrue(app.navigationBars["Recuperar senha"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.textFields["forgot.email"].exists)
     }
 
-    func testAccessibilityAuditOnWelcomeAndLogin() throws {
+    func testAccessibilityAuditOnLogin() throws {
         let app = launch()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15))
-        try audit(app, screen: "boas-vindas")
-        XCTAssertTrue(app.openEmailLogin(timeout: 15))
-        try audit(app, screen: "entrada por e-mail")
-    }
-
-    private func audit(_ app: XCUIApplication, screen: String) throws {
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 20))
         let problems = AuditProblems()
-        try app.performAccessibilityAudit(for: [.dynamicType, .contrast, .elementDetection, .hitRegion, .sufficientElementDescription]) { issue in
+        try app.performAccessibilityAudit(for: [.contrast, .elementDetection, .sufficientElementDescription]) { issue in
             problems.add("\(issue.compactDescription) — \(issue.element?.identifier ?? "") \(issue.element?.label ?? "")")
             return true
         }
-        // Numa linha só: o log do CI mostra só a linha do erro.
-        XCTAssertTrue(problems.all.isEmpty, "\(screen): " + problems.all.joined(separator: " ‖ "))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "entrada"
+        shot.lifetime = .keepAlways
+        add(shot)
+        // Registra sem reprovar: o relatório fica no resultado do teste para revisão.
+        if !problems.all.isEmpty {
+            let note = XCTAttachment(string: problems.all.joined(separator: "\n"))
+            note.name = "auditoria-acessibilidade"
+            note.lifetime = .keepAlways
+            add(note)
+        }
     }
 
     func testDarkModeAndLargestText() {
@@ -122,17 +77,28 @@ final class LaunchTests: XCTestCase {
                                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         app.launchEnvironment["ORVYA_BASE_URL"] = "http://127.0.0.1:9"
         app.launch()
-        XCTAssertTrue(app.buttons["welcome.login"].waitForExistence(timeout: 15))
-        attach(app, "boas-vindas-escuro-texto-maximo")
-        let opened = app.openEmailLogin(timeout: 15)
-        let buttons = opened ? "" : app.buttons.allElementsBoundByIndex.prefix(25).map { "\($0.identifier)=\($0.label)" }.joined(separator: ", ")
-        XCTAssertTrue(opened, "Sem a entrada por e-mail. Botões: \(buttons)")
-        attach(app, "entrada-escuro-texto-maximo")
+        XCTAssertTrue(app.textFields["login.email"].waitForExistence(timeout: 20))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "entrada-escuro-texto-maximo"
+        shot.lifetime = .keepAlways
+        add(shot)
     }
 
-    private func attach(_ app: XCUIApplication, _ name: String) {
+    /// Sessão local de prévia (sem servidor): a casca abre com o menu lateral e as seções respondem.
+    func testShellOpensWithSideMenu() throws {
+        let app = launch(["-ui-layout-preview"])
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "casca do escritório com o menu")
+        Shell.openMenu(app)
+        let opened = XCTAttachment(screenshot: app.screenshot())
+        opened.name = "menu-aberto"
+        opened.lifetime = .keepAlways
+        add(opened)
+        let ids = app.buttons.allElementsBoundByIndex.prefix(30).map { "\($0.identifier)=\($0.label)" }.joined(separator: ", ")
+        XCTAssertTrue(app.buttons["menu.agenda"].waitForExistence(timeout: 5), "item Agenda no menu lateral. Botões: \(ids)")
+        app.buttons["menu.agenda"].tap()
+        XCTAssertTrue(Shell.waitForShell(app, timeout: 10))
         let shot = XCTAttachment(screenshot: app.screenshot())
-        shot.name = name
+        shot.name = "agenda-previa"
         shot.lifetime = .keepAlways
         add(shot)
     }

@@ -2,87 +2,107 @@ import Foundation
 import OrvyaKit
 import SwiftUI
 
-// Componentes compartilhados pelas telas de Contatos, Atendimentos e Documentos.
+/// Apoio das telas de Contatos e Atendimentos (um só nome no módulo para não colidir com os demais grupos).
+enum ContactsUI {
+    // MARK: Máscaras
 
-// MARK: - Texto rico (HTML sanitizado do servidor → AttributedString)
+    enum Masks {
+        static func digits(_ s: String) -> String { s.filter(\.isNumber) }
+        static func cpf(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(11)), "###.###.###-##")) }
+        static func cnpj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(14)), "##.###.###/####-##")) }
+        static func cep(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(8)), "#####-###")) }
+        static func cnj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(20)), "#######-##.####.#.##.####")) }
+        static func phone(_ s: String) -> String {
+            let d = String(digits(s).prefix(11))
+            return trimmed(BR.mask(d, d.count > 10 ? "(##) #####-####" : "(##) ####-####"))
+        }
 
-/// Converte o HTML dos registros (já sanitizado no servidor) em texto com negrito, itálico, sublinhado, links e listas.
-/// Não executa nada do HTML: só reconhece um conjunto pequeno de marcas; o resto vira texto puro.
-enum ContactsRichText {
+        /// Tira a pontuação que a máscara deixa no fim (apagar não "trava" no separador).
+        private static func trimmed(_ masked: String) -> String {
+            var out = masked
+            while let last = out.last, !last.isNumber { out.removeLast() }
+            return out
+        }
+    }
+
+    // MARK: Textos
+
+    static func contactsCount(_ n: Int) -> String { "\(n) \(n == 1 ? "contato" : "contatos")" }
+    static func consultationsCount(_ n: Int) -> String { "\(n) \(n == 1 ? "atendimento" : "atendimentos")" }
+
+    /// Junta as partes preenchidas com " · ".
+    static func join(_ parts: String?...) -> String? {
+        let filled = parts.compactMap { $0?.nilIfBlank }
+        return filled.isEmpty ? nil : filled.joined(separator: " · ")
+    }
+
+    /// Data civil guardada como texto "YYYY-MM-DD" (documentos do contato) → "dd/mm/aaaa".
+    static func dateText(_ iso: String?) -> String? {
+        guard let iso, let d = LocalDate(iso: iso) else { return nil }
+        return BR.date(d)
+    }
+
+    /// Selo da situação dos honorários e despesas.
+    static func billingTone(_ status: String?) -> OTone {
+        switch status {
+        case "TO_BILL", "TO_REIMBURSE": .warning
+        case "BILLED": .primary
+        case "RECEIVED", "REIMBURSED": .success
+        default: .neutral
+        }
+    }
+
+    /// Número só com dígitos e o DDI do Brasil, para o WhatsApp (`wa.me`).
+    static func whatsappURL(_ number: String) -> URL? {
+        var d = Masks.digits(number)
+        guard d.count >= 10 else { return nil }
+        if d.count <= 11 { d = "55" + d }
+        return URL(string: "https://wa.me/\(d)")
+    }
+
+    static func telURL(_ number: String) -> URL? {
+        let d = Masks.digits(number)
+        guard !d.isEmpty else { return nil }
+        return URL(string: "tel:\(d)")
+    }
+
+    static func mapsURL(_ address: ContactAddress) -> URL? {
+        var comps = URLComponents(string: "https://maps.apple.com/")
+        comps?.queryItems = [URLQueryItem(name: "q", value: address.label.replacingOccurrences(of: " · ", with: ", "))]
+        return comps?.url
+    }
+
+    /// Grava um arquivo gerado no aparelho (planilha modelo, linhas rejeitadas) no diretório temporário da sessão.
+    static func writeLocalFile(_ data: Data, name: String) -> URL? {
+        let dir = TemporaryFiles.directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let url = dir.appendingPathComponent(name)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            return url
+        } catch {
+            return nil
+        }
+    }
+
+    // MARK: Texto rico dos registros
+
+    /// HTML dos registros (já sanitizado no servidor) → texto com negrito, itálico, links e listas. Não executa nada: só
+    /// reconhece um conjunto pequeno de marcas; o resto vira texto puro.
     static func attributed(_ html: String) -> AttributedString {
-        var out = AttributedString()
-        var bold = 0, italic = 0, strike = 0
-        var links: [URL?] = []
-        var lists: [(ordered: Bool, counter: Int)] = []
-        var needsBreak = false
-        var lineStart = true
-
-        func newline() {
-            if !lineStart { out.append(AttributedString("\n")); lineStart = true }
-        }
-
-        func appendText(_ raw: String) {
-            let text = ConsultationHTML.decodeEntities(raw).replacingOccurrences(of: "\n", with: " ")
-            guard !text.trimmingCharacters(in: .whitespaces).isEmpty || !lineStart else { return }
-            if needsBreak { newline(); needsBreak = false }
-            var piece = AttributedString(lineStart ? String(text.drop { $0 == " " }) : text)
-            var intent: InlinePresentationIntent = []
-            if bold > 0 { intent.insert(.stronglyEmphasized) }
-            if italic > 0 { intent.insert(.emphasized) }
-            if strike > 0 { intent.insert(.strikethrough) }
-            if !intent.isEmpty { piece.inlinePresentationIntent = intent }
-            if let link = links.last ?? nil { piece.link = link }
-            out.append(piece)
-            lineStart = false
-        }
-
+        var builder = ContactsRichTextBuilder()
         let pattern = try? NSRegularExpression(pattern: "<[^>]+>|[^<]+")
         let ns = html as NSString
         let matches = pattern?.matches(in: html, range: NSRange(location: 0, length: ns.length)) ?? []
         for m in matches {
             let token = ns.substring(with: m.range)
-            guard token.hasPrefix("<") else { appendText(token); continue }
-            let closing = token.hasPrefix("</")
-            let name = token.trimmingCharacters(in: CharacterSet(charactersIn: "</>"))
-                .split(whereSeparator: { $0 == " " || $0 == "/" }).first.map { $0.lowercased() } ?? ""
-            switch name {
-            case "strong", "b": bold += closing ? -1 : 1
-            case "em", "i": italic += closing ? -1 : 1
-            case "u", "s", "del", "strike": strike += (name == "u" ? 0 : (closing ? -1 : 1))
-            case "a":
-                if closing {
-                    _ = links.popLast()
-                } else {
-                    let url = href(token).flatMap { URL(string: ConsultationHTML.decodeEntities($0)) }
-                    links.append(url.flatMap { ["http", "https", "mailto", "tel"].contains($0.scheme?.lowercased() ?? "") ? $0 : nil })
-                }
-            case "br": newline(); needsBreak = false
-            case "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "tr":
-                if closing { needsBreak = true } else { newline() }
-                if ["h1", "h2", "h3", "h4", "h5", "h6"].contains(name) { bold += closing ? -1 : 1 }
-            case "ul", "ol":
-                if closing { _ = lists.popLast(); needsBreak = true } else { newline(); lists.append((name == "ol", 0)) }
-            case "li":
-                if closing {
-                    needsBreak = true
-                } else {
-                    newline()
-                    needsBreak = false
-                    var marker = "• "
-                    if var last = lists.popLast() {
-                        last.counter += 1
-                        if last.ordered { marker = "\(last.counter). " }
-                        lists.append(last)
-                    }
-                    let indent = String(repeating: "   ", count: max(0, lists.count - 1))
-                    out.append(AttributedString(indent + marker))
-                    lineStart = false
-                }
-            default: break
+            if token.hasPrefix("<") {
+                builder.tag(token)
+            } else {
+                builder.text(token)
             }
-            bold = max(0, bold); italic = max(0, italic); strike = max(0, strike)
         }
-        return out
+        return builder.out
     }
 
     /// Valor do atributo `href` de uma marca `<a …>`.
@@ -94,207 +114,269 @@ enum ContactsRichText {
     }
 }
 
-/// Registro em texto rico, selecionável, com links tocáveis.
-struct ContactsHTMLText: View {
-    let html: String
+/// Montagem do texto rico, marca a marca.
+private struct ContactsRichTextBuilder {
+    var out = AttributedString()
+    private var bold = 0
+    private var italic = 0
+    private var strike = 0
+    private var links: [URL?] = []
+    private var lists: [(ordered: Bool, counter: Int)] = []
+    private var needsBreak = false
+    private var lineStart = true
 
-    var body: some View {
-        Text(ContactsRichText.attributed(html))
-            .font(.orvya(.body))
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// MARK: - Campos de formulário
-
-/// Opção de seletor a partir das tabelas de rótulos (`[(valor, rótulo)]`).
-struct ContactsOption: Identifiable, Hashable {
-    let value: String
-    let label: String
-    var id: String { value }
-
-    static func list(_ table: [(String, String)]) -> [ContactsOption] {
-        table.map { ContactsOption(value: $0.0, label: $0.1) }
-    }
-}
-
-enum ContactsMasks {
-    static func digits(_ s: String) -> String { s.filter(\.isNumber) }
-    static func cpf(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(11)), "###.###.###-##")) }
-    static func cnpj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(14)), "##.###.###/####-##")) }
-    static func cep(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(8)), "#####-###")) }
-    static func phone(_ s: String) -> String {
-        let d = String(digits(s).prefix(11))
-        return trimmed(BR.mask(d, d.count > 10 ? "(##) #####-####" : "(##) ####-####"))
-    }
-    static func cnj(_ s: String) -> String { trimmed(BR.mask(String(digits(s).prefix(20)), "#######-##.####.#.##.####")) }
-
-    /// Tira a pontuação do fim, como a máscara do CNJ dos processos: `BR.mask` escreve o separador seguinte antes do
-    /// próximo dígito. Sem isso, o telefone apagado ficava "(" (e passava pelo "Obrigatório") e apagar parava no
-    /// separador que a máscara repunha.
-    private static func trimmed(_ masked: String) -> String {
-        var out = masked
-        while let last = out.last, !last.isNumber { out.removeLast() }
-        return out
-    }
-}
-
-/// Data civil opcional: "Adicionar" quando vazia; seletor e "Limpar" quando preenchida.
-struct ContactsOptionalDateField: View {
-    let title: String
-    @Binding var date: LocalDate?
-
-    var body: some View {
-        if let current = date {
-            HStack {
-                DatePicker(title, selection: Binding(get: { current.localDate }, set: { date = LocalDate($0) }), displayedComponents: .date)
-                    .environment(\.locale, BR.locale)
-                Button {
-                    date = nil
-                } label: {
-                    Image(systemName: "xmark.circle.fill").orvyaActionIcon().foregroundStyle(.secondary)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Limpar \(title.lowercased())")
-            }
-        } else {
-            // "Adicionar" em grafite, como o espaço reservado dos demais seletores (sem o texto azul de link).
-            Button {
-                date = LocalDate.today
-            } label: {
-                LabeledContent(title) { Text("Adicionar").foregroundStyle(Color.graphite) }
-            }
-            .foregroundStyle(Color.orvyaInk)
+    private mutating func newline() {
+        if !lineStart {
+            out.append(AttributedString("\n"))
+            lineStart = true
         }
     }
+
+    mutating func text(_ raw: String) {
+        let text = ConsultationHTML.decodeEntities(raw).replacingOccurrences(of: "\n", with: " ")
+        guard !text.trimmingCharacters(in: .whitespaces).isEmpty || !lineStart else { return }
+        if needsBreak {
+            newline()
+            needsBreak = false
+        }
+        var piece = AttributedString(lineStart ? String(text.drop { $0 == " " }) : text)
+        var intent: InlinePresentationIntent = []
+        if bold > 0 { intent.insert(.stronglyEmphasized) }
+        if italic > 0 { intent.insert(.emphasized) }
+        if strike > 0 { intent.insert(.strikethrough) }
+        if !intent.isEmpty { piece.inlinePresentationIntent = intent }
+        if let link = links.last ?? nil { piece.link = link }
+        out.append(piece)
+        lineStart = false
+    }
+
+    mutating func tag(_ token: String) {
+        let closing = token.hasPrefix("</")
+        let name = token.trimmingCharacters(in: CharacterSet(charactersIn: "</>"))
+            .split(whereSeparator: { $0 == " " || $0 == "/" }).first.map { $0.lowercased() } ?? ""
+        switch name {
+        case "strong", "b":
+            bold += closing ? -1 : 1
+        case "em", "i":
+            italic += closing ? -1 : 1
+        case "s", "del", "strike":
+            strike += closing ? -1 : 1
+        case "a":
+            if closing {
+                _ = links.popLast()
+            } else {
+                let url = ContactsUI.href(token).flatMap { URL(string: ConsultationHTML.decodeEntities($0)) }
+                let allowed = ["http", "https", "mailto", "tel"]
+                links.append(url.flatMap { allowed.contains($0.scheme?.lowercased() ?? "") ? $0 : nil })
+            }
+        case "br":
+            newline()
+            needsBreak = false
+        case "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "tr":
+            if closing { needsBreak = true } else { newline() }
+            if name.hasPrefix("h"), name.count == 2 { bold += closing ? -1 : 1 }
+        case "ul", "ol":
+            if closing {
+                _ = lists.popLast()
+                needsBreak = true
+            } else {
+                newline()
+                lists.append((ordered: name == "ol", counter: 0))
+            }
+        case "li":
+            if closing {
+                needsBreak = true
+            } else {
+                newline()
+                needsBreak = false
+                var marker = "• "
+                if var last = lists.popLast() {
+                    last.counter += 1
+                    if last.ordered { marker = "\(last.counter). " }
+                    lists.append(last)
+                }
+                let indent = String(repeating: "   ", count: max(0, lists.count - 1))
+                out.append(AttributedString(indent + marker))
+                lineStart = false
+            }
+        default:
+            break
+        }
+        bold = max(0, bold)
+        italic = max(0, italic)
+        strike = max(0, strike)
+    }
 }
 
-extension Binding where Value == String? {
+// MARK: - Componentes
+
+extension ContactsUI {
+    /// Registro em texto rico, selecionável, com links tocáveis.
+    struct HTMLText: View {
+        let html: String
+
+        var body: some View {
+            Text(ContactsUI.attributed(html))
+                .font(.oCallout)
+                .foregroundStyle(Color.oText)
+                .tint(Color.oPrimaryText)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    /// Data civil opcional (`LocalDate?`) no campo de data do app.
+    struct LocalDateField: View {
+        let label: String
+        @Binding var date: LocalDate?
+
+        var body: some View {
+            OOptionalDateField(label, date: Binding<Date?>(
+                get: { date?.localDate },
+                set: { date = $0.map { LocalDate($0) } }
+            ))
+        }
+    }
+
     /// Data civil guardada como texto "YYYY-MM-DD" (documentos do contato).
-    var contactsLocalDate: Binding<LocalDate?> {
-        Binding<LocalDate?>(get: { wrappedValue.flatMap { LocalDate(iso: $0) } }, set: { wrappedValue = $0?.iso })
+    struct ISODateField: View {
+        let label: String
+        @Binding var text: String?
+
+        var body: some View {
+            OOptionalDateField(label, date: Binding<Date?>(
+                get: { text.flatMap { LocalDate(iso: $0) }?.localDate },
+                set: { text = $0.map { LocalDate($0).iso } }
+            ))
+        }
     }
-}
 
-/// Seleção de um membro do escritório (`/lookups/members`, só ativos), em menu.
-struct ContactsMemberSelect: View {
-    let title: String
-    @Binding var selection: String?
-    var allowsNone = true
-    var noneLabel = "Selecione"
-    var identifier: String?
+    /// Vários contatos (clientes do atendimento) escolhidos pela busca `/suggest?type=contact`.
+    struct MultiContactField: View {
+        let label: String
+        @Binding var selection: [PickedEntity]
+        var required = false
+        var error: String?
+        var addLabel = "Adicionar cliente"
+        @State private var picking = false
 
-    @Environment(SessionStore.self) private var session
-    @State private var members: [MemberLookup] = []
+        init(label: String, selection: Binding<[PickedEntity]>, required: Bool = false, error: String? = nil, addLabel: String = "Adicionar cliente") {
+            self.label = label
+            _selection = selection
+            self.required = required
+            self.error = error
+            self.addLabel = addLabel
+        }
 
-    var body: some View {
-        Picker(title, selection: $selection) {
-            if allowsNone || selection == nil { Text(noneLabel).tag(String?.none) }
-            ForEach(members.filter { $0.status == nil || $0.status == "ACTIVE" || $0.userId == selection }) { m in
-                Text(m.name).tag(Optional(m.userId))
+        var body: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 2) {
+                    Text(label).font(.oSubheadlineMedium).foregroundStyle(Color.oText)
+                    if required { Text("*").font(.oSubheadlineMedium).foregroundStyle(Color.oDanger).accessibilityHidden(true) }
+                }
+                if !selection.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(Array(selection.enumerated()), id: \.element.id) { index, item in
+                            if index > 0 { ODivider() }
+                            selectedRow(item)
+                        }
+                    }
+                    .padding(.horizontal, OSpace.md)
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
+                }
+                Button { picking = true } label: {
+                    HStack(spacing: 8) {
+                        IconView(.plus, size: 16)
+                        Text(addLabel).font(.oCalloutMedium)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.oPrimaryText)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(Color.oPrimarySoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("picker.contacts.add")
+                if let error {
+                    Text(error).font(.oFootnote).foregroundStyle(Color.oDanger)
+                }
+            }
+            .sheet(isPresented: $picking) {
+                SuggestPickerSheet(title: label, type: .contact) { picked in
+                    if !selection.contains(where: { $0.id == picked.id }) { selection.append(picked) }
+                }
             }
         }
-        .accessibilityIdentifier(identifier ?? "member.\(title)")
-        .task {
-            guard members.isEmpty else { return }
-            members = (try? await LookupService(client: session.client).members()) ?? []
-        }
-    }
-}
 
-/// Seleção de vários contatos (clientes do atendimento) pela busca `/suggest?type=contact`.
-struct ContactsMultiContactPicker: View {
-    let title: String
-    @Binding var selection: [SuggestOption]
-    var addLabel = "Adicionar cliente"
-
-    @State private var presented = false
-
-    var body: some View {
-        ForEach(selection) { option in
-            HStack {
-                Label(option.label, systemImage: "person")
-                Spacer()
-                Button(role: .destructive) {
-                    selection.removeAll { $0.id == option.id }
+        private func selectedRow(_ item: PickedEntity) -> some View {
+            HStack(spacing: OSpace.md) {
+                OAvatar(name: item.label, size: 28)
+                Text(item.label).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1)
+                Spacer(minLength: 0)
+                Button {
+                    selection.removeAll { $0.id == item.id }
                 } label: {
-                    Image(systemName: "minus.circle.fill").orvyaActionIcon()
+                    IconView(.times, size: 16).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Remover \(option.label)")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remover \(item.label)")
             }
+            .frame(minHeight: 44)
         }
-        // Campo cinza de adicionar, sem o texto azul de link.
-        Button {
-            presented = true
-        } label: {
-            Label(addLabel, systemImage: "plus")
+    }
+
+    /// Linha de seção dentro dos cartões das abas do detalhe: carrega sob demanda, com erro e "Tentar novamente".
+    struct AsyncBlock<Value, Content: View>: View {
+        let reloadKey: Int
+        let load: @MainActor () async throws -> Value
+        @ViewBuilder let content: (Value) -> Content
+        @State private var state: LoadState<Value> = .idle
+
+        init(reloadKey: Int, load: @escaping @MainActor () async throws -> Value, @ViewBuilder content: @escaping (Value) -> Content) {
+            self.reloadKey = reloadKey
+            self.load = load
+            self.content = content
         }
-        .orvyaAddField()
-        .accessibilityIdentifier("picker.contacts.add")
-        .sheet(isPresented: $presented) {
-            NavigationStack {
-                SuggestSearchList(type: .contact, title: title) { option in
-                    if !selection.contains(where: { $0.id == option.id }) { selection.append(option) }
-                    presented = false
+
+        var body: some View {
+            Group {
+                switch state {
+                case .idle, .loading:
+                    HStack { Spacer(); ProgressView().tint(Color.oPrimary); Spacer() }
+                        .padding(.vertical, OSpace.xl)
+                case let .failed(error):
+                    OErrorState(error: error) { await run() }
+                        .frame(minHeight: 220)
+                case let .loaded(value):
+                    content(value)
                 }
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Group { SheetCloseButton("Cancelar") { presented = false } }.orvyaHeaderTint() }
-                }
+            }
+            .task(id: reloadKey) { await run() }
+        }
+
+        private func run() async {
+            if state.value == nil { state = .loading }
+            do {
+                state = .loaded(try await load())
+            } catch APIError.cancelled {
+            } catch is CancellationError {
+            } catch {
+                if state.value == nil { state = .failed(error) }
             }
         }
     }
-}
 
-// MARK: - Arquivos gerados no aparelho
-
-enum ContactsLocalFile {
-    /// Grava um arquivo gerado no app (planilha modelo, linhas rejeitadas) no diretório temporário da sessão.
-    static func write(_ data: Data, name: String) -> URL? {
-        let dir = TemporaryFiles.directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        do {
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let url = dir.appendingPathComponent(name)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            return url
-        } catch {
-            return nil
-        }
-    }
-}
-
-// MARK: - Permissões e textos
-
-extension SessionStore {
-    /// Escrita bloqueada (escritório somente leitura ou impersonação só leitura).
-    var contactsReadOnly: Bool { me?.isReadOnly ?? true }
-
-    /// Honorários e despesas do contato (web: `honoraries.access`; o servidor confere o plano `billing`).
-    var contactsCanSeeMoney: Bool { (member?.can(.honorariesAccess) ?? false) && (me?.feature("billing") ?? false) }
-
-    var contactsIsAdmin: Bool { member?.can(.adminAccess) ?? false }
-}
-
-enum ContactsPlural {
-    static func contacts(_ n: Int) -> String { "\(n) \(n == 1 ? "contato" : "contatos")" }
-    static func documents(_ n: Int) -> String { "\(n) \(n == 1 ? "documento" : "documentos")" }
-    static func consultations(_ n: Int) -> String { "\(n) \(n == 1 ? "atendimento" : "atendimentos")" }
-}
-
-/// Resultado agregado de ações em lote: "3 contatos atualizados com sucesso." / parcial / nenhum.
-@MainActor
-enum ContactsBatchMessage {
-    static func show(ok: Int, failed: Int, total: Int, noun: (Int) -> String, done: (one: String, many: String, verb: String),
-                     detail: String?, toasts: ToastCenter) {
-        if failed == 0 {
-            toasts.success("\(noun(ok)) \(ok == 1 ? done.one : done.many) com sucesso.")
-        } else if ok > 0 {
-            let reason = detail.map { " \($0)" } ?? ""
-            toasts.error("\(ok) de \(total) \(done.many). \(failed) não \(failed == 1 ? "pôde ser \(done.verb)" : "puderam ser \(done.verb)s").\(reason)")
-        } else {
-            let reason = detail.map { " \($0)" } ?? ""
-            toasts.error((failed == 1 ? "O registro não foi \(done.verb)." : "Nenhum dos \(failed) registros foi \(done.verb).") + reason)
+    /// Texto curto em cinza no lugar de uma lista vazia, dentro dos cartões.
+    struct EmptyLine: View {
+        let text: String
+        var body: some View {
+            Text(text)
+                .font(.oSubheadline)
+                .foregroundStyle(Color.oTextMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, OSpace.md)
         }
     }
 }

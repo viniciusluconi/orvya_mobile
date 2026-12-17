@@ -83,9 +83,13 @@ private struct FilePreviewModifier: ViewModifier {
             .quickLookPreview($previewer.previewURL)
             .overlay {
                 if previewer.downloading {
-                    ProgressView("Baixando…")
-                        .padding(20)
-                        .orvyaSurface(RoundedRectangle(cornerRadius: 12))
+                    VStack(spacing: OSpace.sm) {
+                        ProgressView().tint(Color.oPrimary)
+                        Text("Baixando…").font(.oFootnote).foregroundStyle(Color.oTextMuted)
+                    }
+                    .padding(OSpace.xl)
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface))
+                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
                 }
             }
     }
@@ -106,16 +110,23 @@ struct AttachmentPicker: View {
 
     var body: some View {
         Menu {
-            Button { showImporter = true } label: { Label("Escolher arquivo", systemImage: "folder") }
-            Button { showPhotos = true } label: { Label("Fotos", systemImage: "photo.on.rectangle") }
+            Button { showImporter = true } label: { Label("Escolher arquivo", icon: .folderOpen) }
+            Button { showPhotos = true } label: { Label("Fotos", icon: .fileImage) }
             if VNDocumentCameraViewController.isSupported {
-                Button { showScanner = true } label: { Label("Digitalizar documento", systemImage: "doc.viewfinder") }
+                Button { showScanner = true } label: { Label("Digitalizar documento", icon: .camera) }
             }
         } label: {
-            Label(label, systemImage: "paperclip")
+            HStack(spacing: 8) {
+                IconView(.paperclip, size: 16)
+                Text(label).font(.oCalloutMedium)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Color.oPrimaryText)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Color.oPrimarySoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).strokeBorder(Color.oPrimary.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         }
-        // Campo cinza de adicionar, como os demais do app (sem o texto azul de link).
-        .orvyaAddField()
         .accessibilityIdentifier("attachment.add")
         .fileImporter(isPresented: $showImporter, allowedContentTypes: allowedTypes, allowsMultipleSelection: true) { result in
             switch result {
@@ -170,20 +181,19 @@ struct PickedFilesList: View {
 
     var body: some View {
         ForEach(files) { f in
-            HStack {
-                Image(systemName: "doc").foregroundStyle(.secondary).accessibilityHidden(true)
-                VStack(alignment: .leading) {
-                    Text(f.name).lineLimit(1).truncationMode(.middle)
-                    Text(BR.fileSize(f.size)).font(.orvya(.caption)).foregroundStyle(.secondary)
+            HStack(spacing: OSpace.md) {
+                IconView(.fileAlt, size: 18).foregroundStyle(Color.oTextMuted)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(f.name).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1).truncationMode(.middle)
+                    Text(BR.fileSize(f.size)).font(.oCaption).foregroundStyle(Color.oTextMuted)
                 }
                 Spacer()
-                Button(role: .destructive) { files.removeAll { $0.id == f.id } } label: {
-                    // Área de toque de 44 pt (o ícone sozinho tinha uns 22).
-                    Image(systemName: "xmark.circle.fill").orvyaActionIcon()
+                Button { files.removeAll { $0.id == f.id } } label: {
+                    IconView(.times, size: 16).foregroundStyle(Color.oTextMuted)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Remover \(f.name)")
             }
         }

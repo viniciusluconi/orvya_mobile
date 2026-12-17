@@ -70,20 +70,19 @@ struct AppLockOverlay: View {
 
     var body: some View {
         if lock.isLocked {
-            VStack(spacing: 24) {
-                Image("Symbol").resizable().scaledToFit().frame(width: 64, height: 64).accessibilityHidden(true)
-                Text("O Orvya está bloqueado").font(.orvya(.title3, weight: .semibold)).foregroundStyle(Color.orvyaInk)
-                Button("Desbloquear com \(lock.biometryName)") { Task { await lock.unlock() } }
-                    .buttonStyle(.orvyaPrimary)
-                    .padding(.horizontal, OrvyaLayout.margin)
+            VStack(spacing: OSpace.xl) {
+                OrvyaSymbol(size: 64)
+                Text("O Orvya está bloqueado").font(.oTitle3).foregroundStyle(Color.oText)
+                OButton("Desbloquear com \(lock.biometryName)", size: .large, fullWidth: true) { Task { await lock.unlock() } }
+                    .padding(.horizontal, OSpace.xxxl)
                     .accessibilityIdentifier("applock.unlock")
-                Button("Sair da conta") {
+                OButton("Sair da conta", variant: .ghost) {
                     lock.reset()
                     Task { await session.logout() }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.orvyaCanvas)
+            .oScreenBackground()
             .task { await lock.unlock() }
         }
     }
@@ -95,20 +94,14 @@ struct AppLockToggle: View {
     @Environment(ToastCenter.self) private var toasts
 
     var body: some View {
-        Toggle(isOn: Binding(get: { lock.isEnabled }, set: { on in
-            if on {
-                Task { if !(await lock.enable()) { toasts.error("Não foi possível ativar o bloqueio neste aparelho.") } }
-            } else {
-                lock.isEnabled = false
-            }
-        })) {
-            VStack(alignment: .leading) {
-                Text("Bloquear com \(lock.biometryName)")
-                Text("Pede a autenticação do aparelho ao abrir o app.").font(.orvya(.caption)).foregroundStyle(.secondary)
-            }
-        }
-        // Sem biometria nem código no aparelho, só não deixa ligar: quem já está com o bloqueio ligado ainda pode desligá-lo.
-        .disabled(!lock.isAvailable && !lock.isEnabled)
-        .accessibilityIdentifier("profile.appLock")
+        OToggleRow("Bloquear com \(lock.biometryName)", subtitle: "Pede a autenticação do aparelho ao abrir o app.",
+                   isOn: Binding(get: { lock.isEnabled }, set: { on in
+                       if on {
+                           Task { if !(await lock.enable()) { toasts.error("Não foi possível ativar o bloqueio neste aparelho.") } }
+                       } else {
+                           lock.isEnabled = false
+                       }
+                   }), identifier: "profile.appLock")
+            .disabled(!lock.isAvailable && !lock.isEnabled)
     }
 }
