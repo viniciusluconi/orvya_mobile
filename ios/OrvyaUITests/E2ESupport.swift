@@ -72,8 +72,14 @@ enum Shell {
     /// Abre o menu lateral (no iPhone).
     static func openMenu(_ app: XCUIApplication) {
         closeSheets(app)
-        let button = app.buttons["shell.menu"]
-        if button.waitForExistence(timeout: 5), button.isHittable { button.tap() }
+        if app.buttons["menu.workspace"].exists, app.buttons["menu.workspace"].isHittable { return }
+        let button = app.buttons["shell.menu"].firstMatch
+        if button.waitForExistence(timeout: 5) { button.tap() }
+        if app.buttons["menu.workspace"].waitForExistence(timeout: 3) { return }
+        // Arrasto da borda esquerda, o outro jeito de abrir o menu.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        _ = app.buttons["menu.workspace"].waitForExistence(timeout: 3)
     }
 
     /// Abre uma seção do menu lateral; `false` se ela não aparece para a conta.

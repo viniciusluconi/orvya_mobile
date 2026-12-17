@@ -89,7 +89,12 @@ final class LaunchTests: XCTestCase {
         let app = launch(["-ui-layout-preview"])
         XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "casca do escritório com o menu")
         Shell.openMenu(app)
-        XCTAssertTrue(app.buttons["menu.agenda"].waitForExistence(timeout: 5), "item Agenda no menu lateral")
+        let opened = XCTAttachment(screenshot: app.screenshot())
+        opened.name = "menu-aberto"
+        opened.lifetime = .keepAlways
+        add(opened)
+        let ids = app.buttons.allElementsBoundByIndex.prefix(30).map { "\($0.identifier)=\($0.label)" }.joined(separator: ", ")
+        XCTAssertTrue(app.buttons["menu.agenda"].waitForExistence(timeout: 5), "item Agenda no menu lateral. Botões: \(ids)")
         app.buttons["menu.agenda"].tap()
         XCTAssertTrue(Shell.waitForShell(app, timeout: 10))
         let shot = XCTAttachment(screenshot: app.screenshot())
