@@ -220,6 +220,7 @@ private struct ActsActivityForm: View {
             localErrors = [:]
             alertUnit = type == .deadline ? "DAYS" : "HOURS"
             if type == .deadline { dueEnabled = true }
+            if type == .task, lists.isEmpty { Task { await loadLists() } }
         }
         .onChange(of: matter) { _, value in if value != nil { consultation = nil } }
         .onChange(of: consultation) { _, value in if value != nil { matter = nil } }

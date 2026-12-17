@@ -13,11 +13,20 @@ struct ProfNotificationsScreen: View {
     @State private var draft = NotificationPreferences(nil)
     @State private var original = NotificationPreferences(nil)
     @State private var runner = ActionRunner()
+    /// As preferências carregadas já viraram o rascunho (na primeira carga ou num "Tentar novamente" depois de erro).
+    @State private var applied = false
 
     var body: some View {
         Group {
             if let loader {
-                OAsyncContent(loader) { _ in content }
+                OAsyncContent(loader) { value in
+                    content.onAppear {
+                        if !applied {
+                            apply(value)
+                            applied = true
+                        }
+                    }
+                }
             } else {
                 OLoadingView()
             }
@@ -39,7 +48,10 @@ struct ProfNotificationsScreen: View {
                 let l = Loader { try await service.preferences() }
                 loader = l
                 await l.load()
-                apply(l.value)
+                if let value = l.value {
+                    apply(value)
+                    applied = true
+                }
             }
         }
     }
