@@ -293,9 +293,9 @@ private struct ProfSessionRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: OSpace.md) {
-            IconView((info.userAgent ?? "").contains("iPhone") || (info.userAgent ?? "").hasPrefix("Orvya-iOS") ? .mobile : .desktop, size: 20)
+            IconView((info.userAgent ?? "").contains("iPhone") || (info.userAgent ?? "").hasPrefix("Orvya-iOS") ? .mobile : .desktop, size: 16)
                 .foregroundStyle(Color.oTextMuted)
-                .frame(width: 24)
+                .frame(width: 20)
                 .padding(.top, 2)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -305,7 +305,7 @@ private struct ProfSessionRow: View {
                 Text("\(info.ip ?? "IP desconhecido") · último acesso \(BR.relative(info.lastSeenAt))")
                     .font(.oCaption).foregroundStyle(Color.oTextMuted)
                 Text("Iniciada em \(BR.dateTime(info.createdAt, timeZone: timeZone))")
-                    .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             Spacer(minLength: 0)
             if !info.current {

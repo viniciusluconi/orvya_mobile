@@ -17,7 +17,7 @@ struct ProfileScreen: View {
             if OnboardingOabGate.pending(session) {
                 Button { showOab = true } label: {
                     HStack(spacing: OSpace.md) {
-                        IconTile(icon: .gavel, tone: .primary, size: 40)
+                        IconView(.gavel, size: 20).foregroundStyle(Color.oTextMuted)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Buscar meus processos pela OAB").font(.oHeadline).foregroundStyle(Color.oText)
                             Text("Informe sua OAB e o Orvya traz os processos em que você atua, já monitorados.")
@@ -31,7 +31,7 @@ struct ProfileScreen: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("profile.welcomeOab")
             }
-            Text("Conta").oOverlineText().padding(.top, OSpace.xs)
+            Text("Conta").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader).padding(.top, OSpace.xs)
             ORowGroup {
                 AcctNavLink("Identificação", subtitle: "Nome, apelido, foto, e-mail e celular", icon: .circleUser,
                             identifier: "profile.identification") { ProfIdentificationScreen() }
@@ -90,7 +90,7 @@ private struct ProfHeaderCard: View {
             AcctAvatar(name: me?.user.name ?? "", hasPhoto: me?.user.hasPhoto == true, size: 60)
             VStack(alignment: .leading, spacing: 4) {
                 Text(me?.user.displayName ?? "")
-                    .font(.oTitle3)
+                    .font(.oTitle)
                     .foregroundStyle(Color.oText)
                     .lineLimit(2)
                 Text(me?.user.email ?? "")
@@ -100,7 +100,7 @@ private struct ProfHeaderCard: View {
                     .truncationMode(.middle)
                 if let office = me?.tenant?.name {
                     HStack(spacing: 4) {
-                        IconView(.building, size: 13).foregroundStyle(Color.oTextMuted)
+                        IconView(.building, size: 12).foregroundStyle(Color.oTextMuted)
                         Text(office).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
                     }
                 }
@@ -116,8 +116,8 @@ private struct ProfHeaderCard: View {
     private var badges: some View {
         if let member = session.member {
             HStack(spacing: 6) {
-                OBadge(member.profile.label, tone: .neutral, style: .soft)
-                if member.isAdmin { OBadge("Admin", tone: .primary, style: .soft) }
+                OBadge(member.profile.label, tone: .neutral)
+                if member.isAdmin { OBadge("Admin", tone: .primary) }
             }
             .padding(.top, 2)
         }

@@ -41,7 +41,8 @@ struct AssistantUserBubble: View {
                 }
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
-                .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
             }
         }
         .accessibilityElement(children: .combine)
@@ -142,7 +143,7 @@ private struct AssistantAnswerHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            AssistantMark(size: 15)
+            AssistantMark(size: 16)
             Text("Assistente").font(.oCaptionMedium).foregroundStyle(Color.oText)
             if let createdAt {
                 Text(BR.time(createdAt, timeZone: timeZone)).font(.oCaption).monospacedDigit().foregroundStyle(Color.oTextMuted)
@@ -235,7 +236,7 @@ private struct AssistantAnswerFooter: View {
     }
 
     private func actionIcon(_ icon: OIcon) -> some View {
-        IconView(icon, size: 15)
+        IconView(icon, size: 16)
             .foregroundStyle(Color.oTextMuted)
             .frame(width: 36, height: 34)
             .contentShape(Rectangle())
@@ -256,7 +257,7 @@ private struct AssistantToolSteps: View {
                 withAnimation(.easeInOut(duration: 0.2)) { open.toggle() }
             } label: {
                 HStack(spacing: 6) {
-                    IconView(.checkCircle, size: 14)
+                    IconView(.checkCircle, size: 12)
                     Text(tools.count == 1 ? (tools[0].label ?? "Consulta ao Orvya") : "\(tools.count) consultas ao Orvya")
                         .font(.oFootnote)
                     IconView(.angleDown, size: 12)
@@ -325,7 +326,7 @@ private struct AssistantProgressCard: View {
             }
             .accessibilityLabel("Tempo da resposta")
             Button(action: stop) {
-                IconView(.stopCircle, size: 18)
+                IconView(.stopCircle, size: 16)
                     .foregroundStyle(Color.oTextMuted)
                     .frame(width: 34, height: 34)
                     .contentShape(Rectangle())
@@ -338,7 +339,7 @@ private struct AssistantProgressCard: View {
         .padding(.trailing, 4)
         .padding(.vertical, 4)
         .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("assistant.progress")
     }
@@ -388,7 +389,7 @@ private struct AssistantApprovalCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous)
-            .strokeBorder(approval.danger ? Color.oDanger.opacity(0.5) : Color.oCaptain.opacity(0.25), lineWidth: 1))
+            .strokeBorder(approval.danger ? Color.oDanger.opacity(0.5) : Color.oBorderSubtle, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("assistant.approval")
     }
@@ -428,7 +429,7 @@ private struct AssistantChangeRow: View {
             Text(row.label).font(.oFootnote).foregroundStyle(Color.oTextMuted)
             if let before = row.before, !before.isEmpty {
                 Text(before).font(.oFootnote).strikethrough().foregroundStyle(Color.oTextMuted)
-                IconView(.arrowRight, size: 11).foregroundStyle(Color.oTextMuted)
+                IconView(.arrowRight, size: 12).foregroundStyle(Color.oTextMuted)
             }
             Text(row.after ?? "—").font(.oFootnoteMedium).foregroundStyle(Color.oText)
         }
@@ -487,7 +488,7 @@ private struct AssistantActivityProposalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
-                IconTile(icon: AssistantIcons.proposal(proposal.type), tone: .captain, size: 34)
+                IconView(AssistantIcons.proposal(proposal.type), size: 16).foregroundStyle(Color.oTextMuted).padding(.top, 2)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(type?.label ?? "Atividade") para conferir")
                         .oOverlineText()
@@ -512,7 +513,7 @@ private struct AssistantActivityProposalCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("assistant.proposal")
     }
@@ -574,14 +575,14 @@ private struct AssistantDraftCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("assistant.draft")
     }
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            IconTile(icon: .fileSignature, tone: .captain, size: 34)
+            IconView(.fileSignature, size: 16).foregroundStyle(Color.oTextMuted).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
                 Text("Minuta para revisar").oOverlineText()
                 Text(proposal.title).font(.oSubheadlineMedium).foregroundStyle(Color.oText)

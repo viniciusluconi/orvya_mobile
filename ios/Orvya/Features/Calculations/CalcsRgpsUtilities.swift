@@ -21,19 +21,19 @@ struct CalcsRgpsUtilitiesScreen: View {
                         }
                         group("Calculadoras", footer: nil) {
                             tool("Soma de tempo", "Some e subtraia anos, meses e dias.", .plus, id: "soma") { CalcsTimeSumTool() }
-                            ODivider(inset: 52)
+                            ODivider(inset: 28)
                             tool("Conversor especial", "Converta tempo especial e comum.", .exchange, id: "conversor") { CalcsConverterTool() }
-                            ODivider(inset: 52)
+                            ODivider(inset: 28)
                             tool("Prescrição e intervalo", "Parcelas prescritas e dias entre datas.", .calendarCheck, id: "prescricao") { CalcsPrescriptionTool() }
                         }
                         group("Simuladores", footer: "Simulação aproximada: não substitui as calculadoras completas.") {
                             tool("Simulador TC", "Tempo de contribuição e carência.", .history, id: "simulador-tc") { CalcsTcSimulatorTool() }
-                            ODivider(inset: 52)
+                            ODivider(inset: 28)
                             tool("Simulador RMA", "Evolução da renda pelos reajustes.", .chartLine, id: "simulador-rma") { CalcsRmaSimulatorTool() }
                         }
                         group("Documentos", footer: nil) {
                             tool("Segmentador PDF", "Separe páginas de um PDF.", .filePdf, id: "segmentador") { CalcsPdfSplitterTool() }
-                            ODivider(inset: 52)
+                            ODivider(inset: 28)
                             tool("Extrator de padrões", "NB, CPF, datas e valores de um texto.", .highlighter, id: "extrator") { CalcsPatternExtractorTool() }
                         }
                     }
@@ -64,7 +64,7 @@ struct CalcsRgpsUtilitiesScreen: View {
             destination()
         } label: {
             OListRow(title, subtitle: subtitle) {
-                IconTile(icon: icon, tone: .neutral, size: 36)
+                IconView(icon).foregroundStyle(Color.oTextMuted)
             } trailing: {
                 OChevron()
             }
@@ -198,7 +198,7 @@ private struct CalcsSpecialItemCard: View {
             if let s = item.sourceURL, let url = URL(string: s) {
                 Link(destination: url) {
                     HStack(spacing: 4) {
-                        IconView(.externalLink, size: 13)
+                        IconView(.externalLink, size: 12)
                         Text(item.sourceName ?? "Fonte oficial")
                     }
                     .font(.oCaptionMedium)
@@ -247,7 +247,7 @@ private struct CalcsTimeSumTool: View {
                            autocapitalization: .never, identifier: "calculations.soma.expressao")
                     .onSubmit { calculate() }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(RgpsTime.formatDuration(live)).font(.inter(26, .bold, relativeTo: .title)).monospacedDigit().foregroundStyle(Color.oText)
+                    Text(RgpsTime.formatDuration(live)).font(.inter(24, .semibold, relativeTo: .title)).monospacedDigit().foregroundStyle(Color.oText)
                     Text(RgpsTime.formatDayCount(live)).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
                 }
                 .accessibilityElement(children: .combine)
@@ -289,7 +289,7 @@ private struct CalcsTimeSumTool: View {
                             Text("= \(h.result) · \(RgpsTime.formatDayCount(h.days))").font(.oCallout).monospacedDigit().foregroundStyle(Color.oText)
                         }
                         Spacer()
-                        OIconButton(.copy, label: "Copiar resultado", size: 16, tint: .oTextMuted) {
+                        OIconButton(.copy, label: "Copiar resultado", tint: .oTextMuted) {
                             UIPasteboard.general.string = "\(h.result) (\(RgpsTime.formatDayCount(h.days)))"
                             toasts.success("Resultado copiado.")
                         }
@@ -441,11 +441,8 @@ private struct CalcsPrescriptionTool: View {
 
     var body: some View {
         CalcsToolScaffold(title: "Prescrição e intervalo") {
-            Picker("Ferramenta", selection: $mode) {
-                Text("Intervalo").tag(0)
-                Text("Prescrição").tag(1)
-            }
-            .pickerStyle(.segmented)
+            OTabs(selection: $mode, tabs: [(0, "Intervalo"), (1, "Prescrição")])
+                .padding(.horizontal, -OSpace.page)
             Text("Não calcula valores, decadência nem prescrição do fundo de direito.").font(.oFootnote).foregroundStyle(Color.oTextMuted)
             if mode == 0 { interval } else { prescription }
         }
@@ -626,7 +623,7 @@ private struct CalcsTcPeriodCard: View {
             HStack(spacing: OSpace.sm) {
                 Button { withAnimation(.easeOut(duration: 0.2)) { expanded.toggle() } } label: {
                     HStack(spacing: OSpace.sm) {
-                        IconView(expanded ? .angleDown : .angleRight, size: 14).foregroundStyle(Color.oTextMuted)
+                        IconView(expanded ? .angleDown : .angleRight, size: 16).foregroundStyle(Color.oTextMuted)
                         Text(period.description.isEmpty ? "Período" : period.description).font(.oCalloutMedium).foregroundStyle(Color.oText)
                         Spacer()
                         if let summary { Text(summary).font(.oCaption).monospacedDigit().foregroundStyle(Color.oTextMuted) }
@@ -634,7 +631,7 @@ private struct CalcsTcPeriodCard: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                OIconButton(.trashAlt, label: "Remover período", size: 16, tint: .oDanger, action: onRemove)
+                OIconButton(.trashAlt, label: "Remover período", tint: .oTextMuted, action: onRemove)
             }
             if expanded {
                 CalcsAdaptiveRow {
@@ -697,7 +694,7 @@ private struct CalcsRmaSimulatorTool: View {
         case let .success(r)?:
             OSectionCard("Renda em \(CalcFormat.month(r.until))", icon: .chartLine) {
                 VStack(alignment: .leading, spacing: OSpace.sm) {
-                    Text(BR.money(r.rma)).font(.inter(24, .bold, relativeTo: .title2)).monospacedDigit().foregroundStyle(Color.oPrimaryText)
+                    Text(BR.money(r.rma)).font(.inter(24, .semibold, relativeTo: .title2)).monospacedDigit().foregroundStyle(Color.oText)
                     ForEach(r.rows, id: \.competencia) { row in
                         ODivider()
                         rmaRow(row)
@@ -768,7 +765,7 @@ private struct CalcsPdfSplitterTool: View {
                     .accessibilityIdentifier("calculations.segmentador.arquivo")
                 if let file {
                     HStack(spacing: OSpace.sm) {
-                        IconView(.filePdf, size: 18).foregroundStyle(Color.oDanger)
+                        IconView(.filePdf, size: 16).foregroundStyle(Color.oTextMuted)
                         Text(file.name).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         Text(BR.fileSize(file.size)).font(.oCaption).foregroundStyle(Color.oTextMuted)

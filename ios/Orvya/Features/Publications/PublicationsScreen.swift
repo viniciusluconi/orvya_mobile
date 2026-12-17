@@ -330,22 +330,26 @@ private struct PubListView: View {
                 OSearchField(text: $model.searchText, placeholder: "Pesquisar publicações", identifier: "publications.search") {
                     model.commitSearch()
                 }
-                if model.period != .all {
-                    HStack(spacing: OSpace.sm) {
-                        OChip(title: model.period.label, icon: .calendar, isSelected: true) { model.period = .all }
-                            .accessibilityLabel("Período: \(model.period.label). Toque para remover")
-                        Spacer()
+                HStack(spacing: OSpace.sm) {
+                    Menu {
+                        Picker("Período", selection: $model.period) {
+                            ForEach(PublicationPeriod.allCases, id: \.self) { Text($0.label).tag($0) }
+                        }
+                    } label: {
+                        PubMenuChipLabel(model.period == .all ? "Período" : model.period.label, icon: .calendar, isSelected: model.period != .all)
                     }
+                    .accessibilityLabel("Período: \(model.period.label)")
+                    .accessibilityIdentifier("publications.period")
+                    Spacer(minLength: 0)
                 }
                 if noPlan {
                     OBanner("A captura automática é dos planos pagos. A importação continua disponível.", tone: .primary)
                 }
             }
             .padding(.horizontal, OSpace.page)
-            .padding(.vertical, OSpace.md)
-            ODivider()
+            .padding(.top, OSpace.md)
+            .padding(.bottom, OSpace.xs)
         }
-        .background(Color.oBackground)
     }
 
     private var tabItems: [(value: PublicationStatus, title: String, count: Int?)] {
@@ -374,7 +378,7 @@ private struct PubListView: View {
     private var emptyOffice: some View {
         ScrollView {
             VStack(spacing: OSpace.md) {
-                IconView(.bullhorn, size: 26)
+                IconView(.bullhorn, size: 32)
                     .foregroundStyle(Color.oPrimary)
                     .frame(width: 60, height: 60)
                     .background(Circle().fill(Color.oPrimarySoft))
@@ -510,13 +514,6 @@ private struct PubListView: View {
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
-                Picker(selection: $model.period) {
-                    ForEach(PublicationPeriod.allCases, id: \.self) { Text($0.label).tag($0) }
-                } label: {
-                    pubLabel("Período", .calendar)
-                }
-                .pickerStyle(.menu)
-                Divider()
                 if model.canSelect, !readOnly, model.loader.items.isEmpty == false {
                     Button {
                         withAnimation { model.selecting.toggle() }
@@ -637,7 +634,7 @@ struct PubSelectMark: View {
         ZStack {
             Circle().fill(isOn ? Color.oPrimary : Color.oSurface)
             Circle().strokeBorder(isOn ? Color.oPrimary : Color.oBorder, lineWidth: 1.5)
-            if isOn { IconView(.check, size: 13).foregroundStyle(Color.oOnPrimary) }
+            if isOn { IconView(.check, size: 12).foregroundStyle(Color.oOnPrimary) }
         }
         .frame(width: 22, height: 22)
         .accessibilityHidden(true)
@@ -676,7 +673,7 @@ struct PubRow: View {
             if let onSuggested {
                 Button(action: onSuggested) {
                     HStack(spacing: 6) {
-                        IconView(.captain, size: 14)
+                        IconView(.captain, size: 12)
                         Text("Atividade sugerida").font(.oFootnoteMedium)
                     }
                     .foregroundStyle(Color.oCaptain)
@@ -701,10 +698,10 @@ struct PubRow: View {
             }
             Spacer(minLength: 0)
             if let t = triage, p.statusValue == .received {
-                OBadge(t.urgencyValue.label, tone: PubStyle.urgencyTone(t.urgencyValue), style: .soft)
+                OBadge(t.urgencyValue.label, tone: PubStyle.urgencyTone(t.urgencyValue))
             }
             if let s = p.statusValue, s != .received {
-                OBadge(s.label, tone: PubStyle.tone(s), style: .soft)
+                OBadge(s.label, tone: PubStyle.tone(s))
             }
         }
     }
@@ -729,7 +726,7 @@ struct PubRow: View {
                 ForEach(lines, id: \.self) { Text($0) }
             }
             .font(.oCaption)
-            .foregroundStyle(Color.oTextSubtle)
+            .foregroundStyle(Color.oTextMuted)
         }
     }
 

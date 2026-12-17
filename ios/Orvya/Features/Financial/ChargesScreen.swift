@@ -169,7 +169,19 @@ private struct FinChargesList: View {
     var body: some View {
         OPagedList(model.loader, emptyIcon: .handHoldingUsd, emptyTitle: "Nenhuma cobrança encontrada",
                    emptyMessage: "Não há cobranças neste período com os filtros escolhidos.") {
-            FinChargesHeader(model: model, accounts: accounts)
+            VStack(spacing: 0) {
+                if perms.canWrite {
+                    HStack {
+                        Spacer(minLength: 0)
+                        OButton("Adicionar", icon: .plus, size: .small) { creating = true }
+                            .accessibilityLabel("Adicionar cobrança")
+                            .accessibilityIdentifier("charges.add")
+                    }
+                    .padding(.horizontal, OSpace.page)
+                    .padding(.top, OSpace.sm)
+                }
+                FinChargesHeader(model: model, accounts: accounts)
+            }
         } row: { row in
             NavigationLink(value: AppRoute.charge(id: "\(model.accountId)|\(row.id)")) {
                 FinChargeRowView(row: row)
@@ -183,12 +195,6 @@ private struct FinChargesList: View {
             .contextMenu { rowMenu(row) }
         }
         .accessibilityIdentifier("charges.list")
-        .overlay(alignment: .bottomTrailing) {
-            if perms.canWrite {
-                OFloatingAddButton(label: "Adicionar cobrança") { creating = true }
-                    .accessibilityIdentifier("charges.add")
-            }
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { menu }
         }
@@ -324,7 +330,7 @@ private struct FinChargesHeader: View {
                              options: accounts.map { ($0.id, "\($0.name) · \(FinChargeLabels.provider($0.chargeProvider))") })
             } else if let account = accounts.first {
                 HStack(spacing: OSpace.sm) {
-                    IconView(.landmark, size: 15).foregroundStyle(Color.oTextMuted)
+                    IconView(.landmark, size: 16).foregroundStyle(Color.oTextMuted)
                     Text(account.name).font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                     OBadge(FinChargeLabels.provider(account.chargeProvider), tone: .primary, style: .outline)
                     if let env = account.chargeEnvironment, env != "PRODUCTION" {

@@ -224,7 +224,34 @@ enum PubStyle {
     }
 }
 
-/// Ícone do tipo de atividade num quadrado suave.
+/// Rótulo de `Menu` no desenho do `OChip` com a seta "˅" (ficha branca com contorno; azul claro quando há filtro).
+struct PubMenuChipLabel: View {
+    let title: String
+    var icon: OIcon?
+    var isSelected = false
+
+    init(_ title: String, icon: OIcon? = nil, isSelected: Bool = false) {
+        self.title = title
+        self.icon = icon
+        self.isSelected = isSelected
+    }
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon { IconView(icon, size: 12) }
+            Text(title).font(.oSubheadline).lineLimit(1)
+            IconView(.angleDown, size: 12)
+        }
+        .foregroundStyle(isSelected ? Color.oPrimaryText : Color.oText)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
+        .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSurface))
+        .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.6) : Color.oBorder, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}
+
+/// Ícone do tipo de atividade (solto, sem fundo).
 struct PubActivityTypeIcon: View {
     let type: ActivityType?
     var body: some View {

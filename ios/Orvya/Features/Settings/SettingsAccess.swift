@@ -16,7 +16,7 @@ struct CfgAccessScreen: View {
         VStack(spacing: 0) {
             if portal {
                 OTabs(selection: $section, tabs: [(0, "Usuários"), (1, "Clientes")])
-                    .background(Color.oBackground)
+                    .background(Color.oCanvas)
                     .accessibilityIdentifier("settings.access.section")
             }
             if portal && section == 1 {
@@ -25,6 +25,7 @@ struct CfgAccessScreen: View {
                 CfgMembersList(reload: reload)
             }
         }
+        .oScreenBackground()
         .navigationTitle("Acesso")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -64,15 +65,17 @@ private struct CfgMembersList: View {
 
     var body: some View {
         List {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                header
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .task(id: "\(query)|\(activeOnly)|\(reload)") {
             if members.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -110,7 +113,6 @@ private struct CfgMembersList: View {
                         tone: .warning)
             }
         }
-        .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.md)
     }
 
@@ -118,20 +120,20 @@ private struct CfgMembersList: View {
     private var rows: some View {
         switch members {
         case .idle, .loading:
-            OSkeletonList().listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList().listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
             OErrorState(error: error) { await load() }
-                .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .users, title: "Nenhum usuário encontrado")
-                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { m in
                 Button { if !readOnly { editing = m } } label: { CfgMemberRow(member: m, timeZone: session.acctTimeZone) }
                     .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .swipeActions(edge: .trailing) { trailingSwipe(m) }
                     .swipeActions(edge: .leading) {
@@ -231,7 +233,7 @@ private struct CfgMemberRow: View {
                     .font(.oFootnote).foregroundStyle(Color.oText)
                 if m.memberStatus == .invited, let exp = m.inviteExpiresAt {
                     Text(m.inviteExpired() ? "Convite expirado" : "Convite válido até \(BR.date(exp, timeZone: timeZone))")
-                        .font(.oCaption).foregroundStyle(m.inviteExpired() ? Color.oDanger : Color.oTextSubtle)
+                        .font(.oFootnote).foregroundStyle(m.inviteExpired() ? Color.oDanger : Color.oTextMuted)
                 }
             }
             Spacer(minLength: 0)
@@ -366,19 +368,18 @@ private struct CfgProfileInfoCard: View {
             Text(info.usage).font(.oFootnote).foregroundStyle(Color.oTextMuted).fixedSize(horizontal: false, vertical: true)
             ForEach(info.can, id: \.self) { item in
                 HStack(alignment: .top, spacing: 6) {
-                    IconView(.check, size: 14).foregroundStyle(Color.oSuccess).padding(.top, 2)
+                    IconView(.check, size: 12).foregroundStyle(Color.oSuccess).padding(.top, 2)
                     Text(item).font(.oFootnote).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
                 }
             }
             ForEach(info.cannot, id: \.self) { item in
                 HStack(alignment: .top, spacing: 6) {
-                    IconView(.times, size: 14).foregroundStyle(Color.oDanger).padding(.top, 2)
+                    IconView(.times, size: 12).foregroundStyle(Color.oDanger).padding(.top, 2)
                     Text(item).font(.oFootnote).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
-        .padding(OSpace.md)
-        .background(Color.oSubtle.opacity(0.6), in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+        .oCard(padding: OSpace.md)
     }
 }
 
@@ -400,20 +401,21 @@ private struct CfgPortalClientsList: View {
 
     var body: some View {
         List {
-            VStack(alignment: .leading, spacing: OSpace.sm) {
-                OSearchField(text: $query, placeholder: "Buscar cliente", identifier: "settings.clients.search")
-                AcctFootnote("Clientes do portal acompanham processos, documentos e faturas. Eles não ocupam vagas de usuário.")
+            Section {
+                VStack(alignment: .leading, spacing: OSpace.sm) {
+                    OSearchField(text: $query, placeholder: "Buscar cliente", identifier: "settings.clients.search")
+                    AcctFootnote("Clientes do portal acompanham processos, documentos e faturas. Eles não ocupam vagas de usuário.")
+                }
+                .padding(.vertical, OSpace.md)
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             }
-            .padding(.horizontal, OSpace.page)
-            .padding(.vertical, OSpace.md)
-            .listRowInsets(EdgeInsets())
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .task(id: "\(query)|\(reload)") {
             if clients.value != nil { try? await Task.sleep(nanoseconds: 300_000_000) }
@@ -432,20 +434,20 @@ private struct CfgPortalClientsList: View {
     private var rows: some View {
         switch clients {
         case .idle, .loading:
-            OSkeletonList().listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList().listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
             OErrorState(error: error) { await load() }
-                .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                .frame(minHeight: 320).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .addressBook, title: "Nenhum cliente no portal",
                             message: "Convide clientes para acompanharem processos, documentos e faturas pelo portal.")
-                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { c in
                 CfgClientRow(client: c, timeZone: session.acctTimeZone)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .swipeActions(edge: .trailing) {
                         if !readOnly {
@@ -514,7 +516,7 @@ private struct CfgClientRow: View {
                 Text(c.displayName).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(1)
                 Text(c.email).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 Text("Último acesso: \(c.lastLoginAt.map { BR.date($0, timeZone: timeZone) } ?? "—") · Convidado em \(BR.date(c.createdAt, timeZone: timeZone))")
-                    .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             Spacer(minLength: 0)
             OBadge(c.memberStatus?.label ?? c.status, tone: CfgMemberTone.of(c.memberStatus))

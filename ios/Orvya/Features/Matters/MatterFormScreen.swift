@@ -35,7 +35,7 @@ struct MatterFormScreen: View {
                 .navigationTitle("Editar processo")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
                 }
             }
             .task { await load() }
@@ -205,7 +205,7 @@ private struct MatterFormContent: View {
                 poleBlock(pole.value, label: pole.label)
             }
             HStack(alignment: .top, spacing: 6) {
-                IconView(.infoCircle, size: 14).foregroundStyle(Color.oTextMuted)
+                IconView(.infoCircle, size: 12).foregroundStyle(Color.oTextMuted)
                 Text("O título do processo é formado pelas partes: \(input.generatedTitle).")
                     .font(.oFootnote)
                     .foregroundStyle(Color.oTextMuted)
@@ -236,7 +236,7 @@ private struct MatterFormContent: View {
                 }
                 Button { addParty(pole) } label: {
                     HStack(spacing: 6) {
-                        IconView(.plus, size: 15)
+                        IconView(.plus, size: 16)
                         Text(pole == "ACTIVE" ? "Adicionar ao polo ativo" : pole == "PASSIVE" ? "Adicionar ao polo passivo" : "Adicionar terceiro")
                             .font(.oCalloutMedium)
                     }
@@ -532,7 +532,7 @@ private struct MatterPartyEditorCard: View {
                         Button(role: .destructive, action: onRemove) { Label("Remover parte", icon: .trashAlt) }
                     }
                 } label: {
-                    IconView(.ellipsisV, size: 18)
+                    IconView(.ellipsisV, size: 20)
                         .foregroundStyle(Color.oTextMuted)
                         .frame(width: 36, height: 44)
                         .contentShape(Rectangle())
@@ -553,7 +553,7 @@ private struct MatterPartyEditorCard: View {
             }
         }
         .padding(OSpace.md)
-        .background(Color.oSidebar, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
     }
 }

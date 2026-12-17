@@ -181,9 +181,11 @@ private struct MattersListView: View {
 
     private func styled<L: View>(_ list: L) -> some View {
         list
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(OSpace.md)
+            .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Color.oBackground)
+            .background(Color.oCanvas)
             .environment(\.defaultMinListRowHeight, 1)
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await loader.reload() }
@@ -192,20 +194,14 @@ private struct MattersListView: View {
 
     @ViewBuilder
     private var rows: some View {
-        headerRow
-            .modifier(MattersFixedRow())
-        if !chips.isEmpty {
-            chipsRow
-                .modifier(MattersFixedRow())
-        }
-        if loader.loadedOnce, !loader.items.isEmpty, let total = loader.total {
-            Text(countText(total))
-                .font(.oFootnote)
-                .foregroundStyle(Color.oTextMuted)
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.xs)
-                .accessibilityIdentifier("matters.count")
-                .modifier(MattersFixedRow())
+        // Cabeçalho (busca, filtros) na largura toda sobre o fundo cinza; as linhas num cartão branco.
+        Section {
+            headerRow
+                .modifier(MattersFixedRow(fullWidth: true))
+            if !chips.isEmpty {
+                chipsRow
+                    .modifier(MattersFixedRow(fullWidth: true))
+            }
         }
         stateRows
     }
@@ -213,7 +209,13 @@ private struct MattersListView: View {
     @ViewBuilder
     private var stateRows: some View {
         if !loader.loadedOnce && loader.isLoading {
-            OSkeletonList().modifier(MattersFixedRow())
+            Section {
+                OSkeletonList()
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.oSurface)
+                    .selectionDisabled()
+            }
         } else if let error = loader.error, loader.items.isEmpty {
             OErrorState(error: error) { await loader.reload() }
                 .frame(minHeight: 360)
@@ -223,8 +225,18 @@ private struct MattersListView: View {
                 .frame(minHeight: 360)
                 .modifier(MattersFixedRow())
         } else {
-            ForEach(loader.items) { item in
-                itemRow(item)
+            Section {
+                ForEach(loader.items) { item in
+                    itemRow(item)
+                }
+            } header: {
+                if loader.loadedOnce, let total = loader.total {
+                    Text(countText(total))
+                        .font(.oFootnote)
+                        .foregroundStyle(Color.oTextMuted)
+                        .textCase(nil)
+                        .accessibilityIdentifier("matters.count")
+                }
             }
             if loader.isLoadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }
@@ -256,9 +268,9 @@ private struct MattersListView: View {
     private func itemRow(_ item: MatterListItem) -> some View {
         rowLink(item)
             .tag(item.id)
-            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
+            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
             .listRowSeparatorTint(Color.oBorderSubtle)
-            .listRowBackground(Color.oBackground)
+            .listRowBackground(Color.oSurface)
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if canEdit(item) {
                     Button { Task { await toggleImportant(item) } } label: {
@@ -323,7 +335,7 @@ private struct MattersListView: View {
             HStack(spacing: OSpace.sm) {
                 statusMenu
                 OChip(title: model.filterCount > 0 ? "Filtros (\(model.filterCount))" : "Filtros", icon: .filter,
-                      isSelected: model.filterCount > 0) { showFilters = true }
+                      isSelected: model.filterCount > 0, showsChevron: true) { showFilters = true }
                     .accessibilityIdentifier("matters.filters")
                 Spacer(minLength: 0)
                 sortMenu
@@ -346,15 +358,7 @@ private struct MattersListView: View {
                 }
             }
         } label: {
-            HStack(spacing: 5) {
-                Text(statusLabel).font(.oFootnoteMedium)
-                IconView(.angleDown, size: 14)
-            }
-            .foregroundStyle(Color.oText)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(Capsule().fill(Color.oSubtle))
-            .contentShape(Capsule())
+            MattersMenuChipLabel(statusLabel)
         }
         .accessibilityLabel("Situação dos processos: \(statusLabel)")
         .accessibilityIdentifier("matters.status")
@@ -368,8 +372,8 @@ private struct MattersListView: View {
                 }
             }
         } label: {
-            IconView(.sortAlt, size: 18)
-                .foregroundStyle(Color.oTextMuted)
+            IconView(.sortAlt, size: 20)
+                .foregroundStyle(Color.oText)
                 .frame(width: 36, height: 32)
                 .contentShape(Rectangle())
         }
@@ -384,15 +388,16 @@ private struct MattersListView: View {
                     Button {
                         chip.clear()
                     } label: {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 5) {
                             Text(chip.label).lineLimit(1)
-                            IconView(.times, size: 12).foregroundStyle(Color.oTextMuted)
+                            IconView(.times, size: 12)
                         }
-                        .font(.oFootnoteMedium)
+                        .font(.oSubheadline)
                         .foregroundStyle(Color.oPrimaryText)
                         .padding(.horizontal, 12)
-                        .frame(minHeight: 30)
+                        .frame(minHeight: 32)
                         .background(Capsule().fill(Color.oPrimarySoft))
+                        .overlay(Capsule().strokeBorder(Color.oPrimary.opacity(0.6), lineWidth: 1))
                         .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -676,13 +681,17 @@ private struct MattersListView: View {
     }
 }
 
-/// Linha fixa da lista (cabeçalho, contagem, estados): sem separador e fora da seleção em lote.
+/// Linha fixa da lista (cabeçalho, estados): sobre o fundo cinza, sem separador e fora da seleção em lote. Com
+/// `fullWidth`, ocupa a largura toda (sem a margem dos cartões), como o cabeçalho da `OPagedList`.
 private struct MattersFixedRow: ViewModifier {
+    var fullWidth = false
+
     func body(content: Content) -> some View {
         content
+            .padding(.horizontal, fullWidth ? -OSpace.page : 0)
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
+            .listRowBackground(Color.clear)
             .selectionDisabled()
     }
 }
@@ -710,7 +719,7 @@ private struct MattersListRow: View {
                 MattersMonitorIcon(monitored: item.isMonitored, status: item.monitorStatus)
                 Spacer(minLength: 0)
                 if item.isImportant {
-                    IconView(.star, size: 15).foregroundStyle(Color.oGold).accessibilityLabel("Importante")
+                    IconView(.star, size: 16).foregroundStyle(Color.oGold).accessibilityLabel("Importante")
                 }
             }
             Text(item.title)
@@ -719,7 +728,7 @@ private struct MattersListRow: View {
                 .lineLimit(2)
             if !item.clientNames.isEmpty {
                 HStack(spacing: 5) {
-                    IconView(.user, size: 13)
+                    IconView(.user, size: 12)
                     Text(item.clientNames.joined(separator: ", ")).lineLimit(1)
                 }
                 .font(.oFootnote)
@@ -747,7 +756,7 @@ private struct MattersListRow: View {
                     Text(BR.date(last, timeZone: timeZone)).monospacedDigit()
                 }
                 .font(.oCaption)
-                .foregroundStyle(Color.oTextSubtle)
+                .foregroundStyle(Color.oTextMuted)
                 .accessibilityLabel("Último andamento em \(BR.date(last, timeZone: timeZone))")
             }
         }

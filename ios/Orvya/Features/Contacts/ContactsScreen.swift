@@ -172,15 +172,21 @@ private struct ContactsListContent: View {
 
     private var list: some View {
         List {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+            Section {
+                // Busca e filtros na largura toda, sobre o fundo cinza (fora dos cartões).
+                header
+                    .padding(.horizontal, -OSpace.page)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
             rows
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .environment(\.defaultMinListRowHeight, 1)
         .scrollDismissesKeyboard(.immediately)
         .refreshable { await loader.reload() }
@@ -190,27 +196,32 @@ private struct ContactsListContent: View {
     @ViewBuilder
     private var rows: some View {
         if !loader.loadedOnce && loader.isLoading {
-            OSkeletonList()
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+            Section {
+                OSkeletonList()
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.oSurface)
+            }
         } else if let error = loader.error, loader.items.isEmpty {
             OErrorState(error: error) { await loader.reload() }
                 .frame(minHeight: 320)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else if loader.items.isEmpty {
             OEmptyState(icon: .search, title: "Nenhum contato encontrado", message: "Tente outra pesquisa ou limpe os filtros.")
                 .frame(minHeight: 320)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else {
-            ForEach(loader.items) { c in
-                row(c)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .listRowBackground(selected.contains(c.id) ? Color.oPrimarySoft : Color.oBackground)
-                    .task { await loader.loadMoreIfNeeded(current: c) }
+            // Linhas num cartão branco arredondado, com divisórias finas.
+            Section {
+                ForEach(loader.items) { c in
+                    row(c)
+                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                        .listRowSeparatorTint(Color.oBorderSubtle)
+                        .listRowBackground(selected.contains(c.id) ? Color.oPrimarySoft : Color.oSurface)
+                        .task { await loader.loadMoreIfNeeded(current: c) }
+                }
             }
             footer
         }
@@ -221,7 +232,7 @@ private struct ContactsListContent: View {
         if loader.isLoadingMore {
             HStack { Spacer(); ProgressView(); Spacer() }
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else if loader.hasMore, loader.loadMoreError != nil {
             VStack(spacing: 6) {
                 Text("Não foi possível carregar mais contatos.").font(.oFootnote).foregroundStyle(Color.oTextMuted)
@@ -229,7 +240,7 @@ private struct ContactsListContent: View {
             }
             .frame(maxWidth: .infinity)
             .listRowSeparator(.hidden)
-            .listRowBackground(Color.oBackground)
+            .listRowBackground(Color.clear)
         }
     }
 
@@ -285,28 +296,33 @@ private struct ContactsListContent: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: OSpace.sm) {
-                OSearchField(text: $query, placeholder: "Buscar contatos", identifier: "contacts.search")
-                Button { showFilters = true } label: {
-                    IconView(.filter, size: 18)
-                        .foregroundStyle(hasPanelFilters ? Color.oPrimaryText : Color.oText)
-                        .frame(width: 40, height: 40)
-                        .background(hasPanelFilters ? Color.oPrimarySoft : Color.oSubtle,
-                                    in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Filtros dos contatos")
-                .accessibilityIdentifier("contacts.filters")
-            }
-            .padding(.horizontal, OSpace.page)
-            .padding(.top, OSpace.sm)
-            OChips(selection: Binding(get: { currentProfile }, set: { store.filters.isClient = $0.filter }),
-                   options: ContactsProfileFilter.allCases.map { ($0, $0.title) })
+            OSearchField(text: $query, placeholder: "Buscar contatos", identifier: "contacts.search")
+                .padding(.horizontal, OSpace.page)
+                .padding(.top, OSpace.sm)
+            chipsRow
             if store.filters.isFiltering || selecting {
                 countLine
             }
         }
         .padding(.bottom, OSpace.xs)
+    }
+
+    /// Perfil (Todos, Clientes, Contatos) e a ficha "Filtros" com a seta, que abre o painel de filtros.
+    private var chipsRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                ForEach(ContactsProfileFilter.allCases, id: \.self) { profile in
+                    OChip(title: profile.title, isSelected: profile == currentProfile) {
+                        store.filters.isClient = profile.filter
+                    }
+                }
+                OChip(title: "Filtros", icon: .filter, isSelected: hasPanelFilters, showsChevron: true) { showFilters = true }
+                    .accessibilityLabel("Filtros dos contatos")
+                    .accessibilityIdentifier("contacts.filters")
+            }
+            .padding(.horizontal, OSpace.page)
+            .padding(.vertical, OSpace.sm)
+        }
     }
 
     private var countLine: some View {
@@ -381,7 +397,8 @@ private struct ContactsListContent: View {
                     .disabled(selectingAll || batchRunning)
                     .accessibilityIdentifier("contacts.batch.all")
                 Spacer(minLength: 0)
-                OButton("Cancelar", variant: .cancel, size: .small) { endSelection() }
+                OButton("Concluir", variant: .cancel, size: .small) { endSelection() }
+                    .accessibilityIdentifier("contacts.batch.done")
                 Menu {
                     Button { Task { await runBatch(.setClient) } } label: { Label("Definir como clientes", icon: .userCheck) }
                     Button { Task { await runBatch(.setContact) } } label: { Label("Definir como contatos", icon: .user) }
@@ -516,7 +533,7 @@ private struct ContactsListRow: View {
             }
             Spacer(minLength: 0)
             if (contact.notificationsCount ?? 0) > 0 {
-                IconView(.bell, size: 15).foregroundStyle(Color.oPrimaryText).accessibilityLabel("Com notificação")
+                IconView(.bell, size: 16).foregroundStyle(Color.oTextMuted).accessibilityLabel("Com notificação")
             }
         }
         .padding(.vertical, OSpace.md)
@@ -525,7 +542,7 @@ private struct ContactsListRow: View {
     }
 
     private var kindBadge: some View {
-        IconView(contact.isPerson ? .user : .building, size: 10)
+        IconView(contact.isPerson ? .user : .building, size: 12)
             .foregroundStyle(Color.oTextMuted)
             .frame(width: 18, height: 18)
             .background(Circle().fill(Color.oSurface))
@@ -577,7 +594,7 @@ private struct ContactsFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -593,7 +610,7 @@ private struct ContactsFiltersSheet: View {
                     .accessibilityIdentifier("contacts.filters.apply")
                 }
                 .padding(OSpace.page)
-                .background(Color.oBackground)
+                .background(Color.oCanvas)
             }
             .onAppear { draft = filters }
         }

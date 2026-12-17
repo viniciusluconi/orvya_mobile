@@ -294,7 +294,8 @@ extension ContactsUI {
                     .foregroundStyle(Color.oPrimaryText)
                     .padding(.horizontal, 12)
                     .frame(minHeight: 44)
-                    .background(Color.oPrimarySoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -365,6 +366,50 @@ extension ContactsUI {
             } catch {
                 if state.value == nil { state = .failed(error) }
             }
+        }
+    }
+
+    /// Ação rápida dos cabeçalhos de detalhe (ligar, e-mail, WhatsApp...): círculo branco de 44 pt com contorno fino,
+    /// ícone no centro e o rótulo embaixo. Abre `url` quando houver; senão, executa `action`.
+    struct CircleAction: View {
+        let title: String
+        let icon: OIcon
+        var url: URL?
+        var action: (() -> Void)?
+
+        init(_ title: String, icon: OIcon, url: URL? = nil, action: (() -> Void)? = nil) {
+            self.title = title
+            self.icon = icon
+            self.url = url
+            self.action = action
+        }
+
+        var body: some View {
+            Group {
+                if let url {
+                    Link(destination: url) { label }
+                } else {
+                    Button { action?() } label: { label }
+                        .buttonStyle(.plain)
+                }
+            }
+            .accessibilityLabel(title)
+        }
+
+        private var label: some View {
+            VStack(spacing: 6) {
+                IconView(icon, size: 20)
+                    .foregroundStyle(Color.oText)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.oSurface))
+                    .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+                Text(title)
+                    .font(.oCaption)
+                    .foregroundStyle(Color.oText)
+                    .lineLimit(1)
+            }
+            .frame(minWidth: 64)
+            .contentShape(Rectangle())
         }
     }
 

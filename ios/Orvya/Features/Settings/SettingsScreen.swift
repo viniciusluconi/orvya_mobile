@@ -32,7 +32,7 @@ struct SettingsScreen: View {
 
     private var officeGroup: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            Text("Escritório").oOverlineText()
+            Text("Escritório").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader)
             ORowGroup {
                 AcctNavLink("Escritório", subtitle: "Dados, logotipo e zona de perigo", icon: .building, identifier: "settings.office") {
                     CfgOfficeScreen()
@@ -56,7 +56,7 @@ struct SettingsScreen: View {
 
     private var organizationGroup: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            Text("Organização").oOverlineText()
+            Text("Organização").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader)
             ORowGroup {
                 AcctNavLink("Etiquetas", subtitle: "Para contatos, processos e atendimentos", icon: .tag, identifier: "settings.tags") {
                     CfgTagsScreen()
@@ -86,7 +86,7 @@ struct SettingsScreen: View {
 
     private var integrationsGroup: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            Text("Integrações").oOverlineText()
+            Text("Integrações").font(.oFootnote).foregroundStyle(Color.oTextMuted).accessibilityAddTraits(.isHeader)
             ORowGroup {
                 AcctNavLink("Integrações", subtitle: "ODSign, cobranças e agenda no calendário", icon: .plug, identifier: "settings.integrations") {
                     CfgIntegrationsScreen()

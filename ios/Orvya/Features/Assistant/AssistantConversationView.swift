@@ -195,8 +195,8 @@ private struct AssistantMessagesList: View {
 
 // MARK: - Conversa nova
 
-/// Conversa nova, como a do web: a marca e "Como posso ajudar?" no alto, os créditos do mês, as sugestões ("Sugerido") e
-/// os blocos das habilidades principais.
+/// Conversa nova, como a do app de referência: a saudação grande à esquerda ("Olá, Fulano. Como posso ajudar?"), os
+/// créditos do mês e, embaixo, as sugestões ("Sugerido") em lista, cada uma com a seta.
 struct AssistantWelcome: View {
     let model: AssistantChatModel
     @Environment(SessionStore.self) private var session
@@ -205,35 +205,40 @@ struct AssistantWelcome: View {
         session.me?.user.displayName.split(separator: " ").first.map(String.init)
     }
 
+    private var greeting: String {
+        if let firstName { return "Olá, \(firstName).\nComo posso ajudar?" }
+        return "Olá.\nComo posso ajudar?"
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: OSpace.xl) {
-            VStack(spacing: OSpace.md) {
-                AssistantHeroMark(size: 60)
-                Text("Como posso ajudar\(firstName.map { ", \($0)" } ?? "")?")
-                    .font(.oTitle)
+        VStack(alignment: .leading, spacing: OSpace.xxl) {
+            VStack(alignment: .leading, spacing: OSpace.md) {
+                Text(greeting)
+                    .font(.inter(24, .regular, relativeTo: .title))
                     .foregroundStyle(Color.oText)
-                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-                Text(model.skill?.description ?? "Pergunte sobre processos, prazos, publicações e clientes, calcule prazos ou peça uma minuta. Cite itens do Orvya com @.")
-                    .font(.oSubheadline)
-                    .foregroundStyle(Color.oTextMuted)
-                    .multilineTextAlignment(.center)
+                if let description = model.skill?.description.nilIfBlank {
+                    Text(description)
+                        .font(.oSubheadline)
+                        .foregroundStyle(Color.oTextMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let credits = model.status?.credits, credits.total > 0 {
                     AssistantCreditsBadge(credits: credits)
                 }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.top, OSpace.xxl)
             if model.access.canChat {
                 AssistantSuggestions(model: model)
-                AssistantTiles(model: model)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .oReadableWidth()
     }
 }
 
-/// "Sugerido": perguntas prontas conforme o item citado (processo ou contato) ou as habilidades gerais.
+/// "Sugerido": perguntas prontas conforme o item citado (processo ou contato) ou as habilidades gerais, em lista com a
+/// seta à esquerda; por último, "Ver todas as habilidades".
 private struct AssistantSuggestions: View {
     let model: AssistantChatModel
 
@@ -267,92 +272,49 @@ private struct AssistantSuggestions: View {
 
     var body: some View {
         let items = prompts
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: OSpace.xs) {
-                HStack(spacing: 6) {
-                    IconView(.lightbulb, size: 14)
-                    Text("Sugerido").font(.oFootnoteMedium)
-                }
-                .foregroundStyle(Color.oTextMuted)
-                .padding(.bottom, OSpace.xs)
+        if !items.isEmpty || !model.skills.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Sugerido")
+                    .font(.oFootnote)
+                    .foregroundStyle(Color.oTextMuted)
+                    .padding(.bottom, OSpace.xs)
+                    .accessibilityAddTraits(.isHeader)
                 ForEach(items) { prompt in
-                    Button { model.run(prompt) } label: {
-                        HStack(spacing: OSpace.sm) {
-                            IconView(prompt.icon, size: 14).foregroundStyle(Color.oCaptain)
-                            Text(prompt.label).font(.oCallout).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
-                        }
-                        .padding(.horizontal, OSpace.md)
-                        .frame(minHeight: 44)
-                        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(model.streaming)
-                    .accessibilityIdentifier("assistant.suggestion")
+                    AssistantSuggestionRow(icon: prompt.icon, label: prompt.label, muted: false) { model.run(prompt) }
+                        .disabled(model.streaming)
+                        .accessibilityIdentifier("assistant.suggestion")
+                }
+                if !model.skills.isEmpty {
+                    AssistantSuggestionRow(icon: .sparkles, label: "Ver todas as habilidades", muted: true) { model.showSkills = true }
+                        .accessibilityIdentifier("assistant.skills.all")
                 }
             }
         }
     }
 }
 
-/// Blocos de ação da conversa nova (Resumir, Redigir, Calcular prazo, Panorama do cliente) e "Ver todas as habilidades".
-private struct AssistantTiles: View {
-    let model: AssistantChatModel
-
-    private static let tiles: [(id: String, label: String, icon: OIcon)] = [
-        ("resumo", "Resumir", .fileAlt),
-        ("minuta", "Redigir", .penToSquare),
-        ("prazo", "Calcular prazo", .calculator),
-        ("cliente", "Panorama do cliente", .user),
-    ]
-
-    private var available: [(skill: CaptainSkill, label: String, icon: OIcon)] {
-        Self.tiles.compactMap { tile in
-            model.findSkill(tile.id).map { (skill: $0, label: tile.label, icon: tile.icon) }
-        }
-    }
-
-    var body: some View {
-        let items = available
-        if !model.skills.isEmpty {
-            VStack(alignment: .leading, spacing: OSpace.sm) {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: OSpace.sm), GridItem(.flexible(), spacing: OSpace.sm)], spacing: OSpace.sm) {
-                    ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                        AssistantTileButton(label: item.label, icon: item.icon) { model.choose(item.skill) }
-                    }
-                }
-                OButton("Ver todas as habilidades", icon: .sparkles, variant: .ghost, size: .small) { model.showSkills = true }
-                    .accessibilityIdentifier("assistant.skills.all")
-            }
-        }
-    }
-}
-
-private struct AssistantTileButton: View {
-    let label: String
+/// Uma sugestão: a seta no azul do Assistente e o texto numa linha só, sem caixa em volta.
+private struct AssistantSuggestionRow: View {
     let icon: OIcon
+    let label: String
+    let muted: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: OSpace.sm) {
-                IconView(icon, size: 18).foregroundStyle(Color.oCaptain)
+            HStack(spacing: OSpace.sm) {
+                IconView(icon, size: 16).foregroundStyle(muted ? Color.oTextMuted : Color.oCaptain)
                 Text(label)
-                    .font(.oSubheadlineMedium)
-                    .foregroundStyle(Color.oText)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(2)
+                    .font(.oCallout)
+                    .foregroundStyle(muted ? Color.oTextMuted : Color.oText)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
             }
-            .padding(OSpace.md)
-            .frame(maxWidth: .infinity, minHeight: 78, alignment: .topLeading)
-            .background(Color.oCaptainSoft, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.18), lineWidth: 1))
+            .frame(minHeight: 36)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("assistant.tile")
     }
 }
 

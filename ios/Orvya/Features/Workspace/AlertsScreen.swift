@@ -337,13 +337,13 @@ private struct AlertsListView: View {
         VStack(spacing: 0) {
             OTabs(selection: tabBinding, tabs: tabs)
                 .accessibilityIdentifier("alerts.tabs")
-            HStack(spacing: OSpace.md) {
-                Picker("Filtrar por leitura", selection: readBinding) {
-                    Text("Não lidas").tag(true)
-                    Text("Lidas").tag(false)
+            HStack(spacing: OSpace.sm) {
+                HStack(spacing: OSpace.sm) {
+                    OChip(title: "Não lidas", isSelected: model.unreadOnly) { readBinding.wrappedValue = true }
+                    OChip(title: "Lidas", isSelected: !model.unreadOnly) { readBinding.wrappedValue = false }
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Filtrar por leitura")
                 .accessibilityIdentifier("alerts.readFilter")
                 Spacer(minLength: 0)
                 OButton(model.unreadOnly ? "Marcar todas como lidas" : "Marcar todas como não lidas",
@@ -356,9 +356,8 @@ private struct AlertsListView: View {
             }
             .padding(.horizontal, OSpace.page)
             .padding(.vertical, OSpace.sm)
-            ODivider()
         }
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .confirmationDialog(model.unreadOnly ? "Marcar todas as notificações desta aba como lidas?" : "Marcar todas as notificações desta aba como não lidas?",
                             isPresented: $confirmMarkAll, titleVisibility: .visible) {
             Button(model.unreadOnly ? "Marcar todas como lidas" : "Marcar todas como não lidas") {
@@ -379,17 +378,17 @@ private struct AlertsListView: View {
                 OSkeletonList()
                     .listRowInsets(EdgeInsets())
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
             } else if let error = loader.error, loader.items.isEmpty {
                 OErrorState(error: error) { await model.reload() }
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             } else if loader.items.isEmpty && loader.loadedOnce {
                 OEmptyState(icon: .bellSlash, title: emptyTitle)
                     .frame(minHeight: 360)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             } else {
                 ForEach(dayGroups(loader.items), id: \.title) { group in
                     Section {
@@ -398,7 +397,7 @@ private struct AlertsListView: View {
                         }
                     } header: {
                         Text(group.title)
-                            .font(.oCaption)
+                            .font(.oFootnote)
                             .foregroundStyle(Color.oTextMuted)
                             .textCase(nil)
                             .accessibilityAddTraits(.isHeader)
@@ -407,20 +406,21 @@ private struct AlertsListView: View {
                 if loader.isLoadingMore {
                     HStack { Spacer(); ProgressView(); Spacer() }
                         .listRowSeparator(.hidden)
-                        .listRowBackground(Color.oBackground)
+                        .listRowBackground(Color.clear)
                 } else if loader.hasMore, loader.loadMoreError != nil {
                     OButton("Tentar novamente", variant: .ghost, size: .small) {
                         Task { await loader.loadMore() }
                     }
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .environment(\.defaultMinListRowHeight, 1)
         .refreshable { await model.reload() }
         .accessibilityIdentifier("alerts.list")
@@ -448,9 +448,9 @@ private struct AlertsListView: View {
             onSuggestion: { suggestion in openSuggestion(alert, suggestion) },
             onVote: { suggestion, up in Task { await model.vote(alert, suggestion, up: up, toasts: toasts) } }
         )
-        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.sm))
+        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.xs))
         .listRowSeparatorTint(Color.oBorderSubtle)
-        .listRowBackground(model.selection.contains(alert.id) ? Color.oPrimarySoft : Color.oBackground)
+        .listRowBackground(model.selection.contains(alert.id) ? Color.oPrimarySoft : Color.oSurface)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 Task { await model.setRead(alert, alert.isUnread, toasts: toasts) }
@@ -704,18 +704,18 @@ private struct AlertsRow: View {
                 AlertsSelectionMark(isSelected: isSelected)
             }
             IconView(Self.icon(alert.categoryValue), size: 16)
-                .foregroundStyle(alert.isUnread ? Color.oPrimaryText : Color.oTextMuted)
+                .foregroundStyle(alert.isUnread ? Color.oText : Color.oTextMuted)
                 .frame(width: 16, height: 22)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
                     Text(AlertItem.formatText(alert.title))
-                        .font(alert.isUnread ? .oCalloutMedium : .oCallout)
+                        .font(alert.isUnread ? .oHeadline : .oCallout)
                         .foregroundStyle(Color.oText)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: OSpace.xs)
                     Text(timeLabel)
-                        .font(.oCaption)
+                        .font(.oFootnote)
                         .monospacedDigit()
                         .foregroundStyle(Color.oTextMuted)
                 }

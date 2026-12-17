@@ -381,7 +381,7 @@ private struct CalcsHomeHeader: View {
             OChips(selection: $model.filter, options: model.filterOptions)
             if model.filtering, let total = model.loader.total {
                 HStack(spacing: 6) {
-                    IconView(.listUl, size: 14)
+                    IconView(.listUl, size: 12)
                     Text("\(total) de \(model.grandTotal ?? total) cálculos")
                 }
                 .font(.oFootnote)
@@ -389,7 +389,6 @@ private struct CalcsHomeHeader: View {
                 .padding(.horizontal, OSpace.page)
                 .padding(.bottom, OSpace.sm)
             }
-            ODivider()
         }
     }
 
@@ -446,8 +445,6 @@ private struct CalcsCalculatorCardLabel: View {
             HStack(alignment: .top) {
                 IconView(icon, size: 20)
                     .foregroundStyle(Color.oTextMuted)
-                    .frame(width: 40, height: 40)
-                    .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
                 Spacer(minLength: 0)
                 if unavailable { OBadge("Indisponível", tone: .warning) }
             }

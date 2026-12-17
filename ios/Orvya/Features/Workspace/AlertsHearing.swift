@@ -23,7 +23,7 @@ struct AlertsHearingChip: View {
         HStack(spacing: 0) {
             Button(action: onOpen) {
                 HStack(spacing: 6) {
-                    IconView(.calendarCheck, size: 14)
+                    IconView(.calendarCheck, size: 12)
                     Text(suggestion.summary)
                         .font(.oFootnoteMedium)
                         .lineLimit(2)
@@ -43,7 +43,7 @@ struct AlertsHearingChip: View {
             voteButton(up: true)
             voteButton(up: false)
         }
-        .background(Capsule().fill(Color.oPrimarySoft.opacity(0.5)))
+        .background(Capsule().fill(Color.oSurface))
         .overlay(
             Capsule().strokeBorder(Color.oPrimary.opacity(0.55),
                                    style: StrokeStyle(lineWidth: 1, dash: suggestion.isLowConfidence ? [4, 3] : []))
@@ -56,7 +56,7 @@ struct AlertsHearingChip: View {
         return Button {
             onVote(up)
         } label: {
-            IconView(up ? .thumbsUp : .thumbsDown, size: 14)
+            IconView(up ? .thumbsUp : .thumbsDown, size: 12)
                 .foregroundStyle(selected ? Color.oPrimaryText : Color.oTextMuted)
                 .frame(width: 30, height: 34)
                 .background {
@@ -116,11 +116,15 @@ struct AlertsHearingReviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: OSpace.lg) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(suggestion.eventLabel).font(.oHeadline).foregroundStyle(Color.oText)
+                        Text(suggestion.eventLabel)
+                            .font(.oTitle)
+                            .foregroundStyle(Color.oText)
+                            .fixedSize(horizontal: false, vertical: true)
                         if let matter = alert.matter {
                             Text(matter.title).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
                         }
                     }
+                    .oCard()
                     details
                     if let excerpt = suggestion.excerpt?.nilIfBlank {
                         OSectionCard("Andamento", icon: .fileAlt) {
@@ -153,7 +157,7 @@ struct AlertsHearingReviewSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
+                    OCloseButton { dismiss() }
                         .disabled(saving)
                         .accessibilityIdentifier("alerts.suggestion.close")
                 }
@@ -205,7 +209,6 @@ struct AlertsHearingReviewSheet: View {
 
     private var footer: some View {
         VStack(spacing: 0) {
-            ODivider()
             OButton(isCancel ? "Confirmar cancelamento" : "Revisar atividade",
                     icon: isCancel ? .timesCircle : .calendarCheck,
                     variant: isCancel ? .danger : .primary,
@@ -217,7 +220,7 @@ struct AlertsHearingReviewSheet: View {
             .padding(OSpace.page)
             .accessibilityIdentifier("alerts.suggestion.confirm")
         }
-        .background(Color.oBackground)
+        .background(Color.oCanvas.ignoresSafeArea(edges: .bottom))
     }
 
     private func apply() async {

@@ -29,14 +29,18 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 
 ## Interface (redesenho 1.1, dezembro de 2026)
 
-A interface foi refeita do zero para lembrar o app web (`frontend/apps/web` do repositório `orvya`): os mesmos itens de
-menu, componentes, botões e cores (tokens de `frontend/packages/tokens/tokens.json`, primária #006ED5), a fonte Inter e
-os ícones do web (Lucide e marcas, gerados de `frontend/packages/ui/src/icon-paths.ts` por `ios/scripts/icons.py`). A
-navegação é por menu lateral que desliza da esquerda, como no app do Claude, sem barra de abas: Início, Assistente,
-Assinatura digital, Agenda, Atividades, Contatos, Atendimentos, Processos, Financeiro, Cobranças, Cálculos, Documentos,
-Publicações, Monitor de buscas, Relatórios e Configurações, conforme o plano e as permissões; a conta fica no rodapé do
-menu. Seguem valendo: nada é vendido no app (sem plano nem créditos), exclusão de conta em Meu perfil, sem cadastro de
-escritório e entrada com e-mail, Google e Apple. O Super Admin não faz parte do app.
+A interface foi refeita do zero com as cores, os ícones e os tamanhos do app web (`frontend/apps/web` e
+`frontend/packages/tokens/tokens.json` do repositório `orvya`: primária #2781F6, texto #333333, grafite #666666, linhas
+#CCCCCC, fonte Inter, ícones Lucide com traço 1,6 na escala 12/16/20, gerados de `frontend/packages/ui/src/icon-paths.ts`
+por `ios/scripts/icons.py`) e a forma de app nativo: fundo cinza com o conteúdo em cartões brancos arredondados, botões
+redondos no topo, "<" para voltar e "x" para fechar (sem botões "Fechar"). A navegação é por menu lateral que desliza da
+esquerda, como no app do Claude, sem barra de abas: a conta e o escritório no topo e os itens do web (Início, Assinatura
+digital, Agenda, Atividades, Contatos, Atendimentos, Processos, Financeiro, Cobranças, Cálculos, Documentos,
+Publicações, Monitor de buscas, Relatórios e Configurações), conforme o plano e as permissões. No topo das seções:
+pesquisa, sino e "Adicionar". O Assistente fica numa cápsula no rodapé das telas e abre em tela cheia. O Início mostra
+os três cards do web: Compromissos, Processos e Assinatura digital. Seguem valendo: nada é vendido no app (sem plano nem
+créditos), exclusão de conta em Meu perfil, sem cadastro de escritório e entrada com e-mail, Google e Apple. O Super
+Admin não faz parte do app.
 
 ## Sessão e segurança
 

@@ -275,19 +275,21 @@ private struct CalcsMultiSelectSheet: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.oSurface)
+                .listRowSeparatorTint(Color.oBorderSubtle)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
-            .listStyle(.plain)
-            .oScreenBackground()
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Limpar") { selection = [] }.disabled(selection.isEmpty)
+                    OCloseButton { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("OK") { dismiss() }.font(.inter(16, .semibold))
+                    Button("Limpar") { selection = [] }.disabled(selection.isEmpty)
                 }
             }
         }
@@ -391,7 +393,31 @@ struct CalcsBottomBar<Content: View>: View {
                 .padding(.vertical, OSpace.md)
                 .oReadableWidth(640)
         }
-        .background(Color.oBackground.ignoresSafeArea(edges: .bottom))
+        .background(Color.oSurface.ignoresSafeArea(edges: .bottom))
+    }
+}
+
+/// Ação rápida dos detalhes: ícone num círculo de 44 pt com contorno fino e o rótulo embaixo.
+struct CalcsQuickAction: View {
+    let title: String
+    let icon: OIcon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                IconView(icon, size: 20)
+                    .foregroundStyle(Color.oText)
+                    .frame(width: 44, height: 44)
+                    .background(Circle().fill(Color.oSurface))
+                    .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+                Text(title).font(.oCaption).foregroundStyle(Color.oText).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(minWidth: 64)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
     }
 }
 
@@ -405,21 +431,23 @@ struct CalcsShareSheet: View {
             List(urls, id: \.self) { url in
                 ShareLink(item: url) {
                     HStack(spacing: OSpace.md) {
-                        IconView(url.pathExtension.lowercased() == "zip" ? .fileZipper : .filePdf, size: 18).foregroundStyle(Color.oTextMuted)
+                        IconView(url.pathExtension.lowercased() == "zip" ? .fileZipper : .filePdf, size: 16).foregroundStyle(Color.oTextMuted)
                         Text(url.lastPathComponent).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1).truncationMode(.middle)
                         Spacer()
                         IconView(.shareAlt, size: 16).foregroundStyle(Color.oPrimary)
                     }
                     .frame(minHeight: 44)
                 }
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.oSurface)
+                .listRowSeparatorTint(Color.oBorderSubtle)
             }
-            .listStyle(.plain)
-            .oScreenBackground()
+            .listStyle(.insetGrouped)
+            .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
             .navigationTitle(urls.count == 1 ? "Arquivo pronto" : "\(urls.count) arquivos")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("OK") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
         }
         .presentationDetents([.medium, .large])

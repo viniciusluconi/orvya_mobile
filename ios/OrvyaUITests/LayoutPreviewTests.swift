@@ -78,8 +78,7 @@ final class LayoutPreviewTests: XCTestCase {
             shot(app, "\(prefix)-32-notificacoes")
             Shell.closeSheets(app)
         }
-        let search = app.buttons["menu.search"].firstMatch
-        Shell.openMenu(app)
+        let search = app.buttons["shell.search"].firstMatch
         if search.waitForExistence(timeout: 5) {
             search.tap()
             sleep(2)

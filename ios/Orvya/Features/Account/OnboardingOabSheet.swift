@@ -63,8 +63,7 @@ struct OnboardingOabSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }
-                        .foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                         .disabled(busy != nil)
                 }
             }
@@ -79,7 +78,7 @@ struct OnboardingOabSheet: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: OSpace.md) {
-            IconTile(icon: .gavel, tone: .primary, size: 52)
+            IconView(.gavel, size: 32).foregroundStyle(Color.oTextMuted)
             Text("Que bom ter você no Orvya!").font(.oTitle).foregroundStyle(Color.oText)
             Text("Informe sua OAB e nós trazemos os processos em que você atua, já com o monitoramento.")
                 .font(.oCallout).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)

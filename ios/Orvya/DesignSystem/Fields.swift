@@ -22,9 +22,9 @@ struct OFieldFrame<Content: View>: View {
                 }
             }
             content()
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 40)
+                .background(Color.oBackground, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: ORadius.control, style: .continuous)
                         .strokeBorder(borderColor, lineWidth: isFocused || error != nil ? 1.5 : 1)
@@ -137,7 +137,7 @@ struct OSecureField: View {
                 .accessibilityLabel(label ?? placeholder)
                 .accessibilityIdentifier(identifier ?? "")
                 Button { reveal.toggle() } label: {
-                    IconView(reveal ? .eyeSlash : .eye, size: 17).foregroundStyle(Color.oTextMuted)
+                    IconView(reveal ? .eyeSlash : .eye, size: 16).foregroundStyle(Color.oTextMuted)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(reveal ? "Ocultar senha" : "Mostrar senha")
@@ -215,7 +215,7 @@ struct OSelectField<Value: Hashable>: View {
                     Spacer(minLength: 4)
                     IconView(.angleDown, size: 16).foregroundStyle(Color.oTextMuted)
                 }
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 40)
                 .contentShape(Rectangle())
             }
             .accessibilityLabel(label ?? placeholder)
@@ -426,7 +426,7 @@ struct OCheckbox: View {
                         .fill(isOn ? Color.oPrimary : Color.oSurface)
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
                         .strokeBorder(isOn ? Color.oPrimary : Color.oBorder, lineWidth: 1.5)
-                    if isOn { IconView(.check, size: 13).foregroundStyle(Color.oOnPrimary) }
+                    if isOn { IconView(.check, size: 12).foregroundStyle(Color.oOnPrimary) }
                 }
                 .frame(width: 20, height: 20)
                 Text(title).font(.oCallout).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
@@ -475,7 +475,7 @@ struct OSearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(height: 40)
-        .background(Color.oField, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).strokeBorder(focused ? Color.oPrimary : Color.oBorderSubtle, lineWidth: 1))
+        .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(focused ? Color.oPrimary : .clear, lineWidth: 1))
     }
 }

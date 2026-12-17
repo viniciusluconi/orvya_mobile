@@ -45,7 +45,7 @@ struct ConsultationDetailScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle("Atendimento")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -111,30 +111,49 @@ struct ConsultationDetailScreen: View {
     }
 
     private func headerCard(_ c: Consultation) -> some View {
-        VStack(alignment: .leading, spacing: OSpace.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
+        VStack(alignment: .leading, spacing: OSpace.lg) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(c.subject)
-                    .font(.oTitle3)
+                    .font(.oTitle)
                     .foregroundStyle(Color.oText)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: OSpace.sm)
-                OBadge(c.statusLabel, tone: c.isActive ? .success : .neutral)
-            }
-            if let line = ContactsUI.join(c.createdAt.map { "Criado em \(BR.date($0, timeZone: timeZone))" }, c.createdByName.map { "por \($0)" }) {
-                Text(line).font(.oFootnote).foregroundStyle(Color.oTextMuted)
-            }
-            if !c.isActive, let closed = c.closedAt {
-                Text("Encerrado em \(BR.date(closed, timeZone: timeZone))").font(.oFootnote).foregroundStyle(Color.oTextMuted)
-            }
-            if Badges.shared.assistantVisible, let first = c.clients.first {
-                OButton("Perguntar ao Assistente", icon: .captain, variant: .outline, size: .small) {
-                    router.push(.assistantChat(id: nil, draft: .contact(id: first.id, name: first.name)))
+                if let line = ContactsUI.join(c.createdAt.map { "Criado em \(BR.date($0, timeZone: timeZone))" }, c.createdByName.map { "por \($0)" }) {
+                    Text(line).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 }
+                if !c.isActive, let closed = c.closedAt {
+                    Text("Encerrado em \(BR.date(closed, timeZone: timeZone))").font(.oFootnote).foregroundStyle(Color.oTextMuted)
+                }
+                OBadge(c.statusLabel, tone: c.isActive ? .success : .neutral)
+                    .padding(.top, 2)
             }
+            headerActions(c)
         }
         .oCard()
         .accessibilityIdentifier("consultation.header")
+    }
+
+    /// Ações rápidas em círculos com o rótulo embaixo (as mesmas do menu ⋮).
+    private func headerActions(_ c: Consultation) -> some View {
+        HStack(alignment: .top, spacing: OSpace.sm) {
+            if !readOnly, c.permissions.canEdit {
+                ContactsUI.CircleAction("Editar", icon: .edit) { sheet = .edit }
+                    .accessibilityIdentifier("consultation.header.edit")
+                ContactsUI.CircleAction(c.isActive ? "Encerrar" : "Reabrir", icon: c.isActive ? .checkCircle : .undo) {
+                    Task { await toggleStatus(c) }
+                }
+                .accessibilityIdentifier("consultation.header.status")
+            }
+            ContactsUI.CircleAction("PDF", icon: .filePdf) { report(c) }
+                .accessibilityLabel("Relatório em PDF")
+            if Badges.shared.assistantVisible, let first = c.clients.first {
+                ContactsUI.CircleAction("Assistente", icon: .captain) {
+                    router.push(.assistantChat(id: nil, draft: .contact(id: first.id, name: first.name)))
+                }
+                .accessibilityIdentifier("consultation.header.assistant")
+            }
+            Spacer(minLength: 0)
+        }
     }
 
     private func infoCard(_ c: Consultation) -> some View {
@@ -228,7 +247,7 @@ struct ConsultationDetailScreen: View {
                         Button(role: .destructive) { deletingNote = n } label: { Label("Excluir registro", icon: .trashAlt) }
                     }
                 } label: {
-                    IconView(.ellipsisH, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 36).contentShape(Rectangle())
+                    IconView(.ellipsisH, size: 20).foregroundStyle(Color.oText).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações do registro")
             }

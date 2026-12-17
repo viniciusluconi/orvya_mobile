@@ -84,7 +84,6 @@ struct CalcsRgpsBenefitsScreen: View {
                 (value: 1, title: "Períodos", count: model.array("periodosContribuicao").count),
                 (value: 2, title: "Resultado", count: nil),
             ])
-            .background(Color.oBackground)
             ScrollView {
                 VStack(alignment: .leading, spacing: OSpace.lg) {
                     CalcsRgpsNotices(model: model)
@@ -375,7 +374,7 @@ private struct CalcsRgpsPeriodsTab: View {
                 Menu {
                     Button(role: .destructive) { model.removeItem("periodosContribuicao", at: index) } label: { Label("Remover período", icon: .trashAlt) }
                 } label: {
-                    IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 44).contentShape(Rectangle())
+                    IconView(.ellipsisV, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações do período \(index + 1)")
             }
@@ -398,7 +397,7 @@ private struct CalcsRgpsPcdCard: View {
                             Text("Período \(i + 1)").font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                             Spacer()
                             if editable {
-                                OIconButton(.trashAlt, label: "Remover período de deficiência \(i + 1)", size: 16, tint: .oDanger) {
+                                OIconButton(.trashAlt, label: "Remover período de deficiência \(i + 1)", tint: .oTextMuted) {
                                     model.removeItem("periodosPcd", at: i)
                                 }
                             }
@@ -689,7 +688,7 @@ private struct CalcsRgpsBenefitList: View {
         let ok = res["cumprido"]?.boolValue == true
         let note = res["nota"]?.stringValue.map { " (\($0))" } ?? ""
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
-            IconView(ok ? .check : .times, size: 13).foregroundStyle(ok ? Color.oSuccess : Color.oTextSubtle)
+            IconView(ok ? .check : .times, size: 12).foregroundStyle(ok ? Color.oSuccess : Color.oTextSubtle)
             Text("\(req["rotulo"]?.stringValue ?? key): \(res["porExtenso"]?.stringValue ?? "")\(note)")
                 .font(.oCaption)
                 .foregroundStyle(Color.oText)
@@ -717,7 +716,7 @@ private struct CalcsRgpsRmiBlock: View {
                 .font(.oSubheadlineMedium)
                 .foregroundStyle(Color.oText)
             if let maior = block["maiorRmi"]?.doubleValue {
-                Text("Maior RMI: \(CalcsFmt.brl(maior))").font(.oHeadline).monospacedDigit().foregroundStyle(Color.oPrimaryText)
+                Text("Maior RMI: \(CalcsFmt.brl(maior))").font(.oHeadline).monospacedDigit().foregroundStyle(Color.oText)
             }
             if block["conclusao"]?["completo"]?.boolValue == false { OBadge("Descartes interrompidos pelo limite", tone: .warning) }
             if let aviso = block["aviso"]?.stringValue { Text(aviso).font(.oCaption).foregroundStyle(Color.oTextMuted) }

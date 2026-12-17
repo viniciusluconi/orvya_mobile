@@ -485,7 +485,7 @@ struct CalcsRgpsOutputsCard: View {
                         if let raw = d.permalinks[part], let url = URL(string: raw) {
                             Link(destination: url) {
                                 HStack(spacing: 6) {
-                                    IconView(.externalLink, size: 15)
+                                    IconView(.externalLink, size: 16)
                                     Text("Reabrir \(part == "rmi" ? "a RMI" : part == "tempo" ? "o tempo" : "os atrasados") na Fábrica de Cálculos")
                                 }
                                 .font(.oSubheadlineMedium)
@@ -509,7 +509,7 @@ struct CalcsRgpsOutputsCard: View {
     private func pdfRow(_ d: RgpsDetail, _ pdf: RgpsPdf) -> some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
             HStack(spacing: OSpace.sm) {
-                IconView(.filePdf, size: 18).foregroundStyle(Color.oDanger)
+                IconView(.filePdf, size: 16).foregroundStyle(Color.oTextMuted)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(pdf.label).font(.oCalloutMedium).foregroundStyle(Color.oText)
                     if let pages = pdf.pages {
@@ -612,13 +612,8 @@ struct CalcsRgpsChrome: ViewModifier {
     private var toolbar: some ToolbarContent {
         if model.dirty && editable {
             ToolbarItem(placement: .topBarLeading) {
-                Button { confirmLeave = true } label: {
-                    HStack(spacing: 4) {
-                        IconView(.angleLeft, size: 18)
-                        Text("Voltar")
-                    }
-                }
-                .accessibilityIdentifier("calculations.rgps.voltar")
+                OBackButton { confirmLeave = true }
+                    .accessibilityIdentifier("calculations.rgps.voltar")
             }
         }
         if model.id != nil {

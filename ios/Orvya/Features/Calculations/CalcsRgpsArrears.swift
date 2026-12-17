@@ -89,7 +89,6 @@ struct CalcsRgpsArrearsScreen: View {
     private var content: some View {
         VStack(spacing: 0) {
             OTabs(selection: $tab, tabs: tabs)
-                .background(Color.oBackground)
             ScrollView {
                 VStack(alignment: .leading, spacing: OSpace.lg) {
                     CalcsRgpsNotices(model: model)
@@ -314,7 +313,7 @@ private struct CalcsRgpsBenefitListCard: View {
                 Menu {
                     Button(role: .destructive) { model.removeItem(path, at: index) } label: { Label("Remover benefício", icon: .trashAlt) }
                 } label: {
-                    IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 44).contentShape(Rectangle())
+                    IconView(.ellipsisV, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 44).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações do \(name.lowercased())")
             }
@@ -474,7 +473,7 @@ private struct CalcsRgpsDebtsCard: View {
                     .font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                 Spacer()
                 if editable {
-                    OIconButton(.trashAlt, label: "Remover débito \(i + 1)", size: 16, tint: .oDanger) {
+                    OIconButton(.trashAlt, label: "Remover débito \(i + 1)", tint: .oTextMuted) {
                         model.removeItem("outroDebitos", at: i)
                     }
                 }
@@ -574,7 +573,7 @@ private struct CalcsRgpsArrearsTotals: View {
                 Text(CalcsFmt.brl(v?["total"]?.doubleValue))
                     .font(bold ? .inter(17, .bold, relativeTo: .headline) : .oCalloutMedium)
                     .monospacedDigit()
-                    .foregroundStyle(bold ? Color.oPrimaryText : Color.oText)
+                    .foregroundStyle(Color.oText)
             }
             Text("Principal \(CalcsFmt.brl(v?["principal"]?.doubleValue)) · juros \(CalcsFmt.brl(v?["jurosMora"]?.doubleValue)) · SELIC \(CalcsFmt.brl(v?["selic"]?.doubleValue))")
                 .font(.oCaption)

@@ -103,11 +103,10 @@ private struct MatterDocumentsList: View {
                         Button { open(.link) } label: { Label("Adicionar link", icon: .link) }
                         Button { open(.generate) } label: { Label("Gerar documento", icon: .fileSignature) }
                     } label: {
-                        IconView(.plus, size: 18)
-                            .foregroundStyle(Color.oPrimaryText)
+                        IconView(.plus, size: 20)
+                            .foregroundStyle(Color.oText)
                             .frame(width: 40, height: 40)
-                            .background(Circle().fill(Color.oPrimarySoft))
-                            .contentShape(Circle())
+                            .contentShape(Rectangle())
                     }
                     .accessibilityLabel("Adicionar documento")
                     .accessibilityIdentifier("matter.documents.add")
@@ -115,14 +114,8 @@ private struct MatterDocumentsList: View {
             }
             .padding(.horizontal, OSpace.page)
             OChips(selection: $list.kind, options: [("ALL", "Todos")] + MatterDocumentLabels.kinds.map { ($0.value, $0.label) })
-            if let total = list.loader.total, list.loader.loadedOnce, total > 0 {
-                Text(total == 1 ? "1 documento" : "\(BR.integer(total)) documentos")
-                    .font(.oFootnote)
-                    .foregroundStyle(Color.oTextMuted)
-                    .padding(.horizontal, OSpace.page)
-            }
         }
-        .padding(.vertical, OSpace.sm)
+        .padding(.top, OSpace.sm)
     }
 
     @ViewBuilder
@@ -169,16 +162,16 @@ private struct MatterDocumentRowView: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: icon, tone: tone, size: 36)
+            IconTile(icon: icon, tone: .neutral, size: 36)
             VStack(alignment: .leading, spacing: 2) {
-                Text(document.description).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
+                Text(document.description).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                 if let detail {
                     Text(detail).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer(minLength: 0)
             if document.shareWithClient == true {
-                IconView(.users, size: 14).foregroundStyle(Color.oSuccess).accessibilityLabel("Compartilhado com o cliente")
+                IconView(.users, size: 16).foregroundStyle(Color.oTextMuted).accessibilityLabel("Compartilhado com o cliente")
             }
         }
         .padding(.vertical, OSpace.md)
@@ -210,15 +203,6 @@ private struct MatterDocumentRowView: View {
         if mime.contains("sheet") || mime.contains("excel") || name.hasSuffix(".xlsx") || name.hasSuffix(".csv") { return .fileExcel }
         if mime.contains("zip") { return .fileZipper }
         return .fileAlt
-    }
-
-    private var tone: OTone {
-        switch icon {
-        case .filePdf: .danger
-        case .fileWord, .link: .primary
-        case .fileExcel: .success
-        default: .neutral
-        }
     }
 }
 

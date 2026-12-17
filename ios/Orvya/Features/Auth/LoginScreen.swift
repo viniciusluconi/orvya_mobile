@@ -97,7 +97,7 @@ struct LoginScreen: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .disabled(busy != nil)
-            .oScreenBackground()
+            .oScreenBackground(.oBackground)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
@@ -286,7 +286,8 @@ struct ForgotPasswordScreen: View {
             .frame(maxWidth: 440)
             .frame(maxWidth: .infinity)
         }
-        .oScreenBackground()
+        .oScreenBackground(.oBackground)
+        .toolbarBackground(Color.oBackground, for: .navigationBar)
         .navigationTitle("Recuperar senha")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -330,7 +331,8 @@ struct AcceptInviteScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground()
+        .oScreenBackground(.oBackground)
+        .toolbarBackground(Color.oBackground, for: .navigationBar)
         .navigationTitle("Convite")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)

@@ -73,8 +73,7 @@ struct CalcsDebtEditorSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { if dirty { confirmDiscard = true } else { dismiss() } }
-                        .foregroundStyle(Color.oTextMuted)
+                    OCloseButton { if dirty { confirmDiscard = true } else { dismiss() } }
                         .accessibilityIdentifier("form.cancel")
                 }
             }
@@ -196,7 +195,7 @@ struct CalcsDebtEditorSheet: View {
                 Button(role: .destructive) { input.items.removeAll { $0.id == item.id } } label: { Label("Remover", icon: .trashAlt) }
                     .disabled(input.items.count <= 1)
             } label: {
-                IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 44).contentShape(Rectangle())
+                IconView(.ellipsisV, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 44).contentShape(Rectangle())
             }
             .accessibilityLabel("Ações da parcela \(number)")
         }

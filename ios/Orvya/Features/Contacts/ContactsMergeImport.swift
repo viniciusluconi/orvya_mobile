@@ -41,12 +41,12 @@ extension ContactsUI {
                         }
                     }
                 }
-                .oScreenBackground(.oCanvas)
+                .oScreenBackground()
                 .navigationTitle("Mesclar contatos")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancelar") { dismiss() }.foregroundStyle(Color.oTextMuted).disabled(runner.isRunning)
+                        OCloseButton { dismiss() }.disabled(runner.isRunning)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if runner.isRunning {
@@ -248,9 +248,9 @@ extension ContactsUI {
         @ToolbarContentBuilder
         private var toolbar: some ToolbarContent {
             ToolbarItem(placement: .cancellationAction) {
-                Button(result == nil ? "Cancelar" : "Concluir") { dismiss() }
-                    .foregroundStyle(Color.oTextMuted)
+                OCloseButton(label: result == nil ? "Cancelar" : "Concluir") { dismiss() }
                     .disabled(runner.isRunning)
+                    .accessibilityIdentifier("contacts.import.close")
             }
             ToolbarItem(placement: .confirmationAction) {
                 if runner.isRunning {
@@ -289,7 +289,7 @@ extension ContactsUI {
             OFormSection("Planilha") {
                 if let file {
                     HStack(spacing: OSpace.md) {
-                        IconTile(icon: .fileCsv, tone: .success)
+                        IconTile(icon: .fileCsv, tone: .neutral)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file.name).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1).truncationMode(.middle)
                             Text(BR.fileSize(file.size)).font(.oCaption).foregroundStyle(Color.oTextMuted)

@@ -45,7 +45,7 @@ struct CalcsResultView: View {
             Text(text)
                 .font(total ? .inter(17, .bold, relativeTo: .headline) : (line.emphasis == "subtotal" ? .oCalloutMedium : .oCallout))
                 .monospacedDigit()
-                .foregroundStyle(total ? Color.oPrimaryText : Color.oText)
+                .foregroundStyle(Color.oText)
         }
         .padding(.vertical, total ? OSpace.md : 7)
         .accessibilityElement(children: .combine)
@@ -93,7 +93,7 @@ private struct CalcsMemoryBlock: View {
                 withAnimation(.easeOut(duration: 0.2)) { isExpanded.toggle() }
             } label: {
                 HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
-                    IconView(isExpanded ? .angleDown : .angleRight, size: 14).foregroundStyle(Color.oTextMuted)
+                    IconView(isExpanded ? .angleDown : .angleRight, size: 16).foregroundStyle(Color.oTextMuted)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(block.title).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2)
                         if row?.isFuture == true {

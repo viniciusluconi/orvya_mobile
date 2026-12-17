@@ -11,15 +11,17 @@ struct CfgSecurityScreen: View {
 
     var body: some View {
         List {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                header
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .navigationTitle("Segurança")
         .navigationBarTitleDisplayMode(.inline)
@@ -39,10 +41,9 @@ struct CfgSecurityScreen: View {
                 .disabled(session.me?.isReadOnly == true)
                 .accessibilityIdentifier("settings.logoutAll")
             if let count = sessions.value?.count {
-                Text("Sessões ativas (\(count))").oOverlineText().padding(.top, OSpace.sm)
+                Text("Sessões ativas (\(count))").font(.oTitle3).foregroundStyle(Color.oText).padding(.top, OSpace.sm)
             }
         }
-        .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.md)
     }
 
@@ -50,18 +51,18 @@ struct CfgSecurityScreen: View {
     private var rows: some View {
         switch sessions {
         case .idle, .loading:
-            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .desktop, title: "Nenhuma sessão ativa")
-                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { s in
                 CfgSessionRow(info: s)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
             }
         }
@@ -103,7 +104,7 @@ private struct CfgSessionRow: View {
                 }
                 Text(ProfileRules.describeUserAgent(info.userAgent)).font(.oSubheadline).foregroundStyle(Color.oText)
                 Text("\(info.ip ?? "IP desconhecido") · último acesso \(BR.relative(info.lastSeenAt))")
-                    .font(.oCaption).foregroundStyle(Color.oTextMuted)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
             Spacer(minLength: 0)
         }

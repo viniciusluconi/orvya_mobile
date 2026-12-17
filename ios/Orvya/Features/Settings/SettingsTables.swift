@@ -36,21 +36,23 @@ struct CfgTablesScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             OTabs(selection: $type, tabs: [(TitleItemType.task, "Tarefas"), (.event, "Eventos"), (.deadline, "Prazos"), (.hearing, "Audiências")])
-                .background(Color.oBackground)
+                .background(Color.oCanvas)
             List {
-                OSearchField(text: $query, placeholder: "Buscar título")
-                    .padding(.horizontal, OSpace.page)
-                    .padding(.vertical, OSpace.md)
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
-                rows
+                Section {
+                    OSearchField(text: $query, placeholder: "Buscar título")
+                        .padding(.vertical, OSpace.md)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
+                Section {
+                    rows
+                }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .acctCardList()
             .refreshable { await load() }
         }
-        .background(Color.oBackground)
+        .oScreenBackground()
         .navigationTitle("Tabelas")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -83,22 +85,22 @@ struct CfgTablesScreen: View {
     private var rows: some View {
         switch items {
         case .idle, .loading:
-            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case .loaded:
             if filtered.isEmpty {
                 OEmptyState(icon: .table, title: query.isEmpty ? "Nenhum título cadastrado" : "Nenhum título encontrado",
                             message: query.isEmpty ? "Cadastre os títulos mais usados para agilizar o preenchimento das atividades." : nil)
-                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 280).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(filtered) { i in
                 Button { if !readOnly { form = .edit(i) } } label: {
                     OListRow(i.name, subtitle: i.defaultDescription)
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                .listRowBackground(Color.oBackground)
+                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                .listRowBackground(Color.oSurface)
                 .listRowSeparatorTint(Color.oBorderSubtle)
                 .swipeActions(edge: .trailing) {
                     if !readOnly {
@@ -202,15 +204,17 @@ struct CfgHolidaysScreen: View {
 
     var body: some View {
         List {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                header
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .navigationTitle("Feriados")
         .navigationBarTitleDisplayMode(.inline)
@@ -242,7 +246,6 @@ struct CfgHolidaysScreen: View {
             }
             AcctFootnote("Sem os feriados forenses, municipais e estaduais, a sugestão de prazo só conhece os feriados nacionais.")
         }
-        .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.sm)
     }
 
@@ -250,18 +253,18 @@ struct CfgHolidaysScreen: View {
     private var rows: some View {
         switch holidays {
         case .idle, .loading:
-            OSkeletonList(rows: 6).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 6).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(list):
             if list.isEmpty {
                 OEmptyState(icon: .calendar, title: "Nenhum feriado neste ano")
-                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(list) { h in
                 CfgHolidayRow(holiday: h)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowBackground(Color.oBackground)
+                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .swipeActions(edge: .trailing) {
                         if !readOnly, !h.national {

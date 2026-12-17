@@ -388,7 +388,7 @@ struct DocLibGenerateSheet: View {
                       text: Binding(get: { customValues[v.name] ?? "" }, set: { customValues[v.name] = String($0.prefix(2000)) }),
                       minHeight: 44)
         }
-        OButton("Voltar", icon: .angleLeft, variant: .ghost) { askingVariables = false }
+        OButton("Alterar modelo e vínculos", icon: .angleLeft, variant: .ghost) { askingVariables = false }
             .disabled(runner.isRunning)
     }
 

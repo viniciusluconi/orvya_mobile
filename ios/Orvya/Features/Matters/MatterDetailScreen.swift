@@ -195,8 +195,7 @@ private struct MatterDetailContent: View {
     @ViewBuilder
     private func failed(_ error: Error) -> some View {
         if let api = error as? APIError, api.isNotFound || api.isForbidden {
-            OEmptyState(icon: .folderOpen, title: "Processo não encontrado", message: "Ele pode ter sido excluído ou você não tem acesso a ele.",
-                        actionTitle: "Voltar", action: { dismiss() })
+            OEmptyState(icon: .folderOpen, title: "Processo não encontrado", message: "Ele pode ter sido excluído ou você não tem acesso a ele.")
                 .accessibilityIdentifier("matter.notFound")
         } else {
             OErrorState(error: error) { await model.loader.load() }
@@ -206,9 +205,11 @@ private struct MatterDetailContent: View {
     private func loaded(_ ov: MatterOverview) -> some View {
         let m = ov.matter
         return VStack(spacing: 0) {
-            MatterDetailHeader(matter: m)
+            MatterDetailHeader(matter: m, showsActions: hasHeaderActions(m)) { headerActions(m) }
+                .padding(.horizontal, OSpace.page)
+                .padding(.top, OSpace.sm)
+                .padding(.bottom, OSpace.xs)
             OTabs(selection: $model.tab, tabs: tabs(ov))
-                .background(Color.oBackground)
                 .accessibilityIdentifier("matter.tabs")
             tabContent(ov)
                 .frame(maxHeight: .infinity)
@@ -227,8 +228,8 @@ private struct MatterDetailContent: View {
             if busy {
                 ProgressView()
                     .padding(OSpace.xl)
-                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface))
-                    .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
             }
         }
         .onChange(of: model.tab) { old, _ in
@@ -272,23 +273,48 @@ private struct MatterDetailContent: View {
         Task { await model.refresh() }
     }
 
+    // MARK: Ações rápidas do cabeçalho
+
+    private func hasHeaderActions(_ m: MatterDetail) -> Bool {
+        !readOnly || canChange(m) || m.tribunalUrl.flatMap(URL.init(string:)) != nil || showsAssistant(m)
+    }
+
+    private func showsAssistant(_ m: MatterDetail) -> Bool {
+        Badges.shared.assistantVisible && m.judicialSecrecy != true
+    }
+
+    /// Ações em círculos com o rótulo embaixo (Adicionar, Editar, Tribunal, Assistente), como os detalhes da gravação.
+    @ViewBuilder
+    private func headerActions(_ m: MatterDetail) -> some View {
+        if !readOnly {
+            Menu { addMenu(m) } label: { MatterHeaderActionLabel(title: "Adicionar", icon: .plus) }
+                .accessibilityLabel("Adicionar ao processo")
+                .accessibilityIdentifier("matter.add")
+        }
+        if canChange(m) {
+            Button { sheet = .edit } label: { MatterHeaderActionLabel(title: "Editar", icon: .edit) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("matter.header.edit")
+        }
+        if let url = m.tribunalUrl.flatMap(URL.init(string:)) {
+            Link(destination: url) { MatterHeaderActionLabel(title: "Tribunal", icon: .externalLink) }
+                .accessibilityLabel("Abrir no tribunal")
+        }
+        if showsAssistant(m) {
+            Button {
+                router.push(.assistantChat(id: nil, draft: .matter(id: m.id, title: m.title)))
+            } label: { MatterHeaderActionLabel(title: "Assistente", icon: .captain) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Perguntar ao Assistente")
+        }
+    }
+
     // MARK: Barra do topo
 
     @ToolbarContentBuilder
     private func toolbar(_ ov: MatterOverview) -> some ToolbarContent {
         let m = ov.matter
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            if !readOnly {
-                Menu { addMenu(m) } label: {
-                    IconView(.plus, size: 18)
-                        .foregroundStyle(Color.oOnPrimary)
-                        .frame(width: 30, height: 30)
-                        .background(Circle().fill(Color.oPrimary))
-                        .contentShape(Circle())
-                }
-                .accessibilityLabel("Adicionar ao processo")
-                .accessibilityIdentifier("matter.add")
-            }
+        ToolbarItem(placement: .topBarTrailing) {
             Menu { moreMenu(m) } label: {
                 IconView(.ellipsisV, size: 20)
                     .foregroundStyle(Color.oText)
@@ -394,7 +420,7 @@ private struct MatterDetailContent: View {
     /// processos em segredo de justiça, que o Assistente não lê.
     @ViewBuilder
     private func assistantSection(_ m: MatterDetail) -> some View {
-        if Badges.shared.assistantVisible && m.judicialSecrecy != true {
+        if showsAssistant(m) {
             Section {
                 Button {
                     router.push(.assistantChat(id: nil, draft: .matter(id: m.id, title: m.title)))
@@ -568,10 +594,12 @@ private struct MatterDetailContent: View {
 
 // MARK: - Cabeçalho
 
-/// Cabeçalho do processo: selos, título (partes), número CNJ com copiar e abrir no tribunal, vínculo, tribunal,
-/// classe e ficha, e o cliente principal.
-private struct MatterDetailHeader: View {
+/// Cabeçalho do processo num cartão branco: selos, título (partes), número CNJ com copiar, vínculo, tribunal, classe e
+/// ficha, o cliente principal e as ações rápidas em círculos.
+private struct MatterDetailHeader<Actions: View>: View {
     let matter: MatterDetail
+    var showsActions = true
+    @ViewBuilder var actions: () -> Actions
     @Environment(ToastCenter.self) private var toasts
     @Environment(AppRouter.self) private var router
 
@@ -579,7 +607,7 @@ private struct MatterDetailHeader: View {
         VStack(alignment: .leading, spacing: 6) {
             MattersStatusBadges(status: matter.status, isImportant: matter.isImportant, isCase: matter.isCase, showsActive: true)
             Text(matter.title)
-                .font(.oTitle3)
+                .font(.oTitle)
                 .foregroundStyle(Color.oText)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
@@ -587,24 +615,26 @@ private struct MatterDetailHeader: View {
                 .accessibilityAddTraits(.isHeader)
             numberLine
             if !meta.isEmpty {
-                Text(meta).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(2)
+                Text(meta).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(2)
             }
             if let client = matter.mainClient {
                 Button { router.push(.contact(id: client.contactId)) } label: {
                     HStack(spacing: 5) {
-                        IconView(.user, size: 13).foregroundStyle(Color.oTextMuted)
+                        IconView(.user, size: 12).foregroundStyle(Color.oTextMuted)
                         Text(clientText(client)).font(.oFootnote).foregroundStyle(Color.oPrimaryText).lineLimit(1)
                     }
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cliente: \(clientText(client))")
             }
+            if showsActions {
+                HStack(alignment: .top, spacing: OSpace.lg) {
+                    actions()
+                }
+                .padding(.top, OSpace.sm)
+            }
         }
-        .padding(.horizontal, OSpace.page)
-        .padding(.top, OSpace.md)
-        .padding(.bottom, OSpace.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.oBackground)
+        .oCard()
     }
 
     private var number: String {
@@ -618,18 +648,12 @@ private struct MatterDetailHeader: View {
                 Button {
                     UIPasteboard.general.string = number
                     toasts.success("Número CNJ copiado.")
-                } label: { IconView(.copy, size: 14).foregroundStyle(Color.oTextMuted).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                } label: { IconView(.copy, size: 16).foregroundStyle(Color.oTextMuted).frame(width: 28, height: 28).contentShape(Rectangle()) }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Copiar número CNJ")
             }
-            if let url = matter.tribunalUrl.flatMap(URL.init(string:)) {
-                Link(destination: url) {
-                    IconView(.externalLink, size: 14).foregroundStyle(Color.oTextMuted).frame(width: 28, height: 28).contentShape(Rectangle())
-                }
-                .accessibilityLabel("Abrir no tribunal")
-            }
             if matter.isLawsuit {
-                MattersMonitorIcon(monitored: matter.isMonitored, status: matter.monitorStatus, size: 15, showsOff: true)
+                MattersMonitorIcon(monitored: matter.isMonitored, status: matter.monitorStatus, size: 16, showsOff: true)
             }
             Spacer(minLength: 0)
         }
@@ -646,6 +670,25 @@ private struct MatterDetailHeader: View {
     private func clientText(_ client: MatterParty) -> String {
         let others = Set(matter.parties.filter(\.isClient).map(\.contactId)).count - 1
         return others > 0 ? "\(client.contactName) e mais \(others)" : client.contactName
+    }
+}
+
+/// Ação rápida do cabeçalho: círculo branco de 44 pt com contorno fino, ícone 20 e o rótulo embaixo.
+private struct MatterHeaderActionLabel: View {
+    let title: String
+    let icon: OIcon
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconView(icon, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.oSurface))
+                .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            Text(title).font(.oCaption).foregroundStyle(Color.oText).lineLimit(1)
+        }
+        .frame(minWidth: 56)
+        .contentShape(Rectangle())
     }
 }
 

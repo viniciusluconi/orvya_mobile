@@ -111,7 +111,17 @@ private struct FinEntriesList: View {
     var body: some View {
         OPagedList(model.loader, emptyIcon: .exchange, emptyTitle: "Nenhum lançamento encontrado",
                    emptyMessage: "Não há lançamentos neste período com os filtros escolhidos.") {
-            FinEntriesHeader(model: model, lookups: lookups)
+            VStack(spacing: 0) {
+                if perms.canWrite {
+                    HStack {
+                        Spacer(minLength: 0)
+                        FinAddMenuButton(label: "Adicionar lançamento") { addItems }
+                    }
+                    .padding(.horizontal, OSpace.page)
+                    .padding(.top, OSpace.sm)
+                }
+                FinEntriesHeader(model: model, lookups: lookups)
+            }
         } row: { entry in
             NavigationLink(value: AppRoute.financialEntry(id: entry.id)) {
                 FinEntryRow(entry: entry, showAccount: model.accountId.isEmpty && lookups.accounts.count > 1)
@@ -121,11 +131,6 @@ private struct FinEntriesList: View {
             .contextMenu { contextActions(entry) }
         }
         .accessibilityIdentifier("financial.entries.list")
-        .overlay(alignment: .bottomTrailing) {
-            if perms.canWrite {
-                FinAddMenuButton(label: "Adicionar lançamento") { addItems }
-            }
-        }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { filtersMenu }
         }
@@ -327,7 +332,7 @@ private struct FinEntriesHeader: View {
             lookups.costCenters.first { $0.id == model.costCenterId }?.name,
         ].compactMap { $0 }
         return HStack(spacing: OSpace.sm) {
-            IconView(.filter, size: 14).foregroundStyle(Color.oTextMuted)
+            IconView(.filter, size: 12).foregroundStyle(Color.oTextMuted)
             Text(names.joined(separator: " · ")).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(2)
             Spacer(minLength: 0)
             OTextLink("Limpar") { model.clearExtraFilters() }.font(.oFootnoteMedium)
@@ -342,7 +347,7 @@ struct FinEntryRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: OSpace.md) {
-            IconTile(icon: icon, tone: tone, size: 36)
+            IconView(icon).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(entry.description).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
@@ -373,11 +378,6 @@ struct FinEntryRow: View {
     private var icon: OIcon {
         if entry.transfer { return .exchange }
         return entry.isIn ? .arrowDown : .arrowUp
-    }
-
-    private var tone: OTone {
-        if entry.transfer { return .neutral }
-        return entry.isIn ? .success : .danger
     }
 
     private var subtitle: String {

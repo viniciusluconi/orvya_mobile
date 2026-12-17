@@ -71,7 +71,7 @@ struct ActivityFormScreen: View {
             .navigationTitle(type.editTitle.capitalizedFirst)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
         }
     }
@@ -220,7 +220,10 @@ private struct ActsActivityForm: View {
             localErrors = [:]
             alertUnit = type == .deadline ? "DAYS" : "HOURS"
             if type == .deadline { dueEnabled = true }
-            if type == .task, lists.isEmpty { Task { await loadLists() } }
+            if type == .task {
+                alertAmount = ""
+                if lists.isEmpty { Task { await loadLists() } }
+            }
         }
         .onChange(of: matter) { _, value in if value != nil { consultation = nil } }
         .onChange(of: consultation) { _, value in if value != nil { matter = nil } }
@@ -549,7 +552,8 @@ private struct ActsActivityForm: View {
         if type == .deadline && p.dueDate == nil { e["dueDate"] = "Obrigatório" }
         if type == .hearing && p.matterId == nil { e["matterId"] = "Obrigatório" }
         if let s = p.startAt, let en = p.endAt, en < s { e["endAt"] = "O término deve ser após o início" }
-        if !alertAmount.trimmingCharacters(in: .whitespaces).isEmpty {
+        // Tarefa não tem aviso (o campo some): o valor que ficou de outro tipo não conta.
+        if type != .task, !alertAmount.trimmingCharacters(in: .whitespaces).isEmpty {
             if let n = p.alertAmount, (1...365).contains(n) {} else { e["alertAmount"] = "Informe de 1 a 365" }
         }
         if let url = p.meetingUrl, !(url.lowercased().hasPrefix("http://") || url.lowercased().hasPrefix("https://")) {
@@ -760,7 +764,8 @@ private struct ActsTitlePickerSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 OSearchField(text: $query, placeholder: "Buscar título", identifier: "activity.title.search")
-                    .padding(OSpace.page)
+                    .padding(.horizontal, OSpace.page)
+                    .padding(.vertical, OSpace.md)
                 if let error, items.isEmpty {
                     OErrorState(error: error) { await load() }
                 } else if loading && items.isEmpty {
@@ -780,7 +785,7 @@ private struct ActsTitlePickerSheet: View {
                             Text("\(legacyTitle) (título atual)")
                                 .font(.oCallout)
                                 .foregroundStyle(Color.oTextMuted)
-                                .listRowBackground(Color.oBackground)
+                                .listRowBackground(Color.oSurface)
                         }
                         ForEach(shown) { item in
                             Button {
@@ -790,23 +795,25 @@ private struct ActsTitlePickerSheet: View {
                                 OListRow(item.name, subtitle: item.defaultDescription?.nilIfBlank) {
                                     EmptyView()
                                 } trailing: {
-                                    if item.id == selectedId { IconView(.check, size: 18).foregroundStyle(Color.oPrimary) }
+                                    if item.id == selectedId { IconView(.check, size: 16).foregroundStyle(Color.oPrimary) }
                                 }
                             }
                             .buttonStyle(.plain)
-                            .listRowBackground(Color.oBackground)
+                            .listRowBackground(Color.oSurface)
+                            .listRowSeparatorTint(Color.oBorderSubtle)
                             .accessibilityIdentifier("activity.title.item")
                         }
                     }
-                    .listStyle(.plain)
+                    .listStyle(.insetGrouped)
                     .scrollContentBackground(.hidden)
+                    .background(Color.oCanvas)
                 }
             }
             .oScreenBackground()
             .navigationTitle("Título d\(type.article) \(type.noun)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
                 if canRegister {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button { creating = true } label: { IconView(.plus, size: 20) }

@@ -116,13 +116,35 @@ private struct FinEntryDetailContent: View {
         } message: { Text("O boleto/Pix deixa de valer no provedor. O lançamento continua em aberto.") }
     }
 
-    private var headerCard: some View {
+    private var header: some View {
         FinDetailHeader(title: entry.description, value: FinFmt.signed(entry.value, direction: entry.direction),
                         valueColor: entry.transfer ? .oText : (entry.isIn ? .oSuccessText : .oDangerText),
                         subtitle: entry.kindLabel) {
             OBadge(entry.transfer ? "Transferência" : entry.statusLabel, tone: entry.transfer ? .neutral : FinTone.entry(entry.status))
             if entry.recurrenceGroupId != nil { OBadge("Mensal", tone: .primary, style: .outline, icon: .syncAlt) }
             if let bill = entry.bill { OBadge("Fatura nº \(bill.number)", tone: .neutral, style: .outline) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var headerCard: some View {
+        VStack(alignment: .leading, spacing: OSpace.md) {
+            header
+            if perms.canWrite && (!entry.transfer || canEmitCharge) {
+                FinQuickActionsRow {
+                    if !entry.transfer {
+                        FinQuickAction(title: "Editar", icon: .edit) { sheet = .edit }
+                        if entry.settled {
+                            FinQuickAction(title: "Desfazer", icon: .undo) { confirmUnsettle = true }
+                        } else {
+                            FinQuickAction(title: entry.isIn ? "Recebida" : "Paga", icon: .check) { sheet = .settle }
+                        }
+                    }
+                    if canEmitCharge {
+                        FinQuickAction(title: "Cobrança", icon: .qrcode) { sheet = .emitCharge }
+                    }
+                }
+            }
         }
         .oCard()
     }

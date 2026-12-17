@@ -33,7 +33,6 @@ struct MatterFinancialTab: View {
     var body: some View {
         VStack(spacing: 0) {
             OChips(selection: Binding(get: { current }, set: { section = $0 }), options: sections)
-                .background(Color.oBackground)
             ScrollView {
                 VStack(alignment: .leading, spacing: OSpace.lg) {
                     switch current {
@@ -58,7 +57,7 @@ struct MatterFinancialTab: View {
         OSectionCard("Valores cadastrais", icon: .fileAlt) {
             if canEdit {
                 Button { open(.edit) } label: {
-                    IconView(.edit, size: 16).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.edit, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar valores cadastrais")
@@ -130,7 +129,7 @@ private struct MatterDemandsSection: View {
                         Task { await recalculate() }
                     }
                 }
-                OIconButton(.download, label: "Exportar valores (XLSX)", size: 18, tint: .oTextMuted) { export() }
+                OIconButton(.download, label: "Exportar valores (XLSX)", size: 20, tint: .oText) { export() }
             }
         }
         if data.items.isEmpty {
@@ -150,7 +149,7 @@ private struct MatterDemandsSection: View {
     private func demandRow(_ d: MatterDemand) -> some View {
         HStack(alignment: .top, spacing: OSpace.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(d.subject).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2)
+                Text(d.subject).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
                 Text("Original \(BR.money(d.originalValue)) · base \(BR.date(d.baseDate))")
                     .font(.oFootnote).foregroundStyle(Color.oTextMuted)
                 if let corrected = d.correctedValue {
@@ -159,7 +158,7 @@ private struct MatterDemandsSection: View {
                 HStack(spacing: 6) {
                     if let risk = d.riskLabel { OBadge(risk, tone: .neutral) }
                     if d.indexMissing == true { OBadge("Índice sem série", tone: .warning) }
-                    Text("Provisão \(BR.money(d.correctedProvisionValue))").font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    Text("Provisão \(BR.money(d.correctedProvisionValue))").font(.oCaption).foregroundStyle(Color.oTextMuted)
                 }
             }
             Spacer(minLength: 0)
@@ -168,7 +167,7 @@ private struct MatterDemandsSection: View {
                     Button { open(.demand(d)) } label: { Label("Editar", icon: .edit) }
                     Button(role: .destructive) { deleting = d } label: { Label("Excluir", icon: .trashAlt) }
                 } label: {
-                    IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 36).contentShape(Rectangle())
+                    IconView(.ellipsisV, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 36, height: 36).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações do valor \(d.subject)")
             }
@@ -248,7 +247,7 @@ private struct MatterBillingRecords: View {
                 }
                 .pickerStyle(.segmented)
                 if !readOnly {
-                    OIconButton(.plus, label: kind == "honoraries" ? "Adicionar honorário" : "Adicionar despesa", tint: .oPrimaryText, filled: true) {
+                    OIconButton(.plus, label: kind == "honoraries" ? "Adicionar honorário" : "Adicionar despesa", tint: .oText) {
                         open(kind == "honoraries" ? .honorary(nil) : .expense(nil))
                     }
                     .accessibilityIdentifier("matter.billing.add")
@@ -336,7 +335,7 @@ private struct MatterBillingRecords: View {
                            edit: @escaping () -> Void, delete: @escaping () -> Void) -> some View {
         HStack(alignment: .top, spacing: OSpace.md) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2)
+                Text(title).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
                 Text(subtitle).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(2)
             }
             Spacer(minLength: 0)
@@ -346,7 +345,7 @@ private struct MatterBillingRecords: View {
                     Button(action: edit) { Label("Editar", icon: .edit) }
                     Button(role: .destructive, action: delete) { Label("Excluir", icon: .trashAlt) }
                 } label: {
-                    IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.ellipsisV, size: 20).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações do lançamento")
             }

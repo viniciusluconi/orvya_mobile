@@ -61,7 +61,6 @@ private struct FinTabsView: View {
         let current = tabs.contains(tab) ? tab : .entries
         VStack(spacing: 0) {
             OTabs(selection: $tab, tabs: tabs.map { ($0, $0.title) })
-                .background(Color.oBackground)
                 .accessibilityIdentifier("financial.tabs")
             content(current)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

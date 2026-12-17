@@ -20,7 +20,6 @@ struct AppShell: View {
                     HStack(spacing: 0) {
                         SideMenu(isPersistent: true)
                             .frame(width: OSize.sidebarWidth)
-                        Rectangle().fill(Color.oBorderSubtle).frame(width: 1).ignoresSafeArea()
                         SectionStack(showsMenuButton: false)
                     }
                 } else {
@@ -30,6 +29,9 @@ struct AppShell: View {
         }
         .sheet(item: sheetBinding) { sheet in
             AppSheetView(sheet: sheet)
+        }
+        .fullScreenCover(isPresented: assistantBinding) {
+            AssistantFullScreen()
         }
         .task(id: session.contextVersion) {
             if let me = session.me { await badges.start(client: session.client, me: me) }
@@ -41,6 +43,10 @@ struct AppShell: View {
 
     private var sheetBinding: Binding<AppSheet?> {
         Binding(get: { router.sheet }, set: { router.sheet = $0 })
+    }
+
+    private var assistantBinding: Binding<Bool> {
+        Binding(get: { router.isAssistantOpen }, set: { router.isAssistantOpen = $0 })
     }
 
     @ViewBuilder
@@ -63,7 +69,7 @@ struct AppShell: View {
                         .accessibilityAddTraits(.isButton)
                         .accessibilityHidden(!open)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? 24 : 0, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: offset > 0 ? 28 : 0, style: .continuous))
                 .shadow(color: .black.opacity(offset > 0 ? 0.12 : 0), radius: 16)
                 .offset(x: offset)
                 .accessibilityHidden(open)
@@ -115,6 +121,7 @@ struct SectionStack: View {
                 .navigationTitle(router.section.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { shellToolbar }
+                .safeAreaInset(edge: .bottom, spacing: 0) { AssistantCapsule() }
                 .navigationDestination(for: AppRoute.self) { route in
                     RouteDestination(route: route)
                 }
@@ -131,71 +138,125 @@ struct SectionStack: View {
                 Button {
                     withAnimation(.spring(duration: 0.32, bounce: 0.08)) { router.isMenuOpen = true }
                 } label: {
-                    IconView(.bars, size: 22).foregroundStyle(Color.oText).frame(width: 36, height: 36).contentShape(Rectangle())
+                    IconView(.bars, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Abrir menu")
                 .accessibilityIdentifier("shell.menu")
                 .overlay(alignment: .topTrailing) {
                     if Badges.shared.alertsUnread > 0 {
-                        Circle().fill(Color.oDanger).frame(width: 8, height: 8).offset(x: -2, y: 4).accessibilityHidden(true)
+                        Circle().fill(Color.oDanger).frame(width: 8, height: 8).offset(x: 2, y: 0).accessibilityHidden(true)
                     }
                 }
             }
         }
         ToolbarItemGroup(placement: .topBarTrailing) {
+            Button { router.present(.search) } label: {
+                IconView(.search, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Pesquisar no escritório")
+            .accessibilityIdentifier("shell.search")
             Button { router.present(.alerts) } label: {
-                IconView(.bell, size: 21)
+                IconView(.bell, size: 20)
                     .foregroundStyle(Color.oText)
-                    .frame(width: 36, height: 36)
+                    .frame(width: 32, height: 32)
                     .overlay(alignment: .topTrailing) {
                         OCounter(value: Badges.shared.alertsUnread, tone: .danger, solid: true)
-                            .scaleEffect(0.8)
-                            .offset(x: 6, y: -4)
+                            .offset(x: 4, y: -2)
                     }
                     .contentShape(Rectangle())
             }
             .accessibilityLabel(Badges.shared.alertsUnread > 0 ? "Notificações, \(Badges.shared.alertsUnread) não lidas" : "Notificações")
             .accessibilityIdentifier("shell.alerts")
             if session.me?.isReadOnly != true {
-                QuickAddMenu()
+                Button { router.present(.quickAdd(nil)) } label: {
+                    IconView(.plus, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Adicionar")
+                .accessibilityIdentifier("shell.add")
             }
         }
     }
 }
 
-/// O "Adicionar" do cabeçalho do web: processo, atendimento, atividades e contato.
-struct QuickAddMenu: View {
-    @Environment(AppRouter.self) private var router
+/// O "Adicionar" do topo, numa folha (como o "Criar" do app de referência): os registros principais em círculos no
+/// alto e as atividades em lista, com as mesmas opções do "Adicionar" do web. Tocar troca a folha pelo formulário.
+struct QuickAddPicker: View {
     @Environment(SessionStore.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var selected: QuickAddKind?
 
     var body: some View {
-        Menu {
-            Section {
-                Button { router.present(.quickAdd(.matter)) } label: { Label(QuickAddKind.matter.title, icon: .folder) }
-                if session.me?.feature("lawsuitSearch") == true {
-                    Button { router.present(.quickAdd(.lawsuitSearch)) } label: { Label(QuickAddKind.lawsuitSearch.title, icon: .globe) }
+        if let selected {
+            QuickAddSheet(kind: selected)
+        } else {
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: OSpace.xl) {
+                        HStack(alignment: .top, spacing: OSpace.sm) {
+                            ForEach(mainKinds, id: \.self) { kind in tile(kind) }
+                        }
+                        .frame(maxWidth: .infinity)
+                        if !activityKinds.isEmpty {
+                            VStack(alignment: .leading, spacing: OSpace.sm) {
+                                Text("Atividades").font(.oFootnote).foregroundStyle(Color.oTextMuted).padding(.leading, 4)
+                                ORowGroup {
+                                    ForEach(Array(activityKinds.enumerated()), id: \.offset) { index, kind in
+                                        if index > 0 { ODivider() }
+                                        ONavRow(kind.title, icon: kind.icon, showsChevron: false) { selected = kind }
+                                            .accessibilityIdentifier("quickAdd.\(kind.rawValue)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(OSpace.page)
                 }
-                Button { router.present(.quickAdd(.consultation)) } label: { Label(QuickAddKind.consultation.title, icon: .userSound) }
-            }
-            Section {
-                ForEach([QuickAddKind.task, .event, .deadline, .hearing], id: \.self) { kind in
-                    if let type = kind.activityType, session.member?.canCreateActivity(type) != false {
-                        Button { router.present(.quickAdd(kind)) } label: { Label(kind.title, icon: kind.icon) }
+                .oScreenBackground()
+                .navigationTitle("Adicionar")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        OCloseButton { dismiss() }.accessibilityIdentifier("sheet.close")
                     }
                 }
             }
-            Section {
-                Button { router.present(.quickAdd(.contact)) } label: { Label(QuickAddKind.contact.title, icon: .userPlus) }
-            }
-        } label: {
-            IconView(.plus, size: 18)
-                .foregroundStyle(Color.oOnPrimary)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(Color.oPrimary))
-                .contentShape(Circle())
+            .presentationDetents([.medium, .large])
         }
-        .accessibilityLabel("Adicionar")
-        .accessibilityIdentifier("shell.add")
+    }
+
+    private var mainKinds: [QuickAddKind] {
+        var out: [QuickAddKind] = [.matter, .consultation, .contact]
+        if session.me?.feature("lawsuitSearch") == true { out.insert(.lawsuitSearch, at: 1) }
+        return out
+    }
+
+    private var activityKinds: [QuickAddKind] {
+        [QuickAddKind.task, .event, .deadline, .hearing].filter { kind in
+            guard let type = kind.activityType else { return false }
+            return session.member?.canCreateActivity(type) != false
+        }
+    }
+
+    private func tile(_ kind: QuickAddKind) -> some View {
+        Button { selected = kind } label: {
+            VStack(spacing: 6) {
+                IconView(kind.icon, size: 20)
+                    .foregroundStyle(Color.oText)
+                    .frame(width: 48, height: 48)
+                    .background(Circle().fill(Color.oSurface))
+                    .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+                Text(kind.shortTitle)
+                    .font(.oCaption)
+                    .foregroundStyle(Color.oText)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            .frame(maxWidth: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(kind.title)
+        .accessibilityIdentifier("quickAdd.\(kind.rawValue)")
     }
 }
 
@@ -205,14 +266,15 @@ struct AppSheetView: View {
 
     var body: some View {
         switch sheet {
-        case let .quickAdd(kind): QuickAddSheet(kind: kind)
+        case let .quickAdd(kind):
+            if let kind { QuickAddSheet(kind: kind) } else { QuickAddPicker() }
         case .search: SheetNavigation { GlobalSearchScreen() }
         case .alerts: SheetNavigation { AlertsScreen() }
         }
     }
 }
 
-/// Pilha de uma folha global, com o "Fechar" à esquerda e as rotas de registro (que fecham a folha e empilham na seção).
+/// Pilha de uma folha global, com o "x" à esquerda e as rotas de registro (que fecham a folha e empilham na seção).
 private struct SheetNavigation<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @Environment(\.dismiss) private var dismiss
@@ -222,7 +284,7 @@ private struct SheetNavigation<Content: View>: View {
             content()
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Fechar") { dismiss() }.accessibilityIdentifier("sheet.close")
+                        OCloseButton { dismiss() }.accessibilityIdentifier("sheet.close")
                     }
                 }
                 .navigationDestination(for: AppRoute.self) { route in

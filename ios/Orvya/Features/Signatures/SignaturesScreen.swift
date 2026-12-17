@@ -163,12 +163,6 @@ private struct SigEnvelopesList: View {
     private var base: some View {
         list
             .toolbar { toolbar }
-            .overlay(alignment: .bottomTrailing) {
-                if writable && !selecting {
-                    OFloatingAddButton(label: "Enviar para assinatura") { center.compose = SigComposeSeed() }
-                        .accessibilityIdentifier("odsign.new")
-                }
-            }
             .safeAreaInset(edge: .bottom) {
                 if selecting { selectionBar }
             }
@@ -221,27 +215,34 @@ private struct SigEnvelopesList: View {
 
     private var list: some View {
         List(selection: $selection) {
-            header
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-                .selectionDisabled()
+            Section {
+                // Avisos, busca e filtros na largura toda, sobre o fundo cinza (fora dos cartões).
+                header
+                    .padding(.horizontal, -OSpace.page)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                    .selectionDisabled()
+            }
             states
-            ForEach(loader.items) { e in row(e) }
+            if !loader.items.isEmpty {
+                // Linhas num cartão branco arredondado, com divisórias finas.
+                Section {
+                    ForEach(loader.items) { e in row(e) }
+                }
+            }
             if loader.isLoadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
                     .selectionDisabled()
             }
-            Color.clear.frame(height: 72)
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-                .selectionDisabled()
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .environment(\.editMode, .constant(selecting ? .active : .inactive))
         .environment(\.defaultMinListRowHeight, 1)
         .scrollDismissesKeyboard(.immediately)
@@ -255,22 +256,24 @@ private struct SigEnvelopesList: View {
     @ViewBuilder
     private var states: some View {
         if !loader.loadedOnce && loader.isLoading {
-            OSkeletonList()
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-                .selectionDisabled()
+            Section {
+                OSkeletonList()
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.oSurface)
+                    .selectionDisabled()
+            }
         } else if let error = loader.error, loader.items.isEmpty {
             OErrorState(error: error) { await loader.reload() }
                 .frame(minHeight: 320)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
                 .selectionDisabled()
         } else if loader.loadedOnce && loader.items.isEmpty {
             emptyState
                 .frame(minHeight: 320)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
                 .selectionDisabled()
         }
     }
@@ -279,7 +282,9 @@ private struct SigEnvelopesList: View {
     private var emptyState: some View {
         if !model.filtered {
             OEmptyState(icon: .fileSignature, title: "Nenhum envelope ainda",
-                        message: writable ? "Envie um documento para assinatura pelo botão +." : nil)
+                        message: writable ? "Envie um documento para os destinatários assinarem." : nil,
+                        actionTitle: writable ? "Enviar para assinatura" : nil,
+                        action: writable ? { center.compose = SigComposeSeed() } : nil)
         } else if model.query.folder == "deleted" && !model.narrowed {
             OEmptyState(icon: .trashAlt, title: "Nenhum envelope excluído", actionTitle: "Ver todos os envelopes",
                         action: { model.clearFilters() })
@@ -294,9 +299,9 @@ private struct SigEnvelopesList: View {
             SigEnvelopeRow(envelope: e, timeZone: timeZone)
         }
         .tag(e.id)
-        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
+        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
         .listRowSeparatorTint(Color.oBorderSubtle)
-        .listRowBackground(Color.oBackground)
+        .listRowBackground(Color.oSurface)
         .accessibilityIdentifier("odsign.envelope.\(e.id)")
         .task { await loader.loadMoreIfNeeded(current: e) }
         .swipeActions(edge: .leading, allowsFullSwipe: false) {
@@ -352,26 +357,28 @@ private struct SigEnvelopesList: View {
         }
     }
 
-    @ViewBuilder
+    /// Filtros como fichas: "Enviados por mim" liga e desliga; "Processo" (com a seta) abre a escolha do processo.
     private var activeChips: some View {
-        if model.query.sender == "mine" || model.matterFilter != nil {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: OSpace.sm) {
-                    if model.query.sender == "mine" {
-                        OChip(title: "Enviados por mim", icon: .times, isSelected: true) { model.query.sender = "all" }
-                            .accessibilityLabel("Remover filtro Enviados por mim")
-                    }
-                    if let matter = model.matterFilter {
-                        OChip(title: "Processo: \(matter.label)", icon: .times, isSelected: true) {
-                            model.matterFilter = nil
-                            model.query.matterId = nil
-                        }
-                        .accessibilityLabel("Remover filtro de processo")
-                    }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                let mine = model.query.sender == "mine"
+                OChip(title: "Enviados por mim", icon: mine ? .check : nil, isSelected: mine) {
+                    model.query.sender = mine ? "all" : "mine"
                 }
-                .padding(.horizontal, OSpace.page)
-                .padding(.bottom, OSpace.sm)
+                .accessibilityIdentifier("odsign.filter.mine")
+                OChip(title: model.matterFilter.map { "Processo: \($0.label)" } ?? "Processo", icon: .folder,
+                      isSelected: model.matterFilter != nil, showsChevron: true) { showMatterFilter = true }
+                    .accessibilityIdentifier("odsign.filter.matter")
+                if model.matterFilter != nil {
+                    OChip(title: "Limpar", icon: .times) {
+                        model.matterFilter = nil
+                        model.query.matterId = nil
+                    }
+                    .accessibilityLabel("Remover filtro de processo")
+                }
             }
+            .padding(.horizontal, OSpace.page)
+            .padding(.bottom, OSpace.sm)
         }
     }
 
@@ -386,7 +393,7 @@ private struct SigEnvelopesList: View {
             }
             if connected {
                 Button { Task { await sync() } } label: {
-                    IconView(.syncAlt, size: 15).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.syncAlt, size: 16).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .disabled(syncing)
@@ -426,6 +433,10 @@ private struct SigEnvelopesList: View {
 
     private var optionsMenu: some View {
         Menu {
+            if writable {
+                Button { center.compose = SigComposeSeed() } label: { Label("Enviar para assinatura", icon: .fileSignature) }
+                    .accessibilityIdentifier("odsign.new")
+            }
             Section("Filtros") {
                 Toggle(isOn: Binding(get: { model.query.sender == "mine" }, set: { model.query.sender = $0 ? "mine" : "all" })) {
                     Label("Enviados por mim", icon: .paperPlane)
@@ -543,10 +554,9 @@ private struct SigEnvelopesList: View {
         .padding(.horizontal, OSpace.page)
         .padding(.vertical, OSpace.sm)
         .background {
-            Color.oSurface
-                .shadow(color: .black.opacity(0.08), radius: 6, y: -2)
-                .ignoresSafeArea(edges: .bottom)
+            Color.oSurface.ignoresSafeArea(edges: .bottom)
         }
+        .overlay(alignment: .top) { ODivider() }
     }
 
     // MARK: Ações
@@ -701,7 +711,7 @@ private struct SigEnvelopesList: View {
     }
 }
 
-/// Ficha de situação com o contador (as pastas do app do ODSign).
+/// Ficha de situação com o contador (as pastas do app do ODSign), no desenho do `OChip`: branca com contorno.
 private struct SigFolderChip: View {
     let title: String
     let count: Int?
@@ -712,16 +722,16 @@ private struct SigFolderChip: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Text(title).font(.oFootnoteMedium).lineLimit(1)
+                Text(title).font(.oSubheadline).lineLimit(1)
                 if let count, count > 0 {
-                    OCounter(value: count, tone: highlight ? .danger : .primary, solid: highlight)
+                    OCounter(value: count, tone: highlight ? .danger : .neutral, solid: highlight)
                 }
             }
             .foregroundStyle(isSelected ? Color.oPrimaryText : Color.oText)
             .padding(.horizontal, 12)
             .frame(minHeight: 32)
-            .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSubtle))
-            .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.5) : .clear, lineWidth: 1))
+            .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSurface))
+            .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.6) : Color.oBorder, lineWidth: 1))
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

@@ -234,9 +234,7 @@ private struct LsListView: View {
                     .padding(.horizontal, OSpace.page)
                     .padding(.vertical, OSpace.sm)
             }
-            ODivider()
         }
-        .background(Color.oBackground)
     }
 
     private var groupTabs: [(LawsuitSearchGroup, String)] {
@@ -454,17 +452,17 @@ struct LsRow: View {
         let s = search
         let situation = s.situation
         HStack(alignment: .top, spacing: OSpace.md) {
-            IconTile(icon: icon, tone: PubStyle.tone(situation.tone), size: 36)
+            IconTile(icon: icon, tone: .neutral, size: 36)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
                     Text(s.title).font(.oHeadline).foregroundStyle(Color.oText).monospacedDigit().lineLimit(2)
                     Spacer(minLength: OSpace.sm)
-                    OBadge(situation.label, tone: PubStyle.tone(situation.tone), style: .soft)
+                    OBadge(situation.label, tone: PubStyle.tone(situation.tone))
                 }
                 Text(s.isLink ? (s.matterTitle ?? "Processo cadastrado") : s.kindLabel)
                     .font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(2)
                 if let meta = metaLine {
-                    Text(meta).font(.oCaption).foregroundStyle(Color.oTextSubtle).lineLimit(1)
+                    Text(meta).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
                 HStack(spacing: 6) {
                     Text(s.resultSummary).font(.oFootnoteMedium).foregroundStyle(Color.oText)

@@ -83,7 +83,6 @@ struct FinHonorariesView: View {
     var body: some View {
         VStack(spacing: 0) {
             OTabs(selection: $tab, tabs: [(FinBillingTab.honoraries, "Honorários"), (FinBillingTab.expenses, "Despesas e adiantamentos")])
-                .background(Color.oBackground)
             Group {
                 switch tab {
                 case .honoraries:
@@ -103,16 +102,6 @@ struct FinHonorariesView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .oScreenBackground()
-        .overlay(alignment: .bottomTrailing) {
-            if perms.canWrite {
-                FinAddMenuButton(label: "Adicionar honorário ou despesa") {
-                    Button { sheet = .honorary(kind: "FIXED", editing: nil) } label: { Label("Honorário", icon: .moneyBill) }
-                    Button { sheet = .honorary(kind: "SUCCESS_PERCENTAGE", editing: nil) } label: { Label("Honorário com % no êxito", icon: .trendUp) }
-                    Button { sheet = .expense(kind: "CLIENT_EXPENSE", editing: nil) } label: { Label("Despesa", icon: .receipt) }
-                    Button { sheet = .expense(kind: "ADVANCE", editing: nil) } label: { Label("Adiantamento", icon: .wallet) }
-                }
-            }
-        }
         .sheet(item: $sheet) { item in
             switch item {
             case let .honorary(kind, editing): FinHonoraryFormSheet(kind: kind, editing: editing)
@@ -150,6 +139,7 @@ private struct FinHonoraryList: View {
         OPagedList(model.loader, emptyIcon: .moneyBill, emptyTitle: "Nenhum honorário encontrado",
                    emptyMessage: "Cadastre honorários fixos ou com percentual no êxito.") {
             VStack(alignment: .leading, spacing: OSpace.md) {
+                FinBillingAddRow(sheet: $sheet)
                 if let s = summary?.honoraries {
                     FinKPIGrid {
                         OKPICard(title: "A faturar", value: BR.money(s.toBillNet), caption: "\(BR.money(s.toBillGross)) bruto", icon: .clock, tone: .warning)
@@ -212,6 +202,7 @@ private struct FinExpenseList: View {
         OPagedList(model.loader, emptyIcon: .receipt, emptyTitle: "Nenhuma despesa encontrada",
                    emptyMessage: "Registre despesas de clientes e adiantamentos recebidos.") {
             VStack(alignment: .leading, spacing: OSpace.md) {
+                FinBillingAddRow(sheet: $sheet)
                 if let s = summary {
                     FinKPIGrid {
                         OKPICard(title: "A reembolsar", value: BR.money(s.expenses.toReimburse), caption: "\(BR.money(s.expenses.reimbursed)) reembolsado",
@@ -266,6 +257,26 @@ private struct FinExpenseList: View {
     }
 }
 
+/// "Adicionar ˅" no topo das listas de honorários e despesas (no lugar do botão flutuante).
+private struct FinBillingAddRow: View {
+    @Binding var sheet: FinBillingSheet?
+    @Environment(SessionStore.self) private var session
+
+    var body: some View {
+        if session.finPerms.canWrite {
+            HStack {
+                Spacer(minLength: 0)
+                FinAddMenuButton(label: "Adicionar honorário ou despesa") {
+                    Button { sheet = .honorary(kind: "FIXED", editing: nil) } label: { Label("Honorário", icon: .moneyBill) }
+                    Button { sheet = .honorary(kind: "SUCCESS_PERCENTAGE", editing: nil) } label: { Label("Honorário com % no êxito", icon: .trendUp) }
+                    Button { sheet = .expense(kind: "CLIENT_EXPENSE", editing: nil) } label: { Label("Despesa", icon: .receipt) }
+                    Button { sheet = .expense(kind: "ADVANCE", editing: nil) } label: { Label("Adiantamento", icon: .wallet) }
+                }
+            }
+        }
+    }
+}
+
 /// Atalhos do menu de contexto: abrir o cliente, o processo ou o atendimento.
 private struct FinBillingLinksMenu: View {
     let clientId: String
@@ -289,7 +300,7 @@ private struct FinHonoraryRow: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: item.isSuccess ? .trendUp : .moneyBill, tone: FinTone.honorary(item.status), size: 36)
+            IconView(item.isSuccess ? .trendUp : .moneyBill).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.description).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
                 Text(links).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(1)
@@ -326,7 +337,7 @@ private struct FinExpenseRow: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: item.isAdvance ? .wallet : .receipt, tone: FinTone.expense(item.status), size: 36)
+            IconView(item.isAdvance ? .wallet : .receipt).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(item.description).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
@@ -459,7 +470,7 @@ struct FinHonoraryFormSheet: View {
                         HStack {
                             Text("Parcela \(index + 1)").font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                             Spacer()
-                            OIconButton(.trashAlt, label: "Remover parcela \(index + 1)", size: 16, tint: .oDanger) {
+                            OIconButton(.trashAlt, label: "Remover parcela \(index + 1)", tint: .oTextMuted) {
                                 rows.removeAll { $0.id == row.id }
                             }
                         }
@@ -607,7 +618,7 @@ struct FinExpenseFormSheet: View {
                         HStack {
                             Text("Item \(index + 1)").font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                             Spacer()
-                            OIconButton(.trashAlt, label: "Remover item \(index + 1)", size: 16, tint: .oDanger) {
+                            OIconButton(.trashAlt, label: "Remover item \(index + 1)", tint: .oTextMuted) {
                                 rows.removeAll { $0.id == row.id }
                             }
                         }

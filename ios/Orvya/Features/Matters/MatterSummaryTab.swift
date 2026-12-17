@@ -140,13 +140,13 @@ private struct MatterUpcomingCard: View {
         return HStack(alignment: .top, spacing: OSpace.md) {
             IconTile(icon: MattersActivityStyle.icon(raw: a.type), tone: MattersActivityStyle.tone(raw: a.type), size: 32)
             VStack(alignment: .leading, spacing: 2) {
-                Text(a.title).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
+                Text(a.title).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                 HStack(spacing: 6) {
                     Text(when(a)).font(.oFootnote).foregroundStyle(hint?.late == true ? Color.oDanger : Color.oTextMuted).monospacedDigit()
                     if let hint { OBadge(hint.label, tone: hint.late ? .danger : (hint.soon ? .warning : .neutral)) }
                 }
                 if let name = a.responsibleName {
-                    Text(name).font(.oCaption).foregroundStyle(Color.oTextSubtle).lineLimit(1)
+                    Text(name).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)
@@ -236,7 +236,7 @@ private struct MatterDataCard: View {
 
     private var editButton: some View {
         Button(action: edit) {
-            IconView(.edit, size: 16).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+            IconView(.edit, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Editar dados do processo")
@@ -274,7 +274,7 @@ private struct MatterPartiesCard: View {
         OSectionCard("Partes e envolvidos", icon: .users) {
             if canEdit {
                 Button(action: edit) {
-                    IconView(.edit, size: 16).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.edit, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar partes")
@@ -306,7 +306,7 @@ private struct MatterPartiesCard: View {
             HStack(spacing: OSpace.md) {
                 OAvatar(name: p.contactName, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(p.contactName).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(p.contactName).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                     let sub = [p.roleName, documents[p.contactId]].compactMap { $0?.nilIfBlank }.joined(separator: " · ")
                     if !sub.isEmpty {
                         Text(sub).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
@@ -347,7 +347,7 @@ private struct MatterAccessCard: View {
         OSectionCard("Responsável e acesso", icon: .userCheck) {
             if canEdit {
                 Button(action: edit) {
-                    IconView(.edit, size: 16).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.edit, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Editar responsável e acesso")
@@ -393,11 +393,11 @@ private struct MatterInstancesCard: View {
         OSectionCard("Instâncias e monitoramento", icon: .landmark) {
             VStack(alignment: .leading, spacing: OSpace.md) {
                 HStack(alignment: .top, spacing: OSpace.md) {
-                    MattersMonitorIcon(monitored: m.isMonitored, status: m.monitorStatus, size: 18, showsOff: true)
+                    MattersMonitorIcon(monitored: m.isMonitored, status: m.monitorStatus, size: 20, showsOff: true)
                         .frame(width: 24)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Processo principal · \(MatterLabels.instance(overview.instances.root.instance ?? m.instance).nilIfBlank ?? "—")")
-                            .font(.oCalloutMedium)
+                            .font(.oHeadline)
                             .foregroundStyle(Color.oText)
                         Text(MatterLabels.monitorDescription(monitored: m.isMonitored, status: m.monitorStatus))
                             .font(.oFootnote)
@@ -415,10 +415,10 @@ private struct MatterInstancesCard: View {
 
     private func instanceRow(_ row: MatterInstanceRow) -> some View {
         HStack(alignment: .top, spacing: OSpace.md) {
-            MattersMonitorIcon(monitored: row.isMonitored, status: row.status == "FAILED" ? "FAILED" : nil, size: 18, showsOff: true)
+            MattersMonitorIcon(monitored: row.isMonitored, status: row.status == "FAILED" ? "FAILED" : nil, size: 20, showsOff: true)
                 .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.label).font(.oCalloutMedium).foregroundStyle(Color.oText)
+                Text(row.label).font(.oHeadline).foregroundStyle(Color.oText)
                 let detail = [row.court?.code, row.cnjNumber.map { BR.cnj($0) }].compactMap { $0 }.joined(separator: " · ")
                 if !detail.isEmpty {
                     Text(detail).font(.oFootnote).foregroundStyle(Color.oTextMuted).monospacedDigit()
@@ -481,7 +481,7 @@ private struct MatterAttachmentsCard: View {
         NavigationLink(value: AppRoute.matter(id: r.id)) {
             HStack(spacing: OSpace.md) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(r.title).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(r.title).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                     if let cnj = r.cnjNumber {
                         Text(BR.cnj(cnj)).font(.oFootnote).foregroundStyle(Color.oTextMuted).monospacedDigit()
                     }
@@ -509,7 +509,7 @@ private struct MatterConsultationsCard: View {
         OSectionCard("Atendimentos", icon: .userSound) {
             if canAdd {
                 Button(action: add) {
-                    IconView(.plus, size: 16).foregroundStyle(Color.oPrimaryText).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.plus, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Adicionar atendimento")
@@ -524,7 +524,7 @@ private struct MatterConsultationsCard: View {
                         NavigationLink(value: AppRoute.consultation(id: c.id)) {
                             HStack(spacing: OSpace.md) {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(c.subject).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
+                                    Text(c.subject).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2).multilineTextAlignment(.leading)
                                     if let date = c.lastNoteAt ?? c.createdAt {
                                         Text(BR.date(date, timeZone: timeZone)).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                                     }

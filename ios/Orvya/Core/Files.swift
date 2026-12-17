@@ -182,7 +182,7 @@ struct PickedFilesList: View {
     var body: some View {
         ForEach(files) { f in
             HStack(spacing: OSpace.md) {
-                IconView(.fileAlt, size: 18).foregroundStyle(Color.oTextMuted)
+                IconView(.fileAlt, size: 16).foregroundStyle(Color.oTextMuted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(f.name).font(.oCallout).foregroundStyle(Color.oText).lineLimit(1).truncationMode(.middle)
                     Text(BR.fileSize(f.size)).font(.oCaption).foregroundStyle(Color.oTextMuted)

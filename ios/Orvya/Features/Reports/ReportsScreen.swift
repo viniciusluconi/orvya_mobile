@@ -100,10 +100,10 @@ private struct ReportsHome: View {
                         OSectionHeader(group.label).padding(.top, OSpace.sm)
                         ORowGroup {
                             ForEach(Array(types.enumerated()), id: \.offset) { index, type in
-                                if index > 0 { ODivider(inset: 52) }
+                                if index > 0 { ODivider(inset: 28) }
                                 NavigationLink(value: ReportsRoute.report(type)) {
                                     OListRow(type.label, subtitle: ReportsCatalogUI.summary(type)) {
-                                        IconTile(icon: ReportsCatalogUI.icon(type), tone: .neutral, size: 36)
+                                        IconView(ReportsCatalogUI.icon(type)).foregroundStyle(Color.oTextMuted)
                                     } trailing: {
                                         OChevron()
                                     }
@@ -131,7 +131,7 @@ private struct ReportsPanelCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            IconTile(icon: icon, tone: .primary, size: 40)
+            IconView(icon, size: 20).foregroundStyle(Color.oTextMuted)
             Text(title).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
             Text(summary).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)

@@ -7,25 +7,30 @@ extension Image {
     }
 }
 
-/// Ícone do app no traço do web, com o tamanho acompanhando o Dynamic Type. Decorativo por padrão (o rótulo vem do
-/// texto ao lado ou do botão).
+/// Ícone do app no traço do web (Lucide, traço 1,6), com o tamanho acompanhando o Dynamic Type. Segue a escala do web
+/// (`ICON_SIZES`: 12, 16 e 20 px) e a regra da caixa: a partir de 20 pt o desenho fica 4 pt menor que a caixa, como o
+/// `.app-icon` do web. Decorativo por padrão (o rótulo vem do texto ao lado ou do botão).
 struct IconView: View {
     let icon: OIcon
-    var size: CGFloat = 18
+    var size: CGFloat = 16
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
 
-    init(_ icon: OIcon, size: CGFloat = 18) {
+    init(_ icon: OIcon, size: CGFloat = 16) {
         self.icon = icon
         self.size = size
     }
 
     var body: some View {
+        let factor = min(scale, 1.6)
+        let box = size * factor
+        let drawn = (size >= 20 ? size - 4 : size) * factor
         Image(icon)
             .renderingMode(.template)
             .resizable()
             .interpolation(.high)
             .scaledToFit()
-            .frame(width: size * min(scale, 1.6), height: size * min(scale, 1.6))
+            .frame(width: drawn, height: drawn)
+            .frame(width: box, height: box)
             .accessibilityHidden(true)
     }
 }
@@ -37,17 +42,16 @@ extension Label where Title == Text, Icon == IconView {
     }
 }
 
-/// Ícone dentro de um quadrado suave (cabeçalhos de cartões e linhas de módulo).
+/// Ícone de entidade do web (`EntityIcon`): sem fundo, no cinza (ou na cor do tom), com o desenho a ~55% da caixa.
 struct IconTile: View {
     let icon: OIcon
-    var tone: OTone = .primary
-    var size: CGFloat = 36
+    var tone: OTone = .neutral
+    var size: CGFloat = 28
 
     var body: some View {
-        IconView(icon, size: size * 0.5)
-            .foregroundStyle(tone.text)
+        IconView(icon, size: size >= 36 ? 20 : 16)
+            .foregroundStyle(tone == .primary ? Color.oTextMuted : tone.text)
             .frame(width: size, height: size)
-            .background(tone.soft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
     }
 }
 

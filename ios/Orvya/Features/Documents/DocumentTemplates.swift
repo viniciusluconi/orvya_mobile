@@ -44,7 +44,7 @@ struct DocLibTemplatesScreen: View {
             if isAdmin {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { docxEditing = DocLibTemplateRequest(template: nil) } label: {
-                        IconView(.plus, size: 20).foregroundStyle(Color.oPrimary).frame(width: 36, height: 36).contentShape(Rectangle())
+                        IconView(.plus, size: 20).foregroundStyle(Color.oText).frame(width: 36, height: 36).contentShape(Rectangle())
                     }
                     .accessibilityLabel("Adicionar modelo Word")
                     .accessibilityIdentifier("templates.add")
@@ -77,28 +77,37 @@ struct DocLibTemplatesScreen: View {
 
     private func templatesList(_ list: [DocumentTemplate]) -> some View {
         List {
-            ForEach(Array(list.enumerated()), id: \.element.id) { index, t in
-                Button { download(t) } label: { row(t) }
-                    .buttonStyle(.plain)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .listRowBackground(Color.oBackground)
-                    .accessibilityIdentifier("templates.row.\(t.id)")
-                    .swipeActions(edge: .trailing) {
-                        if isAdmin {
-                            Button(role: .destructive) { deleting = t } label: { Label("Excluir", icon: .trashAlt) }
-                            Button { Task { await duplicate(t) } } label: { Label("Duplicar", icon: .clone) }
-                                .tint(Color.oTextMuted)
-                        }
-                    }
-                    .contextMenu { menu(t, index: index, count: list.count) }
+            Section {
+                ForEach(Array(list.enumerated()), id: \.element.id) { index, t in
+                    templateRow(t, index: index, count: list.count)
+                }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
+        .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .refreshable { await loader?.load() }
         .accessibilityIdentifier("templates.list")
+    }
+
+    /// Linha do modelo num cartão branco: toque baixa; deslizar e o menu de contexto trazem as demais ações.
+    private func templateRow(_ t: DocumentTemplate, index: Int, count: Int) -> some View {
+        Button { download(t) } label: { row(t) }
+            .buttonStyle(.plain)
+            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+            .listRowSeparatorTint(Color.oBorderSubtle)
+            .listRowBackground(Color.oSurface)
+            .accessibilityIdentifier("templates.row.\(t.id)")
+            .swipeActions(edge: .trailing) {
+                if isAdmin {
+                    Button(role: .destructive) { deleting = t } label: { Label("Excluir", icon: .trashAlt) }
+                    Button { Task { await duplicate(t) } } label: { Label("Duplicar", icon: .clone) }
+                        .tint(Color.oTextMuted)
+                }
+            }
+            .contextMenu { menu(t, index: index, count: count) }
     }
 
     private func row(_ t: DocumentTemplate) -> some View {
@@ -336,7 +345,7 @@ struct DocLibDocxTemplateSheet: View {
                                         Text(v.token).font(.oCaption).foregroundStyle(Color.oTextMuted)
                                     }
                                     Spacer()
-                                    IconView(.copy, size: 14).foregroundStyle(Color.oTextSubtle)
+                                    IconView(.copy, size: 16).foregroundStyle(Color.oTextMuted)
                                 }
                                 .padding(.vertical, 6)
                                 .contentShape(Rectangle())

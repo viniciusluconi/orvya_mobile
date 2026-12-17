@@ -33,10 +33,7 @@ struct PubCaptainCard: View {
                     content
                     if status.canChat { chatButtons }
                 }
-                .padding(OSpace.lg)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.oCaptainSoft, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+                .oCard()
                 .accessibilityIdentifier("publication.assistant")
             }
         }
@@ -51,7 +48,7 @@ struct PubCaptainCard: View {
 
     private var header: some View {
         HStack(spacing: OSpace.sm) {
-            IconView(.captain, size: 18).foregroundStyle(Color.oCaptain)
+            IconView(.captain, size: 16).foregroundStyle(Color.oCaptain)
             Text("Assistente").font(.oHeadline).foregroundStyle(Color.oText)
             Spacer(minLength: 0)
             if let c = triage?.result.confidence, let level = CaptainUrgency(rawValue: c) {
@@ -71,7 +68,7 @@ struct PubCaptainCard: View {
         } else if status.canAnalyzePublications, !readOnly {
             Button { confirmAnalyze = true } label: {
                 HStack(spacing: OSpace.md) {
-                    IconView(.sparkles, size: 18).foregroundStyle(Color.oCaptain)
+                    IconView(.sparkles, size: 16).foregroundStyle(Color.oCaptain)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Resumir e sugerir prazo").font(.oSubheadlineMedium).foregroundStyle(Color.oCaptain)
                         Text("Usa créditos do Assistente do mês").font(.oCaption).foregroundStyle(Color.oTextMuted)
@@ -80,7 +77,7 @@ struct PubCaptainCard: View {
                     if analyzing { ProgressView() }
                 }
                 .padding(OSpace.md)
-                .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+                .background(Color.oCaptainSoft, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -95,7 +92,7 @@ struct PubCaptainCard: View {
         let r = t.result
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: OSpace.sm) {
-                OBadge(r.urgencyValue.label, tone: PubStyle.urgencyTone(r.urgencyValue), style: .soft)
+                OBadge(r.urgencyValue.label, tone: PubStyle.urgencyTone(r.urgencyValue))
                 if let act = r.actLabel?.nilIfBlank {
                     Text(act).font(.oSubheadlineMedium).foregroundStyle(Color.oText)
                 }
@@ -142,14 +139,14 @@ struct PubCaptainCard: View {
             HStack(alignment: .top, spacing: 10) {
                 PubActivityTypeIcon(type: type)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(type?.label ?? s.type).font(.oCaption).foregroundStyle(Color.oTextMuted)
-                    Text(s.title).font(.oSubheadlineMedium).foregroundStyle(Color.oText)
+                    Text(type?.label ?? s.type).font(.oFootnote).foregroundStyle(Color.oTextMuted)
+                    Text(s.title).font(.oHeadline).foregroundStyle(Color.oText)
                     if let w = when(s) {
                         Text(w).font(.oSubheadlineMedium).monospacedDigit()
                             .foregroundStyle(type == .deadline ? Color.oDangerText : Color.oText)
                     }
                     if let reason = s.reason?.nilIfBlank {
-                        Text(reason).font(.oCaption).foregroundStyle(Color.oTextMuted).lineLimit(4)
+                        Text(reason).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(4)
                     }
                 }
                 Spacer(minLength: 0)
@@ -161,7 +158,8 @@ struct PubCaptainCard: View {
         }
         .padding(OSpace.md)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
     }
 
     private func when(_ s: CaptainActivitySuggestion) -> String? {
@@ -355,7 +353,7 @@ struct PubMatterCard: View {
                 }
                 .accessibilityIdentifier("publication.autoLink")
                 Text("Busca o número nos tribunais, cadastra o processo encontrado e vincula a publicação.")
-                    .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote).foregroundStyle(Color.oTextMuted)
             }
         }
     }
@@ -444,7 +442,7 @@ struct PubActivitiesCard: View {
                 }
             } label: {
                 HStack(spacing: 4) {
-                    IconView(.plus, size: 14)
+                    IconView(.plus, size: 12)
                     Text("Adicionar").font(.oFootnoteMedium)
                 }
                 .foregroundStyle(Color.oPrimaryText)
@@ -465,13 +463,13 @@ struct PubActivitiesCard: View {
                 HStack(alignment: .top, spacing: 10) {
                     PubActivityTypeIcon(type: s.activityType)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(s.title).font(.oSubheadlineMedium).foregroundStyle(Color.oText)
+                        Text(s.title).font(.oHeadline).foregroundStyle(Color.oText)
                         Text("\(s.activityType?.label ?? s.type) · \(PubDates.when(type: s.type, dueDate: s.dueDate, startAt: s.startAt, allDay: false, tz: tz))")
-                            .font(.oCaption)
+                            .font(.oFootnote)
                             .monospacedDigit()
                             .foregroundStyle(s.type == ActivityType.deadline.rawValue ? Color.oDangerText : Color.oTextMuted)
                         if let r = s.reason, !r.isEmpty {
-                            Text(r).font(.oCaption).foregroundStyle(Color.oTextMuted).lineLimit(3)
+                            Text(r).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(3)
                         }
                     }
                     Spacer(minLength: 0)
@@ -509,7 +507,7 @@ struct PubActivitiesCard: View {
         }
         if hidden > 0 {
             Text(hidden == 1 ? "Mais 1 atividade que você não tem acesso para ver." : "Mais \(hidden) atividades que você não tem acesso para ver.")
-                .font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                .font(.oFootnote).foregroundStyle(Color.oTextMuted)
         }
     }
 }
@@ -523,8 +521,8 @@ private struct PubActivityRow: View {
         HStack(alignment: .top, spacing: 10) {
             PubActivityTypeIcon(type: a.activityType)
             VStack(alignment: .leading, spacing: 2) {
-                Text(a.title).font(.oSubheadlineMedium).foregroundStyle(Color.oText).strikethrough(a.status == "CANCELED")
-                Text(detail).font(.oCaption).monospacedDigit().foregroundStyle(Color.oTextMuted)
+                Text(a.title).font(.oHeadline).foregroundStyle(Color.oText).strikethrough(a.status == "CANCELED")
+                Text(detail).font(.oFootnote).monospacedDigit().foregroundStyle(Color.oTextMuted)
             }
             Spacer(minLength: 0)
             if a.status == "DONE" { OBadge("Concluída", tone: .success) }

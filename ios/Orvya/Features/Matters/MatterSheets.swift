@@ -31,7 +31,7 @@ struct MatterAssistantSummarySheet: View {
                     OErrorState(error: error) { await run() }
                 } else {
                     VStack(spacing: OSpace.md) {
-                        IconView(.sparkles, size: 28).foregroundStyle(Color.oCaptain)
+                        IconView(.sparkles, size: 32).foregroundStyle(Color.oCaptain)
                         ProgressView().tint(Color.oCaptain)
                         Text("O Assistente está lendo o processo…").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
                     }
@@ -42,13 +42,13 @@ struct MatterAssistantSummarySheet: View {
             .navigationTitle("Resumo do processo")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Fechar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
                 if let result {
                     ToolbarItem(placement: .primaryAction) {
                         Button {
                             UIPasteboard.general.string = plainText(result)
                             toasts.success("Resumo copiado.")
-                        } label: { IconView(.copy, size: 18) }
+                        } label: { IconView(.copy, size: 20).foregroundStyle(Color.oText) }
                         .accessibilityLabel("Copiar resumo")
                     }
                 }
@@ -87,7 +87,7 @@ struct MatterAssistantSummarySheet: View {
                 }
                 Text("Gerado pelo Assistente. Confira as informações antes de usá-las.")
                     .font(.oCaption)
-                    .foregroundStyle(Color.oTextSubtle)
+                    .foregroundStyle(Color.oTextMuted)
             }
             .padding(OSpace.page)
             .oReadableWidth()

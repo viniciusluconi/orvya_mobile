@@ -62,6 +62,13 @@ struct CfgOfficeScreen: View {
 
     private func content(_ o: OfficeData) -> some View {
         AcctScroll {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(o.name).font(.oTitle).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
+                if let document = o.document?.nilIfBlank {
+                    Text(BR.document(document)).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
+                }
+            }
+            .oCard()
             OSectionCard("Dados do escritório", icon: .building) {
                 VStack(alignment: .leading, spacing: OSpace.md) {
                     OInfoRow("Nome", o.name)

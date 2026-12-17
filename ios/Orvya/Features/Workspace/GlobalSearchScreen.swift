@@ -72,18 +72,17 @@ struct GlobalSearchScreen: View {
                 }
             }
             .padding(.horizontal, 12)
-            .frame(height: 42)
-            .background(Color.oField, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+            .frame(height: 40)
+            .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: ORadius.control, style: .continuous)
-                    .strokeBorder(fieldFocused ? Color.oPrimary : Color.oBorderSubtle, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(fieldFocused ? Color.oPrimary : .clear, lineWidth: 1)
             )
             .padding(.horizontal, OSpace.page)
             .padding(.top, OSpace.sm)
             typeChips
-            ODivider()
         }
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
     }
 
     private var typeChips: some View {
@@ -111,6 +110,8 @@ struct GlobalSearchScreen: View {
             switch state {
             case .idle, .loading:
                 OSkeletonList(rows: 6)
+                    .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                    .padding(OSpace.page)
                     .frame(maxHeight: .infinity, alignment: .top)
             case let .failed(error):
                 OErrorState(error: error) {
@@ -140,24 +141,25 @@ struct GlobalSearchScreen: View {
                 Section {
                     ForEach(group.items, id: \.key) { result in
                         GlobalSearchResultRow(result: result) { open(result) }
-                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
                             .listRowSeparatorTint(Color.oBorderSubtle)
-                            .listRowBackground(Color.oBackground)
+                            .listRowBackground(Color.oSurface)
                     }
                 } header: {
                     HStack {
-                        Text(group.title).oOverlineText()
+                        Text(group.title).font(.oFootnote).foregroundStyle(Color.oTextMuted).textCase(nil)
                         Spacer()
-                        Text(BR.integer(group.items.count)).font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                        OCounter(value: group.items.count)
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isHeader)
                 }
             }
         }
-        .listStyle(.plain)
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(OSpace.md)
         .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .background(Color.oCanvas)
         .scrollDismissesKeyboard(.interactively)
         .environment(\.defaultMinListRowHeight, 1)
         .accessibilityIdentifier("search.results")
@@ -244,10 +246,11 @@ private struct GlobalSearchResultRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: OSpace.md) {
-                IconTile(icon: GlobalSearchStyle.icon(result.searchType ?? .all), tone: GlobalSearchStyle.tone(result.searchType), size: 34)
+                IconView(GlobalSearchStyle.icon(result.searchType ?? .all), size: 16)
+                    .foregroundStyle(Color.oTextMuted)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(result.title)
-                        .font(.oCalloutMedium)
+                        .font(.oHeadline)
                         .foregroundStyle(Color.oText)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)

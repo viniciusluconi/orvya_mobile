@@ -35,17 +35,18 @@ struct CfgWorkflowsScreen: View {
 
     var body: some View {
         List {
-            OSearchField(text: $query, placeholder: "Buscar workflow")
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.md)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
-            rows
+            Section {
+                OSearchField(text: $query, placeholder: "Buscar workflow")
+                    .padding(.vertical, OSpace.md)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+            }
+            Section {
+                rows
+            }
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .background(Color.oBackground)
+        .acctCardList()
         .refreshable { await load() }
         .navigationTitle("Workflows")
         .navigationBarTitleDisplayMode(.inline)
@@ -76,29 +77,29 @@ struct CfgWorkflowsScreen: View {
     private var rows: some View {
         switch workflows {
         case .idle, .loading:
-            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OSkeletonList(rows: 5).listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.oSurface)
         case let .failed(error):
-            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+            OErrorState(error: error) { await load() }.frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
         case let .loaded(all):
             if all.isEmpty {
                 OEmptyState(icon: .sitemap, title: canManage ? "Você ainda não possui workflows" : "O escritório ainda não possui workflows",
                             message: canManage ? "Crie listas de atividades predefinidas." : "Os administradores do escritório criam os workflows.",
                             actionTitle: canManage ? "Novo workflow" : nil) { form = .new }
-                    .frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 300).listRowSeparator(.hidden).listRowBackground(Color.clear)
             } else if filtered.isEmpty {
                 OEmptyState(icon: .search, title: "Nenhum workflow encontrado")
-                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.oBackground)
+                    .frame(minHeight: 260).listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(filtered) { w in
                 Button { form = .edit(w.id) } label: {
                     OListRow(w.title, subtitle: w.description,
                              detail: w.activityCount == 1 ? "1 atividade" : "\(w.activityCount) atividades",
-                             leading: { IconTile(icon: .sitemap, tone: .primary, size: 36) },
+                             leading: { IconView(.sitemap, size: 16).foregroundStyle(Color.oTextMuted) },
                              trailing: { OChevron() })
                 }
                 .buttonStyle(.plain)
-                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                .listRowBackground(Color.oBackground)
+                .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                .listRowBackground(Color.oSurface)
                 .listRowSeparatorTint(Color.oBorderSubtle)
                 .swipeActions(edge: .trailing) {
                     if canManage {
@@ -365,7 +366,7 @@ private struct CfgStepRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(step.title.nilIfBlank ?? "Nova tarefa").font(.oCalloutMedium).foregroundStyle(Color.oText).multilineTextAlignment(.leading)
                     Text(step.ruleText).font(.oFootnote).foregroundStyle(Color.oTextMuted)
-                    Text(meta).font(.oCaption).foregroundStyle(Color.oTextSubtle)
+                    Text(meta).font(.oFootnote).foregroundStyle(Color.oTextMuted)
                     if hasError { Text("Revise esta atividade").font(.oCaption).foregroundStyle(Color.oDanger) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -380,7 +381,7 @@ private struct CfgStepRow: View {
                     if !isLast { Button(action: onMoveDown) { Label("Mover para baixo", icon: .arrowDown) } }
                     Button(role: .destructive, action: onRemove) { Label("Remover", icon: .trashAlt) }
                 } label: {
-                    IconView(.ellipsisV, size: 18).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.ellipsisV, size: 20).foregroundStyle(Color.oText).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .accessibilityLabel("Ações da atividade \(index + 1)")
             }

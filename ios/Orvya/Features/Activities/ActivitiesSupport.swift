@@ -394,7 +394,7 @@ struct ActsTypeBadge: View {
     let type: ActivityType
 
     var body: some View {
-        OBadge(type.label, tone: ActsStyle.tone(type), style: .soft, icon: ActsStyle.icon(type))
+        OBadge(type.label, tone: ActsStyle.tone(type), icon: ActsStyle.icon(type))
     }
 }
 
@@ -404,7 +404,7 @@ struct ActsPriorityFlag: View {
 
     var body: some View {
         if value > 0 {
-            IconView(.flag, size: 14)
+            IconView(.flag, size: 12)
                 .foregroundStyle(ActsStyle.priorityColor(value))
                 .accessibilityHidden(false)
                 .accessibilityLabel(ActivityPriority.text(value))
@@ -432,11 +432,48 @@ struct ActsInlineError: View {
 
     var body: some View {
         HStack(spacing: OSpace.sm) {
-            IconView(.exclamationTriangle, size: 15).foregroundStyle(Color.oDanger)
+            IconView(.exclamationTriangle, size: 12).foregroundStyle(Color.oDanger)
             Text(ActsText.errorMessage(error)).font(.oFootnote).foregroundStyle(Color.oDanger)
             Spacer(minLength: OSpace.sm)
             OTextLink("Tentar novamente") { Task { await retry() } }
                 .font(.oFootnoteMedium)
+        }
+    }
+}
+
+/// Aparência da ficha de filtro (`OChip`) para usar como rótulo de `Menu`: pílula branca com contorno e a seta "˅";
+/// ativa, fica no azul claro.
+struct ActsChipLabel: View {
+    let title: String
+    var icon: OIcon?
+    var isSelected = false
+    var showsChevron = true
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon { IconView(icon, size: 12) }
+            Text(title).font(.oSubheadline).lineLimit(1)
+            if showsChevron { IconView(.angleDown, size: 12) }
+        }
+        .foregroundStyle(isSelected ? Color.oPrimaryText : Color.oText)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 32)
+        .background(Capsule().fill(isSelected ? Color.oPrimarySoft : Color.oSurface))
+        .overlay(Capsule().strokeBorder(isSelected ? Color.oPrimary.opacity(0.6) : Color.oBorder, lineWidth: 1))
+        .contentShape(Capsule())
+    }
+}
+
+/// Esqueleto de carregamento dentro de um cartão branco, sobre o fundo cinza.
+struct ActsSkeletonCard: View {
+    var rows = 6
+
+    var body: some View {
+        VStack(spacing: 0) {
+            OSkeletonList(rows: rows)
+                .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                .padding(OSpace.page)
+            Spacer(minLength: 0)
         }
     }
 }

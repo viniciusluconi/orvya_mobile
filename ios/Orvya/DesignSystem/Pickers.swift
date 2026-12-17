@@ -120,7 +120,7 @@ struct SuggestPickerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { OCloseButton { dismiss() } }
             }
             .task(id: query) {
                 try? await Task.sleep(nanoseconds: 250_000_000)

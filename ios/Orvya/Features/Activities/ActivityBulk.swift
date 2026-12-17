@@ -236,21 +236,22 @@ struct ActsUndoBar: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            Text(message).font(.oSubheadline).foregroundStyle(Color.white).frame(maxWidth: .infinity, alignment: .leading)
+            Text(message).font(.oSubheadline).foregroundStyle(Color.oText).frame(maxWidth: .infinity, alignment: .leading)
             Button(action: undo) {
-                Text("Desfazer").oButtonText().foregroundStyle(Color.white).frame(minHeight: 44).contentShape(Rectangle())
+                Text("Desfazer").oButtonText().foregroundStyle(Color.oPrimaryText).frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("activities.undo")
             Button(action: dismiss) {
-                IconView(.times, size: 16).foregroundStyle(Color.white.opacity(0.85)).frame(width: 44, height: 44).contentShape(Rectangle())
+                IconView(.times, size: 20).foregroundStyle(Color.oText).frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Fechar")
         }
         .padding(.leading, OSpace.lg)
         .padding(.trailing, OSpace.xs)
-        .background(Color(uiColor: .dynamic(0x2B2B2B, 0x34363D)), in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
+        .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorder, lineWidth: 1))
         .padding(.horizontal, OSpace.page)
     }
 }
@@ -279,7 +280,7 @@ struct ActsBulkMenu: View {
         } label: {
             HStack(spacing: 6) {
                 Text(chosen.isEmpty ? "Ações" : "Ações (\(chosen.count))")
-                IconView(.angleUp, size: 14)
+                IconView(.angleUp, size: 12)
             }
             .oButtonText()
             .foregroundStyle(Color.oOnPrimary)

@@ -35,15 +35,21 @@ struct MatterMovementsTab: View {
     var body: some View {
         ScrollViewReader { proxy in
             List {
-                controls
-                    .listRowInsets(EdgeInsets())
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                // Busca e filtros na largura toda sobre o fundo cinza; os andamentos num cartão branco.
+                Section {
+                    controls
+                        .padding(.horizontal, -OSpace.page)
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
                 content
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
+            .listSectionSpacing(OSpace.md)
+            .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
             .scrollContentBackground(.hidden)
-            .background(Color.oBackground)
+            .background(Color.oCanvas)
             .environment(\.defaultMinListRowHeight, 1)
             .scrollDismissesKeyboard(.immediately)
             .refreshable { await reload() }
@@ -91,7 +97,7 @@ struct MatterMovementsTab: View {
             HStack(spacing: OSpace.sm) {
                 OSearchField(text: $search, placeholder: "Pesquisar andamentos", identifier: "matter.movements.search")
                 if !readOnly {
-                    OIconButton(.plus, label: "Adicionar andamento", tint: .oPrimaryText, filled: true) { open(.movement(nil)) }
+                    OIconButton(.plus, label: "Adicionar andamento", tint: .oText) { open(.movement(nil)) }
                         .accessibilityIdentifier("matter.movements.add")
                 }
             }
@@ -100,14 +106,8 @@ struct MatterMovementsTab: View {
             if !matter.instances.isEmpty {
                 instanceMenu.padding(.horizontal, OSpace.page)
             }
-            if let total, loadedOnce, !items.isEmpty {
-                Text(total == 1 ? "1 andamento" : "\(BR.integer(total)) andamentos")
-                    .font(.oFootnote)
-                    .foregroundStyle(Color.oTextMuted)
-                    .padding(.horizontal, OSpace.page)
-            }
         }
-        .padding(.vertical, OSpace.sm)
+        .padding(.top, OSpace.sm)
     }
 
     private var instanceLabel: String {
@@ -124,15 +124,7 @@ struct MatterMovementsTab: View {
                 ForEach(matter.instances) { i in Text(i.label).tag(i.id) }
             }
         } label: {
-            HStack(spacing: 5) {
-                IconView(.landmark, size: 14)
-                Text(instanceLabel).font(.oFootnoteMedium)
-                IconView(.angleDown, size: 14)
-            }
-            .foregroundStyle(Color.oText)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 32)
-            .background(Capsule().fill(Color.oSubtle))
+            MattersMenuChipLabel(instanceLabel, icon: .landmark, isSelected: !instanceId.isEmpty)
         }
         .accessibilityLabel("Instância: \(instanceLabel)")
     }
@@ -142,49 +134,60 @@ struct MatterMovementsTab: View {
     @ViewBuilder
     private var content: some View {
         if loading && items.isEmpty {
-            OSkeletonList(rows: 4)
-                .listRowInsets(EdgeInsets())
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+            Section {
+                OSkeletonList(rows: 4)
+                    .listRowInsets(EdgeInsets())
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.oSurface)
+            }
         } else if let error, items.isEmpty {
             OErrorState(error: error) { await reload() }
                 .frame(minHeight: 300)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else if items.isEmpty && loadedOnce {
             OEmptyState(icon: .history, title: source == "PUBLICATION" ? "Nenhuma publicação vinculada" : "Nenhum andamento encontrado",
                         message: matter.isMonitored ? "Os andamentos do tribunal aparecem aqui após a coleta automática."
                             : "Adicione andamentos manuais ou vincule o processo ao tribunal.")
                 .frame(minHeight: 300)
                 .listRowSeparator(.hidden)
-                .listRowBackground(Color.oBackground)
+                .listRowBackground(Color.clear)
         } else {
-            ForEach(items) { mv in
-                MattersMovementCard(movement: mv, instanceLabel: label(mv), suggestion: suggestions[mv.id], matterId: matter.id,
-                                   showMatter: false, query: query,
-                                   onCreate: { type, date in open(.activity(type, date)) },
-                                   onVoted: { Task { await loadSuggestions() } })
-                    .id(mv.id)
-                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.page, bottom: 0, trailing: OSpace.page))
-                    .listRowSeparatorTint(Color.oBorderSubtle)
-                    .listRowBackground(highlighted == mv.id ? Color.oPrimarySoft : Color.oBackground)
-                    .contextMenu { menu(mv) }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        if canDelete(mv) {
-                            Button(role: .destructive) { deleting = mv } label: { Label("Excluir", icon: .trashAlt) }
+            Section {
+                ForEach(items) { mv in
+                    MattersMovementCard(movement: mv, instanceLabel: label(mv), suggestion: suggestions[mv.id], matterId: matter.id,
+                                       showMatter: false, query: query,
+                                       onCreate: { type, date in open(.activity(type, date)) },
+                                       onVoted: { Task { await loadSuggestions() } })
+                        .id(mv.id)
+                        .listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+                        .listRowSeparatorTint(Color.oBorderSubtle)
+                        .listRowBackground(highlighted == mv.id ? Color.oPrimarySoft : Color.oSurface)
+                        .contextMenu { menu(mv) }
+                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                            if canDelete(mv) {
+                                Button(role: .destructive) { deleting = mv } label: { Label("Excluir", icon: .trashAlt) }
+                            }
+                            if canEdit(mv) {
+                                Button { open(.movement(mv)) } label: { Label("Editar", icon: .edit) }
+                                    .tint(Color.oPrimary)
+                            }
                         }
-                        if canEdit(mv) {
-                            Button { open(.movement(mv)) } label: { Label("Editar", icon: .edit) }
-                                .tint(Color.oPrimary)
-                        }
-                    }
-                    .task { await loadMoreIfNeeded(mv) }
+                        .task { await loadMoreIfNeeded(mv) }
+                }
+            } header: {
+                if let total, loadedOnce {
+                    Text(total == 1 ? "1 andamento" : "\(BR.integer(total)) andamentos")
+                        .font(.oFootnote)
+                        .foregroundStyle(Color.oTextMuted)
+                        .textCase(nil)
+                }
             }
             if loadingMore {
                 HStack { Spacer(); ProgressView(); Spacer() }
                     .padding(.vertical, OSpace.md)
                     .listRowSeparator(.hidden)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.clear)
             }
         }
     }
@@ -349,7 +352,7 @@ struct MattersMovementCard: View {
             ForEach(movement.linkedActivities ?? []) { a in
                 NavigationLink(value: AppRoute.activity(id: a.id)) {
                     HStack(spacing: 5) {
-                        IconView(.calendarCheck, size: 13)
+                        IconView(.calendarCheck, size: 12)
                         Text(activityText(a)).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     .font(.oFootnote)
@@ -372,7 +375,7 @@ struct MattersMovementCard: View {
             MattersExpandableText(text: MatterHTML.plainText(movement.contentHtml))
         } else {
             if !parsed.title.isEmpty {
-                Text(parsed.title).font(.oCalloutMedium).foregroundStyle(Color.oText).textSelection(.enabled)
+                Text(parsed.title).font(.oHeadline).foregroundStyle(Color.oText).textSelection(.enabled)
             }
             if !parsed.body.isEmpty {
                 MattersExpandableText(text: parsed.body, color: parsed.title.isEmpty ? Color.oText : Color.oTextMuted)
@@ -392,7 +395,7 @@ struct MattersMovementCard: View {
             }
         }
         if let by {
-            Text("Movimentado por \(by)").font(.oCaption).foregroundStyle(Color.oTextSubtle).lineLimit(1)
+            Text("Movimentado por \(by)").font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
         }
     }
 
@@ -435,7 +438,7 @@ private struct MatterHearingSuggestionBox: View {
     var body: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
             HStack(spacing: 6) {
-                IconView(.sparkles, size: 14).foregroundStyle(Color.oCaptain)
+                IconView(.sparkles, size: 12).foregroundStyle(Color.oCaptain)
                 Text(suggestion.eventLabel).font(.oFootnoteMedium).foregroundStyle(Color.oText)
                 if suggestion.isLowConfidence { OBadge("Confira", tone: .warning) }
                 Spacer(minLength: 0)
@@ -486,7 +489,7 @@ private struct MatterHearingSuggestionBox: View {
         return Button {
             Task { await vote(up: up, selected: selected) }
         } label: {
-            IconView(up ? .thumbsUp : .thumbsDown, size: 15)
+            IconView(up ? .thumbsUp : .thumbsDown, size: 16)
                 .foregroundStyle(selected ? Color.oPrimary : Color.oTextMuted)
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(selected ? Color.oPrimarySoft : Color.clear))

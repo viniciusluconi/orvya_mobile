@@ -1,9 +1,8 @@
 import OrvyaKit
 import SwiftUI
 
-/// Menu lateral do escritório, com os itens do menu do web: logo e escritório no topo, a pesquisa, os módulos (com os
-/// contadores em azul claro) e, no rodapé, a pessoa com o menu da conta (perfil, plano, suporte, troca de escritório
-/// e sair).
+/// Menu lateral do escritório, com os itens do menu do web: no topo, a pessoa e o escritório (o menu da conta: perfil,
+/// plano, suporte, troca de escritório e sair); abaixo, os módulos com os contadores.
 struct SideMenu: View {
     let isPersistent: Bool
     @Environment(SessionStore.self) private var session
@@ -13,21 +12,20 @@ struct SideMenu: View {
     @State private var badges = Badges.shared
     @State private var confirmLogout = false
     @State private var switching = false
+    @AppStorage(AssistantCapsule.hiddenKey) private var assistantPillHidden = false
 
     var body: some View {
         VStack(spacing: 0) {
-            header
-            searchButton
-                .padding(.horizontal, OSpace.md)
-                .padding(.bottom, OSpace.sm)
+            footer
+                .padding(.top, OSpace.sm)
             ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     ForEach(MenuModel.primary(session.me, badges: badges), id: \.self) { section in
                         item(section)
                     }
                     let secondary = MenuModel.secondary(session.me)
                     if !secondary.isEmpty {
-                        ODivider().padding(.vertical, OSpace.sm).padding(.horizontal, OSpace.sm)
+                        Color.clear.frame(height: OSpace.md)
                         ForEach(secondary, id: \.self) { section in item(section) }
                     }
                     if session.me?.isReadOnly == true {
@@ -36,69 +34,40 @@ struct SideMenu: View {
                             .padding(.horizontal, OSpace.xs)
                     }
                 }
-                .padding(.horizontal, OSpace.sm)
+                .padding(.horizontal, OSpace.md)
                 .padding(.bottom, OSpace.lg)
             }
             .scrollIndicators(.hidden)
-            ODivider()
-            footer
         }
         .background(Color.oSidebar.ignoresSafeArea())
+        .overlay(alignment: .trailing) { Rectangle().fill(Color.oBorder).frame(width: 1).ignoresSafeArea() }
         .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
             Button("Sair", role: .destructive) { Task { await session.logout() } }
             Button("Cancelar", role: .cancel) {}
         }
     }
 
-    private var header: some View {
-        HStack {
-            OrvyaLogo(height: 22)
-            Spacer()
-        }
-        .padding(.horizontal, OSpace.xl)
-        .padding(.top, OSpace.md)
-        .padding(.bottom, OSpace.lg)
-    }
-
-    private var searchButton: some View {
-        Button { router.present(.search) } label: {
-            HStack(spacing: 8) {
-                IconView(.search, size: 16)
-                Text("Pesquisar no escritório").font(.oCallout)
-                Spacer()
-            }
-            .foregroundStyle(Color.oTextMuted)
-            .padding(.horizontal, 12)
-            .frame(height: 40)
-            .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("menu.search")
-    }
-
+    /// Item do menu do web (`sidebarNavigationItemClass`): pílula de 36 pt, ícone de 16 pt e rótulo de 15 pt no grafite
+    /// #666; o ativo fica no cinza névoa #F0F0F0 com o texto escuro; o contador neutro à direita.
     private func item(_ section: AppSection) -> some View {
         let active = router.section == section
         let count = MenuModel.count(for: section, badges: badges)
         return Button { router.select(section) } label: {
-            HStack(spacing: 12) {
-                IconView(section.icon, size: 19)
-                    .foregroundStyle(section == .assistant ? Color.oCaptain : (active ? Color.oPrimary : Color.oTextMuted))
+            HStack(spacing: 8) {
+                IconView(section.icon, size: 20)
                 Text(section.title)
-                    .font(active ? .oCalloutMedium : .oCallout)
-                    .foregroundStyle(active ? Color.oText : Color.oText.opacity(0.85))
+                    .font(.inter(15, .regular, relativeTo: .callout))
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if count > 0 { OCounter(value: count) }
             }
+            .foregroundStyle(active ? Color.oText : Color.oTextMuted)
             .padding(.horizontal, 12)
-            .frame(minHeight: 42)
+            .frame(minHeight: 36)
             .background {
-                if active {
-                    RoundedRectangle(cornerRadius: ORadius.control, style: .continuous).fill(Color.oPrimarySoft)
-                }
+                if active { Capsule(style: .continuous).fill(Color.oSubtle) }
             }
-            .contentShape(Rectangle())
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(section.identifier)
@@ -117,6 +86,9 @@ struct SideMenu: View {
                 Button {
                     if let url = URL(string: "https://orvya.net/ajuda") { openURL(url) }
                 } label: { Label("Central de ajuda", icon: .bookOpen) }
+                if assistantPillHidden && badges.assistantVisible {
+                    Button { assistantPillHidden = false } label: { Label("Mostrar barra do Assistente", icon: .eye) }
+                }
             }
             if let me = session.me, me.memberships.count > 1 {
                 Section("Escritórios") {
@@ -141,9 +113,9 @@ struct SideMenu: View {
                     Text(session.me?.tenant?.name ?? "").font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
                 Spacer(minLength: 4)
-                if switching { ProgressView().controlSize(.small) } else { IconView(.ellipsisV, size: 16).foregroundStyle(Color.oTextMuted) }
+                if switching { ProgressView().controlSize(.small) } else { IconView(.angleDown, size: 16).foregroundStyle(Color.oTextMuted) }
             }
-            .padding(.horizontal, OSpace.lg)
+            .padding(.horizontal, OSpace.xl)
             .padding(.vertical, OSpace.md)
             .contentShape(Rectangle())
         }
@@ -170,8 +142,8 @@ enum MenuModel {
     static func primary(_ me: Me?, badges: Badges) -> [AppSection] {
         guard let me else { return [] }
         let member = me.membership
+        // O Assistente fica na barra do rodapé (AssistantCapsule), fora do menu, como no web.
         var out: [AppSection] = [.workspace]
-        if badges.assistantVisible { out.append(.assistant) }
         if me.flag("odsign") { out.append(.signatures) }
         out += [.agenda, .activities, .contacts, .consultations, .matters]
         let financial = member?.can(.financialAccess) == true

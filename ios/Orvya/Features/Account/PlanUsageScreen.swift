@@ -234,7 +234,7 @@ struct AcctUsageLine: View {
         let ratio = SubscriptionOverview.ratio(used: used, max: max)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: OSpace.sm) {
-                if let icon { IconView(icon, size: 15).foregroundStyle(Color.oTextMuted) }
+                if let icon { IconView(icon, size: 16).foregroundStyle(Color.oTextMuted) }
                 Text(label).font(.oSubheadline).foregroundStyle(Color.oText)
                 Spacer(minLength: OSpace.sm)
                 Text(valueText).font(.oSubheadlineMedium).foregroundStyle(Color.oText).monospacedDigit()

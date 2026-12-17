@@ -36,7 +36,7 @@ struct DocumentDetailScreen: View {
                 OLoadingView()
             }
         }
-        .oScreenBackground(.oCanvas)
+        .oScreenBackground()
         .navigationTitle("Documento")
         .navigationBarTitleDisplayMode(.inline)
         .task {
@@ -78,7 +78,6 @@ private struct DocLibDetailContent: View {
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
                 header
-                actions
                 info
                 linksCard
                 content
@@ -112,67 +111,76 @@ private struct DocLibDetailContent: View {
 
     // MARK: Cabeçalho e ações
 
+    /// Cabeçalho num cartão: tipo, título, arquivo, selos e as ações rápidas em círculos com o rótulo embaixo.
     private var header: some View {
-        HStack(alignment: .top, spacing: OSpace.md) {
-            DocLibFileIcon(icon: DocLibFileType.icon(for: d), size: 52)
-            VStack(alignment: .leading, spacing: 6) {
-                Text(d.description.isEmpty ? "Sem descrição" : d.description)
-                    .font(.oTitle3)
-                    .foregroundStyle(Color.oText)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !d.subtitle.isEmpty {
-                    Text(d.subtitle).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(2).truncationMode(.middle)
-                }
-                HStack(spacing: 6) {
-                    OBadge(d.kindLabel, tone: .primary)
-                    if d.shareWithClient { OBadge("Compartilhado com o cliente", tone: .success, icon: .shareAlt) }
-                }
-            }
-            Spacer(minLength: 0)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("document.header")
-    }
-
-    private var actions: some View {
-        VStack(alignment: .leading, spacing: OSpace.sm) {
-            HStack(spacing: OSpace.sm) {
-                if d.isLink {
-                    OButton("Abrir link", icon: .externalLink, fullWidth: true) {
-                        if let url = d.linkURL { openURL(url) } else { toasts.error("Link inválido.") }
+        VStack(alignment: .leading, spacing: OSpace.lg) {
+            HStack(alignment: .top, spacing: OSpace.md) {
+                DocLibFileIcon(icon: DocLibFileType.icon(for: d), size: 28)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(d.description.isEmpty ? "Sem descrição" : d.description)
+                        .font(.oTitle)
+                        .foregroundStyle(Color.oText)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !d.subtitle.isEmpty {
+                        Text(d.subtitle).font(.oSubheadline).foregroundStyle(Color.oTextMuted).lineLimit(2).truncationMode(.middle)
                     }
-                    .accessibilityIdentifier("document.open")
-                } else {
-                    OButton(d.isStandardHTML ? "Visualizar PDF" : "Visualizar", icon: .eye, fullWidth: true) {
-                        Task { await DocLibOpener.open(d, service: service, previewer: previewer, toasts: toasts, openURL: openURL) }
+                    HStack(spacing: 6) {
+                        OBadge(d.kindLabel, tone: .neutral)
+                        if d.shareWithClient { OBadge("Compartilhado com o cliente", tone: .success, icon: .shareAlt) }
                     }
-                    .accessibilityIdentifier("document.open")
-                    OButton("Compartilhar", icon: .shareAlt, variant: .secondary, fullWidth: true, isLoading: busy) {
-                        Task { await share() }
-                    }
-                    .accessibilityIdentifier("document.share")
+                    .padding(.top, 2)
                 }
+                Spacer(minLength: 0)
             }
-            if d.isStandardHTML {
-                OButton("Baixar DOCX", icon: .fileWord, variant: .outline, fullWidth: true) {
-                    Task { await DocLibOpener.exportDocx(d, service: service, previewer: previewer, toasts: toasts) }
-                }
-            }
-            if canSign {
-                OButton("Enviar para assinatura", icon: .signature, variant: .outline, fullWidth: true) {
-                    signing = SigComposeSeed(document: d)
-                }
-                .accessibilityIdentifier("document.sign")
-            }
-            if Badges.shared.assistantVisible {
-                OButton("Perguntar ao Assistente", icon: .captain, variant: .ghost, fullWidth: true) { askAssistant() }
-                    .accessibilityIdentifier("document.assistant")
-            }
+            .accessibilityElement(children: .combine)
+            actions
             if !d.isLink {
                 Text("No visualizador, você pode compartilhar, salvar em Arquivos ou imprimir.")
                     .font(.oFootnote)
                     .foregroundStyle(Color.oTextMuted)
+            }
+        }
+        .oCard()
+        .accessibilityIdentifier("document.header")
+    }
+
+    private var actions: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: OSpace.sm) {
+                if d.isLink {
+                    DocLibCircleAction("Abrir link", icon: .externalLink) {
+                        if let url = d.linkURL { openURL(url) } else { toasts.error("Link inválido.") }
+                    }
+                    .accessibilityIdentifier("document.open")
+                } else {
+                    DocLibCircleAction(d.isStandardHTML ? "Ver PDF" : "Visualizar", icon: .eye) {
+                        Task { await DocLibOpener.open(d, service: service, previewer: previewer, toasts: toasts, openURL: openURL) }
+                    }
+                    .accessibilityIdentifier("document.open")
+                    DocLibCircleAction("Compartilhar", icon: .shareAlt, isLoading: busy) { Task { await share() } }
+                        .accessibilityIdentifier("document.share")
+                }
+                if d.isStandardHTML {
+                    DocLibCircleAction("DOCX", icon: .fileWord) {
+                        Task { await DocLibOpener.exportDocx(d, service: service, previewer: previewer, toasts: toasts) }
+                    }
+                    .accessibilityLabel("Baixar DOCX")
+                }
+                if canSign {
+                    DocLibCircleAction("Assinatura", icon: .signature) { signing = SigComposeSeed(document: d) }
+                        .accessibilityLabel("Enviar para assinatura")
+                        .accessibilityIdentifier("document.sign")
+                }
+                if canEdit {
+                    DocLibCircleAction("Editar", icon: .edit) { editing = true }
+                        .accessibilityIdentifier("document.header.edit")
+                }
+                if Badges.shared.assistantVisible {
+                    DocLibCircleAction("Assistente", icon: .captain) { askAssistant() }
+                        .accessibilityLabel("Perguntar ao Assistente")
+                        .accessibilityIdentifier("document.assistant")
+                }
             }
         }
     }

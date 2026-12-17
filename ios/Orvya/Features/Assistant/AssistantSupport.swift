@@ -160,18 +160,6 @@ struct AssistantMark: View {
     }
 }
 
-/// Marca grande da conversa nova, num círculo suave.
-struct AssistantHeroMark: View {
-    var size: CGFloat = 56
-
-    var body: some View {
-        AssistantMark(size: size * 0.5)
-            .frame(width: size, height: size)
-            .background(Circle().fill(Color.oCaptainSoft))
-            .overlay(Circle().strokeBorder(Color.oCaptain.opacity(0.18), lineWidth: 1))
-    }
-}
-
 /// Selo dos créditos do mês (uso, sem oferta de compra).
 struct AssistantCreditsBadge: View {
     let credits: CaptainCredits
@@ -215,10 +203,10 @@ struct AssistantChip: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            IconView(icon, size: 13)
+            IconView(icon, size: 12)
             Text(text).font(.oFootnoteMedium).lineLimit(1)
             Button(action: remove) {
-                IconView(.times, size: 11)
+                IconView(.times, size: 12)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
@@ -229,8 +217,8 @@ struct AssistantChip: View {
         .padding(.leading, 10)
         .padding(.trailing, 3)
         .frame(minHeight: 28)
-        .background(Capsule().fill(Color.oCaptainSoft))
-        .overlay(Capsule().strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+        .background(Capsule().fill(Color.oSurface))
+        .overlay(Capsule().strokeBorder(Color.oBorder, lineWidth: 1))
     }
 }
 
@@ -334,7 +322,7 @@ struct AssistantNotice: View {
         HStack(alignment: .top, spacing: OSpace.xs) {
             OBanner(text, tone: tone)
             Button(action: close) {
-                IconView(.times, size: 14).foregroundStyle(Color.oTextMuted).frame(width: 32, height: 32)
+                IconView(.times, size: 16).foregroundStyle(Color.oText).frame(width: 32, height: 32)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Fechar aviso")

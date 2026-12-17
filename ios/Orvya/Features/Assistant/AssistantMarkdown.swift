@@ -372,7 +372,7 @@ private struct AssistantCodeBlock: View {
                         copied = false
                     }
                 } label: {
-                    IconView(copied ? .copyCheck : .copy, size: 14)
+                    IconView(copied ? .copyCheck : .copy, size: 16)
                         .foregroundStyle(Color.oTextMuted)
                         .frame(width: 32, height: 28)
                         .contentShape(Rectangle())
@@ -459,7 +459,7 @@ private struct AssistantItemCards: View {
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oCaptain.opacity(0.25), lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
     }
 }
 
@@ -471,9 +471,8 @@ private struct AssistantItemCard: View {
         let rows = lines.dropFirst().map(Self.split)
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                IconView(AssistantIcons.itemKind(head.0 ?? ""), size: 15)
-                    .foregroundStyle(Color.oCaptain)
-                    .frame(width: 18)
+                IconView(AssistantIcons.itemKind(head.0 ?? ""), size: 16)
+                    .foregroundStyle(Color.oTextMuted)
                 Text(Self.title(kind: head.0, title: head.1))
                     .font(.oSubheadline)
                     .foregroundStyle(Color.oText)

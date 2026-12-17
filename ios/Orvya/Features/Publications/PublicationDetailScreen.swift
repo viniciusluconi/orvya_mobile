@@ -318,7 +318,8 @@ private struct PubDetailView: View {
     private func page(_ p: Publication) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
-                PubDetailHeader(publication: p, tz: tz, neighbors: model.neighbors, listStatus: model.listStatus)
+                PubDetailHeader(publication: p, tz: tz, neighbors: model.neighbors, listStatus: model.listStatus,
+                                onOpenMatter: openMatterAction(p), onAsk: askAction(p))
                 if let treated = model.treated { treatedBanner(treated) }
                 if badges.assistantVisible, let status = badges.assistantStatus {
                     PubCaptainCard(publication: p, status: status, readOnly: readOnly) { suggestion in
@@ -445,6 +446,16 @@ private struct PubDetailView: View {
         .accessibilityIdentifier("publication.more")
     }
 
+    private func openMatterAction(_ p: Publication) -> (() -> Void)? {
+        guard let id = p.matter?.id else { return nil }
+        return { router.push(.matter(id: id)) }
+    }
+
+    private func askAction(_ p: Publication) -> (() -> Void)? {
+        guard badges.assistantVisible else { return nil }
+        return { askAssistant(p) }
+    }
+
     private func askAssistant(_ p: Publication) {
         router.push(.assistantChat(id: nil, draft: .publication(id: p.id, label: "Publicação de \(BR.date(p.publishedAt, timeZone: tz))")))
     }
@@ -483,44 +494,80 @@ private struct PubDetailView: View {
 
 // MARK: - Cabeçalho
 
+/// Cabeçalho da publicação num cartão: título, diário, número do processo, posição na lista e as ações rápidas em
+/// círculos (copiar o número, abrir o processo, perguntar ao Assistente).
 private struct PubDetailHeader: View {
     let publication: Publication
     let tz: TimeZone
     let neighbors: PublicationNeighbors?
     let listStatus: PublicationStatus
+    var onOpenMatter: (() -> Void)?
+    var onAsk: (() -> Void)?
     @Environment(ToastCenter.self) private var toasts
 
     var body: some View {
         let p = publication
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: OSpace.sm) {
-                Text("Publicação de \(BR.date(p.publishedAt, timeZone: tz))")
-                    .font(.oTitle3)
-                    .foregroundStyle(Color.oText)
-                Spacer(minLength: 0)
-                if let s = p.statusValue {
-                    OBadge(s.label, tone: PubStyle.tone(s), style: .soft)
-                }
+            if let s = p.statusValue {
+                OBadge(s.label, tone: PubStyle.tone(s))
             }
+            Text("Publicação de \(BR.date(p.publishedAt, timeZone: tz))")
+                .font(.oTitle)
+                .foregroundStyle(Color.oText)
+                .accessibilityAddTraits(.isHeader)
             if let j = p.journal, !j.isEmpty {
                 Text(j).font(.oSubheadline).foregroundStyle(Color.oTextMuted)
             }
             if let number = p.processNumber {
-                HStack(spacing: OSpace.sm) {
-                    Text(number).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText).textSelection(.enabled)
-                    Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
-                        IconView(.copy, size: 15).foregroundStyle(Color.oTextMuted)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Copiar número do processo")
-                }
+                Text(number).font(.oCalloutMedium).monospacedDigit().foregroundStyle(Color.oText).textSelection(.enabled)
             }
             if let n = neighbors, let position = n.position, n.total > 0 {
                 Text("\(position) de \(n.total) na lista de \(listStatus.tabLabel.lowercased())")
-                    .font(.oCaption)
-                    .foregroundStyle(Color.oTextSubtle)
+                    .font(.oFootnote)
+                    .foregroundStyle(Color.oTextMuted)
+            }
+            if p.processNumber != nil || onOpenMatter != nil || onAsk != nil {
+                HStack(alignment: .top, spacing: OSpace.lg) {
+                    if let number = p.processNumber {
+                        Button { pubCopy(number, message: "Número do processo copiado.", toasts: toasts) } label: {
+                            PubHeaderActionLabel(title: "Copiar nº", icon: .copy)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Copiar número do processo")
+                    }
+                    if let onOpenMatter {
+                        Button(action: onOpenMatter) { PubHeaderActionLabel(title: "Processo", icon: .folder) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Abrir processo")
+                    }
+                    if let onAsk {
+                        Button(action: onAsk) { PubHeaderActionLabel(title: "Assistente", icon: .captain) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Perguntar ao Assistente")
+                    }
+                }
+                .padding(.top, OSpace.xs)
             }
         }
         .oCard()
+    }
+}
+
+/// Ação rápida do cabeçalho: círculo branco de 44 pt com contorno fino, ícone 20 e o rótulo embaixo.
+private struct PubHeaderActionLabel: View {
+    let title: String
+    let icon: OIcon
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconView(icon, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.oSurface))
+                .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            Text(title).font(.oCaption).foregroundStyle(Color.oText).lineLimit(1)
+        }
+        .frame(minWidth: 56)
+        .contentShape(Rectangle())
     }
 }

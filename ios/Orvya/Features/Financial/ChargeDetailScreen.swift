@@ -230,9 +230,12 @@ private struct FinChargeDetailBody: View {
     private func chargeContent(_ row: FinChargeRow) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: OSpace.lg) {
-                FinDetailHeader(title: row.customerName, value: BR.money(row.value), subtitle: row.description) {
-                    OBadge(row.stateLabel, tone: row.canceled == true ? .neutral : FinTone.chargeGroup(row.group))
-                    if !row.typeLabel.isEmpty { OBadge(row.typeLabel, tone: .neutral, style: .outline) }
+                VStack(alignment: .leading, spacing: OSpace.md) {
+                    FinDetailHeader(title: row.customerName, value: BR.money(row.value), subtitle: row.description) {
+                        OBadge(row.stateLabel, tone: row.canceled == true ? .neutral : FinTone.chargeGroup(row.group))
+                        if !row.typeLabel.isEmpty { OBadge(row.typeLabel, tone: .neutral, style: .outline) }
+                    }
+                    quickActions(row)
                 }
                 .oCard()
                 paymentCard(row)
@@ -281,6 +284,32 @@ private struct FinChargeDetailBody: View {
     }
 
     // MARK: Ações
+
+    /// Ações rápidas em círculos abaixo do cabeçalho (como os detalhes do app de referência).
+    @ViewBuilder
+    private func quickActions(_ row: FinChargeRow) -> some View {
+        let link = row.paymentLink.flatMap(URL.init(string:))
+        let canSettle = perms.canWrite && model.isEfi && row.isOpen
+        let canEdit = perms.canWrite && !model.isEfi && row.isEditable
+        if link != nil || row.isPrintable || canSettle || canEdit {
+            FinQuickActionsRow {
+                if let link {
+                    ShareLink(item: link) { FinQuickActionLabel(title: "Compartilhar", icon: .shareAlt) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Compartilhar link")
+                }
+                if row.isPrintable {
+                    FinQuickAction(title: "Boleto", icon: .print) { Task { await printBoleto([row.id]) } }
+                }
+                if canSettle {
+                    FinQuickAction(title: "Paga", icon: .check) { confirmSettle = true }
+                }
+                if canEdit {
+                    FinQuickAction(title: "Editar", icon: .edit) { sheet = .edit }
+                }
+            }
+        }
+    }
 
     private var actionsMenu: some View {
         Menu {

@@ -1,9 +1,10 @@
 import OrvyaKit
 import SwiftUI
 
-/// Caixa de mensagem do Assistente (PromptInput do web): em cima, a barra "Escolher processo ou cliente" com os itens
-/// citados; na caixa, a habilidade e a análise profunda em pílulas, o texto (até 6 linhas), o "+" (citar, habilidades,
-/// análise profunda) e enviar/parar; embaixo, o aviso de que a IA pode errar. Avisos de conexão e de créditos ficam acima.
+/// Caixa de mensagem do Assistente, como a do app de referência: um cartão branco arredondado solto sobre o fundo, com o
+/// texto em cima (até 6 linhas) e, embaixo, o "+" (citar um item, habilidades, análise profunda) à esquerda e
+/// enviar/parar à direita. Os itens citados ficam em pílulas acima da caixa; a habilidade e a análise profunda, dentro
+/// dela. Avisos de conexão e de créditos ficam acima; o aviso de que a IA pode errar, embaixo.
 struct AssistantComposer: View {
     @Bindable var model: AssistantChatModel
     var focused: FocusState<Bool>.Binding
@@ -14,7 +15,7 @@ struct AssistantComposer: View {
             AssistantScopeBar(model: model)
             AssistantInputBox(model: model, focused: focused)
             Text(AssistantText.disclaimer)
-                .font(.inter(11, .regular, relativeTo: .caption2))
+                .font(.oMicro)
                 .foregroundStyle(Color.oTextMuted)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity)
@@ -23,8 +24,7 @@ struct AssistantComposer: View {
         .padding(.top, OSpace.sm)
         .padding(.bottom, OSpace.sm)
         .oReadableWidth()
-        .background(Color.oBackground.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { ODivider() }
+        .background(Color.oCanvas.ignoresSafeArea(edges: .bottom))
     }
 }
 
@@ -55,30 +55,13 @@ private struct AssistantComposerNotices: View {
     }
 }
 
-/// Barra cinza de cima da caixa: escolhe o processo ou o cliente e, escolhido, mostra os itens citados (com o × para
-/// tirar).
+/// Itens citados acima da caixa (com o × para tirar e o "+" para citar outro). Sem itens, nada aparece: citar fica
+/// no "+" da caixa.
 private struct AssistantScopeBar: View {
     @Bindable var model: AssistantChatModel
 
     var body: some View {
-        if model.mentions.isEmpty {
-            Button { model.showMentions = true } label: {
-                HStack(spacing: 6) {
-                    IconView(.folder, size: 14)
-                    Text("Escolher processo ou cliente").font(.oFootnoteMedium)
-                    Spacer(minLength: 0)
-                    IconView(.angleDown, size: 12)
-                }
-                .foregroundStyle(Color.oTextMuted)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 32)
-                .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!model.access.canChat || model.streaming)
-            .accessibilityIdentifier("assistant.scope.pick")
-        } else {
+        if !model.mentions.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 6) {
                     ForEach(model.mentions, id: \.key) { m in
@@ -89,12 +72,14 @@ private struct AssistantScopeBar: View {
                     }
                     if model.mentions.count < AssistantChatModel.maxMentions {
                         Button { model.showMentions = true } label: {
-                            IconView(.plus, size: 13)
-                                .foregroundStyle(Color.oTextMuted)
+                            IconView(.plus, size: 12)
+                                .foregroundStyle(Color.oText)
                                 .frame(width: 28, height: 28)
-                                .background(Circle().fill(Color.oSubtle))
+                                .background(Circle().fill(Color.oSurface))
+                                .overlay(Circle().strokeBorder(Color.oBorder, lineWidth: 1))
                         }
                         .buttonStyle(.plain)
+                        .disabled(!model.access.canChat || model.streaming)
                         .accessibilityLabel("Citar outro item")
                     }
                 }
@@ -128,13 +113,13 @@ private struct AssistantInputBox: View {
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
             }
-            TextField(model.skill?.placeholder ?? "Pergunte ao Assistente ou @mencione", text: $model.text, axis: .vertical)
+            TextField(model.skill?.placeholder ?? "Pergunte qualquer coisa ao Assistente", text: $model.text, axis: .vertical)
                 .lineLimit(1...6)
                 .font(.oCallout)
                 .foregroundStyle(Color.oText)
                 .padding(.horizontal, 14)
-                .padding(.top, 10)
-                .padding(.bottom, 4)
+                .padding(.top, 12)
+                .padding(.bottom, 6)
                 .focused(focused)
                 .disabled(!model.access.canChat)
                 .accessibilityLabel("Mensagem para o Assistente")
@@ -145,17 +130,17 @@ private struct AssistantInputBox: View {
                 Spacer(minLength: 0)
                 sendButton
             }
-            .padding(.horizontal, 6)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 8)
         }
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous)
                 .fill(Color.oSurface)
                 .onTapGesture { focused.wrappedValue = true }
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(focused.wrappedValue ? Color.oCaptain.opacity(0.7) : Color.oBorder, lineWidth: focused.wrappedValue ? 1.5 : 1)
+            RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous)
+                .strokeBorder(Color.oBorder, lineWidth: 1)
                 .allowsHitTesting(false)
         }
     }
@@ -174,8 +159,8 @@ private struct AssistantInputBox: View {
     @ViewBuilder private var sendButton: some View {
         if model.streaming {
             Button { model.stop() } label: {
-                IconView(.square, size: 13)
-                    .foregroundStyle(Color.oBackground)
+                IconView(.square, size: 12)
+                    .foregroundStyle(Color.oSurface)
                     .frame(width: 34, height: 34)
                     .background(Circle().fill(Color.oText))
             }
@@ -184,10 +169,10 @@ private struct AssistantInputBox: View {
             .accessibilityIdentifier("assistant.stop")
         } else {
             Button { model.send() } label: {
-                IconView(.arrowUp, size: 17)
-                    .foregroundStyle(Color.white)
+                IconView(.arrowUp, size: 16)
+                    .foregroundStyle(model.canSend ? Color.oSurface : Color.oTextMuted)
                     .frame(width: 34, height: 34)
-                    .background(Circle().fill(model.canSend ? Color.oCaptain : Color.oTextSubtle.opacity(0.45)))
+                    .background(Circle().fill(model.canSend ? Color.oText : Color.oSubtle))
             }
             .buttonStyle(.plain)
             .disabled(!model.canSend)
@@ -211,10 +196,10 @@ private struct AssistantPlusMenu: View {
                 Label(model.deep ? "Desligar a análise profunda" : "Análise profunda", icon: .layerGroup)
             }
         } label: {
-            IconView(.plus, size: 18)
-                .foregroundStyle(Color.oTextMuted)
+            IconView(.plus, size: 20)
+                .foregroundStyle(Color.oText)
                 .frame(width: 34, height: 34)
-                .background(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+                .background(Circle().strokeBorder(Color.oBorder, lineWidth: 1))
                 .contentShape(Circle())
         }
         .disabled(!model.access.canChat || model.streaming)
@@ -250,7 +235,6 @@ struct AssistantMentionPicker: View {
                     .padding(.horizontal, OSpace.page)
                     .padding(.top, OSpace.sm)
                 OChips(selection: $type, options: typeOptions)
-                ODivider()
                 resultList
             }
             .oScreenBackground()
@@ -258,7 +242,7 @@ struct AssistantMentionPicker: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
             }
             .task(id: "\(type)|\(query)") {
@@ -286,17 +270,20 @@ struct AssistantMentionPicker: View {
                         AssistantMentionRow(mention: m)
                     }
                     .buttonStyle(.plain)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                     .listRowSeparatorTint(Color.oBorderSubtle)
                     .accessibilityIdentifier("assistant.mention.item")
                 }
-                .listStyle(.plain)
+                .listStyle(.insetGrouped)
                 .scrollContentBackground(.hidden)
+                .background(Color.oCanvas)
             }
         } else if let error {
             OErrorState(error: error) { await search() }
         } else {
             OSkeletonList(rows: 5)
+                .background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+                .padding(OSpace.page)
             Spacer()
         }
     }
@@ -319,9 +306,9 @@ private struct AssistantMentionRow: View {
 
     var body: some View {
         HStack(spacing: OSpace.md) {
-            IconTile(icon: AssistantIcons.mention(mention.type), tone: .neutral, size: 34)
+            IconView(AssistantIcons.mention(mention.type), size: 16).foregroundStyle(Color.oTextMuted)
             VStack(alignment: .leading, spacing: 2) {
-                Text(mention.label).font(.oCalloutMedium).foregroundStyle(Color.oText).lineLimit(2)
+                Text(mention.label).font(.oHeadline).foregroundStyle(Color.oText).lineLimit(2)
                 Text([CaptainMention.typeLabel(mention.type), mention.sublabel?.nilIfBlank].compactMap { $0 }.joined(separator: " · "))
                     .font(.oCaption)
                     .foregroundStyle(Color.oTextMuted)
@@ -366,9 +353,9 @@ struct AssistantSkillsSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(deep ? [.isButton, .isSelected] : .isButton)
-                    .listRowBackground(Color.oBackground)
+                    .listRowBackground(Color.oSurface)
                 } header: {
-                    Text("Modo de resposta").oOverlineText()
+                    Text("Modo de resposta").font(.oFootnote).foregroundStyle(Color.oTextMuted).textCase(nil)
                 }
                 ForEach(groups, id: \.self) { group in
                     Section {
@@ -380,22 +367,22 @@ struct AssistantSkillsSheet: View {
                                 AssistantSkillRow(icon: AssistantIcons.skill(s.id), title: s.label, detail: s.description, selected: false)
                             }
                             .buttonStyle(.plain)
-                            .listRowBackground(Color.oBackground)
+                            .listRowBackground(Color.oSurface)
                             .accessibilityIdentifier("assistant.skill")
                         }
                     } header: {
-                        Text(group).oOverlineText()
+                        Text(group).font(.oFootnote).foregroundStyle(Color.oTextMuted).textCase(nil)
                     }
                 }
             }
-            .listStyle(.plain)
+            .listStyle(.insetGrouped)
             .scrollContentBackground(.hidden)
             .oScreenBackground()
             .navigationTitle("Habilidades")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Fechar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
             }
         }
@@ -410,9 +397,9 @@ private struct AssistantSkillRow: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            IconTile(icon: icon, tone: .captain, size: 34)
+            IconView(icon, size: 16).foregroundStyle(Color.oTextMuted).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.oCalloutMedium).foregroundStyle(Color.oText)
+                Text(title).font(.oHeadline).foregroundStyle(Color.oText)
                 Text(detail).font(.oFootnote).foregroundStyle(Color.oTextMuted).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)

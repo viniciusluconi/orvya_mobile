@@ -229,14 +229,13 @@ private struct ActsAgendaContent: View {
     var body: some View {
         VStack(spacing: 0) {
             ActsAgendaControls(model: model)
-            ActsAgendaFilterChips(model: model, directory: directory, meId: session.me?.user.id)
+            ActsAgendaFilterChips(model: model, directory: directory, meId: session.me?.user.id) { showFilters = true }
             if let total = model.truncatedTotal {
                 OBanner("Exibindo \(model.items.count) de \(total) atividades. Reduza o período ou aplique filtros para consultar as demais.",
                         tone: .warning)
                     .padding(.horizontal, OSpace.page)
                     .padding(.bottom, OSpace.sm)
             }
-            ODivider()
             content
         }
         .oScreenBackground()
@@ -261,8 +260,7 @@ private struct ActsAgendaContent: View {
 
     @ViewBuilder private var content: some View {
         if !model.loadedOnce {
-            OSkeletonList()
-            Spacer(minLength: 0)
+            ActsSkeletonCard()
         } else if let error = model.error, model.items.isEmpty {
             OErrorState(error: error) { await model.load() }
         } else {
@@ -290,7 +288,7 @@ private struct ActsAgendaContent: View {
                         if f.types.isEmpty { f.types = Set(ActivityType.scheduled) }
                         model.filters = f
                     } label: {
-                        if model.filters.types.contains(t) { Label(t.plural, systemImage: "checkmark") } else { Text(t.plural) }
+                        if model.filters.types.contains(t) { Label(t.plural, icon: .check) } else { Text(t.plural) }
                     }
                 }
             } label: { Label("Exibir", icon: .eye) }
@@ -327,15 +325,14 @@ private struct ActsAgendaContent: View {
 private struct ActsAgendaControls: View {
     @Bindable var model: ActsAgendaModel
 
+    private var modeTabs: [(ActsAgendaMode, String)] {
+        ActsAgendaMode.allCases.map { mode -> (ActsAgendaMode, String) in (mode, mode.title) }
+    }
+
     var body: some View {
-        VStack(spacing: OSpace.md) {
-            Picker("Visualização da agenda", selection: $model.mode) {
-                ForEach(ActsAgendaMode.allCases, id: \.self) { mode in
-                    Text(mode.title).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("agenda.mode")
+        VStack(spacing: 0) {
+            OTabs(selection: $model.mode, tabs: modeTabs)
+                .accessibilityIdentifier("agenda.mode")
             HStack(spacing: OSpace.xs) {
                 Text(model.title)
                     .font(.oTitle3)
@@ -351,80 +348,112 @@ private struct ActsAgendaControls: View {
                 OIconButton(.angleRight, label: "Próximo período", size: 20) { model.move(1) }
                     .accessibilityIdentifier("agenda.next")
             }
+            .padding(.horizontal, OSpace.page)
+            .padding(.top, OSpace.sm)
         }
-        .padding(.horizontal, OSpace.page)
-        .padding(.top, OSpace.sm)
-        .padding(.bottom, OSpace.xs)
     }
 }
 
-/// Selos dos filtros ativos (Pessoas, Exibir, Status), cada um com o X para limpar, como os `FilterChips` do web.
+/// Fichas de filtro (Filtros, Pessoas, Exibir, Status), brancas com contorno e a seta "˅", como os `FilterChips` do
+/// web; as ativas ficam no azul claro.
 private struct ActsAgendaFilterChips: View {
     @Bindable var model: ActsAgendaModel
     let directory: ActsDirectory
     let meId: String?
+    let onOpenFilters: () -> Void
 
     var body: some View {
-        let f = model.filters
-        let hasPeople = !f.people.isEmpty
-        let hasTypes = f.types.count < ActivityType.scheduled.count
-        let hasStatus = f.status != "ALL"
-        if hasPeople || hasTypes || hasStatus {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: OSpace.sm) {
-                    if hasPeople {
-                        ActsAgendaFilterChip(title: "Pessoas: \(peopleLabel(f.people))") {
-                            var next = model.filters
-                            next.people = []
-                            next.roles = Set(ActsAgendaFilters.allRoles)
-                            model.filters = next
-                        }
-                    }
-                    if hasTypes {
-                        ActsAgendaFilterChip(title: "Exibir: \(ActivityType.scheduled.filter { f.types.contains($0) }.map(\.plural).joined(separator: ", "))") {
-                            var next = model.filters
-                            next.types = Set(ActivityType.scheduled)
-                            model.filters = next
-                        }
-                    }
-                    if hasStatus {
-                        ActsAgendaFilterChip(title: "Status: \(ActsAgendaFilters.statusLabel(f.status))") {
-                            var next = model.filters
-                            next.status = "ALL"
-                            model.filters = next
-                        }
-                    }
-                }
-                .padding(.horizontal, OSpace.page)
-                .padding(.vertical, OSpace.sm)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                OChip(title: "Filtros", icon: .filter) { onOpenFilters() }
+                    .accessibilityIdentifier("agenda.filters")
+                peopleChip
+                typesChip
+                statusChip
             }
+            .padding(.horizontal, OSpace.page)
+            .padding(.vertical, OSpace.sm)
         }
+    }
+
+    private var peopleChip: some View {
+        let people = model.filters.people
+        return Menu {
+            Button {
+                var next = model.filters
+                next.people = []
+                next.roles = Set(ActsAgendaFilters.allRoles)
+                model.filters = next
+            } label: {
+                if people.isEmpty { Label("Todas as pessoas", icon: .check) } else { Text("Todas as pessoas") }
+            }
+            if let meId {
+                Button {
+                    var next = model.filters
+                    next.people = [meId]
+                    model.filters = next
+                } label: {
+                    if people == [meId] { Label("Minhas atribuições", icon: .check) } else { Text("Minhas atribuições") }
+                }
+            }
+            Divider()
+            Button { onOpenFilters() } label: { Label("Escolher pessoas", icon: .users) }
+        } label: {
+            ActsChipLabel(title: people.isEmpty ? "Pessoas" : "Pessoas: \(peopleLabel(people))", isSelected: !people.isEmpty)
+        }
+        .accessibilityLabel("Pessoas")
+    }
+
+    private var typesChip: some View {
+        let types = model.filters.types
+        let partial = types.count < ActivityType.scheduled.count
+        return Menu {
+            ForEach(ActivityType.scheduled, id: \.self) { t in
+                Button {
+                    var next = model.filters
+                    if next.types.contains(t) { next.types.remove(t) } else { next.types.insert(t) }
+                    if next.types.isEmpty { next.types = Set(ActivityType.scheduled) }
+                    model.filters = next
+                } label: {
+                    if types.contains(t) { Label(t.plural, icon: .check) } else { Text(t.plural) }
+                }
+            }
+            if partial {
+                Divider()
+                Button {
+                    var next = model.filters
+                    next.types = Set(ActivityType.scheduled)
+                    model.filters = next
+                } label: { Label("Exibir todos", icon: .undo) }
+            }
+        } label: {
+            let shown = ActivityType.scheduled.filter { types.contains($0) }.map(\.plural).joined(separator: ", ")
+            ActsChipLabel(title: partial ? "Exibir: \(shown)" : "Exibir", isSelected: partial)
+        }
+        .accessibilityLabel("Exibir")
+    }
+
+    private var statusChip: some View {
+        let status = model.filters.status
+        return Menu {
+            ForEach(Array(ActsAgendaFilters.statusOptions.enumerated()), id: \.offset) { _, option in
+                Button {
+                    var next = model.filters
+                    next.status = option.0
+                    model.filters = next
+                } label: {
+                    if status == option.0 { Label(option.1, icon: .check) } else { Text(option.1) }
+                }
+            }
+        } label: {
+            ActsChipLabel(title: status == "ALL" ? "Status" : "Status: \(ActsAgendaFilters.statusLabel(status))", isSelected: status != "ALL")
+        }
+        .accessibilityLabel("Status")
     }
 
     private func peopleLabel(_ ids: [String]) -> String {
         if ids.count == 1, ids.first == meId { return "minhas atribuições" }
         return ids.map { $0 == meId ? "eu" : directory.name($0) }.joined(separator: ", ")
-    }
-}
-
-private struct ActsAgendaFilterChip: View {
-    let title: String
-    let onRemove: () -> Void
-
-    var body: some View {
-        Button(action: onRemove) {
-            HStack(spacing: 6) {
-                Text(title).font(.oFootnoteMedium).lineLimit(1)
-                IconView(.times, size: 12)
-            }
-            .foregroundStyle(Color.oPrimaryText)
-            .padding(.horizontal, 12)
-            .frame(minHeight: 30)
-            .background(Capsule().fill(Color.oPrimarySoft))
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Remover filtro \(title)")
     }
 }
 
@@ -455,8 +484,8 @@ private struct ActsAgendaListView: View {
                             ForEach(model.dayItems(day)) { a in
                                 ActsRow(activity: a, center: center, showsDate: false)
                                     .actsRowActions(a, center: center)
-                                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.md, bottom: 0, trailing: OSpace.page))
-                                    .listRowBackground(Color.oBackground)
+                                    .listRowInsets(EdgeInsets(top: 0, leading: OSpace.md, bottom: 0, trailing: OSpace.lg))
+                                    .listRowBackground(Color.oSurface)
                                     .listRowSeparatorTint(Color.oBorderSubtle)
                             }
                         } header: {
@@ -468,8 +497,10 @@ private struct ActsAgendaListView: View {
                         }
                     }
                 }
-                .listStyle(.plain)
+                .listStyle(.insetGrouped)
+                .listSectionSpacing(OSpace.md)
                 .scrollContentBackground(.hidden)
+                .background(Color.oCanvas)
                 .refreshable { await model.load() }
                 .accessibilityIdentifier("agenda.list")
                 .onAppear { scrollToToday(proxy, days: days) }
@@ -510,17 +541,14 @@ struct ActsAgendaDayHeader: View {
             }
             if canCreate {
                 Button(action: onAdd) {
-                    IconView(.plus, size: 16).foregroundStyle(Color.oPrimary).frame(width: 32, height: 32).contentShape(Rectangle())
+                    IconView(.plus, size: 20).foregroundStyle(Color.oPrimary).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Adicionar atividade em \(BR.date(day))")
             }
         }
-        .padding(.horizontal, OSpace.page)
-        .padding(.vertical, OSpace.xs)
+        .padding(.vertical, OSpace.xxs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.oCanvas)
-        .listRowInsets(EdgeInsets())
         .textCase(nil)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isHeader)

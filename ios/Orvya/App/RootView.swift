@@ -54,7 +54,7 @@ struct SplashView: View {
             ProgressView().tint(Color.oPrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .oScreenBackground()
+        .oScreenBackground(.oBackground)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Carregando o Orvya")
     }

@@ -30,8 +30,8 @@ struct ActsAgendaDayView: View {
             if !allDay.isEmpty {
                 ActsAgendaAllDayList(items: allDay)
             }
-            ODivider()
             ActsAgendaTimeGrid(days: [day], byDay: model.byDay, tz: model.tz, today: model.today, canCreate: canCreate, onCreate: onCreate)
+                .actsGridCard()
         }
         .accessibilityIdentifier("agenda.day")
     }
@@ -142,6 +142,7 @@ struct ActsAgendaWeekView: View {
             ODivider()
             ActsAgendaTimeGrid(days: days, byDay: model.byDay, tz: model.tz, today: model.today, canCreate: canCreate, onCreate: onCreate)
         }
+        .actsGridCard()
         .accessibilityIdentifier("agenda.week")
     }
 
@@ -339,7 +340,7 @@ private struct ActsAgendaEventBlock: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(color.opacity(0.16))
-        .background(Color.oBackground)
+        .background(Color.oSurface)
         .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
@@ -455,10 +456,12 @@ struct ActsAgendaMonthView: View {
         let items = model.dayItems(day)
         VStack(spacing: 0) {
             ActsAgendaMonthGrid(anchor: day, today: model.today, byDay: model.byDay, holidays: Set(model.holidays.keys)) { model.anchor = $0 }
-            ODivider()
+                .padding(.top, OSpace.xs)
+                .actsGridCard()
             ActsAgendaDayHeader(day: day, tz: model.tz, holiday: model.holidayNames(day), count: items.count, canCreate: canCreate) {
                 onCreate(ActsClock.instant(day, hour: 0, minute: 0, model.tz))
             }
+            .padding(.horizontal, OSpace.page + OSpace.xs)
             if items.isEmpty {
                 VStack(spacing: OSpace.sm) {
                     Text("Nenhuma atividade neste dia.").font(.oSubheadline).foregroundStyle(Color.oTextMuted)
@@ -475,13 +478,15 @@ struct ActsAgendaMonthView: View {
                     ForEach(items) { a in
                         ActsRow(activity: a, center: center, showsDate: false)
                             .actsRowActions(a, center: center)
-                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.md, bottom: 0, trailing: OSpace.page))
-                            .listRowBackground(Color.oBackground)
+                            .listRowInsets(EdgeInsets(top: 0, leading: OSpace.md, bottom: 0, trailing: OSpace.lg))
+                            .listRowBackground(Color.oSurface)
                             .listRowSeparatorTint(Color.oBorderSubtle)
                     }
                 }
-                .listStyle(.plain)
+                .listStyle(.insetGrouped)
+                .contentMargins(.top, OSpace.xs, for: .scrollContent)
                 .scrollContentBackground(.hidden)
+                .background(Color.oCanvas)
                 .refreshable { await model.load() }
             }
         }
@@ -566,5 +571,16 @@ enum ActsAgendaAccessibility {
         let base = BR.longDate(d)
         let items = count == 0 ? "sem atividades" : ActsText.plural(count)
         return isToday ? "Hoje, \(base), \(items)" : "\(base), \(items)"
+    }
+}
+
+private extension View {
+    /// Grade da agenda num cartão branco arredondado sobre o fundo cinza.
+    func actsGridCard() -> some View {
+        background(Color.oSurface, in: RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: ORadius.surface, style: .continuous).strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            .padding(.horizontal, OSpace.page)
+            .padding(.bottom, OSpace.sm)
     }
 }

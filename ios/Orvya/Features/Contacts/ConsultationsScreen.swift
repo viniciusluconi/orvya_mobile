@@ -147,27 +147,31 @@ private struct ConsultationsListContent: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: OSpace.sm) {
-                OSearchField(text: $query, placeholder: "Pesquisar atendimentos", identifier: "consultations.search")
-                Button { showFilters = true } label: {
-                    IconView(.filter, size: 18)
-                        .foregroundStyle(hasPanelFilters ? Color.oPrimaryText : Color.oText)
-                        .frame(width: 40, height: 40)
-                        .background(hasPanelFilters ? Color.oPrimarySoft : Color.oSubtle,
-                                    in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Filtros dos atendimentos")
-                .accessibilityIdentifier("consultations.filters")
-            }
-            .padding(.horizontal, OSpace.page)
-            .padding(.top, OSpace.sm)
-            OChips(selection: $store.filters.status, options: Self.statusOptions)
+            OSearchField(text: $query, placeholder: "Pesquisar atendimentos", identifier: "consultations.search")
+                .padding(.horizontal, OSpace.page)
+                .padding(.top, OSpace.sm)
+            chipsRow
             if store.filters.isFiltering {
                 filterSummary
             }
         }
         .padding(.bottom, OSpace.xs)
+    }
+
+    /// Situação (Ativos, Encerrados, Todos) e a ficha "Filtros" com a seta, que abre o painel de filtros.
+    private var chipsRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: OSpace.sm) {
+                ForEach(Array(Self.statusOptions.enumerated()), id: \.offset) { _, option in
+                    OChip(title: option.1, isSelected: store.filters.status == option.0) { store.filters.status = option.0 }
+                }
+                OChip(title: "Filtros", icon: .filter, isSelected: hasPanelFilters, showsChevron: true) { showFilters = true }
+                    .accessibilityLabel("Filtros dos atendimentos")
+                    .accessibilityIdentifier("consultations.filters")
+            }
+            .padding(.horizontal, OSpace.page)
+            .padding(.vertical, OSpace.sm)
+        }
     }
 
     private var hasPanelFilters: Bool { store.filters.clientId != nil || store.filters.from != nil || store.filters.to != nil }
@@ -338,7 +342,7 @@ private struct ConsultationsFiltersSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancelar") { dismiss() }.foregroundStyle(Color.oTextMuted)
+                    OCloseButton { dismiss() }
                 }
             }
             .safeAreaInset(edge: .bottom) {
@@ -353,7 +357,7 @@ private struct ConsultationsFiltersSheet: View {
                         .accessibilityIdentifier("consultations.filters.apply")
                 }
                 .padding(OSpace.page)
-                .background(Color.oBackground)
+                .background(Color.oCanvas)
             }
             .onAppear {
                 status = store.filters.status

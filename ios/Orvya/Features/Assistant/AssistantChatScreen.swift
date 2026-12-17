@@ -27,11 +27,17 @@ struct AssistantChatScreen: View {
                 OLoadingView()
             }
         }
-        .navigationTitle(model?.title ?? (chatId == nil ? "Nova conversa" : "Conversa"))
+        // Conversa nova sem título no topo (a saudação grande faz esse papel); guardada, o título dela.
+        .navigationTitle(titleText)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if model == nil { model = AssistantChatModel(client: session.client, chatId: chatId, draft: draft) }
         }
+    }
+
+    private var titleText: String {
+        guard let model else { return chatId == nil ? "" : "Conversa" }
+        return model.isFresh ? "" : model.title
     }
 }
 
@@ -51,12 +57,7 @@ private struct AssistantChatContent: View {
                 AssistantUnavailableView()
             } else {
                 AssistantConversationView(model: model) {
-                    ScrollView {
-                        AssistantWelcome(model: model)
-                            .padding(.horizontal, OSpace.page)
-                            .padding(.bottom, OSpace.xl)
-                    }
-                    .scrollDismissesKeyboard(.interactively)
+                    AssistantWelcomeScroll(model: model)
                 }
             }
         }
@@ -136,6 +137,25 @@ private struct AssistantChatContent: View {
             dismiss()
         } catch {
             toasts.error(error)
+        }
+    }
+}
+
+/// A conversa nova em tela cheia: a saudação e as sugestões descem até logo acima da caixa de mensagem (e rolam quando
+/// não cabem), como no app de referência.
+private struct AssistantWelcomeScroll: View {
+    let model: AssistantChatModel
+
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView {
+                AssistantWelcome(model: model)
+                    .padding(.horizontal, OSpace.page)
+                    .padding(.top, OSpace.lg)
+                    .padding(.bottom, OSpace.lg)
+                    .frame(maxWidth: .infinity, minHeight: geo.size.height, alignment: .bottomLeading)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
     }
 }

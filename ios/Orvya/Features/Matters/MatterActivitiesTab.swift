@@ -82,22 +82,28 @@ private struct MatterActivitiesList: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: OSpace.sm) {
+        VStack(alignment: .leading, spacing: OSpace.xs) {
             HStack(spacing: OSpace.sm) {
                 OSearchField(text: $search, placeholder: "Pesquisar atividades", identifier: "matter.activities.search")
-                typeMenu
                 if !readOnly { addMenu }
             }
             .padding(.horizontal, OSpace.page)
-            OChips(selection: $list.query.status, options: MatterActivityLabels.statuses.map { ($0.value, $0.label) })
-            if let total = list.loader.total, list.loader.loadedOnce, total > 0 {
-                Text(total == 1 ? "1 atividade" : "\(BR.integer(total)) atividades")
-                    .font(.oFootnote)
-                    .foregroundStyle(Color.oTextMuted)
-                    .padding(.horizontal, OSpace.page)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: OSpace.sm) {
+                    typeMenu
+                    ForEach(Array(MatterActivityLabels.statuses.enumerated()), id: \.offset) { _, option in
+                        OChip(title: option.label, isSelected: list.query.status == option.value) { list.query.status = option.value }
+                    }
+                }
+                .padding(.horizontal, OSpace.page)
+                .padding(.vertical, OSpace.xs)
             }
         }
         .padding(.vertical, OSpace.sm)
+    }
+
+    private var typeLabel: String {
+        list.query.type.map { MatterActivityLabels.type($0) } ?? "Todos os tipos"
     }
 
     private var typeMenu: some View {
@@ -114,11 +120,7 @@ private struct MatterActivitiesList: View {
                 }
             }
         } label: {
-            IconView(.filter, size: 18)
-                .foregroundStyle(list.query.type == nil ? Color.oTextMuted : Color.oPrimary)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(list.query.type == nil ? Color.oSubtle : Color.oPrimarySoft))
-                .contentShape(Circle())
+            MattersMenuChipLabel(typeLabel, isSelected: list.query.type != nil)
         }
         .accessibilityLabel("Tipo e ordenação")
     }
@@ -130,11 +132,10 @@ private struct MatterActivitiesList: View {
             }
             Button { open(.record) } label: { Label("Registro", icon: .fileEdit) }
         } label: {
-            IconView(.plus, size: 18)
-                .foregroundStyle(Color.oPrimaryText)
+            IconView(.plus, size: 20)
+                .foregroundStyle(Color.oText)
                 .frame(width: 40, height: 40)
-                .background(Circle().fill(Color.oPrimarySoft))
-                .contentShape(Circle())
+                .contentShape(Rectangle())
         }
         .accessibilityLabel("Adicionar atividade")
         .accessibilityIdentifier("matter.activities.add")
@@ -151,7 +152,7 @@ private struct MatterActivityRowView: View {
             IconTile(icon: MattersActivityStyle.icon(raw: activity.type), tone: MattersActivityStyle.tone(raw: activity.type), size: 34)
             VStack(alignment: .leading, spacing: 3) {
                 Text(activity.title)
-                    .font(.oCalloutMedium)
+                    .font(.oHeadline)
                     .foregroundStyle(Color.oText)
                     .strikethrough(activity.status == "CANCELED")
                     .lineLimit(2)
@@ -165,7 +166,7 @@ private struct MatterActivityRowView: View {
                     }
                 }
                 if let responsible {
-                    Text(responsible).font(.oCaption).foregroundStyle(Color.oTextSubtle).lineLimit(1)
+                    Text(responsible).font(.oFootnote).foregroundStyle(Color.oTextMuted).lineLimit(1)
                 }
             }
             Spacer(minLength: 0)

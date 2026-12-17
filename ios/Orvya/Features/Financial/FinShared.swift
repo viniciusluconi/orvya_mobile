@@ -275,7 +275,7 @@ struct FinMonthBar: View {
 
     var body: some View {
         HStack(spacing: OSpace.xs) {
-            OIconButton(.angleLeft, label: "Mês anterior", size: 18) { shift(-1) }
+            OIconButton(.angleLeft, label: "Mês anterior") { shift(-1) }
             Spacer(minLength: 0)
             Button {
                 onToday?()
@@ -287,7 +287,7 @@ struct FinMonthBar: View {
             .buttonStyle(.plain)
             .accessibilityHint("Volta para o mês atual")
             Spacer(minLength: 0)
-            OIconButton(.angleRight, label: "Próximo mês", size: 18) { shift(1) }
+            OIconButton(.angleRight, label: "Próximo mês") { shift(1) }
         }
         .accessibilityIdentifier("financial.period")
     }
@@ -308,16 +308,17 @@ struct FinYearBar: View {
 
     var body: some View {
         HStack(spacing: OSpace.xs) {
-            OIconButton(.angleLeft, label: "Ano anterior", size: 18) { year -= 1 }
+            OIconButton(.angleLeft, label: "Ano anterior") { year -= 1 }
             Spacer(minLength: 0)
             Text(String(year)).font(.oHeadline).foregroundStyle(Color.oText)
             Spacer(minLength: 0)
-            OIconButton(.angleRight, label: "Próximo ano", size: 18) { year += 1 }
+            OIconButton(.angleRight, label: "Próximo ano") { year += 1 }
         }
     }
 }
 
-/// Botão redondo "+" que abre um menu (o "Adicionar ▾" do web), flutuante no canto das listas.
+/// Botão "Adicionar ˅" que abre um menu (o "Adicionar ▾" do web), no cabeçalho das listas — sem botão flutuante, que
+/// colidiria com a cápsula do Assistente no rodapé das telas raiz.
 struct FinAddMenuButton<Items: View>: View {
     var label = "Adicionar"
     @ViewBuilder var items: () -> Items
@@ -326,16 +327,45 @@ struct FinAddMenuButton<Items: View>: View {
         Menu {
             items()
         } label: {
-            IconView(.plus, size: 24)
-                .foregroundStyle(Color.oOnPrimary)
-                .frame(width: 56, height: 56)
-                .background(Circle().fill(Color.oPrimary))
-                .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+            HStack(spacing: 6) {
+                IconView(.plus, size: 16)
+                Text("Adicionar").oButtonText()
+                IconView(.angleDown, size: 12)
+            }
+            .foregroundStyle(Color.oOnPrimary)
+            .padding(.horizontal, 16)
+            .frame(minHeight: OSize.controlSmall)
+            .background(Capsule(style: .continuous).fill(Color.oPrimary))
+            .contentShape(Capsule())
         }
         .accessibilityLabel(label)
         .accessibilityIdentifier("financial.add")
-        .padding(.trailing, OSpace.xl)
-        .padding(.bottom, OSpace.xl)
+    }
+}
+
+// MARK: - Listas próprias (cartões brancos sobre o cinza, como o `OPagedList`)
+
+extension View {
+    /// `List` do Financeiro no desenho das listas do app: `insetGrouped`, fundo cinza e linhas em cartões brancos.
+    func finListStyle() -> some View {
+        listStyle(.insetGrouped)
+            .listSectionSpacing(OSpace.md)
+            .contentMargins(.horizontal, OSpace.page, for: .scrollContent)
+            .scrollContentBackground(.hidden)
+            .background(Color.oCanvas)
+            .environment(\.defaultMinListRowHeight, 1)
+    }
+
+    /// Linha dentro do cartão branco da lista, com divisória fina.
+    func finCardRow() -> some View {
+        listRowInsets(EdgeInsets(top: 0, leading: OSpace.lg, bottom: 0, trailing: OSpace.lg))
+            .listRowSeparatorTint(Color.oBorderSubtle)
+            .listRowBackground(Color.oSurface)
+    }
+
+    /// Linha solta sobre o fundo cinza (cabeçalho, vazio, erro), na largura toda.
+    func finBareRow() -> some View {
+        listRowInsets(EdgeInsets()).listRowSeparator(.hidden).listRowBackground(Color.clear)
     }
 }
 
@@ -371,7 +401,8 @@ struct FinQRCode: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
                 .padding(OSpace.sm)
-                .background(Color.white, in: RoundedRectangle(cornerRadius: ORadius.control))
+                // O QR Code fica sempre sobre o branco (também no tema escuro), para a leitura pela câmera.
+                .background(Color(uiColor: .white), in: RoundedRectangle(cornerRadius: ORadius.control, style: .continuous))
                 .accessibilityLabel("QR Code de pagamento")
         }
     }
@@ -470,13 +501,13 @@ struct FinChargeLinksRow: View {
             HStack(spacing: OSpace.sm) {
                 if let viewURL {
                     Link(destination: viewURL) {
-                        HStack(spacing: 6) { IconView(.externalLink, size: 15); Text("Abrir cobrança") }
+                        HStack(spacing: 6) { IconView(.externalLink, size: 16); Text("Abrir cobrança") }
                     }
                     .buttonStyle(.o(.outline, size: .small))
                 }
                 if let pdfURL, pdf != view {
                     Link(destination: pdfURL) {
-                        HStack(spacing: 6) { IconView(.filePdf, size: 15); Text("Boleto") }
+                        HStack(spacing: 6) { IconView(.filePdf, size: 16); Text("Boleto") }
                     }
                     .buttonStyle(.o(.outline, size: .small))
                 }
@@ -495,10 +526,10 @@ struct FinDetailHeader<Badges: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: OSpace.sm) {
-            Text(title).font(.oTitle3).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.oTitle).foregroundStyle(Color.oText).fixedSize(horizontal: false, vertical: true)
             if let subtitle { Text(subtitle).font(.oSubheadline).foregroundStyle(Color.oTextMuted) }
             Text(value)
-                .font(.inter(28, .bold, relativeTo: .title))
+                .font(.inter(24, .semibold, relativeTo: .title))
                 .monospacedDigit()
                 .foregroundStyle(valueColor)
                 .lineLimit(1)
@@ -507,6 +538,51 @@ struct FinDetailHeader<Badges: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Ação rápida do cabeçalho dos detalhes: ícone num círculo de 44 pt com contorno fino e o rótulo embaixo.
+struct FinQuickActionLabel: View {
+    let title: String
+    let icon: OIcon
+
+    var body: some View {
+        VStack(spacing: 6) {
+            IconView(icon, size: 20)
+                .foregroundStyle(Color.oText)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(Color.oSurface))
+                .overlay(Circle().strokeBorder(Color.oBorderSubtle, lineWidth: 1))
+            Text(title).font(.oCaption).foregroundStyle(Color.oText).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(minWidth: 64)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Botão de ação rápida (círculo com rótulo).
+struct FinQuickAction: View {
+    let title: String
+    let icon: OIcon
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { FinQuickActionLabel(title: title, icon: icon) }
+            .buttonStyle(.plain)
+            .accessibilityLabel(title)
+    }
+}
+
+/// Fileira de ações rápidas, alinhada à esquerda, abaixo do cabeçalho do detalhe.
+struct FinQuickActionsRow<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+
+    var body: some View {
+        HStack(alignment: .top, spacing: OSpace.sm) {
+            content()
+            Spacer(minLength: 0)
+        }
+        .padding(.top, OSpace.xs)
     }
 }
 
@@ -557,7 +633,7 @@ struct FinAttachmentsCard: View {
                     HStack(spacing: OSpace.md) {
                         Button { open(file) } label: {
                             HStack(spacing: OSpace.sm) {
-                                IconView(.fileAlt, size: 18).foregroundStyle(Color.oTextMuted)
+                                IconView(.fileAlt, size: 16).foregroundStyle(Color.oTextMuted)
                                 Text(file.name).font(.oCallout).foregroundStyle(Color.oPrimaryText).lineLimit(2).multilineTextAlignment(.leading)
                                 Spacer(minLength: 0)
                             }
@@ -566,7 +642,7 @@ struct FinAttachmentsCard: View {
                         }
                         .buttonStyle(.plain)
                         if canEdit {
-                            OIconButton(.trashAlt, label: "Excluir \(file.name)", size: 16, tint: .oDanger) { delete(file) }
+                            OIconButton(.trashAlt, label: "Excluir \(file.name)", tint: .oTextMuted) { delete(file) }
                         }
                     }
                 }
