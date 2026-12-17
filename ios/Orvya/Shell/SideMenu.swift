@@ -18,6 +18,9 @@ struct SideMenu: View {
         VStack(spacing: 0) {
             footer
                 .padding(.top, OSpace.sm)
+            searchButton
+                .padding(.horizontal, OSpace.lg)
+                .padding(.bottom, OSpace.md)
             ScrollView {
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(MenuModel.primary(session.me, badges: badges), id: \.self) { section in
@@ -45,6 +48,24 @@ struct SideMenu: View {
             Button("Sair", role: .destructive) { Task { await session.logout() } }
             Button("Cancelar", role: .cancel) {}
         }
+    }
+
+    /// Pesquisa no escritório, no topo do menu (como a busca do menu lateral do app do Claude).
+    private var searchButton: some View {
+        Button { router.present(.search) } label: {
+            HStack(spacing: 8) {
+                IconView(.search, size: 16)
+                Text("Pesquisar no escritório").font(.oCallout)
+                Spacer()
+            }
+            .foregroundStyle(Color.oTextMuted)
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(Color.oSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("shell.search")
     }
 
     /// Item do menu do web (`sidebarNavigationItemClass`): pílula de 36 pt, ícone de 16 pt e rótulo de 15 pt no grafite
