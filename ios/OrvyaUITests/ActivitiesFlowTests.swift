@@ -63,16 +63,17 @@ final class ActivitiesFlowTests: XCTestCase {
         XCTAssertTrue(ActivitiesUI.waitGone(app.staticTexts["activities.detalhe.titulo"], timeout: 20), "o detalhe fecha depois de excluir")
     }
 
-    /// O app abre na Agenda (o Início saiu), com o logotipo do Orvya no topo à esquerda; a aba Menu traz os demais
-    /// módulos.
-    func testAppOpensOnAgendaWithLogoAndMenuTab() throws {
+    /// O app abre na Agenda (o Início saiu), com o botão do menu lateral no topo à esquerda (no lugar do logotipo, que
+    /// fica no topo do menu); a cápsula não tem mais o Menu, e o menu lateral traz os demais módulos.
+    func testAppOpensOnAgendaWithSideMenu() throws {
         continueAfterFailure = false
         let app = try ActivitiesUI.launchSignedIn()
         XCTAssertTrue(app.segmentedControls["activities.agenda.modo"].waitForExistence(timeout: 20), "a Agenda é a tela de abertura")
-        XCTAssertTrue(app.descendants(matching: .any)["agenda.logo"].firstMatch.exists, "o logotipo fica no topo da Agenda")
+        XCTAssertTrue(app.buttons["shell.menu"].firstMatch.exists, "o botão do menu lateral fica no topo da Agenda")
         XCTAssertFalse(Shell.tabButton(app, "Início").exists)
-        XCTAssertTrue(Shell.tabButton(app, "Menu").exists, "o Menu é a última aba")
+        XCTAssertFalse(Shell.tabButton(app, "Menu").exists, "o Menu saiu da cápsula")
         Shell.openMenu(app)
+        XCTAssertTrue(app.descendants(matching: .any)["menu.logo"].firstMatch.waitForExistence(timeout: 5), "o logotipo do Orvya no topo do menu")
         XCTAssertTrue(app.buttons["more.contacts"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["more.workspace"].exists)
         XCTAssertFalse(app.buttons["more.workflows"].exists)
