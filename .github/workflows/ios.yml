@@ -35,7 +35,9 @@ jobs:
   app:
     name: App (macOS, simulador, ponta a ponta e Release)
     runs-on: macos-26
-    timeout-minutes: 75
+    # 90 min: compilação, testes sem servidor, prévias do iPhone e do iPad, telas da loja e o Release levam de 63 a 76
+    # min no macos-26 (o Release foi cortado aos 75 min em 18/12/2026, com todos os testes já verdes).
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Xcode
