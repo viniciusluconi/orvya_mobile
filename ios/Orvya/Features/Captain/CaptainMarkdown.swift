@@ -223,17 +223,37 @@ enum CaptainMarkdown {
     /// `markdownToHtml` do web.
     static func html(_ text: String) -> String {
         var out = ""
-        var list: String?
-        func closeList() {
-            if let open = list { out += "</\(open)>" }
-            list = nil
-        }
-        func openList(_ tag: String) {
-            if list != tag {
-                closeList()
-                out += "<\(tag)>"
-                list = tag
+        // Listas abertas, da mais externa à mais interna, com o nível de recuo e se o último item ainda está aberto (o
+        // item fica aberto até o próximo, para a lista de um nível abaixo entrar nele, como no HTML do web).
+        var lists: [(tag: String, level: Int, itemOpen: Bool)] = []
+        func closeLists(above level: Int) {
+            while let last = lists.last, last.level > level {
+                if last.itemOpen { out += "</li>" }
+                out += "</\(last.tag)>"
+                lists.removeLast()
             }
+        }
+        func closeList() { closeLists(above: -1) }
+        func openList(_ tag: String, level: Int, number: String?) {
+            // A numeração que não começa em 1 (cláusula 5 em diante) fica no `start` da lista.
+            let start = tag == "ol" ? number.flatMap { Int($0) }.flatMap { $0 == 1 ? nil : " start=\"\($0)\"" } ?? "" : ""
+            out += "<\(tag)\(start)>"
+            lists.append((tag, level, false))
+        }
+        func listItem(_ tag: String, level: Int, number: String?, html: String) {
+            closeLists(above: level)
+            if let last = lists.last, last.level == level {
+                if last.tag != tag {
+                    closeLists(above: level - 1)
+                    openList(tag, level: level, number: number)
+                } else if last.itemOpen {
+                    out += "</li>"
+                }
+            } else {
+                openList(tag, level: level, number: number)
+            }
+            out += "<li>" + html
+            lists[lists.count - 1].itemOpen = true
         }
         for block in blocks(text) {
             switch block {
@@ -243,12 +263,10 @@ enum CaptainMarkdown {
             case let .heading(level, s):
                 closeList()
                 out += "<h\(level)>" + inlineHTML(s) + "</h\(level)>"
-            case let .bullet(_, s):
-                openList("ul")
-                out += "<li>" + inlineHTML(s) + "</li>"
-            case let .numbered(_, _, s):
-                openList("ol")
-                out += "<li>" + inlineHTML(s) + "</li>"
+            case let .bullet(level, s):
+                listItem("ul", level: level, number: nil, html: inlineHTML(s))
+            case let .numbered(level, number, s):
+                listItem("ol", level: level, number: number, html: inlineHTML(s))
             case let .quote(s):
                 closeList()
                 out += "<blockquote><p>" + inlineHTML(s).replacingOccurrences(of: "\n", with: "<br>") + "</p></blockquote>"
