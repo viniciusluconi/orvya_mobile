@@ -21,7 +21,7 @@ App nativo em Swift 6 e SwiftUI que usa o mesmo backend do Orvya (`/api/v1`), co
 | `Orvya/App` | Entrada do app, sessão (`SessionStore`), navegação (`AppRouter`), push, toasts |
 | `Orvya/Core` | Carregadores (`Loader`, `PagedLoader`, `ActionRunner`), seletores, arquivos (Quick Look, anexos, digitalização), bloqueio por Face ID |
 | `Orvya/DesignSystem` | Cores, tipografia (SF Pro, a fonte padrão do iOS) e componentes da identidade do Orvya no padrão do Astrea, modo claro e escuro |
-| `Orvya/Features/<Grupo>` | Telas por grupo de módulos (Matters, Activities, Contacts, Publications, Financial, Calculations, Account, Platform, AccountDeletion, Auth, Shell: barra de abas, Menu e folhas) |
+| `Orvya/Features/<Grupo>` | Telas por grupo de módulos (Matters, Activities, Contacts, Publications, Financial, Calculations, Account, Platform, AccountDeletion, Auth, Captain: o Assistente, Shell: barra de abas, menu lateral e folhas) |
 | `OrvyaUITests` | XCUITest: sem servidor (`LaunchTests`), ponta a ponta contra o backend e capturas da App Store |
 | `Config` | `Base/Debug/Release.xcconfig` (versão, bundle, equipe, URL do servidor, ambiente do APNs) |
 | `scripts` | `local-checks.sh` e `e2e-stack.sh` |
