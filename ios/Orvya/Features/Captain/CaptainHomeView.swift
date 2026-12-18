@@ -8,10 +8,10 @@ struct CaptainChatTarget: Hashable, Identifiable {
     let draft: CaptainDraft?
 }
 
-/// "Conversas": as conversas guardadas do Captain, numa folha sobre o chat (fixadas primeiro, busca, fixar, renomear e
+/// "Conversas": as conversas guardadas do Assistente, numa folha sobre o chat (fixadas primeiro, busca, fixar, renomear e
 /// excluir). Tocar numa conversa fecha a folha e a abre no chat, no lugar da atual; "Nova conversa" recomeça em branco.
-/// No topo, os créditos do Captain do mês (para todos, como o saldo do web); para os administradores, no fim, onde se
-/// configura o Captain (no computador).
+/// No topo, os créditos do Assistente do mês (para todos, como o saldo do web); para os administradores, no fim, onde se
+/// configura o Assistente (no computador).
 struct CaptainHomeView: View {
     var currentChatId: String?
     let onPick: (CaptainChat) -> Void
@@ -134,10 +134,10 @@ struct CaptainHomeView: View {
                     Section {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Configurar o Captain no computador")
+                                Text("Configurar o Assistente no computador")
                                     .font(.orvya(.subheadline, weight: .medium))
                                     .foregroundStyle(Color.orvyaInk)
-                                Text("Base de conhecimento, assistentes, ferramentas e preferências ficam no Orvya pelo computador, em Configurações › Captain.")
+                                Text("Base de conhecimento, assistentes, ferramentas e preferências ficam no Orvya pelo computador, em Configurações › Assistente.")
                                     .font(.orvya(.caption))
                                     .foregroundStyle(Color.graphite)
                             }
@@ -158,7 +158,7 @@ struct CaptainHomeView: View {
         .accessibilityIdentifier("captain.lista")
     }
 
-    /// Créditos do Captain no mês: "X de Y créditos usados neste mês", a barra (roxa; amarela quando acabando; vermelha
+    /// Créditos do Assistente no mês: "X de Y créditos usados neste mês", a barra (azul; amarela quando acabando; vermelha
     /// quando acabou) e como funcionam (cada pergunta gasta conforme o trabalho; voltam no dia 1º) ou, sem créditos, o
     /// motivo. A 2.6.0 do web não vende créditos extras: o administrador só define um teto, pelo computador.
     private func creditsRow(_ credits: CaptainCredits, reason: String?) -> some View {
@@ -176,9 +176,9 @@ struct CaptainHomeView: View {
             ProgressView(value: min(1, credits.used / max(1, credits.total)))
                 .tint(tint)
             Text(credits.blocked
-                 ? (reason ?? "Os créditos do Captain deste mês acabaram. Eles voltam no dia 1º do próximo mês.")
+                 ? (reason ?? "Os créditos do Assistente deste mês acabaram. Eles voltam no dia 1º do próximo mês.")
                  : credits.low
-                 ? "Restam \(CaptainCredits.label(credits.left)). Quando acabarem, o Captain volta a responder no dia 1º."
+                 ? "Restam \(CaptainCredits.label(credits.left)). Quando acabarem, o Assistente volta a responder no dia 1º."
                  : "Cada pergunta gasta créditos conforme o tamanho do trabalho. Eles voltam no dia 1º de cada mês.")
                 .font(.orvya(.caption))
                 .foregroundStyle(credits.blocked ? Color.statusDanger : Color.graphite)

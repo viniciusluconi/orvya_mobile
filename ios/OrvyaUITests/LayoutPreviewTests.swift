@@ -2,8 +2,8 @@ import XCTest
 
 /// Capturas do layout sem servidor, para conferir o visual: sessão local de demonstração do modo de prévia (só em
 /// Debug, `-ui-layout-preview`), com dados fictícios e sem rede, por isso os módulos mostram "Sem conexão" (menos o
-/// Captain e as Publicações, que têm dados de prévia). Percorre as abas, o Menu, o Captain, as Publicações, a pesquisa, a
-/// conta, módulos abertos em folha e o formulário de nova atividade, nos temas claro e escuro.
+/// Assistente e as Publicações, que têm dados de prévia). Percorre as abas, o menu lateral, o Assistente, as Publicações,
+/// a pesquisa, a conta, módulos abertos em folha e o formulário de nova atividade, nos temas claro e escuro.
 /// Só roda com ORVYA_LAYOUT_PREVIEW=1 (no Xcode: TEST_RUNNER_ORVYA_LAYOUT_PREVIEW=1 no esquema de testes).
 final class LayoutPreviewTests: XCTestCase {
     override func setUp() { continueAfterFailure = true }
@@ -27,7 +27,7 @@ final class LayoutPreviewTests: XCTestCase {
         app.launch()
         XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
         sleep(2)
-        // O app abre na Agenda, com o logotipo no topo à esquerda.
+        // O app abre na Agenda, com o botão do menu lateral no topo à esquerda.
         shot(app, "\(prefix)-01-agenda")
 
         for (module, name) in [("matters", "02-processos"), ("alerts", "03-notificacoes"), ("menu", "04-menu")] {
@@ -35,8 +35,8 @@ final class LayoutPreviewTests: XCTestCase {
             sleep(2)
             shot(app, "\(prefix)-\(name)")
         }
-        // Publicações (dados fictícios da prévia): a linha com a triagem do Captain na caixa roxa e, na página da
-        // publicação, o bloco roxo do Captain com a atividade sugerida.
+        // Publicações (dados fictícios da prévia): a linha com a triagem do Assistente na caixa azul e, na página da
+        // publicação, o bloco azul do Assistente com a atividade sugerida.
         if Shell.open(app, "publications", required: false) {
             sleep(2)
             shot(app, "\(prefix)-12-publicacoes")
@@ -59,13 +59,14 @@ final class LayoutPreviewTests: XCTestCase {
 
         guard style == "light" else { return }
 
-        // Captain (dados fictícios do modo de prévia): o item da barra abre direto uma conversa nova, em tela inteira,
+        // Assistente (dados fictícios do modo de prévia): o item da cápsula abre direto uma conversa nova, em tela inteira,
         // com uma barra só no topo; "Conversas" abre a folha das guardadas, e tocar numa delas a abre no chat.
-        // O item da barra é o emblema com o nome "Captain" embaixo; se não achar pelo nome, é o item antes do Menu.
-        var captain = Shell.tabButton(app, "Captain")
+        // O item da cápsula é a marca com o nome "Assistente" embaixo; se não achar pelo nome, é o último item.
+        Shell.closeSheets(app)
+        var captain = Shell.tabButton(app, "Assistente")
         if !captain.waitForExistence(timeout: 5), !Shell.isPad {
             let buttons = app.tabBars.buttons
-            if buttons.count >= 2 { captain = buttons.element(boundBy: buttons.count - 2) }
+            if buttons.count >= 1 { captain = buttons.element(boundBy: buttons.count - 1) }
         }
         if captain.exists {
             captain.tap()
@@ -91,7 +92,7 @@ final class LayoutPreviewTests: XCTestCase {
                 app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
                 sleep(1)
             }
-            // O Captain abre em tela inteira (sem a barra de abas): sai pelo voltar do topo.
+            // O Assistente abre em tela inteira (sem a barra de abas): sai pelo voltar do topo.
             let back = app.buttons["sheet.close"].firstMatch
             if back.waitForExistence(timeout: 5) {
                 back.tap()
@@ -99,6 +100,7 @@ final class LayoutPreviewTests: XCTestCase {
             }
         }
 
+        Shell.open(app, "menu")
         app.swipeUp()
         sleep(1)
         shot(app, "\(prefix)-05-menu-fim")
@@ -111,7 +113,7 @@ final class LayoutPreviewTests: XCTestCase {
             Shell.closeSheets(app)
         }
 
-        // A conta fica no topo do Menu: volta ao Menu e ao topo antes (o toque do Shell rola para baixo à procura).
+        // A conta fica no pé do menu lateral: abre o menu de novo e volta ao topo da lista.
         Shell.open(app, "menu")
         app.swipeDown()
         app.swipeDown()
@@ -140,7 +142,7 @@ final class LayoutPreviewTests: XCTestCase {
         }
     }
 
-    /// Telas das capturas da App Store (as mesmas do iPhone, para o iPad), com os dados fictícios da prévia: o Captain
+    /// Telas das capturas da App Store (as mesmas do iPhone, para o iPad), com os dados fictícios da prévia: o Assistente
     /// (conversa nova e uma conversa), Processos, Publicações, a Agenda, o envelope do ODSign e a nova audiência com o
     /// aviso antecipado. Os PNG saem do .xcresult com o prefixo `loja-`; a montagem com o título fica em
     /// `ios/store/compose`. Só roda com ORVYA_STORE_SHOTS=1.
@@ -154,8 +156,8 @@ final class LayoutPreviewTests: XCTestCase {
         XCTAssertTrue(Shell.waitForShell(app, timeout: 30), "tela inicial com a barra de abas")
         sleep(2)
 
-        // Captain: a conversa nova e a conversa guardada "Prazos da semana".
-        let captain = Shell.tabButton(app, "Captain")
+        // Assistente: a conversa nova e a conversa guardada "Prazos da semana".
+        let captain = Shell.tabButton(app, "Assistente")
         if captain.waitForExistence(timeout: 5) {
             captain.tap()
             sleep(3)

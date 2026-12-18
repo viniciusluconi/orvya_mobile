@@ -448,9 +448,9 @@ struct ActivityDetailView: View {
         // lembrete por WhatsApp saíram a pedido do dono do produto (30/11/2026).
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
             if CaptainStore.shared.status?.canChat == true {
-                // O emblema roxo do Captain, só o ícone (pedido do dono do produto em 11/12/2026).
+                // Só a marca do Assistente, sem texto (pedidos do dono do produto em 11/12 e 18/12/2026).
                 Button { router.push(.captain(CaptainDraft.activity(id: a.id, title: a.title))) } label: {
-                    Label { Text("Perguntar ao Captain") } icon: { CaptainEmblemMark(size: 22) }
+                    Label { Text("Assistente") } icon: { CaptainEmblemMark(size: 22) }
                 }
                 .accessibilityIdentifier("captain.atividade.perguntar")
             }

@@ -76,10 +76,12 @@ enum E2E {
     }
 }
 
-/// Navegação pela barra de abas (padrão do Astrea): Agenda (a de abertura), Processos, Publicações e Menu são abas (as
-/// Notificações ficam no Menu desde 11/12/2026, `more.alerts`); os
-/// demais módulos ficam na aba Menu (`more.<módulo>`) e abrem em folha, que fecha pelo botão `sheet.close`. A conta abre
-/// pela pessoa no topo do Menu (`more.profile`). No Portal do Cliente, as abas são Meus processos, Pagamentos, Novidades e Meu perfil.
+/// Navegação pela barra de abas: Agenda (a de abertura), Processos e Publicações são abas, e o Assistente fica na cápsula
+/// (abre o chat em tela inteira). O Menu saiu da barra em 18/12/2026 e virou o menu lateral, aberto pelo botão de dois
+/// traços no topo à esquerda das abas (`shell.menu`) ou arrastando da borda esquerda; fecha pela faixa escurecida
+/// (`shell.menu.fechar`). Os demais módulos ficam no menu lateral (`more.<módulo>`, as Notificações em `more.alerts`) e
+/// abrem em folha, que fecha pelo botão `sheet.close`. A conta abre pela pessoa no pé do menu (`more.profile`). No Portal
+/// do Cliente, as abas são Meus processos, Pagamentos, Novidades e Meu perfil.
 enum Shell {
     /// Módulos que saíram da navegação do app (29/11/2026) e só abrem por link (`orvya:///app/...`), como pelas
     /// notificações.
@@ -92,7 +94,6 @@ enum Shell {
     /// app: a Agenda é a aba de abertura.
     static let tabs: [String: String] = [
         "agenda": "Agenda", "matters": "Processos", "publications": "Publicações",
-        "menu": "Menu",
         "portal.tab.processos": "Meus processos", "portal.tab.pagamentos": "Pagamentos",
         "portal.tab.novidades": "Novidades", "portal.tab.perfil": "Meu perfil",
     ]
@@ -104,7 +105,7 @@ enum Shell {
     /// A barra de abas: a `TabBar` no iPhone; no iPad, o primeiro botão de aba do escritório ou do portal.
     static func tabBar(_ app: XCUIApplication) -> XCUIElement {
         guard isPad else { return app.tabBars.firstMatch }
-        return app.buttons.matching(NSPredicate(format: "label IN %@", ["Agenda", "Menu", "Meus processos"])).firstMatch
+        return app.buttons.matching(NSPredicate(format: "label IN %@", ["Agenda", "Meus processos"])).firstMatch
     }
 
     /// O botão de uma aba pelo rótulo.
@@ -116,8 +117,18 @@ enum Shell {
         tabBar(app).waitForExistence(timeout: timeout)
     }
 
-    /// Fecha as folhas abertas (registros e módulos do Menu) até a barra de abas voltar a responder.
+    /// Fecha o menu lateral, se estiver aberto (toque na faixa escurecida da tela atual).
+    static func closeMenu(_ app: XCUIApplication) {
+        let close = app.descendants(matching: .any)["shell.menu.fechar"].firstMatch
+        guard close.exists, close.isHittable else { return }
+        close.tap()
+        _ = app.buttons["shell.menu"].firstMatch.waitForExistence(timeout: 2)
+        sleep(1)
+    }
+
+    /// Fecha o menu lateral e as folhas abertas (registros e módulos do menu) até a barra de abas voltar a responder.
     static func closeSheets(_ app: XCUIApplication) {
+        closeMenu(app)
         // As pesquisas abrem em tela inteira (sem o topo e sem a barra de abas): "Cancelar" da pesquisa das listas, ou
         // o da Pesquisa global e o voltar dela, trazem as abas de volta.
         var tries = 0
@@ -160,16 +171,37 @@ enum Shell {
         tab.tap()
     }
 
+    /// Abre o menu lateral pelo botão do topo (na raiz da aba; numa tela empilhada, volta antes pela aba Agenda) ou,
+    /// se ele não abrir, arrastando da borda esquerda.
     static func openMenu(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
-        openTab(app, "Menu", file: file, line: line)
+        let profile = app.descendants(matching: .any)["more.profile"].firstMatch
+        if profile.exists, profile.isHittable { return }
+        closeSheets(app)
+        var button = app.buttons["shell.menu"].firstMatch
+        if !(button.waitForExistence(timeout: 5) && button.isHittable) {
+            let agenda = tabButton(app, "Agenda")
+            if agenda.exists { agenda.tap() }
+            button = app.buttons["shell.menu"].firstMatch
+            _ = button.waitForExistence(timeout: 5)
+        }
+        if button.exists, button.isHittable { button.tap() }
+        if profile.waitForExistence(timeout: 3), profile.isHittable { return }
+        // Arrasto da borda esquerda, o outro jeito de abrir o menu.
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
+        XCTAssertTrue(profile.waitForExistence(timeout: 5), "menu lateral aberto", file: file, line: line)
     }
 
-    /// Abre a aba do identificador ou, para os demais, a aba Menu e toca no item (rola até ele quando a lista é longa);
-    /// `false` se o item não existir.
+    /// Abre a aba do identificador, o menu lateral (`menu`) ou, para os demais, abre o menu lateral e toca no item (rola
+    /// até ele quando a lista é longa); `false` se o item não existir.
     @discardableResult
     static func tap(_ app: XCUIApplication, id: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         if let label = tabs[id] {
             openTab(app, label, file: file, line: line)
+            return true
+        }
+        if id == "menu" {
+            openMenu(app, file: file, line: line)
             return true
         }
         openMenu(app, file: file, line: line)
@@ -181,19 +213,23 @@ enum Shell {
             tries += 1
         }
         guard item.waitForExistence(timeout: 3) else {
-            if required { XCTFail("item \(id) do Menu", file: file, line: line) }
+            if required { XCTFail("item \(id) do menu lateral", file: file, line: line) }
             return false
         }
         item.tap()
         return true
     }
 
-    /// Módulo do escritório (`agenda`, `matters`, `alerts`, `publications`, `contacts`, `financial`...); os que saíram
-    /// do Menu abrem por link.
+    /// Módulo do escritório (`agenda`, `matters`, `alerts`, `publications`, `contacts`, `financial`...) ou o próprio menu
+    /// lateral (`menu`); os que saíram do menu abrem por link.
     @discardableResult
     static func open(_ app: XCUIApplication, _ module: String, required: Bool = true, file: StaticString = #filePath, line: UInt = #line) -> Bool {
         if let label = tabs[module] {
             openTab(app, label, file: file, line: line)
+            return true
+        }
+        if module == "menu" {
+            openMenu(app, file: file, line: line)
             return true
         }
         if let path = linkOnly[module] {
@@ -210,7 +246,7 @@ enum Shell {
         app.open(url)
     }
 
-    /// Conta (a pessoa no topo do Menu) e, se informado, um item dela (rola até ele).
+    /// Conta (a pessoa no pé do menu lateral) e, se informado, um item dela (rola até ele).
     static func openAccount(_ app: XCUIApplication, item: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
         tap(app, id: "more.profile", file: file, line: line)
         guard let item else { return }

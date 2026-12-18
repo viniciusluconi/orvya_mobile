@@ -566,7 +566,7 @@ struct AgendaScreen: View {
         if !editMode.isEditing {
             // À direita, numa cápsula só (no iOS 26, a de vidro): filtros e adicionar. O botão "Mais" (seleção, atrasadas,
             // comentários recentes, lixeira, assinatura do calendário e planilha) saiu a pedido do dono do produto
-            // (30/11/2026). No canto esquerdo da raiz da aba fica o logotipo do Orvya (`orvyaLogoInBar`, do `MainShellView`).
+            // (30/11/2026). No canto esquerdo da raiz da aba fica o botão do menu lateral (`orvyaMenuButton`, do `MainShellView`).
             ToolbarItemGroup(placement: .topBarTrailing) { Group {
                 Button { showFilters = true } label: {
                     Label(filters.activeCount > 0 ? "Filtros da agenda (\(filters.activeCount))" : "Filtros da agenda", systemImage: OrvyaIcon.filter)
