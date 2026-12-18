@@ -1,68 +1,65 @@
 import OrvyaKit
 import SwiftUI
 
-/// Aba Menu, no padrão do Astrea: a pessoa no topo (abre a Conta), as abas da barra (abrem a aba) e os módulos do
-/// escritório numa lista direta, sem títulos de grupo, com as mesmas regras de plano e perfil do menu da web, e Sair no
-/// fim; a Pesquisa global fica na lupa do topo. Cada módulo abre em folha sobre as abas. Atendimentos, Cálculos, Relatórios, Painéis,
-/// Plano de uso, Ajuda e suporte e os Recentes ficam fora do app (decisão do dono do produto em 29/11/2026).
-struct OfficeMenuView: View {
+/// Menu lateral do escritório (o antigo Menu da barra, desde 18/12/2026), no desenho do menu do app do ChatGPT no iPhone:
+/// o logotipo do Orvya no topo, a pesquisa numa pílula cinza logo abaixo, as abas (a atual em destaque) e as Notificações,
+/// os demais módulos do escritório numa lista direta, sem títulos de grupo nem divisórias, com as mesmas regras de plano e
+/// perfil do menu da web, Sair no fim e a pessoa presa embaixo (abre a Conta). Cada módulo abre em folha sobre as abas.
+/// Atendimentos, Cálculos, Relatórios, Painéis, Plano de uso, Ajuda e suporte e os Recentes ficam fora do app (decisão do
+/// dono do produto em 29/11/2026); o Assistente abre só pela cápsula de baixo e pelos detalhes.
+struct SideMenuView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
     @State private var confirmLogout = false
     @State private var welcomeOab = false
 
-    init() {}
-
     var body: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                profileRow
-                    .padding(.bottom, 8)
-                // As abas também ficam no Menu, na ordem da barra (pedido do dono do produto em 30/11/2026); o toque abre a aba.
-                ForEach(tabItems, id: \.self) { tab in
-                    MenuRow(title: tab.title, icon: .symbol(tab.systemImage)) { router.present(.module(tab.rawValue)) }
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    // As abas da barra, na ordem dela; a aberta fica em destaque. O toque abre a aba.
+                    ForEach(tabItems, id: \.self) { tab in
+                        SideMenuRow(title: tab.title, icon: .symbol(tab.systemImage), selected: router.tab == tab) {
+                            open(.module(tab.rawValue))
+                        }
                         .accessibilityIdentifier("more.\(tab.rawValue)")
-                }
-                // Notificações (fora da barra desde 11/12/2026), com o número de não lidas; abrem em folha.
-                MenuRow(title: AppTab.alerts.title, icon: .symbol(AppTab.alerts.systemImage), badge: AlertsBadge.shared.unread) {
-                    router.present(.module("alerts"))
-                }
-                .accessibilityIdentifier("more.alerts")
-                // O Captain abre só pelo emblema roxo da barra de baixo (pedido do dono do produto em 11/12/2026).
-                ForEach(items, id: \.self) { d in
-                    MenuRow(title: d.title, icon: d.icon) { router.present(.module(d.module)) }
-                        .accessibilityIdentifier("more.\(d.module)")
-                }
-                // Enquanto as boas-vindas pela OAB estão pendentes (o lembrete do fim do menu do web).
-                if WelcomeOabGate.pending(session) {
-                    MenuRow(title: "Buscar meus processos pela OAB", icon: .symbol("magnifyingglass.circle")) { welcomeOab = true }
+                    }
+                    // Notificações, com o número de não lidas; abrem em folha.
+                    SideMenuRow(title: AppTab.alerts.title, icon: .symbol(AppTab.alerts.systemImage), badge: AlertsBadge.shared.unread) {
+                        open(.module("alerts"))
+                    }
+                    .accessibilityIdentifier("more.alerts")
+                    Spacer().frame(height: 14)
+                    ForEach(items, id: \.self) { d in
+                        SideMenuRow(title: d.title, icon: d.icon) { open(.module(d.module)) }
+                            .accessibilityIdentifier("more.\(d.module)")
+                    }
+                    // Enquanto as boas-vindas pela OAB estão pendentes (o lembrete do fim do menu do web).
+                    if WelcomeOabGate.pending(session) {
+                        SideMenuRow(title: "Buscar meus processos pela OAB", icon: .symbol("magnifyingglass.circle")) {
+                            withAnimation(OrvyaDrawer.animation) { router.isMenuOpen = false }
+                            welcomeOab = true
+                        }
                         .accessibilityIdentifier("menu.welcomeOab")
+                    }
+                    SideMenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
+                        .accessibilityIdentifier("menu.logout")
+                    Text(ProfileView.appVersion)
+                        .font(.orvya(.footnote))
+                        .foregroundStyle(Color.graphite)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 18)
+                        .padding(.bottom, 16)
                 }
-                MenuRow(title: "Sair", icon: .symbol("rectangle.portrait.and.arrow.right")) { confirmLogout = true }
-                    .accessibilityIdentifier("menu.logout")
-                Text(ProfileView.appVersion)
-                    .font(.orvya(.footnote))
-                    .foregroundStyle(Color.graphite)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
-                    .padding(.bottom, 32)
+                .padding(.horizontal, 10)
             }
-            .padding(.horizontal, OrvyaLayout.margin)
-            // No iPad, a lista na coluna central; a rolagem continua na largura toda.
-            .orvyaReadableColumn()
+            .scrollIndicators(.hidden)
+            .accessibilityIdentifier("menu.lista")
+            profileRow
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color.orvyaCanvas)
-        .navigationTitle("Menu")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) { Group {
-                Button { router.present(.module("search")) } label: {
-                    Label("Pesquisar", systemImage: "magnifyingglass")
-                }
-                .accessibilityIdentifier("menu.search")
-            }.orvyaHeaderTint() }
-        }
-        .accessibilityIdentifier("menu.lista")
         .sheet(isPresented: $welcomeOab) { WelcomeOabSheet() }
         // Sair pede confirmação para um toque sem querer não encerrar a sessão.
         .confirmationDialog("Sair da conta?", isPresented: $confirmLogout, titleVisibility: .visible) {
@@ -74,23 +71,56 @@ struct OfficeMenuView: View {
         }
     }
 
-    /// A pessoa da sessão (foto ou iniciais, nome, e-mail e escritório), como o topo do Menu do Astrea; o toque abre a
-    /// Conta.
+    /// Topo: o logotipo do Orvya (pedido do dono do produto em 18/12/2026) e, embaixo, a pesquisa numa pílula cinza, como
+    /// a do topo do menu do ChatGPT; o toque abre a Pesquisa global em tela inteira.
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            OrvyaLogo(height: 24)
+                .padding(.horizontal, 10)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("menu.logo")
+            Button { open(.module("search")) } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.orvya(.body, weight: .medium))
+                    Text("Pesquisar")
+                        .font(.orvya(.body))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Color.graphite)
+                .padding(.horizontal, 12)
+                .frame(minHeight: 42)
+                .background(Color.orvyaSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Pesquisar no escritório")
+            .accessibilityIdentifier("menu.search")
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+    }
+
+    /// A pessoa da sessão presa no rodapé (foto ou iniciais, nome e escritório), como a conta no pé do menu do ChatGPT;
+    /// o toque abre a Conta.
     private var profileRow: some View {
         let me = session.me
         let name = me?.user.displayName ?? ""
-        return Button { router.present(.module("profile")) } label: {
+        return Button { open(.module("profile")) } label: {
             HStack(spacing: 12) {
-                AccountAvatar(name: name, hasPhoto: me?.user.hasPhoto == true, size: 44)
-                VStack(alignment: .leading, spacing: 3) {
+                AccountAvatar(name: name, hasPhoto: me?.user.hasPhoto == true, size: 36)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(name)
-                        .font(.orvya(.body, weight: .semibold))
+                        .font(.orvya(.body, weight: .medium))
                         .foregroundStyle(Color.orvyaInk)
                         .lineLimit(1)
-                    Text(ProfileView.accountLine(email: me?.user.email, office: me?.tenant?.name))
-                        .font(.orvya(.subheadline))
-                        .foregroundStyle(Color.graphite)
-                        .lineLimit(2)
+                    if let office = me?.tenant?.name ?? me?.user.email {
+                        Text(office)
+                            .font(.orvya(.footnote))
+                            .foregroundStyle(Color.graphite)
+                            .lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "chevron.right")
@@ -98,22 +128,31 @@ struct OfficeMenuView: View {
                     .foregroundStyle(Color.graphite)
                     .accessibilityHidden(true)
             }
-            .padding(.vertical, 16)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
             .contentShape(Rectangle())
         }
-        .buttonStyle(RowPressStyle())
+        .buttonStyle(SideMenuPressStyle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Conta de \(name)")
         .accessibilityHint("Perfil, notificações, segurança, plano e escritório")
         .accessibilityIdentifier("more.profile")
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
     }
 
-    /// As abas da barra (Agenda, Processos e Publicações quando a pessoa tem acesso), repetidas no topo do Menu.
+    /// Fecha o menu (deslizando) e abre a rota: a aba, ou o módulo em folha sobre as abas.
+    private func open(_ route: AppRoute) {
+        withAnimation(OrvyaDrawer.animation) { router.isMenuOpen = false }
+        router.present(route)
+    }
+
+    /// As abas da barra (Agenda, Processos e Publicações quando a pessoa tem acesso), repetidas no topo do menu.
     private var tabItems: [AppTab] {
-        AppTab.allCases.filter { $0 != .menu && $0 != .captain && $0 != .alerts && router.availableTabs.contains($0) }
+        AppTab.allCases.filter { $0 != .captain && $0 != .alerts && router.availableTabs.contains($0) }
     }
 
-    /// Os demais módulos do Menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões).
+    /// Os demais módulos do menu, na ordem do menu da web e com as mesmas regras (plano, perfil e permissões).
     private var items: [AppDestination] {
         let me = session.me
         let member = session.member
@@ -127,6 +166,63 @@ struct OfficeMenuView: View {
         }
         if member?.can(.adminAccess) == true { out.append(.admin) }
         return out
+    }
+}
+
+/// Linha do menu lateral, como as do menu do ChatGPT: o ícone e o nome na cor do texto, em peso regular, numa faixa de
+/// 46 pt sem divisória; a escolhida (a aba aberta) e a tocada ficam num fundo cinza de cantos arredondados. O contador
+/// vermelho (as notificações não lidas) fica à direita.
+struct SideMenuRow: View {
+    let title: String
+    let icon: MenuIcon
+    var selected = false
+    var badge: Int = 0
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                MenuIconView(icon: icon)
+                    .foregroundStyle(Color.orvyaInk)
+                Text(title)
+                    .font(.orvya(.body))
+                    .foregroundStyle(Color.orvyaInk)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                if badge > 0 {
+                    Text(badge > 99 ? "99+" : "\(badge)")
+                        .font(.orvya(.footnote, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Color.statusDanger, in: Capsule())
+                        .accessibilityLabel(badge == 1 ? "1 não lida" : "\(badge) não lidas")
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 46)
+            .background {
+                if selected {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.orvyaSoft)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SideMenuPressStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// O toque nas linhas do menu lateral: o fundo cinza de cantos arredondados enquanto o dedo está em cima.
+struct SideMenuPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                if configuration.isPressed {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.orvyaSoft)
+                }
+            }
     }
 }
 
@@ -213,7 +309,7 @@ struct MenuIconView: View {
                     .scaledToFit()
                     .frame(width: 22, height: 22)
             case .captain:
-                CaptainMark(size: 22)
+                CaptainEmblemMark(size: 22)
             }
         }
         .frame(width: 28, height: 28)

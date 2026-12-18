@@ -49,7 +49,7 @@ enum MatterSheet: Identifiable {
     case currentInstance
     case honorary(MatterHonoraryRow?)
     case expense(MatterExpenseRow?)
-    /// "Resumir processo" do Captain.
+    /// "Resumir processo" do Assistente.
     case captainSummary
 
     var id: String {
@@ -305,13 +305,13 @@ private struct MatterDetailContent: View {
         let m = ov.matter
         let canChange = m.permissions.canEdit && !readOnly
         ToolbarItemGroup(placement: .topBarTrailing) { Group {
-            // Captain: perguntar sobre o processo (abre o chat com ele citado) e o resumo de resposta única. Fora dos
-            // processos em segredo de justiça, que o Captain não lê.
+            // Assistente: perguntar sobre o processo (abre o chat com ele citado) e o resumo de resposta única. Fora dos
+            // processos em segredo de justiça, que o Assistente não lê.
             if let status = CaptainStore.shared.status, status.isVisible, m.judicialSecrecy != true {
                 CaptainDetailMenu {
                     if status.canChat {
                         Button { router.push(.captain(CaptainDraft.matter(id: m.id, title: m.title))) } label: {
-                            Label("Perguntar ao Captain", systemImage: "bubble.left.and.text.bubble.right")
+                            Label("Conversar sobre o processo", systemImage: "bubble.left.and.text.bubble.right")
                         }
                         .accessibilityIdentifier("captain.processo.perguntar")
                     }

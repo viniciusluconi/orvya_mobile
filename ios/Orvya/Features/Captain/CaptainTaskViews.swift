@@ -1,7 +1,7 @@
 import OrvyaKit
 import SwiftUI
 
-/// Selo da urgência da triagem do Captain (lista e página da publicação).
+/// Selo da urgência da triagem do Assistente (lista e página da publicação).
 struct CaptainUrgencyTag: View {
     let urgency: CaptainUrgency
 
@@ -14,12 +14,12 @@ struct CaptainUrgencyTag: View {
     }
 }
 
-/// Seção "Captain" da página da publicação, num bloco só em roxo suave (a identidade do Captain, como o cartão do web):
+/// Seção "Assistente" da página da publicação, num bloco só em azul suave (a identidade do Assistente, como o cartão do web):
 /// a triagem guardada (lida sem gastar créditos), com a urgência, o ato, o resumo, a providência, as atividades sugeridas
 /// em cartões brancos (o prazo calculado com os feriados do escritório; "Adicionar" abre o formulário já preenchido e nada
-/// é criado sozinho) e os pontos de atenção; embaixo, "Perguntar" e "Explicar ao cliente" em pílulas brancas com o texto
-/// roxo. Sem triagem, "Resumir e sugerir prazo" usa créditos do Captain do mês. Publicação de processo em segredo de
-/// justiça não mostra nada do Captain.
+/// é criado sozinho) e os pontos de atenção; embaixo, a marca do Assistente (abre o chat) e "Explicar ao cliente" em
+/// pílulas brancas. Sem triagem, "Resumir e sugerir prazo" usa créditos do Assistente do mês. Publicação de processo em segredo de
+/// justiça não mostra nada do Assistente.
 struct PublicationCaptainSection: View {
     let publication: Publication
     let addActivity: (ActivityFormRequest) -> Void
@@ -82,7 +82,7 @@ struct PublicationCaptainSection: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Resumir e sugerir prazo").font(.orvya(.subheadline, weight: .semibold)).foregroundStyle(Color.captainAccent)
-                        Text("Usa créditos do Captain do mês").font(.orvya(.caption)).foregroundStyle(Color.graphite)
+                        Text("Usa créditos do Assistente do mês").font(.orvya(.caption)).foregroundStyle(Color.graphite)
                     }
                     Spacer(minLength: 0)
                     if analyzing { ProgressView() }
@@ -98,26 +98,31 @@ struct PublicationCaptainSection: View {
                 Button("Resumir") { Task { await analyze() } }
                 Button("Cancelar", role: .cancel) {}
             } message: {
-                Text("O Captain lê a publicação e sugere o prazo com os feriados do escritório. Usa créditos do Captain do mês.")
+                Text("O Assistente lê a publicação e sugere o prazo com os feriados do escritório. Usa créditos do Assistente do mês.")
             }
         } else {
-            Text("Esta publicação ainda não tem triagem do Captain.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
+            Text("Esta publicação ainda não tem triagem do Assistente.").font(.orvya(.footnote)).foregroundStyle(Color.graphite)
         }
         if status.canChat {
-            // Lado a lado, em pílulas brancas com o texto roxo (abrem o chat com a publicação citada; nada é enviado
-            // sozinho).
+            // Lado a lado, em pílulas brancas (abrem o chat com a publicação citada; nada é enviado sozinho): a conversa
+            // só com a marca do Assistente, sem texto (pedido do dono do produto em 18/12/2026), e "Explicar ao cliente".
             HStack(spacing: 8) {
                 Button { ask(CaptainDraft.publication(id: publication.id, label: label)) } label: {
-                    Text("Perguntar")
+                    CaptainEmblemMark(size: 18)
+                        .frame(width: 40, height: 40)
+                        .background(Color.orvyaCard, in: Circle())
+                        .overlay(Circle().strokeBorder(Color.captainBlockBorder, lineWidth: 1))
+                        .contentShape(Circle())
                 }
-                .accessibilityLabel("Perguntar ao Captain")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Conversar com o Assistente sobre a publicação")
                 .accessibilityIdentifier("captain.publicacao.perguntar")
                 Button { ask(CaptainDraft(mention: CaptainMention(type: "publication", id: publication.id, label: label), skill: "explicar")) } label: {
                     Text("Explicar ao cliente")
                 }
+                .buttonStyle(CaptainCompactButtonStyle(kind: .secondary, tint: .captainAccent, fill: .orvyaCard))
                 .accessibilityIdentifier("captain.publicacao.explicar")
             }
-            .buttonStyle(CaptainCompactButtonStyle(kind: .secondary, tint: .captainAccent, fill: .orvyaCard))
         }
     }
 
@@ -162,10 +167,10 @@ struct PublicationCaptainSection: View {
 
     private func footnote(_ t: CaptainPublicationTriage) -> String {
         let when = t.at.map { " em \(BR.dateTime($0, timeZone: tz))" } ?? ""
-        return (t.automatic ? "Triagem automática do Captain\(when)." : "Análise do Captain\(when).") + " Confira o texto da publicação antes de agendar."
+        return (t.automatic ? "Triagem automática do Assistente\(when)." : "Análise do Assistente\(when).") + " Confira o texto da publicação antes de agendar."
     }
 
-    /// Atividade sugerida num cartão branco dentro do bloco roxo: o tipo, o título, o vencimento em destaque (é o que o
+    /// Atividade sugerida num cartão branco dentro do bloco azul: o tipo, o título, o vencimento em destaque (é o que o
     /// advogado precisa ver primeiro), o porquê e "Adicionar".
     @ViewBuilder private func suggestionCard(_ s: CaptainActivitySuggestion) -> some View {
         let type = ActivityType(rawValue: s.type)
@@ -215,7 +220,7 @@ struct PublicationCaptainSection: View {
         c.start = s.startAt
         if let m = publication.matter { c.matter = SuggestOption(id: m.id, label: m.label, sublabel: m.sublabel, kind: "MATTER") }
         c.publicationId = publication.id
-        c.description = [s.title.nilIfBlank.map { "Sugestão do Captain: \($0)." }, s.reason?.nilIfBlank].compactMap { $0 }.joined(separator: "\n\n")
+        c.description = [s.title.nilIfBlank.map { "Sugestão do Assistente: \($0)." }, s.reason?.nilIfBlank].compactMap { $0 }.joined(separator: "\n\n")
         addActivity(ActivityFormRequest(type: type, editId: nil, context: c))
     }
 
@@ -230,7 +235,7 @@ struct PublicationCaptainSection: View {
             triage = try await CaptainService(client: session.client).triage(publicationId: publication.id)
             secret = false
         } catch let e as APIError where e.code == "CAPTAIN_SECRECY" || e.isForbidden || e.isNotFound {
-            // Processo em segredo de justiça (ou sem acesso): nada do Captain nesta publicação.
+            // Processo em segredo de justiça (ou sem acesso): nada do Assistente nesta publicação.
             secret = true
         } catch {
             // Sem triagem por ora; a página segue normal.
@@ -253,9 +258,9 @@ struct PublicationCaptainSection: View {
     }
 }
 
-/// "Resumir processo": resposta única do Captain (situação, linha do tempo, próximos passos e pontos de atenção), em
-/// blocos roxos suaves (a identidade do Captain), com o compartilhar do sistema. Pede confirmação antes, porque usa
-/// créditos do Captain do mês.
+/// "Resumir processo": resposta única do Assistente (situação, linha do tempo, próximos passos e pontos de atenção), em
+/// blocos azuis suaves (a identidade do Assistente), com o compartilhar do sistema. Pede confirmação antes, porque usa
+/// créditos do Assistente do mês.
 struct MatterCaptainSummarySheet: View {
     let matterId: String
     let title: String
@@ -272,7 +277,7 @@ struct MatterCaptainSummarySheet: View {
                 if let summary {
                     result(summary)
                 } else if running {
-                    LoadingStateView(message: "O Captain está lendo o processo…")
+                    LoadingStateView(message: "O Assistente está lendo o processo…")
                 } else {
                     intro
                 }
@@ -291,7 +296,7 @@ struct MatterCaptainSummarySheet: View {
     }
 
     private var intro: some View {
-        StateMessageView(title: "Resumir processo", message: "O Captain lê o cadastro, os andamentos e as publicações de \(title) e entrega a situação atual, a linha do tempo, os próximos passos e os pontos de atenção. Usa créditos do Captain do mês.", systemImage: "sparkles") {
+        StateMessageView(title: "Resumir processo", message: "O Assistente lê o cadastro, os andamentos e as publicações de \(title) e entrega a situação atual, a linha do tempo, os próximos passos e os pontos de atenção. Usa créditos do Assistente do mês.", systemImage: "sparkles") {
             VStack(spacing: 8) {
                 if let error {
                     Text(CaptainErrorText.message(error)).font(.orvya(.footnote)).foregroundStyle(Color.statusDanger).multilineTextAlignment(.center)
@@ -308,12 +313,12 @@ struct MatterCaptainSummarySheet: View {
         let r = s.result
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // O primeiro bloco leva a marca e o nome do Captain; os demais, só o título da parte.
+                // O primeiro bloco leva a marca e o nome do Assistente; os demais, só o título da parte.
                 CaptainBlock(trailing: "Resumo do processo") {
                     if !r.current.isEmpty { part("Situação atual") { Text(r.current) } }
                     if !r.summary.isEmpty { part("Resumo") { Text(r.summary) } }
                     if r.current.isEmpty, r.summary.isEmpty {
-                        Text("O Captain não encontrou o que resumir neste processo.").font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
+                        Text("O Assistente não encontrou o que resumir neste processo.").font(.orvya(.subheadline)).foregroundStyle(Color.graphite)
                     }
                 }
                 if !r.timeline.isEmpty {
@@ -358,7 +363,7 @@ struct MatterCaptainSummarySheet: View {
         .accessibilityIdentifier("captain.processo.resumo")
     }
 
-    /// Parte do primeiro bloco: o título pequeno no roxo do Captain e o texto.
+    /// Parte do primeiro bloco: o título pequeno no azul do Assistente e o texto.
     private func part(_ heading: String, @ViewBuilder _ body: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             sectionTitle(heading)

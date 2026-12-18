@@ -2,12 +2,13 @@ import Foundation
 import Observation
 import SwiftUI
 
-/// Abas do escritório no iPhone, no padrão do Astrea: Agenda (a de abertura), Processos, Notificações e Menu. Os demais
-/// módulos abrem pelo Menu, em folha sobre as abas. O Início saiu do app em 29/11/2026 (decisão do dono do produto).
+/// Abas do escritório no iPhone: Agenda (a de abertura), Processos, Publicações e o Assistente. Os demais módulos abrem
+/// pelo menu lateral (que saiu da barra em 18/12/2026, pedido do dono do produto), em folha sobre as abas. O Início saiu
+/// do app em 29/11/2026 (decisão do dono do produto). As Notificações ficam no menu lateral desde 11/12/2026.
 enum AppTab: String, Hashable, CaseIterable {
-    case agenda, matters, publications, alerts, menu
-    /// O Captain na barra de abas (no iOS 26, o círculo de vidro ao lado da cápsula), só com o Captain liberado. Não é
-    /// uma aba de verdade: o toque abre o chat em tela inteira e nunca fica selecionado.
+    case agenda, matters, publications, alerts
+    /// O Assistente dentro da cápsula, só com o Assistente liberado. Não é uma aba de verdade: o toque abre o chat em tela
+    /// inteira e nunca fica selecionado.
     case captain
 
     var title: String {
@@ -16,8 +17,7 @@ enum AppTab: String, Hashable, CaseIterable {
         case .matters: "Processos"
         case .publications: "Publicações"
         case .alerts: "Notificações"
-        case .menu: "Menu"
-        case .captain: "Captain"
+        case .captain: "Assistente"
         }
     }
 
@@ -27,15 +27,13 @@ enum AppTab: String, Hashable, CaseIterable {
         case .matters: "folder"
         case .publications: "doc.text"
         case .alerts: "bell"
-        // A grade de quatro quadrados, da mesma altura e peso dos outros ícones (as três linhas ficavam finas e baixas).
-        case .menu: "square.grid.2x2"
-        // Sem uso na barra (o ícone é a marca do Captain, CaptainTabIcon); fica para listas que mostrem as abas.
+        // Sem uso na barra (o ícone é a marca do Assistente, CaptainTabIcon); fica para listas que mostrem as abas.
         case .captain: "bubble.left.and.text.bubble.right"
         }
     }
 }
 
-/// Módulos do escritório (os do menu da web): Agenda, Processos e Publicações têm aba; os demais ficam no Menu.
+/// Módulos do escritório (os do menu da web): Agenda, Processos e Publicações têm aba; os demais ficam no menu lateral.
 enum AppDestination: String, Hashable, CaseIterable {
     case matters, agenda, publications
     case contacts, consultations, documents, lawsuitSearch, odsign
@@ -114,7 +112,7 @@ enum AppDestination: String, Hashable, CaseIterable {
 enum MenuIcon: Hashable {
     case symbol(String)
     case asset(String)
-    /// A marca do Captain (CaptainMark), no azul do Captain.
+    /// A marca do Assistente (CaptainMark), no azul do Assistente.
     case captain
 }
 
@@ -131,11 +129,11 @@ enum AppRoute: Hashable {
     case invoice(id: String)
     /// Conversa do Atendimento do Super Admin (push de mensagem nova e link `/superadmin/support?conversation=`).
     case supportConversation(id: String)
-    /// Chat do Captain (o emblema da barra inferior e "Perguntar ao Captain" nos detalhes), com o rascunho do item.
+    /// Chat do Assistente (o emblema da barra inferior e "Perguntar ao Assistente" nos detalhes), com o rascunho do item.
     case captain(CaptainDraft?)
     case module(String)
 
-    /// Rotas que abrem em tela inteira, e não em folha: a conversa do Atendimento e o Captain.
+    /// Rotas que abrem em tela inteira, e não em folha: a conversa do Atendimento e o Assistente.
     var opensFullScreen: Bool {
         switch self {
         case .supportConversation, .captain: true
@@ -183,6 +181,14 @@ final class AppRouter {
     private var pendingFullScreen: AppRoute?
     /// Rota pedida por notificação/link antes de a sessão abrir.
     var pending: AppRoute?
+    /// Menu lateral aberto (desliza da esquerda, como o do app do ChatGPT). Abrir qualquer rota o fecha.
+    var isMenuOpen = false
+
+    /// A aba atual está na raiz (sem telas empilhadas) e nada abre por cima: só então o arrasto da borda abre o menu
+    /// lateral, sem disputar com o voltar do sistema.
+    var canOpenMenu: Bool {
+        sheet == nil && fullScreen == nil && (paths[tab]?.isEmpty ?? true)
+    }
 
     func path(for tab: AppTab) -> Binding<NavigationPath> {
         Binding(get: { self.paths[tab] ?? NavigationPath() }, set: { self.paths[tab] = $0 })
@@ -191,6 +197,7 @@ final class AppRouter {
     func reset() {
         paths = [:]
         tab = .agenda
+        isMenuOpen = false
         sheet = nil
         fullScreen = nil
         pendingFullScreen = nil
@@ -199,12 +206,14 @@ final class AppRouter {
 
     /// Toque numa aba: tocar na aba atual volta à raiz dela.
     func select(_ tab: AppTab) {
+        isMenuOpen = false
         if self.tab == tab { paths[tab] = NavigationPath() }
         self.tab = tab
     }
 
     /// Abre a rota em folha sobre as abas; um módulo com aba (Agenda, Processos, Publicações, Notificações) abre a aba.
     func present(_ route: AppRoute) {
+        isMenuOpen = false
         if case let .module(name) = route, let tab = Self.tab(forModule: name), availableTabs.contains(tab) {
             sheet = nil
             fullScreen = nil
@@ -222,7 +231,7 @@ final class AppRouter {
                 fullScreen = RouteSheet(route: route)
             }
         } else if case .captain = route, sheet != nil {
-            // "Perguntar ao Captain" no detalhe aberto em folha: o chat entra na pilha dela, e o detalhe continua atrás.
+            // "Perguntar ao Assistente" no detalhe aberto em folha: o chat entra na pilha dela, e o detalhe continua atrás.
             sheetPath.append(route)
         } else if route.opensFullScreen, fullScreen == nil {
             // O Atendimento abre em tela inteira (pedido do dono do produto em 05/12/2026); com uma folha aberta, ela
@@ -282,7 +291,7 @@ final class AppRouter {
 
     static func route(fromPath path: String, query: String?) -> AppRoute? {
         let parts = path.split(separator: "/").map(String.init)
-        // Links das respostas do Captain para atividades ("?activity=ID", relativo à página aberta).
+        // Links das respostas do Assistente para atividades ("?activity=ID", relativo à página aberta).
         if parts.isEmpty, let id = URLComponents(string: "x:/?\(query ?? "")")?.queryItems?.first(where: { $0.name == "activity" || $0.name == "activityId" })?.value, !id.isEmpty {
             return .activity(id: id)
         }

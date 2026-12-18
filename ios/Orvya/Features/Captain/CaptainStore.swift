@@ -2,7 +2,7 @@ import Observation
 import OrvyaKit
 import SwiftUI
 
-/// Situação do Captain para a sessão e o escritório atuais (`GET /captain/status`), lida uma vez a cada troca de conta
+/// Situação do Assistente para a sessão e o escritório atuais (`GET /captain/status`), lida uma vez a cada troca de conta
 /// ou de escritório. Decide se o emblema da barra inferior e os botões dos detalhes aparecem.
 @MainActor
 @Observable
@@ -12,7 +12,7 @@ final class CaptainStore {
     private(set) var status: CaptainStatus?
     @ObservationIgnored private var token = UUID()
 
-    /// O Captain aparece para a pessoa (plano com o Captain e a pessoa liberada para usar).
+    /// O Assistente aparece para a pessoa (plano com o Assistente e a pessoa liberada para usar).
     var isVisible: Bool { status?.isVisible == true }
 
     func load(client: APIClient) async {
@@ -37,7 +37,7 @@ final class CaptainStore {
     }
 }
 
-/// O que a conversa nova já leva ao abrir: o item citado ("Perguntar ao Captain" no processo, na publicação, no
+/// O que a conversa nova já leva ao abrir: o item citado ("Perguntar ao Assistente" no processo, na publicação, no
 /// contato ou na atividade), a habilidade ("Explicar ao cliente") e um texto inicial. Nada é enviado sem a pessoa.
 struct CaptainDraft: Hashable, Sendable {
     var mention: CaptainMention?
@@ -67,7 +67,7 @@ struct CaptainDraft: Hashable, Sendable {
     }
 }
 
-/// Botão do Captain no topo dos detalhes (Perguntar ao Captain, Resumir processo): um menu só com o emblema roxo.
+/// Botão do Assistente no topo dos detalhes (conversar sobre o processo, resumir o processo): um menu só com a marca.
 struct CaptainDetailMenu<Items: View>: View {
     @ViewBuilder var items: () -> Items
 
@@ -75,19 +75,20 @@ struct CaptainDetailMenu<Items: View>: View {
         Menu {
             items()
         } label: {
-            // Só o emblema do Captain, sempre roxo (pedido do dono do produto em 11/12/2026); o nome fica na leitura de tela.
+            // Só a marca do Assistente em degradê, sem texto (pedidos do dono do produto em 11/12 e 18/12/2026); o nome fica
+            // na leitura de tela.
             Label {
-                Text("Captain")
+                Text("Assistente")
             } icon: {
                 CaptainEmblemMark(size: 22)
             }
         }
-        .accessibilityLabel("Captain")
+        .accessibilityLabel("Assistente")
         .accessibilityIdentifier("captain.detalhe")
     }
 }
 
-/// Mensagens do Captain para os erros mais comuns (teto do mês, funcionalidade desligada, segredo de justiça).
+/// Mensagens do Assistente para os erros mais comuns (teto do mês, funcionalidade desligada, segredo de justiça).
 enum CaptainErrorText {
     static func message(_ error: Error) -> String {
         guard let api = error as? APIError else { return APIError.genericMessage }
@@ -96,17 +97,17 @@ enum CaptainErrorText {
             // Créditos do mês acabados: só o motivo (a 2.6.0 não vende créditos extras; eles voltam no dia 1º).
             return api.userMessage
         default:
-            if case .network = api { return "Sem conexão. O Captain precisa de internet, e nada fica guardado para enviar depois." }
+            if case .network = api { return "Sem conexão. O Assistente precisa de internet, e nada fica guardado para enviar depois." }
             return api.userMessage
         }
     }
 }
 
 #if DEBUG
-/// Prévia do layout sem servidor (`-ui-layout-preview`, só em Debug, LayoutPreviewTests): o Captain responde com dados
+/// Prévia do layout sem servidor (`-ui-layout-preview`, só em Debug, LayoutPreviewTests): o Assistente responde com dados
 /// fictícios (a situação com os créditos acabando, as habilidades, três conversas e uma conversa com etapas, cartão de
-/// itens e proposta) e as Publicações com duas recebidas, uma delas com a triagem do Captain, para as capturas mostrarem
-/// o chat e os blocos roxos; os demais pedidos falham como sem conexão, como no resto da prévia.
+/// itens e proposta) e as Publicações com duas recebidas, uma delas com a triagem do Assistente, para as capturas mostrarem
+/// o chat e os blocos azuis; os demais pedidos falham como sem conexão, como no resto da prévia.
 struct CaptainPreviewTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
         let method = request.httpMethod ?? "GET"
@@ -286,7 +287,7 @@ enum StorePreviewData {
         #"{"id":"preview-e4","subject":"Contrato de prestação de serviços","status":"draft","statusLabel":"Rascunho","progress":0,"recipientsText":"","senderName":"Marina Duarte","origin":"ORVYA","updatedAt":"2026-12-10T09:00:00.000Z"}"#,
     ]
 
-    /// Publicações recebidas além das duas da prévia do Captain, todas sem triagem.
+    /// Publicações recebidas além das duas da prévia do Assistente, todas sem triagem.
     static var publications: [String] {
         let texts = [
             "Intimação referente ao movimento (seq. 18) EXPEDIÇÃO DE MANDADO DE PENHORA (30/11/2026). Acesse o sistema Projudi do Paraná para visualizar o conteúdo.",

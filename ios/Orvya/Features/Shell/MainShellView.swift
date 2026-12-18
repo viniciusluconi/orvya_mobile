@@ -2,10 +2,11 @@ import OrvyaKit
 import SwiftUI
 import UIKit
 
-/// Navegação principal do escritório no iPhone, no padrão do Astrea: barra de abas embaixo (Agenda, a de abertura,
-/// Processos, Publicações (com o recurso no plano e a permissão), Notificações e Menu; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a própria pilha, e a
-/// folha da rota aberta por cima (módulos do Menu, registros, links e notificações). A raiz da Agenda leva o emblema do
-/// Orvya no topo à esquerda.
+/// Navegação principal do escritório no iPhone: barra de abas embaixo (Agenda, a de abertura, Processos, Publicações (com
+/// o recurso no plano e a permissão) e o Assistente; no iOS 26, a cápsula de vidro flutuante do sistema), cada aba com a
+/// própria pilha, e a folha da rota aberta por cima (módulos do menu, registros, links e notificações). O Menu saiu da
+/// cápsula em 18/12/2026 (pedido do dono do produto) e virou o menu lateral, no jeito do app do ChatGPT: abre pelo botão
+/// de dois traços no topo à esquerda das abas (no lugar do logotipo do Orvya) ou arrastando da borda esquerda.
 struct MainShellView: View {
     @Environment(SessionStore.self) private var session
     @Environment(AppRouter.self) private var router
@@ -14,7 +15,11 @@ struct MainShellView: View {
 
     var body: some View {
         @Bindable var router = router
-        tabs
+        ShellDrawer(isOpen: $router.isMenuOpen, canOpen: router.canOpenMenu) {
+            tabs
+        } menu: {
+            SideMenuView()
+        }
         .sheet(item: $router.sheet, onDismiss: { router.sheetDismissed() }) { sheet in
             RouteSheetView(sheet: sheet)
         }
@@ -30,7 +35,7 @@ struct MainShellView: View {
             if router.sheet == nil, router.fullScreen == nil, WelcomeOabGate.shouldAutoOpen(session) { welcomeOab = true }
         }
         .task { await AlertsBadge.shared.start(client: session.client) }
-        // Situação do Captain do escritório atual: decide o item do Captain na barra e os botões dos detalhes.
+        // Situação do Assistente do escritório atual: decide o item do Assistente na barra e os botões dos detalhes.
         .task(id: session.contextVersion) { await CaptainStore.shared.load(client: session.client) }
         // Contador da aba Publicações: as recebidas a tratar, só enquanto a aba existe.
         .task(id: showsPublications) {
@@ -47,7 +52,7 @@ struct MainShellView: View {
         .onChange(of: showsCaptain) { _, _ in updateTabs() }
     }
 
-    /// Seleção da barra. O Captain na barra não é uma aba: o toque abre o chat numa conversa nova, em tela inteira, e a
+    /// Seleção da barra. O Assistente na barra não é uma aba: o toque abre o chat numa conversa nova, em tela inteira, e a
     /// aba atual continua selecionada por baixo.
     private var selection: Binding<AppTab> {
         Binding(get: { router.tab }, set: { tab in
@@ -64,7 +69,7 @@ struct MainShellView: View {
         if #available(iOS 18.0, *) {
             TabView(selection: selection) {
                 Tab(value: AppTab.agenda) {
-                    stack(.agenda) { AgendaView().orvyaLogoInBar() }
+                    stack(.agenda) { AgendaView() }
                 } label: { TabLabel(tab: .agenda) }
                 Tab(value: AppTab.matters) {
                     stack(.matters) { MattersListView() }
@@ -75,24 +80,19 @@ struct MainShellView: View {
                     } label: { TabLabel(tab: .publications) }
                     .badge(PublicationsBadge.shared.received)
                 }
-                // O Captain dentro da cápsula, antes do Menu (no lugar que era das Notificações): a única entrada geral para o
-                // chat (pedido do dono do produto em 11/12/2026), o emblema roxo com o nome "Captain" embaixo (12/12/2026).
-                // O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca
-                // do iOS 26, que separaria um círculo fora da cápsula.
+                // O Assistente dentro da cápsula, por último (no lugar do Menu, que virou o menu lateral em 18/12/2026): a
+                // única entrada geral para o chat, só com a marca do Assistente na cor dos outros ícones e o nome embaixo.
+                // O toque abre direto uma conversa nova, em tela inteira. Item comum da barra, sem o papel de busca do
+                // iOS 26, que separaria um círculo fora da cápsula.
                 if showsCaptain {
                     Tab(value: AppTab.captain) {
                         Color.orvyaCanvas
                     } label: { CaptainTabLabel() }
                 }
-                Tab(value: AppTab.menu) {
-                    stack(.menu) { OfficeMenuView() }
-                } label: { TabLabel(tab: .menu) }
-                // As notificações não lidas aparecem no Menu, onde as Notificações ficam desde 11/12/2026.
-                .badge(AlertsBadge.shared.unread)
             }
         } else {
             TabView(selection: selection) {
-                stack(.agenda) { AgendaView().orvyaLogoInBar() }
+                stack(.agenda) { AgendaView() }
                     .tabItem { TabLabel(tab: .agenda) }
                     .tag(AppTab.agenda)
                 stack(.matters) { MattersListView() }
@@ -109,19 +109,15 @@ struct MainShellView: View {
                         .tabItem { CaptainTabLabel() }
                         .tag(AppTab.captain)
                 }
-                stack(.menu) { OfficeMenuView() }
-                    .tabItem { TabLabel(tab: .menu) }
-                    .tag(AppTab.menu)
-                    .badge(AlertsBadge.shared.unread)
             }
         }
     }
 
-    /// Abas mostradas: Publicações com o recurso e a permissão; Captain com o Captain no plano e a pessoa liberada.
+    /// Abas mostradas: Publicações com o recurso e a permissão; Assistente com o Assistente no plano e a pessoa liberada.
     private func updateTabs() {
         var tabs = Set(AppTab.allCases)
-        // Notificações saíram da barra em 11/12/2026 (pedido do dono do produto): a cápsula fica com o Captain, e as
-        // notificações abrem pelo Menu, em folha, como os demais módulos.
+        // Notificações saíram da barra em 11/12/2026 (pedido do dono do produto): abrem pelo menu lateral, em folha, como
+        // os demais módulos.
         tabs.remove(.alerts)
         if !showsPublications { tabs.remove(.publications) }
         if !showsCaptain { tabs.remove(.captain) }
@@ -136,61 +132,189 @@ struct MainShellView: View {
         session.me?.feature("publications") == true && session.member?.can(.publicationsAccess) == true
     }
 
-    /// Pilha da aba: título centralizado e compacto (como os do Astrea) e os registros abertos em folha.
+    /// Pilha da aba: título centralizado e compacto (como os do Astrea), o botão do menu lateral no topo à esquerda da
+    /// raiz e os registros abertos em folha.
     private func stack<Content: View>(_ tab: AppTab, @ViewBuilder content: () -> Content) -> some View {
         NavigationStack(path: router.path(for: tab)) {
             content()
+                .orvyaMenuButton()
                 .navigationBarTitleDisplayMode(.inline)
                 .navigationDestination(for: AppRoute.self) { RouteDestination(route: $0) }
         }
     }
 }
 
-extension View {
-    /// Emblema do Orvya no topo à esquerda da barra (a raiz da Agenda, a tela de abertura), num círculo do tamanho dos
-    /// botões do cabeçalho (pedido do dono do produto em 02/12/2026). No iOS 26 o círculo é de vidro, desenhado pelo
-    /// próprio emblema (o vidro compartilhado da barra fica desligado para não dobrar o círculo).
-    @ViewBuilder func orvyaLogoInBar() -> some View {
-        if #available(iOS 26.0, *) {
-            toolbar {
-                ToolbarItem(placement: .topBarLeading) { BarLogo() }
-                    .sharedBackgroundVisibility(.hidden)
-            }
-        } else {
-            toolbar {
-                ToolbarItem(placement: .topBarLeading) { BarLogo() }
+// MARK: - Menu lateral
+
+/// Menu lateral no jeito do app do ChatGPT no iPhone: o menu fica por baixo, à esquerda, e a tela atual (com a cápsula
+/// das abas) desliza para a direita, escurecida, deixando uma faixa à vista; tocar nela ou arrastar para a esquerda fecha.
+/// Abre pelo botão do topo ou arrastando da borda esquerda (só na raiz da aba, sem disputar com o voltar do sistema).
+struct ShellDrawer<Content: View, SideContent: View>: View {
+    @Binding var isOpen: Bool
+    /// O arrasto da borda pode abrir o menu (a aba está na raiz e nada abre por cima).
+    let canOpen: Bool
+    @ViewBuilder var content: () -> Content
+    @ViewBuilder var menu: () -> SideContent
+
+    @State private var containerWidth: CGFloat = 390
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @Environment(\.colorScheme) private var scheme
+
+    /// Largura do menu: quase a tela toda, com a faixa da tela atual à vista; no iPad, até 340 pt.
+    private var menuWidth: CGFloat { min(containerWidth * 0.84, 340) }
+
+    var body: some View {
+        let width = menuWidth
+        let offset = max(0, min(width, (isOpen ? width : 0) + drag))
+        let progress = width > 0 ? offset / width : 0
+        ZStack(alignment: .leading) {
+            // O menu entra junto, com um leve atraso de posição (paralaxe), por baixo da tela atual.
+            menu()
+                .frame(width: width)
+                .frame(maxHeight: .infinity)
+                .offset(x: (offset - width) * 0.3)
+                .allowsHitTesting(isOpen)
+                .accessibilityHidden(!isOpen)
+                .accessibilityAction(.escape) { close() }
+            content()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color.orvyaCanvas)
+                // Sombra curta na borda da tela atual, sobre o menu.
+                .overlay(alignment: .leading) {
+                    LinearGradient(colors: [Color.black.opacity(0), Color.black.opacity(scheme == .dark ? 0.35 : 0.08)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: 14)
+                        .offset(x: -14)
+                        .opacity(progress)
+                        .ignoresSafeArea()
+                        .allowsHitTesting(false)
+                }
+                .offset(x: offset)
+                .accessibilityHidden(isOpen)
+            // A tela atual escurecida enquanto o menu está aberto: o toque fecha.
+            Color.black
+                .opacity((scheme == .dark ? 0.5 : 0.2) * progress)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .offset(x: offset)
+                .allowsHitTesting(isOpen)
+                .onTapGesture { close() }
+                .accessibilityElement()
+                .accessibilityLabel("Fechar menu")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction { close() }
+                .accessibilityHidden(!isOpen)
+                .accessibilityIdentifier("shell.menu.fechar")
+        }
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { containerWidth = geo.size.width }
+                    .onChange(of: geo.size.width) { _, w in containerWidth = w }
             }
         }
+        .simultaneousGesture(dragGesture(width: width))
+        .onChange(of: isOpen) { _, open in
+            // O teclado aberto numa pesquisa ou num campo da tela atual sai junto quando o menu abre.
+            if open { _ = UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+        }
+    }
+
+    private func close() {
+        withAnimation(OrvyaDrawer.animation) { isOpen = false }
+    }
+
+    /// Arrasto horizontal: abre a partir da borda esquerda (na raiz da aba) e fecha arrastando para a esquerda com o menu
+    /// aberto; solto, completa para o lado mais perto (ou o do impulso).
+    private func dragGesture(width: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { value in
+                let dx = value.translation.width
+                if !dragging {
+                    guard abs(dx) > abs(value.translation.height) * 1.4 else { return }
+                    if isOpen {
+                        guard dx < 0 else { return }
+                    } else {
+                        guard canOpen, value.startLocation.x < 28, dx > 0 else { return }
+                    }
+                    dragging = true
+                }
+                drag = isOpen ? min(0, dx) : max(0, dx)
+            }
+            .onEnded { value in
+                guard dragging else { return }
+                dragging = false
+                let dx = value.translation.width
+                let predicted = value.predictedEndTranslation.width
+                let open = isOpen
+                    ? !(dx < -width * 0.3 || predicted < -width * 0.5)
+                    : (dx > width * 0.35 || predicted > width * 0.6)
+                withAnimation(OrvyaDrawer.animation) {
+                    isOpen = open
+                    drag = 0
+                }
+            }
     }
 }
 
-/// O emblema do Orvya (só o símbolo, sem o nome: pedido do dono do produto em 02/12/2026, no lugar do logotipo de
-/// 30/11/2026) num círculo do tamanho dos botões do cabeçalho: 44 pt no vidro do iOS 26; antes dele, 36 pt em cinza
-/// névoa, como os demais círculos do cabeçalho.
-private struct BarLogo: View {
-    private func emblem(_ size: CGFloat) -> some View {
-        Image("Symbol")
-            .resizable()
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityLabel("Orvya")
+/// Medidas e animação do menu lateral.
+enum OrvyaDrawer {
+    /// Abrir e fechar: rápido e sem quicar, como no ChatGPT.
+    static var animation: Animation { .snappy(duration: 0.32) }
+}
+
+/// O ícone do menu do app do ChatGPT: dois traços, o de cima maior que o de baixo, alinhados à esquerda.
+struct MenuGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let top = rect.minY + rect.height * 0.25
+        let bottom = rect.minY + rect.height * 0.75
+        path.move(to: CGPoint(x: rect.minX, y: top))
+        path.addLine(to: CGPoint(x: rect.maxX, y: top))
+        path.move(to: CGPoint(x: rect.minX, y: bottom))
+        path.addLine(to: CGPoint(x: rect.minX + rect.width * 0.6, y: bottom))
+        return path
     }
+}
+
+/// Botão do menu lateral no topo à esquerda das abas: os dois traços na cor do texto (no iOS 26, no círculo de vidro do
+/// sistema) e, com notificações não lidas, um ponto vermelho.
+private struct ShellMenuButton: View {
+    @Environment(AppRouter.self) private var router
 
     var body: some View {
-        Group {
-            if #available(iOS 26.0, *) {
-                emblem(24)
-                    .frame(width: 44, height: 44)
-                    .glassEffect(.regular, in: Circle())
-            } else {
-                emblem(20)
-                    .frame(width: 36, height: 36)
-                    .background(Color.orvyaSoft, in: Circle())
-                    .frame(height: 44)
-            }
+        let unread = AlertsBadge.shared.unread
+        Button {
+            withAnimation(OrvyaDrawer.animation) { router.isMenuOpen = true }
+        } label: {
+            MenuGlyph()
+                .stroke(Color.orvyaInk, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                .frame(width: 19, height: 13)
+                .frame(width: 28, height: 28)
+                .overlay(alignment: .topTrailing) {
+                    if unread > 0 {
+                        Circle()
+                            .fill(Color.statusDanger)
+                            .frame(width: 8, height: 8)
+                            .offset(x: -1, y: 4)
+                    }
+                }
+                .contentShape(Rectangle())
         }
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("agenda.logo")
+        .accessibilityLabel("Abrir menu")
+        .accessibilityValue(unread == 0 ? "" : unread == 1 ? "1 notificação não lida" : "\(unread) notificações não lidas")
+        .accessibilityIdentifier("shell.menu")
+    }
+}
+
+extension View {
+    /// Botão do menu lateral no topo à esquerda da raiz das abas (no lugar do logotipo do Orvya, que agora fica no topo do
+    /// menu; pedido do dono do produto em 18/12/2026).
+    func orvyaMenuButton() -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarLeading) { ShellMenuButton() }
+        }
     }
 }
 

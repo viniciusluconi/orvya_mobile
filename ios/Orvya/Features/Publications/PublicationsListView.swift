@@ -63,7 +63,7 @@ struct PublicationsListView: View {
     @State private var rowConfirm: RowConfirm?
     @State private var activitiesQueue: PublicationQueue?
     @State private var showSettings = false
-    /// Triagem guardada do Captain por publicação (lida sem gastar créditos).
+    /// Triagem guardada do Assistente por publicação (lida sem gastar créditos).
     @State private var triage: [String: CaptainTriageSummary] = [:]
 
     init() {}
@@ -147,7 +147,7 @@ struct PublicationsListView: View {
             let trimmed = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed != query { query = trimmed }
         }
-        // Urgência e resumo da triagem do Captain para as publicações carregadas (as novas páginas também).
+        // Urgência e resumo da triagem do Assistente para as publicações carregadas (as novas páginas também).
         .task(id: triageKey) { await loadTriage() }
         .onChange(of: status) { _, _ in
             // Concluídas não têm seleção: sai do modo de seleção (a barra de baixo sumia e a de abas ficava escondida).
@@ -556,7 +556,7 @@ struct PublicationsListView: View {
 struct PublicationRow: View {
     let publication: Publication
     let timeZone: TimeZone
-    /// Triagem guardada do Captain (urgência e resumo), quando houver.
+    /// Triagem guardada do Assistente (urgência e resumo), quando houver.
     var triage: CaptainTriageSummary? = nil
 
     var body: some View {
@@ -583,7 +583,7 @@ struct PublicationRow: View {
                 Text(m.fullTitle()).font(.orvya(.footnote)).foregroundStyle(Color.brandPrimary).lineLimit(2)
             }
             if let t = triage, let line = Self.captainLine(t) {
-                // A triagem do Captain numa caixa roxa clara (a identidade do Captain, como no web): o ato, o prazo
+                // A triagem do Assistente numa caixa azul clara (a identidade do Assistente, como no web): o ato, o prazo
                 // sugerido e o resumo; o trecho da publicação segue embaixo, mais curto.
                 HStack(alignment: .top, spacing: 8) {
                     CaptainEmblemMark(size: 14)
@@ -598,7 +598,7 @@ struct PublicationRow: View {
                 .background(Color.captainBlock, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.captainBlockBorder, lineWidth: 1))
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Captain: \(String(line.characters))")
+                .accessibilityLabel("Assistente: \(String(line.characters))")
             }
             let excerpt = PubText.excerpt(p.content)
             Text(excerpt.isEmpty ? "Conteúdo da publicação não informado." : excerpt)
@@ -627,7 +627,7 @@ struct PublicationRow: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// Linha da triagem, como no web: o ato (em destaque), " · prazo sugerido até dd/mm/aaaa" (no roxo do Captain) e
+    /// Linha da triagem, como no web: o ato (em destaque), " · prazo sugerido até dd/mm/aaaa" (no azul do Assistente) e
     /// " — o resumo" (em cinza). Nula quando a triagem não tem nada a mostrar.
     static func captainLine(_ t: CaptainTriageSummary) -> AttributedString? {
         let act = t.actDescription.nilIfBlank ?? t.actLabel.nilIfBlank

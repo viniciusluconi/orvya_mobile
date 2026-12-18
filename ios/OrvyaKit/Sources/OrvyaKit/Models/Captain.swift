@@ -1,15 +1,15 @@
 import Foundation
 
-// Captain, a IA do Orvya no app do escritório (`backend/app/Modules/Captain/Office`): situação, triagem guardada das
+// Assistente, a IA do Orvya no app do escritório (`backend/app/Modules/Assistente/Office`): situação, triagem guardada das
 // publicações, tarefas de resposta única (publicação e processo) e o chat com a resposta em tempo real (SSE).
 
 // MARK: - Situação
 
-/// `GET /captain/status`: se o plano tem o Captain, se a plataforma está pronta, se a pessoa pode usar e as
-/// funcionalidades ligadas em Configurações › Captain. Sem o Captain no plano, só `available: false`.
-/// Créditos do Captain no mês (`credits` do `GET /captain/status`, desde a versão 2.6.0 do servidor): os do plano (ou o
+/// `GET /captain/status`: se o plano tem o Assistente, se a plataforma está pronta, se a pessoa pode usar e as
+/// funcionalidades ligadas em Configurações › Assistente. Sem o Assistente no plano, só `available: false`.
+/// Créditos do Assistente no mês (`credits` do `GET /captain/status`, desde a versão 2.6.0 do servidor): os do plano (ou o
 /// teto do escritório, se for menor), os gastos e o que sobra. `low` a partir de 20% do total; `blocked` quando zerou e o
-/// Captain para até o mês seguinte.
+/// Assistente para até o mês seguinte.
 public struct CaptainCredits: Decodable, Sendable, Equatable {
     public let total: Double
     public let used: Double
@@ -119,8 +119,8 @@ public struct CaptainStatus: Decodable, Sendable, Equatable {
         self.credits = credits
     }
 
-    /// O Captain aparece para a pessoa (a barra de baixo, "Perguntar ao Captain"). Com os créditos do mês esgotados, o
-    /// servidor manda `canUse` falso, mas o Captain continua à vista, com o aviso (como no web).
+    /// O Assistente aparece para a pessoa (a barra de baixo, "Perguntar ao Assistente"). Com os créditos do mês esgotados, o
+    /// servidor manda `canUse` falso, mas o Assistente continua à vista, com o aviso (como no web).
     public var isVisible: Bool { available && (canUse || credits?.blocked == true) }
     /// O chat responde agora.
     public var canChat: Bool { available && ready && canUse && features.copilot }
@@ -190,7 +190,7 @@ public struct CaptainMention: Codable, Sendable, Hashable, Identifiable {
 
 // MARK: - Chat: conversas e mensagens
 
-/// Conversa do Captain (só da pessoa).
+/// Conversa do Assistente (só da pessoa).
 public struct CaptainChat: Decodable, Sendable, Hashable, Identifiable {
     public let id: String
     public var title: String
@@ -217,7 +217,7 @@ public struct CaptainChangeRow: Decodable, Sendable, Hashable {
     public let after: String?
 }
 
-/// Cartão de confirmação de uma alteração pedida pelo Captain (criar, editar, concluir ou excluir).
+/// Cartão de confirmação de uma alteração pedida pelo Assistente (criar, editar, concluir ou excluir).
 public struct CaptainApproval: Decodable, Sendable, Hashable {
     /// `requested`, `done`, `failed`, `denied`, `expired` ou `skipped`.
     public let state: String
@@ -311,8 +311,10 @@ public struct CaptainProposal: Decodable, Sendable, Hashable {
     public let content: String?
     public let contactId: String?
     public let contactName: String?
+    /// Minuta que é o modelo em branco pedido expressamente (sai em DOCX/PDF como modelo ao salvar nos documentos).
+    public let blankTemplate: Bool
 
-    enum CodingKeys: String, CodingKey { case type, title, titleItemId, date, time, matterId, matterTitle, description, content, contactId, contactName }
+    enum CodingKeys: String, CodingKey { case type, title, titleItemId, date, time, matterId, matterTitle, description, content, contactId, contactName, blankTemplate }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -327,12 +329,13 @@ public struct CaptainProposal: Decodable, Sendable, Hashable {
         content = try c.decodeIfPresent(String.self, forKey: .content)
         contactId = try c.decodeIfPresent(String.self, forKey: .contactId)
         contactName = try c.decodeIfPresent(String.self, forKey: .contactName)
+        blankTemplate = (try? c.decodeIfPresent(Bool.self, forKey: .blankTemplate)) ?? false
     }
 
     public var isDocument: Bool { type == "DOCUMENT" }
 }
 
-/// Mensagem guardada da conversa (da pessoa ou do Captain).
+/// Mensagem guardada da conversa (da pessoa ou do Assistente).
 public struct CaptainMessage: Decodable, Sendable, Hashable, Identifiable {
     public let id: String
     /// `USER` ou `ASSISTANT`.
@@ -480,7 +483,7 @@ public struct SSEParser: Sendable {
     public mutating func finish() -> ServerSentEvent? { feed("") }
 }
 
-/// Eventos da resposta do Captain (`OfficeChat::stream`).
+/// Eventos da resposta do Assistente (`OfficeChat::stream`).
 public enum CaptainStreamEvent: Sendable {
     /// A mensagem da pessoa guardada e a conversa (nova, na primeira mensagem).
     case start(chat: CaptainChat?, message: CaptainMessage?)
@@ -490,9 +493,9 @@ public enum CaptainStreamEvent: Sendable {
     case proposal(CaptainProposal)
     case approval(index: Int, summary: String?, approval: CaptainApproval)
     case done(message: CaptainMessage, chat: CaptainChat?)
-    /// Depois do `done` da primeira resposta: a conversa com o título que o Captain deu a ela.
+    /// Depois do `done` da primeira resposta: a conversa com o título que o Assistente deu a ela.
     case chat(CaptainChat)
-    /// Falha do Captain no meio da resposta (o que saiu até ali fica guardado em `assistant`).
+    /// Falha do Assistente no meio da resposta (o que saiu até ali fica guardado em `assistant`).
     case failed(message: String, code: String?, assistant: CaptainMessage?)
 
     private struct Start: Decodable { let chat: CaptainChat?; let message: CaptainMessage? }
@@ -533,7 +536,7 @@ public enum CaptainStreamEvent: Sendable {
             self = .chat(try decoder.decode(ChatUpdate.self, from: data).chat)
         case "error":
             let v = try decoder.decode(Failure.self, from: data)
-            self = .failed(message: v.message ?? "O Captain não conseguiu responder agora. Tente de novo.", code: v.code, assistant: v.assistant)
+            self = .failed(message: v.message ?? "O Assistente não conseguiu responder agora. Tente de novo.", code: v.code, assistant: v.assistant)
         default:
             return nil
         }

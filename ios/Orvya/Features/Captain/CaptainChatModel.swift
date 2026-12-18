@@ -2,10 +2,10 @@ import Observation
 import OrvyaKit
 import SwiftUI
 
-/// Uma conversa com o Captain: as mensagens guardadas, a resposta que está chegando (eventos SSE), o campo de mensagem
+/// Uma conversa com o Assistente: as mensagens guardadas, a resposta que está chegando (eventos SSE), o campo de mensagem
 /// (texto, itens citados com @ e a habilidade do /) e as respostas aos cartões de confirmação.
 ///
-/// Cuidados com as respostas (cada uma usa créditos do Captain do mês): o envio fica bloqueado enquanto uma resposta
+/// Cuidados com as respostas (cada uma usa créditos do Assistente do mês): o envio fica bloqueado enquanto uma resposta
 /// chega, nada é reenviado sozinho quando a conexão cai (a conversa é relida do servidor) e, sem internet, a mensagem
 /// volta para o campo, sem fila para enviar depois. O conteúdo da conversa nunca vai para logs.
 @MainActor
@@ -16,12 +16,15 @@ final class CaptainChatModel {
     private(set) var loading = false
     private(set) var loadError: Error?
     private(set) var streaming = false
-    /// Mensagem do Captain que está recebendo os eventos (nova ou a que continua depois de um cartão de confirmação).
+    /// Mensagem do Assistente que está recebendo os eventos (nova ou a que continua depois de um cartão de confirmação).
     private(set) var liveId: String?
-    /// Aviso acima do campo (sem conexão, teto do mês, falha do Captain).
+    /// Aviso acima do campo (sem conexão, teto do mês, falha do Assistente).
     var notice: String?
     /// Escolhas nos cartões de confirmação ainda não enviadas (`callId` → confirmou).
     private(set) var choices: [String: Bool] = [:]
+    /// Etapas da resposta em curso ("Entendendo o pedido → Lendo o processo → Escrevendo"), como o progresso do web; só
+    /// existe enquanto a resposta chega.
+    private(set) var progress: CaptainProgress?
 
     // Campo de mensagem.
     var text = ""
@@ -47,7 +50,7 @@ final class CaptainChatModel {
         !streaming && (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || skill != nil)
     }
 
-    /// Última mensagem é do Captain e terminou: dá para gerar de novo.
+    /// Última mensagem é do Assistente e terminou: dá para gerar de novo.
     var canRegenerate: Bool {
         guard !streaming, chat != nil, let last = messages.last, !last.isUser else { return false }
         return last.pendingApprovals.isEmpty
@@ -117,7 +120,7 @@ final class CaptainChatModel {
         mentions = []
         skill = nil
         deep = false
-        startStream(service.send(input), liveFrom: nil, localUserId: local.id) { [weak self] in
+        startStream(service.send(input), liveFrom: nil, localUserId: local.id, firstStep: "Entendendo o pedido") { [weak self] in
             // Falhou antes de começar (sem conexão, teto do mês): a mensagem volta para o campo, sem fila.
             guard let self else { return }
             self.messages.removeAll { $0.id == local.id }
@@ -130,12 +133,23 @@ final class CaptainChatModel {
         }
     }
 
-    /// "Gerar de novo": refaz a última resposta (gasta outros créditos do Captain).
+    /// Pergunta pronta (as sugestões da conversa vazia): envia o texto com os itens citados e a habilidade, como as
+    /// sugestões do web.
+    func ask(_ question: String, mentions extra: [CaptainMention] = [], skill chosen: CaptainSkill? = nil) {
+        guard !streaming else { return }
+        text = question
+        for m in extra { addMention(m) }
+        if let chosen { skill = chosen }
+        send()
+    }
+
+    /// "Gerar de novo": refaz a última resposta (gasta outros créditos do Assistente).
     func regenerate() {
         guard canRegenerate, let id = chat?.id else { return }
         let removed = messages.last
         if removed?.isUser == false { messages.removeLast() }
-        startStream(service.send(CaptainChatInput(chatId: id, content: nil, regenerate: true)), liveFrom: nil, localUserId: nil) { [weak self] in
+        startStream(service.send(CaptainChatInput(chatId: id, content: nil, regenerate: true)), liveFrom: nil, localUserId: nil,
+                    firstStep: "Entendendo o pedido") { [weak self] in
             if let removed { self?.messages.append(removed) }
         }
     }
@@ -149,7 +163,9 @@ final class CaptainChatModel {
         guard pending.allSatisfy({ choices[$0] != nil }) else { return }
         let decisions = pending.map { CaptainDecision(callId: $0, approved: choices[$0] ?? false) }
         for id in pending { choices[id] = nil }
-        startStream(service.decide(messageId: message.id, decisions: decisions), liveFrom: message.id, localUserId: nil, onEarlyFailure: nil)
+        startStream(service.decide(messageId: message.id, decisions: decisions), liveFrom: message.id, localUserId: nil,
+                    firstStep: decisions.contains(where: \.approved) ? "Gravando o que você autorizou" : "Retomando a resposta",
+                    onEarlyFailure: nil)
     }
 
     func choice(for approval: CaptainApproval) -> Bool? {
@@ -171,9 +187,10 @@ final class CaptainChatModel {
     // MARK: - Eventos
 
     private func startStream(_ stream: AsyncThrowingStream<CaptainStreamEvent, Error>, liveFrom existingId: String?, localUserId: String?,
-                             onEarlyFailure: (@MainActor @Sendable () -> Void)?) {
+                             firstStep: String, onEarlyFailure: (@MainActor @Sendable () -> Void)?) {
         notice = nil
         streaming = true
+        progress = CaptainProgress(first: firstStep)
         stoppedByUser = false
         if let existingId {
             liveId = existingId
@@ -213,13 +230,14 @@ final class CaptainChatModel {
 
     private static func midStreamMessage(_ error: Error) -> String {
         if let api = error as? APIError, case .network = api {
-            return "A conexão caiu. A conversa foi atualizada com o que o Captain já guardou."
+            return "A conexão caiu. A conversa foi atualizada com o que o Assistente já guardou."
         }
         return CaptainErrorText.message(error)
     }
 
     private func finishStream() {
         streaming = false
+        progress = nil
         if let liveId, liveId == Self.liveKey {
             // Sem `done` (parada ou queda): a resposta parcial fica marcada como interrompida até a releitura.
             if let i = messages.firstIndex(where: { $0.id == liveId }) {
@@ -236,6 +254,7 @@ final class CaptainChatModel {
             if let chat { self.chat = chat }
             if let message, let localUserId, let i = messages.firstIndex(where: { $0.id == localUserId }) { messages[i] = message }
         case let .text(chunk):
+            progress?.advance(to: CaptainProgress.writing)
             mutateLive { m in
                 if let last = m.parts.indices.last, m.parts[last].type == "text" {
                     m.parts[last].text = (m.parts[last].text ?? "") + chunk
@@ -245,6 +264,7 @@ final class CaptainChatModel {
                 m.content += chunk
             }
         case let .tool(index, name, label):
+            progress?.advance(to: CaptainProgress.phase(tool: name, label: label))
             mutateLive { m in
                 let part = CaptainPart(type: "tool", name: name, label: label)
                 if index < m.parts.count { m.parts[index] = part } else { m.parts.append(part) }
@@ -290,5 +310,72 @@ final class CaptainChatModel {
             messages.append(message)
         }
         liveId = message.id
+    }
+}
+
+/// Etapas de uma resposta em curso, montadas a partir dos eventos (progress.ts do web): a etapa inicial, uma por tipo de
+/// consulta (consultas seguidas do mesmo assunto viram uma etapa só) e "Escrevendo" quando o texto começa. O tempo de cada
+/// etapa é o do relógio do aparelho.
+struct CaptainProgress: Equatable {
+    struct Step: Equatable {
+        let label: String
+        let startedAt: Date
+        var endedAt: Date?
+    }
+
+    let startedAt: Date
+    private(set) var steps: [Step]
+
+    /// Etapa em que o texto da resposta está chegando.
+    static let writing = "Escrevendo"
+    /// A partir daqui, o progresso avisa que está demorando e lembra que dá para parar.
+    static let slowAfter: TimeInterval = 15
+
+    init(first: String, at now: Date = Date()) {
+        startedAt = now
+        steps = [Step(label: first, startedAt: now)]
+    }
+
+    /// Passa para a etapa `label`, fechando a atual; na mesma etapa, nada muda.
+    mutating func advance(to label: String, at now: Date = Date()) {
+        guard steps.last?.label != label else { return }
+        for i in steps.indices where steps[i].endedAt == nil { steps[i].endedAt = now }
+        steps.append(Step(label: label, startedAt: now))
+    }
+
+    /// Nome da etapa de cada consulta, na linguagem do escritório; sem nome aqui, vale o rótulo do servidor.
+    static func phase(tool: String?, label: String?) -> String {
+        let phases: [String: String] = [
+            "buscar_processos": "Procurando o processo",
+            "panorama_processos": "Contando os processos",
+            "ver_processo": "Lendo o processo",
+            "listar_prazos": "Conferindo prazos",
+            "calcular_prazo": "Conferindo prazos",
+            "buscar_contatos": "Lendo a ficha do contato",
+            "ver_contato": "Lendo a ficha do contato",
+            "buscar_atividades": "Conferindo a agenda",
+            "ver_atividade": "Conferindo a agenda",
+            "buscar_documentos": "Lendo os documentos",
+            "ver_documento": "Lendo os documentos",
+            "listar_publicacoes": "Lendo as publicações",
+            "ver_publicacao": "Lendo as publicações",
+            "resumo_financeiro": "Consultando o financeiro",
+            "propor_atividade": "Preparando a atividade",
+            "gerar_documento": "Gerando o documento",
+            "listar_modelos": "Lendo os modelos do escritório",
+            "ver_modelo": "Lendo os modelos do escritório",
+        ]
+        if let tool, let phase = phases[tool] { return phase }
+        if let tool, tool.range(of: #"^(criar|editar|mudar|excluir)_"#, options: .regularExpression) != nil {
+            return "Preparando a alteração"
+        }
+        return label?.nilIfBlank ?? "Consultando o escritório"
+    }
+
+    /// "8 s", "1 min 05 s".
+    static func elapsed(_ seconds: TimeInterval) -> String {
+        let total = max(0, Int(seconds))
+        if total < 60 { return "\(total) s" }
+        return "\(total / 60) min \(String(format: "%02d", total % 60)) s"
     }
 }
